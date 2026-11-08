@@ -47,7 +47,7 @@
     "base_url": "http://127.0.0.1:1234/v1",
     "context_length": 16384,
     "max_concurrent_predictions": 10,
-    "concurrency_setting_as_recorded": "FILL IN after setup: exact setting name + value + LM Studio version + engine versions (e.g. 'lms load --parallel 10 (Max Concurrent Predictions), LM Studio 0.4.28, mlx-llm 1.14.0, llama.cpp 2.71.0')",
+    "concurrency_setting_as_recorded": "lms load --parallel 10 (= Max Concurrent Predictions 10; `lms ps` PARALLEL column shows 10), LM Studio 0.4.28+2, lms CLI commit 43d4b26, engines selected: mlx-llm 1.14.0, llama.cpp 2.71.0. Recorded 2026-11-08 for qwen36; check passed PARALLEL at 4 and 10 concurrent.",
     "embedding_model": "text-embedding-nomic-embed-text-v1.5"
   },
 

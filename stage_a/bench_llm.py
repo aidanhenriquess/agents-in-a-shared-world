@@ -204,7 +204,7 @@ async def run_n(n: int, ctx: dict, warmup: int, measure: int) -> dict:
     p50 = statistics.median(lat) if lat else float("nan")
     print(f"    measured requests: {len(m)}  errors: {sum(1 for r in rows if not r.get('ok'))}  p50 latency: {p50:.1f}s  "
           f"decisions/agent/h: {len(m) / n / (measure / 3600):.0f}")
-    return {"n": n, "p50": p50, "count": len(m)}
+    return {"n": n, "p50": p50, "count": len(m), "calls_per_h": len(m) / (measure / 3600) if measure else float("nan")}
 
 
 async def main() -> int:
@@ -238,11 +238,13 @@ async def main() -> int:
             results.append(await run_n(n, ctx, sa["warmup_s"] if a.warmup is None else a.warmup,
                                        sa["measure_s"] if a.measure is None else a.measure))
             base = results[0]
-            if base["n"] == 1 and n >= 3 and base["p50"] == base["p50"]:
-                ratio = results[-1]["p50"] / base["p50"]
-                if ratio > 0.7 * n:
-                    print(f"  ⚠ p50 latency at N={n} is {ratio:.1f}x N=1 — looks SERIALIZED. "
-                          "Check LM Studio Max Concurrent Predictions before continuing.")
+            # Serialized serving keeps total calls/h flat as N grows; batching raises it (each call gets slower,
+            # which is expected — especially for MoE models — so per-call latency alone is not the signal).
+            if base["n"] == 1 and n >= 3 and base["calls_per_h"] > 0:
+                gain = results[-1]["calls_per_h"] / base["calls_per_h"]
+                if gain < 1.25:
+                    print(f"  ⚠ total calls/h at N={n} is only {gain:.2f}x N=1 — looks SERIALIZED. "
+                          "Check `lms ps` PARALLEL column (lms load --parallel) before continuing.")
             if j < len(ns) - 1:
                 await asyncio.sleep(sa["pause_between_n_s"])
     if caff:

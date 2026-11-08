@@ -1,6 +1,6 @@
 # Pre-run checklist: capacity benchmark
 
-Work through these in order. Steps marked **[you]** need you (a decision, a GUI click, or approving a download). Everything else is a command that Claude Code can run once you say go. Nothing has been run or downloaded yet.
+Work through these in order. Steps marked **[you]** need you (a decision, a GUI click, or approving a download). Everything else is a command that Claude Code can run once you say go. Progress is marked ✅ below.
 
 Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python 3.13, uv installed. **Only 63 GB of disk is free.** LM Studio is not installed. `/usr/bin/java` is an old x86 Java 8 that won't run; Homebrew's Java 27 is installed and works.
 
@@ -28,17 +28,17 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 
 | Step | What | Size | Command / action |
 |---|---|---|---|
-| 1 | Java 21 (optional, D4) | ~200 MB | `brew install openjdk@21` (the scripts find it at `/opt/homebrew/opt/openjdk@21`) |
+| 1 | Java 21 (optional, D4) ✅ 21.0.13 | ~200 MB | `brew install openjdk@21` (the scripts find it at `/opt/homebrew/opt/openjdk@21`) |
 | 2 | **LM Studio** app [you] ✅ done | ~0.6 GB | Use **LM Studio** from `https://lmstudio.ai/download/latest/darwin/arm64`, not "Bionic" (a separate agent app). Open it once. Installed: 0.4.28, MLX engine 1.14.0, llama.cpp 2.71.0, nomic embedding model already present. `lms bootstrap` is optional because the scripts call `~/.lmstudio/bin/lms` directly. |
-| 3 | Python env | ~10 MB | `cd mc-capacity-bench && uv venv .venv && uv pip install -r requirements.txt && source .venv/bin/activate` |
-| 4 | Mindcraft-CE plus logging patch | ~55 MB clone, plus a few hundred MB for `npm ci` | `bash setup/install_mindcraft.sh` (pins commit `0cbe67b`, applies `mindcraft_patch/bench_hooks.patch`, runs `npm ci`) |
-| 5 | Agent profiles | — | `python setup/gen_profiles.py` → `profiles/{qwen36,andy42}/agent_01..10.json` |
-| 6 | Paper 1.21.11 jar | 55 MB | `python setup/prepare_server.py --download` (checks the sha256) |
-| 7 | EULA plus server.properties [you: D5] | — | `python setup/prepare_server.py --accept-eula --write-config` |
-| 8 | Generate the clean seeded world (first server start; Paper also downloads the Mojang jar and libraries) | ~60 MB | `python setup/prepare_server.py --generate-world` (also sets `connection-throttle: -1` in bukkit.yml) |
-| 9 | **Qwen3.6-35B-A3B MLX 4-bit** | **20.4 GB** | `lms get https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit` (or search "Qwen3.6-35B-A3B MLX" in the app) |
-| 10 | **Andy-4.2 GGUF Q8_0** (D2) | **9.5 GB** | `lms get https://huggingface.co/Mindcraft-CE/Andy-4.2-GGUF` and pick `q8_0` |
-| 11 | Embedding model | small | `text-embedding-nomic-embed-text-v1.5` (bundled with LM Studio. If it's missing, Mindcraft falls back to word-overlap matching, which is fine but gets recorded) |
+| 3 | Python env ✅ | ~10 MB | `cd mc-capacity-bench && uv venv .venv && uv pip install -r requirements.txt && source .venv/bin/activate` |
+| 4 | Mindcraft-CE plus logging patch ✅ | ~55 MB clone, plus a few hundred MB for `npm ci` | `bash setup/install_mindcraft.sh` (pins commit `0cbe67b`, applies `mindcraft_patch/bench_hooks.patch`, runs `npm ci`) |
+| 5 | Agent profiles ✅ | — | `python setup/gen_profiles.py` → `profiles/{qwen36,andy42}/agent_01..10.json` |
+| 6 | Paper 1.21.11 jar ✅ | 55 MB | `python setup/prepare_server.py --download` (checks the sha256) |
+| 7 | EULA plus server.properties [you: D5] ✅ accepted 2026-11-08 | — | `python setup/prepare_server.py --accept-eula --write-config` |
+| 8 | Generate the clean seeded world (first server start; Paper also downloads the Mojang jar and libraries) ✅ seed 8675309, spark OK | ~60 MB | `python setup/prepare_server.py --generate-world` (also sets `connection-throttle: -1` in bukkit.yml) |
+| 9 | **Qwen3.6-35B-A3B MLX 4-bit** ✅ all 4 shards sha256-verified; model key `qwen3.6-35b-a3b-mlx` | **20.4 GB** | `lms get https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit` (or search "Qwen3.6-35B-A3B MLX" in the app) |
+| 10 | **Andy-4.2 GGUF Q8_0** (D2) ✅ sha256-verified; model key `andy-4.2` | **9.5 GB** | Direct download of `andy-4.2.q8_0.gguf` at the pinned revision into `~/.lmstudio/models/Mindcraft-CE/Andy-4.2-GGUF/`, sha256 `e1a5d379…f001b9` checked (`lms get -y` would pick its own quant, not necessarily Q8_0) |
+| 11 | Embedding model ✅ present | small | `text-embedding-nomic-embed-text-v1.5` (bundled with LM Studio. If it's missing, Mindcraft falls back to word-overlap matching, which is fine but gets recorded) |
 
 Then run `python setup/preflight.py`. It's read-only. Everything except "model loaded" and "templates" should show ✓.
 
@@ -51,7 +51,8 @@ Then run `python setup/preflight.py`. It's read-only. Everything except "model l
    - Unload the other model first (`lms unload --all`, then load the embedding model again).
 3. **Concurrency check:** `lms ps` should show the model. The parallelism probe in step 5 is the real test. (The GUI route also exists: Developer → load with "Manually choose model load parameters" → "Show advanced settings" → Max Concurrent Predictions.)
 4. **Record what you set** in `bench.config.json` → `lmstudio.concurrency_setting_as_recorded`: setting name, value, LM Studio version, MLX and llama.cpp engine versions. Every run copies this into its metadata.
-5. `python common/lmstudio_check.py --model qwen36` (about 1 minute). It must print **PARALLEL**. If it prints SERIALIZED, fix step 3 before going further, or every result after this is invalid.
+5. `python common/lmstudio_check.py --model qwen36` (about 1 minute). It must print **PARALLEL**. If it prints SERIALIZED, fix step 3 before going further, or every result after this is invalid. The verdict looks at whether the concurrent requests finish *together* (batched) or *staggered* (one at a time). Each request is slower under load; that's expected, especially for MoE models.
+   - ✅ qwen36, 2026-11-08: PARALLEL. 4 at once: 68 → 117 tok/s aggregate (×1.71). 10 at once: 68 → 142 tok/s aggregate (×2.09), so about 14 tok/s per request at 10.
 6. Repeat steps 2–5 for `andy42` when you get to it.
 
 ## Phase 4: Smoke test (about 30 min, needed before the long runs)

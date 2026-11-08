@@ -5,8 +5,9 @@
 Checks:
   1. Server reachable at base_url, and the model identifier from bench.config.json is listed.
   2. The embedding model Mindcraft uses is available (otherwise Mindcraft silently falls back to word overlap).
-  3. Parallelism probe: 1 request alone vs 4 at once with the same prompt. If 4 concurrent requests take
-     ~4x as long as one, LM Studio is serving them one at a time -> fix Max Concurrent Predictions before Stage A.
+  3. Parallelism probe: 1 request alone vs N at once (default 4) with the same prompt. Serialized requests finish
+     staggered (~1x, 2x, 3x ... the single latency) with no throughput gain -> fix `lms load --parallel` before Stage A.
+     Batched requests finish together; each is slower than alone (normal, esp. for MoE models), but aggregate tok/s rises.
 Writes a JSON record to results/raw/checks/.
 """
 from __future__ import annotations
@@ -85,17 +86,27 @@ async def main() -> int:
         t0 = time.time()
         res = await asyncio.gather(*[one(client, url, ident, a.max_tokens) for _ in range(a.parallel)])
         wall = time.time() - t0
-    ratio = wall / max(single["latency_s"], 1e-6)
-    rec.update({"single": single, "parallel_n": a.parallel, "parallel_results": res, "parallel_wall_s": wall,
-                "wall_ratio_vs_single": ratio})
-    print(f"[3] {a.parallel} concurrent: wall {wall:.1f}s  (= {ratio:.2f}x single)")
-    if ratio > 0.75 * a.parallel:
+    n = a.parallel
+    s_lat = max(single["latency_s"], 1e-6)
+    ratio = wall / s_lat
+    lats = sorted(r["latency_s"] for r in res)
+    # Serialized requests finish staggered (~1x, 2x, 3x ... single); batched requests finish together.
+    spread_ratio = (lats[-1] - lats[0]) / s_lat
+    s_tps = (single["completion_tokens"] or 0) / s_lat
+    agg_tps = sum(r["completion_tokens"] or 0 for r in res) / max(wall, 1e-6)
+    gain = agg_tps / max(s_tps, 1e-6)
+    rec.update({"single": single, "parallel_n": n, "parallel_results": res, "parallel_wall_s": wall,
+                "wall_ratio_vs_single": ratio, "finish_spread_vs_single": spread_ratio,
+                "single_tok_s": s_tps, "aggregate_tok_s": agg_tps, "throughput_gain": gain})
+    print(f"[3] {n} concurrent: wall {wall:.1f}s (= {ratio:.2f}x single); finish times {lats[0]:.1f}-{lats[-1]:.1f}s "
+          f"(spread {spread_ratio:.2f}x single); output {s_tps:.0f} -> {agg_tps:.0f} tok/s aggregate (x{gain:.2f})")
+    if spread_ratio > 0.5 * (n - 1) or gain < 1.15:
         ok = False
-        verdict = "SERIALIZED: requests look like they run one at a time. Check Max Concurrent Predictions / engine version."
-    elif ratio > 0.5 * a.parallel:
-        verdict = "WEAK PARALLELISM: some overlap but less than expected. Note it and check settings."
+        verdict = ("SERIALIZED: requests finish one after another / no throughput gain. "
+                   "Check `lms ps` PARALLEL column (lms load --parallel) and engine version.")
     else:
-        verdict = "PARALLEL: concurrent requests overlap as expected."
+        verdict = (f"PARALLEL: the {n} requests ran together (batched). Per-request speed drops under load, which is "
+                   f"expected; aggregate throughput is x{gain:.2f} of a single request.")
     rec["verdict"] = verdict
     print(f"    {verdict}")
     out = RAW / "checks" / f"lmstudio_check_{a.model}_{rec['t']}.json"
