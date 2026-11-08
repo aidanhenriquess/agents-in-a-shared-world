@@ -1,0 +1,16 @@
+# environments / third-party code (recreated by setup scripts)
+.venv/
+__pycache__/
+# setup/install_mindcraft.sh clones the pinned commit and applies mindcraft_patch/
+mindcraft-ce/
+
+# Minecraft server binaries and worlds (large; recreated by setup/prepare_server.py)
+server/live/
+server/clean_world/
+
+# per-run world copies and bot memory (large); the JSONL/CSV logs next to them ARE committed
+results/raw/**/world_final/
+results/raw/**/bots/
+results/raw/_orphaned_bots/
+
+.DS_Store

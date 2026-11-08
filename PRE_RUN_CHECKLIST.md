@@ -1,0 +1,98 @@
+# Pre-run checklist: capacity benchmark
+
+Work through these in order. Steps marked **[you]** need you (a decision, a GUI click, or approving a download). Everything else is a command that Claude Code can run once you say go. Nothing has been run or downloaded yet.
+
+Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python 3.13, uv installed. **Only 63 GB of disk is free.** LM Studio is not installed. `/usr/bin/java` is an old x86 Java 8 that won't run; Homebrew's Java 27 is installed and works.
+
+---
+
+## Phase 0: Decisions [you]
+
+| # | Decision | Default in the config | Notes |
+|---|---|---|---|
+| D1 | **Free disk space.** About 32 GB of downloads go onto 63 GB free, and swap and world copies also use disk. | — | Aim for ≥ 50 GB free before starting. |
+| D2 | **Andy-4.2 format.** No MLX build exists, only GGUF. | GGUF **Q8_0** (9.5 GB), llama.cpp engine | The alternative is converting the bf16 weights to MLX 8-bit with `mlx_lm.convert`, which needs another 18 GB download. Note that Qwen runs on MLX and Andy on llama.cpp, so the engines differ between the two models. |
+| D3 | **Qwen3.6 thinking mode.** It's on by default. Reasoning tokens can make each call several times longer. | Model default (thinking **on**) | Test the setting the real experiment will use. You can add a "thinking off" variant later as a separate model key. |
+| D4 | **Java.** Paper needs Java ≥ 21. | Uses Java 21 if installed, otherwise Homebrew Java 27 | The spec says Java 21: `brew install openjdk@21` (~200 MB, no password prompt; the `temurin@21` cask also works but runs a .pkg that asks for your password). Java 27 should also work. |
+| D5 | **Minecraft EULA.** The server won't start until it's accepted. | not accepted | You accept it by passing `--accept-eula` in step 7. |
+| D6 | **World seed** | `8675309` (placeholder) | You can change it in `bench.config.json` before step 8. Check in the smoke test that spawn isn't in an ocean. |
+| D7 | **Keep-alive.** Mindcraft stops a bot's self-prompting after 3 replies without a command. | on: restarts it after 10 s idle, and each restart is logged | Keeps the load steady. Restart counts appear in the summary. |
+
+## Phase 1: Machine prep [you, every run day]
+
+1. Plug in power, close heavy apps (browsers with many tabs, Docker, other LLM apps), keep the lid open.
+2. The scripts start `caffeinate -i` on their own. If you run anything by hand, wrap it in `caffeinate -i …`.
+3. Turn off automatic macOS updates and restarts for the run window.
+
+## Phase 2: Installs (each download needs your OK)
+
+| Step | What | Size | Command / action |
+|---|---|---|---|
+| 1 | Java 21 (optional, D4) | ~200 MB | `brew install openjdk@21` (the scripts find it at `/opt/homebrew/opt/openjdk@21`) |
+| 2 | **LM Studio** app [you] ✅ done | ~0.6 GB | Use **LM Studio** from `https://lmstudio.ai/download/latest/darwin/arm64`, not "Bionic" (a separate agent app). Open it once. Installed: 0.4.28, MLX engine 1.14.0, llama.cpp 2.71.0, nomic embedding model already present. `lms bootstrap` is optional because the scripts call `~/.lmstudio/bin/lms` directly. |
+| 3 | Python env | ~10 MB | `cd mc-capacity-bench && uv venv .venv && uv pip install -r requirements.txt && source .venv/bin/activate` |
+| 4 | Mindcraft-CE plus logging patch | ~55 MB clone, plus a few hundred MB for `npm ci` | `bash setup/install_mindcraft.sh` (pins commit `0cbe67b`, applies `mindcraft_patch/bench_hooks.patch`, runs `npm ci`) |
+| 5 | Agent profiles | — | `python setup/gen_profiles.py` → `profiles/{qwen36,andy42}/agent_01..10.json` |
+| 6 | Paper 1.21.11 jar | 55 MB | `python setup/prepare_server.py --download` (checks the sha256) |
+| 7 | EULA plus server.properties [you: D5] | — | `python setup/prepare_server.py --accept-eula --write-config` |
+| 8 | Generate the clean seeded world (first server start; Paper also downloads the Mojang jar and libraries) | ~60 MB | `python setup/prepare_server.py --generate-world` (also sets `connection-throttle: -1` in bukkit.yml) |
+| 9 | **Qwen3.6-35B-A3B MLX 4-bit** | **20.4 GB** | `lms get https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit` (or search "Qwen3.6-35B-A3B MLX" in the app) |
+| 10 | **Andy-4.2 GGUF Q8_0** (D2) | **9.5 GB** | `lms get https://huggingface.co/Mindcraft-CE/Andy-4.2-GGUF` and pick `q8_0` |
+| 11 | Embedding model | small | `text-embedding-nomic-embed-text-v1.5` (bundled with LM Studio. If it's missing, Mindcraft falls back to word-overlap matching, which is fine but gets recorded) |
+
+Then run `python setup/preflight.py`. It's read-only. Everything except "model loaded" and "templates" should show ✓.
+
+## Phase 3: LM Studio configuration, once per model (all CLI)
+
+1. `lms server start`. Keep **"Serve on Local Network" off** so the server stays on localhost.
+2. Load **one** model at a time with the identifier the scripts expect. `--parallel 10` sets "Max Concurrent Predictions" (default 4); `lms` 0.4.28 has this flag:
+   - Qwen: `lms load <qwen model key> --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y`
+   - Andy: `lms load <andy model key> --identifier bench-andy42 --context-length 16384 --gpu max --parallel 10 -y`
+   - Unload the other model first (`lms unload --all`, then load the embedding model again).
+3. **Concurrency check:** `lms ps` should show the model. The parallelism probe in step 5 is the real test. (The GUI route also exists: Developer → load with "Manually choose model load parameters" → "Show advanced settings" → Max Concurrent Predictions.)
+4. **Record what you set** in `bench.config.json` → `lmstudio.concurrency_setting_as_recorded`: setting name, value, LM Studio version, MLX and llama.cpp engine versions. Every run copies this into its metadata.
+5. `python common/lmstudio_check.py --model qwen36` (about 1 minute). It must print **PARALLEL**. If it prints SERIALIZED, fix step 3 before going further, or every result after this is invalid.
+6. Repeat steps 2–5 for `andy42` when you get to it.
+
+## Phase 4: Smoke test (about 30 min, needed before the long runs)
+
+Run these with only Qwen loaded:
+
+1. `python setup/preflight.py --model qwen36`
+2. **Capture real prompts plus an end-to-end check** with 1 bot for 5 min:
+   `python stage_b/run_stage_b.py --model qwen36 --k 1 --warmup 0 --measure 300 --capture-prompts 5 --label capture`
+   - Optional: watch with your Minecraft **1.21.11** client (Multiplayer → `localhost`). You'll also show up as a player, so don't do this during real runs.
+   - Check afterwards: `stage_a/templates/qwen36/` has 3–5 JSON files with their prompt token counts printed. The run folder has `mindcraft/agent_01.jsonl` with `llm_call`, `decision` and `action_end` events, and `server_tps.csv` has rows. Also check spawn wasn't in water (D6).
+3. Quick Stage A check: `python stage_a/bench_llm.py --model qwen36 --n 3 --warmup 20 --measure 60 --label smoke`
+4. `python analysis/summarize.py`. Runs labelled smoke or capture are left out, so this only confirms the script works.
+5. Swap to Andy (Phase 3 for `andy42`) and repeat step 2 with `--model andy42`.
+
+## Phase 5: The real runs (about 7 h, mostly unattended)
+
+| Order | Command | Wall time |
+|---|---|---|
+| A-qwen | `python stage_a/bench_llm.py --model qwen36` | ~55 min |
+| B-qwen | `for k in 3 6 10; do python stage_b/run_stage_b.py --model qwen36 --k $k; done` | ~2 h |
+| *(swap model: unload Qwen, load Andy, run `lmstudio_check.py --model andy42`)* | | |
+| A-andy | `python stage_a/bench_llm.py --model andy42` | ~55 min |
+| B-andy | `for k in 3 6 10; do python stage_b/run_stage_b.py --model andy42 --k $k; done` | ~2 h |
+| C (only if B ran cleanly) | `for r in 10 5; do python stage_b/run_stage_b.py --model <faster> --k 10 --tick-rate $r; done` | ~80 min |
+| Summary | `python analysis/summarize.py` → `results/summary.md` | — |
+
+Start the B runs before bed. Each run keeps its own folder and is never overwritten. The final world and the bots' memory get **moved** into the run folder. Nothing is deleted.
+
+---
+
+## Where the spec and current reality differ
+
+1. **spark is bundled with Paper 1.21+**, so there's no plugin to install. TPS/MSPT come from `spark tps` on the console, with Paper's `tps`/`mspt` as a fallback.
+2. **There's no MLX 8-bit build of Andy-4.2** (the base is Qwen3.5-9B). The Q8_0 GGUF runs on the llama.cpp engine instead (D2).
+3. **LM Studio concurrency** is called "Max Concurrent Predictions" (default 4). The MLX engine has supported it since LM Studio 0.4.2. The online docs only show the GUI, but `lms load --parallel <n>` exists in `lms` 0.4.28 (checked with `lms load --help` on 2026-11-08).
+4. **Use Mindcraft-CE `develop`**, not `stable`. `stable` is a snapshot from April 2026, while `develop` is the default branch and was updated on 2026-11-02. It supports MC ≤ 1.21.11 and needs Node ≥ 22.13. It has a built-in `lmstudio` provider, so no OpenAI-compatible workaround is needed.
+5. **Stage B has no time-to-first-token.** Mindcraft's LM Studio provider doesn't stream, and the patch doesn't change that, so model behavior stays the same. TTFT comes from Stage A only.
+6. Changes beyond the spec: `spawn-protection=0`, so non-op bots can build near spawn, and `connection-throttle: -1`, so 10 bots can log in back to back from localhost.
+7. Andy's model card recommends a 32k context and an 8-bit KV cache. Both models are kept at **16k** context and default KV cache so they can be compared directly.
+
+## What the Mindcraft patch logs (`results/raw/stageB/<run>/mindcraft/<agent>.jsonl`)
+
+`llm_call` (purpose, latency, prompt/output/reasoning tokens, finish reason) · `decision` (did the reply contain a valid command) · `command_result` · `action_start`/`action_end` (command vs. mode, success, interrupted, timed out, output text) · `mode_activation` (unstuck = stuck event) · `self_prompt_start/stopped/restart` · `clean_kill` · `agent_process_exit/restart`. It does nothing unless `BENCH_LOG_DIR` is set, and a logging error can't crash a bot.

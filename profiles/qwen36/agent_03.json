@@ -1,0 +1,26 @@
+{
+    "name": "agent_03",
+    "model": {
+        "api": "lmstudio",
+        "model": "bench-qwen36",
+        "url": "http://127.0.0.1:1234/v1",
+        "params": {}
+    },
+    "embedding": {
+        "api": "lmstudio",
+        "model": "text-embedding-nomic-embed-text-v1.5",
+        "url": "http://127.0.0.1:1234/v1"
+    },
+    "modes": {
+        "self_preservation": true,
+        "unstuck": true,
+        "cowardice": false,
+        "self_defense": true,
+        "hunting": false,
+        "item_collecting": true,
+        "torch_placing": true,
+        "elbow_room": true,
+        "idle_staring": true,
+        "cheat": false
+    }
+}

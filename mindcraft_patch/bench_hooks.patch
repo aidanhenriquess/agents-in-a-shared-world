@@ -1,0 +1,364 @@
+diff --git a/src/agent/action_manager.js b/src/agent/action_manager.js
+index 3cf19e2..c415ceb 100644
+--- a/src/agent/action_manager.js
++++ b/src/agent/action_manager.js
+@@ -1,3 +1,4 @@
++import { benchLog } from '../bench/bench_log.js';
+ export class ActionManager {
+     constructor(agent) {
+         this.agent = agent;
+@@ -103,6 +104,10 @@ export class ActionManager {
+             }
+ 
+             // start the action
++            const _bench_t0 = Date.now();
++            const _bench_src = String(actionLabel).startsWith('mode:') ? 'mode' : 'command';
++            this._bench_t0 = _bench_t0;
++            benchLog('action_start', { label: actionLabel, source: _bench_src });
+             await actionFn();
+ 
+             // mark action as finished + cleanup
+@@ -122,6 +127,9 @@ export class ActionManager {
+                 this.agent.bot.emit('idle');
+             }
+ 
++            benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
++                success: true, interrupted: !!interrupted, timedout: !!timedout, duration_s: (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                output: String(output || '').slice(0, 1500) });
+             // return action status report
+             return { success: true, message: output, interrupted, timedout };
+         } catch (err) {
+@@ -142,6 +150,9 @@ export class ActionManager {
+                 'Stack trace:\n' + err.stack+'\n';
+ 
+             let interrupted = this.agent.bot.interrupt_code;
++            benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
++                success: false, interrupted: !!interrupted, timedout: false, duration_s: (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                output: String(message || '').slice(0, 1500) });
+             this.agent.clearBotLogs();
+             if (!interrupted) {
+                 this.agent.bot.emit('idle');
+diff --git a/src/agent/agent.js b/src/agent/agent.js
+index 08064d5..882959f 100644
+--- a/src/agent/agent.js
++++ b/src/agent/agent.js
+@@ -1,4 +1,5 @@
+ import { History } from './history.js';
++import { benchLog, setBenchAgent, benchSelfPrompt } from '../bench/bench_log.js';
+ import { Coder } from './coder.js';
+ import { VisionInterpreter } from './vision/vision_interpreter.js';
+ import { Prompter } from '../models/prompter.js';
+@@ -28,6 +29,8 @@ export class Agent {
+         this.actions = new ActionManager(this);
+         this.prompter = new Prompter(this, settings.profile);
+         this.name = (this.prompter.getName() || '').trim();
++        setBenchAgent(this.name);
++        benchLog('agent_start', { load_mem: !!load_mem, count_id });
+         console.log(`Initializing agent ${this.name}...`);
+         
+         // Validate Name Format
+@@ -217,6 +220,11 @@ export class Agent {
+         else {
+             this.openChat("Hello world! I am "+this.name);
+         }
++
++        if (benchSelfPrompt() && !save_data?.self_prompt) {
++            benchLog('self_prompt_start', { reason: 'bench_init', prompt: benchSelfPrompt() });
++            this.self_prompter.start(benchSelfPrompt());
++        }
+     }
+ 
+     checkAllPlayersPresent() {
+@@ -321,6 +329,13 @@ export class Agent {
+             let res = await this.prompter.promptConvo(history);
+ 
+             console.log(`${this.name} full response to ${source}: ""${res}""`);
++            {
++                const _empty = res.trim().length === 0;
++                const _cmd = _empty ? null : containsCommand(res);
++                const _exists = _cmd ? commandExists(_cmd) : null;
++                benchLog('decision', { source: self_prompt ? 'self' : (from_other_bot ? 'bot' : 'user'), empty: _empty,
++                    command: _cmd, command_exists: _exists, is_action: _exists ? isAction(_cmd) : null, response_chars: res.length });
++            }
+ 
+             if (res.trim().length === 0) {
+                 console.warn('no response')
+@@ -363,6 +378,7 @@ export class Agent {
+                 let execute_res = await executeCommand(this, res);
+ 
+                 console.log('Agent executed:', command_name, 'and got:', execute_res);
++                benchLog('command_result', { command: command_name, result: execute_res == null ? null : String(execute_res).slice(0, 1500) });
+                 used_command = true;
+ 
+                 if (execute_res)
+@@ -530,6 +546,7 @@ export class Agent {
+     
+ 
+     cleanKill(msg='Killing agent process...', code=1) {
++        benchLog('clean_kill', { msg: String(msg).slice(0, 500), code });
+         console.error(`[cleanKill] ${this.name}: ${msg} (exit code ${code})`);
+         this.history.add('system', msg);
+         this.bot.chat(code > 1 ? 'Restarting.': 'Exiting.');
+diff --git a/src/agent/modes.js b/src/agent/modes.js
+index fd7993e..a2c885a 100644
+--- a/src/agent/modes.js
++++ b/src/agent/modes.js
+@@ -1,4 +1,5 @@
+ import * as skills from './library/skills.js';
++import { benchLog } from '../bench/bench_log.js';
+ import * as world from './library/world.js';
+ import * as mc from '../utils/mcdata.js';
+ import settings from './settings.js'
+@@ -307,6 +308,7 @@ async function execute(mode, agent, func, timeout=-1) {
+     if (agent.self_prompter.isActive())
+         agent.self_prompter.stopLoop();
+     let interrupted_action = agent.actions.currentActionLabel;
++    benchLog('mode_activation', { mode: mode.name, interrupted_action: interrupted_action || null });
+     mode.active = true;
+     let code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {
+         await func();
+diff --git a/src/agent/self_prompter.js b/src/agent/self_prompter.js
+index 3251f0e..fb05d8f 100644
+--- a/src/agent/self_prompter.js
++++ b/src/agent/self_prompter.js
+@@ -1,3 +1,4 @@
++import { benchLog, benchKeepAlive } from '../bench/bench_log.js';
+ const STOPPED = 0
+ const ACTIVE = 1
+ const PAUSED = 2
+@@ -72,6 +73,7 @@ export class SelfPrompter {
+                     let out = `Agent did not use command in the last ${MAX_NO_COMMAND} auto-prompts. Stopping auto-prompting.`;
+                     this.agent.openChat(out);
+                     console.warn(out);
++                    benchLog('self_prompt_stopped', { reason: 'no_command_x3' });
+                     this.state = STOPPED;
+                     break;
+                 }
+@@ -87,6 +89,18 @@ export class SelfPrompter {
+     }
+ 
+     update(delta) {
++        // [bench] keep-alive: restart self-prompting if it was stopped and the agent sits idle for 10 s
++        if (benchKeepAlive() && this.state === STOPPED && this.prompt && !this.loop_active && this.agent.isIdle()) {
++            this._bench_idle = (this._bench_idle || 0) + delta;
++            if (this._bench_idle >= 10000) {
++                this._bench_idle = 0;
++                benchLog('self_prompt_restart', { reason: 'keep_alive', prompt: this.prompt });
++                this.start(this.prompt);
++                return;
++            }
++        } else {
++            this._bench_idle = 0;
++        }
+         // automatically restarts loop
+         if (this.state === ACTIVE && !this.loop_active && !this.interrupt) {
+             if (this.agent.isIdle())
+@@ -118,6 +132,7 @@ export class SelfPrompter {
+     }
+ 
+     async stop(stop_action=true) {
++        benchLog('self_prompt_stopped', { reason: 'stop_called' });
+         this.interrupt = true;
+         if (stop_action)
+             await this.agent.actions.stop();
+diff --git a/src/bench/bench_log.js b/src/bench/bench_log.js
+new file mode 100644
+index 0000000..3b661a0
+--- /dev/null
++++ b/src/bench/bench_log.js
+@@ -0,0 +1,72 @@
++// Capacity-benchmark logging hooks (mc-capacity-bench).
++// Everything here is a no-op unless BENCH_LOG_DIR is set, and logging errors are swallowed
++// so instrumentation can never crash a bot.
++//
++// Env vars:
++//   BENCH_LOG_DIR          directory for <agent>.jsonl files (one per agent process + mindcraft_main.jsonl)
++//   BENCH_CAPTURE_PROMPTS  N: also dump the first N full chat requests per agent to BENCH_LOG_DIR/captured_prompts/
++//   BENCH_SELF_PROMPT      if set, each agent starts self-prompting with this goal on spawn
++//   BENCH_KEEP_ALIVE       "1": restart self-prompting if it stops (agent idle >= 10 s)
++import { appendFileSync, mkdirSync, writeFileSync } from 'fs';
++import path from 'path';
++import { AsyncLocalStorage } from 'async_hooks';
++
++const LOG_DIR = process.env.BENCH_LOG_DIR || null;
++const purposeStore = new AsyncLocalStorage();
++let agentName = null;
++let seq = 0;
++let captureLeft = parseInt(process.env.BENCH_CAPTURE_PROMPTS || '0', 10) || 0;
++
++function defaultAgentId() {
++    const script = process.argv[1] || '';
++    return script.endsWith('init_agent.js') ? (process.argv[2] || 'unknown_agent') : 'mindcraft_main';
++}
++
++function agentId() {
++    return agentName || defaultAgentId();
++}
++
++export function setBenchAgent(name) {
++    if (name) agentName = name;
++}
++
++export function withPurpose(purpose, fn) {
++    return purposeStore.run(purpose, fn);
++}
++
++export function currentPurpose() {
++    return purposeStore.getStore() || 'other';
++}
++
++export function benchKeepAlive() {
++    return process.env.BENCH_KEEP_ALIVE === '1';
++}
++
++export function benchSelfPrompt() {
++    return process.env.BENCH_SELF_PROMPT || null;
++}
++
++export function benchLog(event, fields = {}) {
++    if (!LOG_DIR) return;
++    try {
++        mkdirSync(LOG_DIR, { recursive: true });
++        const id = agentId();
++        const rec = { t_wall: Date.now() / 1000, agent: id, pid: process.pid, seq: seq++, event, ...fields };
++        appendFileSync(path.join(LOG_DIR, `${id}.jsonl`), JSON.stringify(rec) + '\n');
++    } catch (e) {
++        // never let logging break the bot
++    }
++}
++
++export function benchCapturePrompt(payload) {
++    if (!LOG_DIR || captureLeft <= 0) return;
++    captureLeft--;
++    try {
++        const dir = path.join(LOG_DIR, 'captured_prompts');
++        mkdirSync(dir, { recursive: true });
++        const file = path.join(dir, `${agentId()}_${Date.now()}.json`);
++        writeFileSync(file, JSON.stringify({ t_wall: Date.now() / 1000, agent: agentId(), purpose: currentPurpose(), ...payload }, null, 2));
++    } catch (e) {
++        // ignore
++    }
++}
+diff --git a/src/models/lmstudio.js b/src/models/lmstudio.js
+index 587068a..b79d085 100644
+--- a/src/models/lmstudio.js
++++ b/src/models/lmstudio.js
+@@ -1,5 +1,6 @@
+ import OpenAIApi from 'openai';
+ import { strictFormat } from '../utils/text.js';
++import { benchLog, benchCapturePrompt, currentPurpose } from '../bench/bench_log.js';
+ 
+ export class LMStudio {
+     static prefix = 'lmstudio';
+@@ -25,7 +26,29 @@ export class LMStudio {
+                 stop: stop_seq,
+                 ...(this.params || {})
+             };
+-            const completion = await this.openai.chat.completions.create(pack);
++            const _bench_t0 = Date.now();
++            const _bench_prompt_chars = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content).length), 0);
++            let completion;
++            try {
++                completion = await this.openai.chat.completions.create(pack);
++            } catch (callErr) {
++                benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, error: String(callErr?.message || callErr).slice(0, 500),
++                    latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars });
++                throw callErr;
++            }
++            {
++                const _m = completion.choices?.[0]?.message || {};
++                const _reasoning = _m.reasoning_content || _m.reasoning || '';
++                benchLog('llm_call', { purpose: currentPurpose(), model, ok: true, latency_s: (Date.now() - _bench_t0) / 1000,
++                    prompt_tokens: completion.usage?.prompt_tokens ?? null,
++                    completion_tokens: completion.usage?.completion_tokens ?? null,
++                    reasoning_tokens: completion.usage?.completion_tokens_details?.reasoning_tokens ?? null,
++                    finish_reason: completion.choices?.[0]?.finish_reason ?? null,
++                    n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                    response_chars: (_m.content || '').length, reasoning_chars: _reasoning.length,
++                    has_think_tag: (_m.content || '').includes('</think>') });
++                benchCapturePrompt({ model, request: pack, response_message: _m, usage: completion.usage ?? null });
++            }
+             if (completion.choices[0].finish_reason === 'length')
+                 throw new Error('Context length exceeded');
+             console.log('Received.');
+diff --git a/src/models/prompter.js b/src/models/prompter.js
+index d24b88b..cefd944 100644
+--- a/src/models/prompter.js
++++ b/src/models/prompter.js
+@@ -1,4 +1,5 @@
+ import { readFileSync, mkdirSync, writeFileSync} from 'fs';
++import { withPurpose } from '../bench/bench_log.js';
+ import { Examples } from '../utils/examples.js';
+ import { getCommandDocs } from '../agent/commands/index.js';
+ import { SkillLibrary } from "../agent/library/skill_library.js";
+@@ -226,7 +227,7 @@ export class Prompter {
+             let generation;
+ 
+             try {
+-                generation = await this.chat_model.sendRequest(messages, prompt);
++                generation = await withPurpose('conversation', () => this.chat_model.sendRequest(messages, prompt));
+                 if (typeof generation !== 'string') {
+                     console.error('Error: Generated response is not a string', generation);
+                     throw new Error('Generated response is not a string');
+@@ -271,7 +272,7 @@ export class Prompter {
+         let prompt = this.profile.coding;
+         prompt = await this.replaceStrings(prompt, messages, this.coding_examples);
+ 
+-        let resp = await this.code_model.sendRequest(messages, prompt);
++        let resp = await withPurpose('coding', () => this.code_model.sendRequest(messages, prompt));
+         this.awaiting_coding = false;
+         await this._saveLog(prompt, messages, resp, 'coding');
+         return resp;
+@@ -281,7 +282,7 @@ export class Prompter {
+         await this.checkCooldown();
+         let prompt = this.profile.saving_memory;
+         prompt = await this.replaceStrings(prompt, null, null, to_summarize);
+-        let resp = await this.chat_model.sendRequest([], prompt);
++        let resp = await withPurpose('memory_summary', () => this.chat_model.sendRequest([], prompt));
+         await this._saveLog(prompt, to_summarize, resp, 'memSaving');
+         if (resp?.includes('</think>')) {
+             const [_, afterThink] = resp.split('</think>')
+@@ -296,7 +297,7 @@ export class Prompter {
+         let messages = this.agent.history.getHistory();
+         messages.push({role: 'user', content: new_message});
+         prompt = await this.replaceStrings(prompt, null, null, messages);
+-        let res = await this.chat_model.sendRequest([], prompt);
++        let res = await withPurpose('bot_responder', () => this.chat_model.sendRequest([], prompt));
+         return res.trim().toLowerCase() === 'respond';
+     }
+ 
+@@ -304,7 +305,7 @@ export class Prompter {
+         await this.checkCooldown();
+         let prompt = this.profile.image_analysis;
+         prompt = await this.replaceStrings(prompt, messages, null, null, null);
+-        return await this.vision_model.sendVisionRequest(messages, prompt, imageBuffer);
++        return await withPurpose('vision', () => this.vision_model.sendVisionRequest(messages, prompt, imageBuffer));
+     }
+ 
+     async promptGoalSetting(messages, last_goals) {
+diff --git a/src/process/agent_process.js b/src/process/agent_process.js
+index c2f6c1e..10d8eca 100644
+--- a/src/process/agent_process.js
++++ b/src/process/agent_process.js
+@@ -1,4 +1,5 @@
+ import { spawn } from 'child_process';
++import { benchLog } from '../bench/bench_log.js';
+ import { fileURLToPath } from 'url';
+ import { logoutAgent } from '../mindcraft/mindserver.js';
+ 
+@@ -35,6 +36,7 @@ export class AgentProcess {
+         let last_restart = Date.now();
+         agentProcess.on('exit', (code, signal) => {
+             console.log(`Agent process exited with code ${code} and signal ${signal}`);
++            benchLog('agent_process_exit', { agent: this.name, code, signal });
+             this.running = false;
+             logoutAgent(this.name);
+ 
+@@ -50,6 +52,7 @@ export class AgentProcess {
+                     return;
+                 }
+                 console.log('Restarting agent...');
++                benchLog('agent_process_restart', { agent: this.name });
+                 this.start(true, 'Agent process restarted.', count_id, this.port);
+                 last_restart = Date.now();
+             }

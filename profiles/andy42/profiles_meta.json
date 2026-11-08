@@ -1,0 +1,29 @@
+{
+  "model_key": "andy42",
+  "identifier": "bench-andy42",
+  "agents": [
+    "agent_01",
+    "agent_02",
+    "agent_03",
+    "agent_04",
+    "agent_05",
+    "agent_06",
+    "agent_07",
+    "agent_08",
+    "agent_09",
+    "agent_10"
+  ],
+  "modes": {
+    "self_preservation": true,
+    "unstuck": true,
+    "cowardice": false,
+    "self_defense": true,
+    "hunting": false,
+    "item_collecting": true,
+    "torch_placing": true,
+    "elbow_room": true,
+    "idle_staring": true,
+    "cheat": false
+  },
+  "self_prompt": "You are a player in this Minecraft world. Play the game."
+}
