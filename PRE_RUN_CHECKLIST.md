@@ -20,9 +20,17 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 
 ## Phase 1: Machine prep [you, every run day]
 
-1. Plug in power, close heavy apps (browsers with many tabs, Docker, other LLM apps), keep the lid open.
-2. The scripts start `caffeinate -i` on their own. If you run anything by hand, wrap it in `caffeinate -i …`.
-3. Turn off automatic macOS updates and restarts for the run window.
+1. **Restart the Mac** right before the real runs. macOS rarely gives swap back, and the smoke test started with ~9–10 GB already in swap from earlier use. Then plug in power, quit heavy apps (Dia/browsers with many tabs, Docker, other LLM apps), keep the lid open. `python setup/preflight.py` warns if swap is above 1 GB.
+2. **After the restart**, bring LM Studio back (all CLI):
+   ```
+   ~/.lmstudio/bin/lms server start --port 1234 --bind 127.0.0.1
+   ~/.lmstudio/bin/lms load qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y
+   ~/.lmstudio/bin/lms load text-embedding-nomic-embed-text-v1.5 -y
+   .venv/bin/python common/lmstudio_check.py --model qwen36     # must print PARALLEL
+   .venv/bin/python setup/preflight.py --model qwen36
+   ```
+3. The scripts start `caffeinate -i` on their own. If you run anything by hand, wrap it in `caffeinate -i …`.
+4. Turn off automatic macOS updates and restarts for the run window.
 
 ## Phase 2: Installs (each download needs your OK)
 
@@ -55,7 +63,14 @@ Then run `python setup/preflight.py`. It's read-only. Everything except "model l
    - ✅ qwen36, 2026-11-08: PARALLEL. 4 at once: 68 → 117 tok/s aggregate (×1.71). 10 at once: 68 → 142 tok/s aggregate (×2.09), so about 14 tok/s per request at 10.
 6. Repeat steps 2–5 for `andy42` when you get to it.
 
-## Phase 4: Smoke test (about 30 min, needed before the long runs)
+## Phase 4: Smoke test (about 30 min, needed before the long runs) ✅ done 2026-11-08
+
+Results:
+- **qwen36 capture** (1 bot, 5 min): spawn on land near (11, 64, 83); 16 decisions (~190/h), p50 11 s, 23–917 thinking tokens per decision; 2 memory-summary calls took ~70 s each (thinking on; Stage A does not simulate these). TPS 19.6–20.0. 5 templates captured.
+- **qwen36 Stage A smoke** (N=3, 60 s): all 9 calls OK and all contained a command; TTFT 6–14 s (prompt processing of 3–4k tokens), latency 12–48 s.
+- **andy42**: concurrency check PARALLEL (28 → 121 tok/s at 10 concurrent, ×4.1; Qwen: 68 → 142, ×2.1). Capture run: Andy also thinks by default (250–900 thinking tokens); 1 stuck → `cleanKill` → automatic restart (normal Mindcraft behavior, logged); 2 of 9 replies discarded by Mindcraft because a newer message arrived mid-generation. 7 templates captured.
+- Fixes made from what the smoke test showed: swap is judged by **growth during the run** (absolute swap reflects history); discarded replies are logged (`response_discarded`) and reported separately instead of as parse failures; "requires a crafting table" counts as a failed command.
+
 
 Run these with only Qwen loaded:
 
@@ -96,4 +111,4 @@ Start the B runs before bed. Each run keeps its own folder and is never overwrit
 
 ## What the Mindcraft patch logs (`results/raw/stageB/<run>/mindcraft/<agent>.jsonl`)
 
-`llm_call` (purpose, latency, prompt/output/reasoning tokens, finish reason) · `decision` (did the reply contain a valid command) · `command_result` · `action_start`/`action_end` (command vs. mode, success, interrupted, timed out, output text) · `mode_activation` (unstuck = stuck event) · `self_prompt_start/stopped/restart` · `clean_kill` · `agent_process_exit/restart`. It does nothing unless `BENCH_LOG_DIR` is set, and a logging error can't crash a bot.
+`llm_call` (purpose, latency, prompt/output/reasoning tokens, finish reason) · `decision` (did the reply contain a valid command) · `command_result` · `action_start`/`action_end` (command vs. mode, success, interrupted, timed out, output text) · `mode_activation` (unstuck = stuck event) · `self_prompt_start/stopped/restart` · `clean_kill` · `agent_process_exit/restart` · `response_discarded` (Mindcraft threw away a reply because a newer message arrived mid-generation, or retries ran out) · `response_retry` (model hallucinated another bot's message). It does nothing unless `BENCH_LOG_DIR` is set, and a logging error can't crash a bot.

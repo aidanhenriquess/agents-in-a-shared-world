@@ -136,7 +136,9 @@
   "targets": {
     "min_decisions_per_agent_hour": 120,
     "decisions_per_agent_per_world": 500,
-    "max_peak_swap_gb": 0.5,
+    "max_swap_growth_gb": 0.5,
+    "_max_swap_growth_gb_note": "swap growth during the measured window (peak minus start). macOS rarely frees swap, so absolute swap mostly reflects earlier activity; restart the Mac before real runs so it starts near 0.",
+    "max_swap_at_start_gb": 1.0,
     "min_mean_tps": 19.0
   }
 }

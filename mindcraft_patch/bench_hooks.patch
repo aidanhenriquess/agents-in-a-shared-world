@@ -282,16 +282,24 @@ index 587068a..b79d085 100644
                  throw new Error('Context length exceeded');
              console.log('Received.');
 diff --git a/src/models/prompter.js b/src/models/prompter.js
-index d24b88b..cefd944 100644
+index d24b88b..65976d3 100644
 --- a/src/models/prompter.js
 +++ b/src/models/prompter.js
 @@ -1,4 +1,5 @@
  import { readFileSync, mkdirSync, writeFileSync} from 'fs';
-+import { withPurpose } from '../bench/bench_log.js';
++import { withPurpose, benchLog } from '../bench/bench_log.js';
  import { Examples } from '../utils/examples.js';
  import { getCommandDocs } from '../agent/commands/index.js';
  import { SkillLibrary } from "../agent/library/skill_library.js";
-@@ -226,7 +227,7 @@ export class Prompter {
+@@ -218,6 +219,7 @@ export class Prompter {
+         for (let i = 0; i < 3; i++) { // try 3 times to avoid hallucinations
+             await this.checkCooldown();
+             if (current_msg_time !== this.most_recent_msg_time) {
++                benchLog('response_discarded', { when: 'before_request', attempt: i });
+                 return '';
+             }
+ 
+@@ -226,7 +228,7 @@ export class Prompter {
              let generation;
  
              try {
@@ -300,7 +308,29 @@ index d24b88b..cefd944 100644
                  if (typeof generation !== 'string') {
                      console.error('Error: Generated response is not a string', generation);
                      throw new Error('Generated response is not a string');
-@@ -271,7 +272,7 @@ export class Prompter {
+@@ -241,11 +243,13 @@ export class Prompter {
+ 
+             // Check for hallucination or invalid output
+             if (generation?.includes('(FROM OTHER BOT)')) {
++                benchLog('response_retry', { reason: 'hallucinated_other_bot', attempt: i, response_chars: generation.length });
+                 console.warn('LLM hallucinated message as another bot. Trying again...');
+                 continue;
+             }
+ 
+             if (current_msg_time !== this.most_recent_msg_time) {
++                benchLog('response_discarded', { when: 'after_generation', attempt: i, response_chars: generation.length });
+                 console.warn(`${this.agent.name} received new message while generating, discarding old response.`);
+                 return '';
+             }
+@@ -258,6 +262,7 @@ export class Prompter {
+             return generation;
+         }
+ 
++        benchLog('response_discarded', { when: 'retries_exhausted', attempt: 3 });
+         return '';
+     }
+ 
+@@ -271,7 +276,7 @@ export class Prompter {
          let prompt = this.profile.coding;
          prompt = await this.replaceStrings(prompt, messages, this.coding_examples);
  
@@ -309,7 +339,7 @@ index d24b88b..cefd944 100644
          this.awaiting_coding = false;
          await this._saveLog(prompt, messages, resp, 'coding');
          return resp;
-@@ -281,7 +282,7 @@ export class Prompter {
+@@ -281,7 +286,7 @@ export class Prompter {
          await this.checkCooldown();
          let prompt = this.profile.saving_memory;
          prompt = await this.replaceStrings(prompt, null, null, to_summarize);
@@ -318,7 +348,7 @@ index d24b88b..cefd944 100644
          await this._saveLog(prompt, to_summarize, resp, 'memSaving');
          if (resp?.includes('</think>')) {
              const [_, afterThink] = resp.split('</think>')
-@@ -296,7 +297,7 @@ export class Prompter {
+@@ -296,7 +301,7 @@ export class Prompter {
          let messages = this.agent.history.getHistory();
          messages.push({role: 'user', content: new_message});
          prompt = await this.replaceStrings(prompt, null, null, messages);
@@ -327,7 +357,7 @@ index d24b88b..cefd944 100644
          return res.trim().toLowerCase() === 'respond';
      }
  
-@@ -304,7 +305,7 @@ export class Prompter {
+@@ -304,7 +309,7 @@ export class Prompter {
          await this.checkCooldown();
          let prompt = this.profile.image_analysis;
          prompt = await this.replaceStrings(prompt, messages, null, null, null);

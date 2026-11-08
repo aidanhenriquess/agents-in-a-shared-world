@@ -29,13 +29,13 @@ PARSE_ERR_RE = re.compile(r"^(Command is incorrectly formatted|.+ is not a comma
                           r"Error: Param '|Invalid item type:)")
 # heuristic: action output that signals the command did not achieve its goal (raw text is kept in the logs)
 FAIL_RE = re.compile(r"!!Code threw exception!!|\bfail(ed|ure)?\b|could ?n[o']t|unable to|cannot|can't|don't have|do not have|"
-                     r"not enough|no \w+ (nearby|found|within)|not found|too far|timed? ?out|invalid", re.I)
+                     r"not enough|no \w+ (nearby|found|within)|not found|too far|timed? ?out|invalid|requires an? (crafting[ _]table|furnace)", re.I)
 PATH_RE = re.compile(r"stuck|no path|path ?find|couldn't reach|could not reach|unable to reach|cannot reach|took too long", re.I)
 
 FIELDS = ["stage", "model", "agents", "tick_rate", "run_dir", "measure_min", "decisions_per_agent_hour",
           "total_calls_per_hour", "p50_latency_s", "p95_latency_s", "p50_ttft_s", "p50_prompt_tokens",
-          "p50_output_tokens", "peak_mem_used_gb", "peak_swap_gb", "worst_pressure", "tps_mean", "tps_min",
-          "mspt_med_mean", "parse_failure_rate", "command_failure_rate", "stuck_events", "agent_restarts",
+          "p50_output_tokens", "peak_mem_used_gb", "peak_swap_gb", "swap_start_gb", "swap_growth_gb", "worst_pressure", "tps_mean", "tps_min",
+          "mspt_med_mean", "parse_failure_rate", "command_failure_rate", "stuck_events", "discarded_replies", "discarded_reply_rate", "agent_restarts",
           "self_prompt_restarts", "llm_errors", "notes"]
 
 
@@ -53,7 +53,7 @@ def rnd(x, d=2):
 
 
 def sys_peaks(path: Path, t0: float, t1: float) -> dict:
-    out = {"peak_mem_used_gb": None, "peak_swap_gb": None, "worst_pressure": None}
+    out = {"peak_mem_used_gb": None, "peak_swap_gb": None, "swap_start_gb": None, "swap_growth_gb": None, "worst_pressure": None}
     if not path.exists():
         return out
     rows = [r for r in csv.DictReader(open(path)) if t0 <= float(r["t_wall"]) <= t1]
@@ -61,7 +61,11 @@ def sys_peaks(path: Path, t0: float, t1: float) -> dict:
         return out
     f = lambda k: [float(r[k]) for r in rows if r.get(k) not in (None, "", "None")]
     out["peak_mem_used_gb"] = rnd(max(f("mem_used_gb"), default=None))
-    out["peak_swap_gb"] = rnd(max(f("swap_used_gb"), default=None))
+    sw = f("swap_used_gb")
+    out["peak_swap_gb"] = rnd(max(sw, default=None))
+    if sw:
+        out["swap_start_gb"] = rnd(sw[0])
+        out["swap_growth_gb"] = rnd(max(sw) - sw[0])
     lv = [int(float(r["pressure_level"])) for r in rows if r.get("pressure_level") not in (None, "", "None")]
     out["worst_pressure"] = {1: "normal", 2: "warning", 4: "critical"}.get(max(lv), str(max(lv))) if lv else None
     return out
@@ -130,9 +134,27 @@ def stage_b_rows() -> list[dict]:
         convo = [e for e in ok_calls if e.get("purpose") == "conversation"]
         decisions = [e for e in ev if e["event"] == "decision"]
         results = [e for e in ev if e["event"] == "command_result"]
-        parse_fail = sum(1 for e in decisions if e.get("empty") or e.get("command_exists") is False
-                         or (e.get("source") == "self" and not e.get("command")))
+        # promptConvo returns '' (an "empty" decision) when a newer message arrived while the reply was being
+        # generated (Mindcraft discards it) or retries ran out. That is wasted LLM work, not a parse failure.
+        # A model that really answered with no text shows up as a conversation llm_call with response_chars == 0.
+        model_empty = sum(1 for e in convo if (e.get("response_chars") or 0) == 0)
+        disc_ev = [e for e in ev if e["event"] == "response_discarded"]
+        if disc_ev:  # patch logs discards explicitly
+            discarded = sum(1 for e in disc_ev if e.get("when") in ("after_generation", "retries_exhausted"))
+        else:  # older logs (or no discards): an empty decision right after that agent's non-empty conversation reply
+            discarded, last = 0, {}
+            for e in ev:
+                if e["event"] == "llm_call" and e.get("purpose") == "conversation":
+                    last[e["agent"]] = e
+                elif e["event"] == "decision":
+                    prev = last.pop(e["agent"], None)
+                    if e.get("empty") and prev is not None and (prev.get("response_chars") or 0) > 0:
+                        discarded += 1
+        used = [e for e in decisions if not e.get("empty")]
+        parse_fail = model_empty + sum(1 for e in used if e.get("command_exists") is False
+                                       or (e.get("source") == "self" and not e.get("command")))
         parse_fail += sum(1 for e in results if e.get("result") and PARSE_ERR_RE.match(e["result"]))
+        parse_den = len(used) + model_empty
         acts = [e for e in ev if e["event"] == "action_end" and e.get("source") == "command"]
         act_fail = sum(1 for e in acts if not e.get("success") or e.get("timedout") or FAIL_RE.search(e.get("output") or ""))
         stuck = sum(1 for e in ev if e["event"] == "mode_activation" and e.get("mode") == "unstuck")
@@ -151,13 +173,15 @@ def stage_b_rows() -> list[dict]:
             notes.append(f"{len(lim)} calls hit length limit")
         row = {"stage": "B" if plan.get("tick_rate", 20) == 20 else "C", "model": plan["model"], "agents": k,
                "tick_rate": plan.get("tick_rate", 20), "run_dir": d.name, "measure_min": rnd((t1 - t0) / 60, 1),
-               "decisions_per_agent_hour": rnd(len(convo) / k / hours, 1),
+               "decisions_per_agent_hour": rnd(len(used) / k / hours, 1),  # replies the agent acted on
                "total_calls_per_hour": rnd(len(ok_calls) / hours, 1),
                "p50_latency_s": rnd(pct([e["latency_s"] for e in ok_calls], .5)),
                "p95_latency_s": rnd(pct([e["latency_s"] for e in ok_calls], .95)),
                "p50_ttft_s": "", "p50_prompt_tokens": rnd(pct([e.get("prompt_tokens") for e in convo], .5), 0),
                "p50_output_tokens": rnd(pct([e.get("completion_tokens") for e in convo], .5), 0),
-               "parse_failure_rate": rnd(parse_fail / len(decisions), 3) if decisions else None,
+               "parse_failure_rate": rnd(parse_fail / parse_den, 3) if parse_den else None,
+               "discarded_replies": discarded,
+               "discarded_reply_rate": rnd(discarded / len(convo), 3) if convo else None,
                "command_failure_rate": rnd(act_fail / len(acts), 3) if acts else None,
                "stuck_events": stuck, "agent_restarts": restarts, "self_prompt_restarts": sp_restarts,
                "llm_errors": len(calls) - len(ok_calls), "notes": "; ".join(notes)}
@@ -177,8 +201,10 @@ def stage_b_rows() -> list[dict]:
 
 def flags(r: dict, tg: dict) -> list[str]:
     out = []
-    if r.get("peak_swap_gb") and r["peak_swap_gb"] > tg["max_peak_swap_gb"]:
-        out.append(f"swap {r['peak_swap_gb']} GB")
+    if r.get("swap_growth_gb") is not None and r["swap_growth_gb"] > tg["max_swap_growth_gb"]:
+        out.append(f"swap grew {r['swap_growth_gb']} GB during the run")
+    if r.get("swap_start_gb") is not None and r["swap_start_gb"] > tg.get("max_swap_at_start_gb", 1.0):
+        out.append(f"run started with {r['swap_start_gb']} GB swap already used (restart the Mac before runs)")
     if r.get("worst_pressure") in ("warning", "critical"):
         out.append(f"memory pressure {r['worst_pressure']}")
     tr = float(r["tick_rate"]) if r.get("tick_rate") not in ("", None) else 20.0
@@ -188,6 +214,8 @@ def flags(r: dict, tg: dict) -> list[str]:
         out.append(f"{r['agent_restarts']} agent restarts")
     if r.get("llm_errors"):
         out.append(f"{r['llm_errors']} LLM errors")
+    if r.get("discarded_reply_rate") not in ("", None) and r["discarded_reply_rate"] > 0.10:
+        out.append(f"{r['discarded_reply_rate']:.0%} of LLM replies discarded (newer message arrived mid-generation)")
     if r.get("parse_failure_rate") not in ("", None) and r["parse_failure_rate"] > 0.25:
         out.append(f"parse failures {r['parse_failure_rate']:.0%}")
     if r.get("notes"):
@@ -207,9 +235,9 @@ def main() -> None:
             w.writerow({k: r.get(k) for k in FIELDS})
 
     L = ["# Capacity benchmark summary", "",
-         f"Targets: ≥ {tg['min_decisions_per_agent_hour']} decisions/agent/hour, peak swap ≤ {tg['max_peak_swap_gb']} GB, "
+         f"Targets: ≥ {tg['min_decisions_per_agent_hour']} decisions/agent/hour, swap growth during the run ≤ {tg['max_swap_growth_gb']} GB, "
          f"mean TPS ≥ {tg['min_mean_tps']}. Hours/world assumes {tg['decisions_per_agent_per_world']} decisions per agent.", "",
-         "| stage | model | agents | tick | dec/agent/h | calls/h | p50 lat s | p95 lat s | p50 TTFT s | p50 in tok | p50 out tok | peak mem GB | peak swap GB | pressure | TPS mean/min | parse fail | cmd fail | hours/world |",
+         "| stage | model | agents | tick | dec/agent/h | calls/h | p50 lat s | p95 lat s | p50 TTFT s | p50 in tok | p50 out tok | peak mem GB | swap GB (growth) | pressure | TPS mean/min | parse fail | cmd fail | hours/world |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in sorted(rows, key=lambda r: (r["stage"], r["model"], float(r["tick_rate"] or 20), r["agents"])):
         dph = r.get("decisions_per_agent_hour") or 0
@@ -217,14 +245,14 @@ def main() -> None:
         tps = f"{r.get('tps_mean')}/{r.get('tps_min')}" if r.get("tps_mean") not in ("", None) else ""
         L.append(f"| {r['stage']} | {r['model']} | {r['agents']} | {r.get('tick_rate') or ''} | {r.get('decisions_per_agent_hour')} | "
                  f"{r.get('total_calls_per_hour')} | {r.get('p50_latency_s')} | {r.get('p95_latency_s')} | {r.get('p50_ttft_s') or ''} | "
-                 f"{r.get('p50_prompt_tokens')} | {r.get('p50_output_tokens')} | {r.get('peak_mem_used_gb')} | {r.get('peak_swap_gb')} | "
+                 f"{r.get('p50_prompt_tokens')} | {r.get('p50_output_tokens')} | {r.get('peak_mem_used_gb')} | {r.get('peak_swap_gb')} (+{r.get('swap_growth_gb')}) | "
                  f"{r.get('worst_pressure')} | {tps} | {r.get('parse_failure_rate')} | {r.get('command_failure_rate') or ''} | {hpw} |")
 
     L += ["", "## Recommended max agents per world (Stage B, normal tick rate)", ""]
     for model in sorted({r["model"] for r in rows}):
         cand = [r for r in rows if r["stage"] == "B" and r["model"] == model]
         ok = [r for r in cand if (r.get("decisions_per_agent_hour") or 0) >= tg["min_decisions_per_agent_hour"]
-              and (r.get("peak_swap_gb") or 0) <= tg["max_peak_swap_gb"]
+              and (r.get("swap_growth_gb") or 0) <= tg["max_swap_growth_gb"]
               and (r.get("tps_mean") in ("", None) or r["tps_mean"] >= tg["min_mean_tps"])]
         if not cand:
             L.append(f"- **{model}**: no Stage B runs yet.")

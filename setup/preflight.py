@@ -42,6 +42,14 @@ def main() -> int:
     need = sum(m["approx_download_gb"] for m in cfg["models"].values()) + 5
     add(OK if free_gb > need + 15 else (WARN if free_gb > need else BAD), "disk free",
         f"{free_gb:.0f} GB free; models+deps need ~{need:.0f} GB, plus room for swap/worlds (want ≥ {need + 15:.0f})")
+    try:
+        import psutil
+        sw = psutil.swap_memory().used / 1e9
+        lim = cfg["targets"].get("max_swap_at_start_gb", 1.0)
+        add(OK if sw <= lim else WARN, "swap in use now",
+            f"{sw:.1f} GB" + ("" if sw <= lim else " — restart the Mac and close heavy apps (browsers) before real runs"))
+    except ImportError:
+        pass
     ac = on_ac_power()
     add(OK if ac else WARN, "power", "on AC" if ac else "on battery / unknown — plug in for runs")
 
