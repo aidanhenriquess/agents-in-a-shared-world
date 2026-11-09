@@ -63,7 +63,7 @@
       "lms_load_key": "mc-bench/qwen3.6-35b-a3b-mlx",
       "lms_path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
       "fp16_copy": "setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
-      "_fp16_note": "Same 4-bit quantized weights; only the bf16 tensors (quantization scales/biases, norms, etc.) are stored as fp16, because the M1 Max has no native bf16. Measured in LM Studio 2026-11-08: one cold ~3k-token prompt 721 -> 824 tok/s; 10 agents' prompts at once 47 s -> 32-37 s. The original download stays in lmstudio-community/ (unused).",
+      "_fp16_note": "Same 4-bit quantized weights; only the bf16 tensors (quantization scales/biases, norms, etc.) are stored as fp16, because the M1 Max has no native bf16. Measured in LM Studio 2026-11-08: one cold ~3k-token prompt 721 -> 824 tok/s; 10 agents' prompts at once 47 s -> 32-37 s. The original bf16 download was moved to the macOS Trash on 2026-11-08 at the user's request; to rebuild the fp16 copy, re-download it (lms_get) first.",
       "prompt_order": "static_first",
       "_prompt_order_note": "Mindcraft's default prompt text, reordered so the command docs (~2k of ~3k tokens) come before the per-call stats; see benchlib.static_first_conversing. LM Studio's MLX engine then reuses each agent's previous prompt up to the stats. Measured 2026-11-08 (fp16): 10 agents' prompts at once 32 s -> 14 s; a single agent's next prompt ~3 s -> ~1 s. Not used for Andy: its llama.cpp engine cannot reuse part of a prompt for this model type (measured), and Andy was fine-tuned on the default layout.",
       "identifier": "bench-qwen36",
