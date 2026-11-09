@@ -24,7 +24,7 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 2. **After the restart**, bring LM Studio back (all CLI):
    ```
    ~/.lmstudio/bin/lms server start --port 1234 --bind 127.0.0.1
-   ~/.lmstudio/bin/lms load mc-bench/qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y   # the fp16 copy (step 9b)
+   ~/.lmstudio/bin/lms load qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y   # the fp16 copy (step 9b)
    ~/.lmstudio/bin/lms load text-embedding-nomic-embed-text-v1.5 -y
    .venv/bin/python common/lmstudio_check.py --model qwen36     # must print PARALLEL
    .venv/bin/python setup/preflight.py --model qwen36
@@ -45,7 +45,7 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 | 7 | EULA plus server.properties [you: D5] ✅ accepted 2026-11-08 | — | `python setup/prepare_server.py --accept-eula --write-config` |
 | 8 | Generate the clean seeded world (first server start; Paper also downloads the Mojang jar and libraries) ✅ seed 8675309, spark OK | ~60 MB | `python setup/prepare_server.py --generate-world` (also sets `connection-throttle: -1` in bukkit.yml) |
 | 9 | **Qwen3.6-35B-A3B MLX 4-bit** ✅ all 4 shards sha256-verified; model key `qwen3.6-35b-a3b-mlx` | **20.4 GB** | `lms get https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit` (or search "Qwen3.6-35B-A3B MLX" in the app) |
-| 9b | **fp16 copy of Qwen** ✅ 2026-11-08, model key `mc-bench/qwen3.6-35b-a3b-mlx` | **19 GB** disk, no download, ~30 s | `.../mlxenv/bin/python -I setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16` (any venv with `mlx`). Same 4-bit weights; the bf16 tensors become fp16 because the M1 Max has no native bf16. Faster prompt reading: one prompt 721 → 824 tok/s, 10 agents at once 47 s → 32–37 s. `lmstudio_check` and `preflight` fail if `bench-qwen36` is loaded from the original folder. The original bf16 download was moved to the Trash 2026-11-08 (re-download with row 9 if the copy ever needs rebuilding). |
+| 9b | **fp16 copy of Qwen** ✅ 2026-11-08, model key `qwen3.6-35b-a3b-mlx` | **19 GB** disk, no download, ~30 s | `.../mlxenv/bin/python -I setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16` (any venv with `mlx`). Same 4-bit weights; the bf16 tensors become fp16 because the M1 Max has no native bf16. Faster prompt reading: one prompt 721 → 824 tok/s, 10 agents at once 47 s → 32–37 s. `lmstudio_check` and `preflight` fail if `bench-qwen36` is loaded from the original folder. The original bf16 download was moved to the Trash 2026-11-08 (re-download with row 9 if the copy ever needs rebuilding). |
 | 10 | **Andy-4.2 GGUF Q8_0** (D2) ✅ sha256-verified; model key `andy-4.2` | **9.5 GB** | Direct download of `andy-4.2.q8_0.gguf` at the pinned revision into `~/.lmstudio/models/Mindcraft-CE/Andy-4.2-GGUF/`, sha256 `e1a5d379…f001b9` checked (`lms get -y` would pick its own quant, not necessarily Q8_0) |
 | 11 | Embedding model ✅ present | small | `text-embedding-nomic-embed-text-v1.5` (bundled with LM Studio. If it's missing, Mindcraft falls back to word-overlap matching, which is fine but gets recorded) |
 
@@ -55,7 +55,7 @@ Then run `python setup/preflight.py`. It's read-only. Everything except "model l
 
 1. `lms server start`. Keep **"Serve on Local Network" off** so the server stays on localhost.
 2. Load **one** model at a time with the identifier the scripts expect. `--parallel 10` sets "Max Concurrent Predictions" (default 4); `lms` 0.4.28 has this flag:
-   - Qwen: `lms load mc-bench/qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y` (the fp16 copy; `models.qwen36.lms_load_key`)
+   - Qwen: `lms load qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y` (the fp16 copy; `models.qwen36.lms_load_key`)
    - Andy: `lms load andy-4.2 --identifier bench-andy42 --context-length 163840 --gpu max --parallel 10 -y`
      **Use 163840 (16k per bot × 10), not 16384.** LM Studio's llama.cpp engine shares the loaded context across all parallel slots. At 16384, 7 of 10 concurrent real Mindcraft prompts failed with "Context size has been exceeded." At 163840 all 10 succeeded (~20.7 GB estimated, `lms load … --estimate-only`). Qwen on the MLX engine sizes context per request, so 16384 is right for Qwen (10 of 10 succeeded). The values are in `bench.config.json` → `models.<key>.load_context_length`.
    - Unload the other model first (`lms unload --all`, then load the embedding model again).

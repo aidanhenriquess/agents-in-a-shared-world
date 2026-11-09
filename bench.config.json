@@ -60,7 +60,7 @@
       "hf_revision": "0c4a20a6437ae5985ddc9eb1a3f122ee6c151c3b",
       "engine": "mlx",
       "approx_download_gb": 20.4,
-      "lms_load_key": "mc-bench/qwen3.6-35b-a3b-mlx",
+      "lms_load_key": "qwen3.6-35b-a3b-mlx",
       "lms_path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
       "fp16_copy": "setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
       "_fp16_note": "Same 4-bit quantized weights; only the bf16 tensors (quantization scales/biases, norms, etc.) are stored as fp16, because the M1 Max has no native bf16. Measured in LM Studio 2026-11-08: one cold ~3k-token prompt 721 -> 824 tok/s; 10 agents' prompts at once 47 s -> 32-37 s. The original bf16 download was moved to the macOS Trash on 2026-11-08 at the user's request; to rebuild the fp16 copy, re-download it (lms_get) first.",
