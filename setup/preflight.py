@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
-from benchlib import (CLEAN_WORLD_DIR, LIVE_DIR, PROFILES_DIR, ROOT, git_commit, lms_bin, lmstudio_models,  # noqa: E402
+from benchlib import (CLEAN_WORLD_DIR, LIVE_DIR, PROFILES_DIR, ROOT, git_commit, lms_bin, lms_ps_json, lmstudio_models,  # noqa: E402
                       load_config, node_version, on_ac_power, resolve_java, sha256_file, version_tuple)
 
 OK, BAD, WARN = "✓", "✗", "!"
@@ -75,6 +75,10 @@ def main() -> int:
     if a.model:
         ident = cfg["models"][a.model]["identifier"]
         add(OK if ident in ids else BAD, f"model '{ident}' loaded", "" if ident in ids else "not listed")
+        want = cfg["models"][a.model].get("lms_path")
+        if ident in ids and want:
+            got = (lms_ps_json(ident) or {}).get("path")
+            add(OK if got == want else BAD, f"'{ident}' loaded from the right files", got or "unknown")
         others = [m["identifier"] for k, m in cfg["models"].items() if k != a.model and m["identifier"] in ids]
         add(OK if not others else BAD, "only one bench model loaded", ", ".join(others))
     rec = cfg["lmstudio"].get("concurrency_setting_as_recorded", "")

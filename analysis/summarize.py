@@ -35,7 +35,7 @@ PATH_RE = re.compile(r"stuck|no path|path ?find|couldn't reach|could not reach|u
 FIELDS = ["stage", "model", "agents", "tick_rate", "run_dir", "measure_min", "decisions_per_agent_hour",
           "total_calls_per_hour", "p50_latency_s", "p95_latency_s", "p50_ttft_s", "p50_prompt_tokens",
           "p50_output_tokens", "peak_mem_used_gb", "peak_swap_gb", "swap_start_gb", "swap_growth_gb", "worst_pressure", "tps_mean", "tps_min",
-          "mspt_med_mean", "parse_failure_rate", "command_failure_rate", "stuck_events", "discarded_replies", "discarded_reply_rate", "agent_restarts",
+          "mspt_med_mean", "parse_failure_rate", "command_failure_rate", "stuck_events", "discarded_replies", "discarded_reply_rate", "aborted_in_flight", "agent_restarts",
           "self_prompt_restarts", "llm_errors", "notes"]
 
 
@@ -131,6 +131,8 @@ def stage_b_rows() -> list[dict]:
         ev = [e for e in load_events(d / "mindcraft") if t0 <= e.get("t_wall", 0) <= t1]
         calls = [e for e in ev if e["event"] == "llm_call"]
         ok_calls = [e for e in calls if e.get("ok")]
+        # abort patch: a request cancelled because a newer message made its reply useless (not an LLM error)
+        aborted = [e for e in calls if e.get("aborted")]
         convo = [e for e in ok_calls if e.get("purpose") == "conversation"]
         decisions = [e for e in ev if e["event"] == "decision"]
         results = [e for e in ev if e["event"] == "command_result"]
@@ -140,7 +142,7 @@ def stage_b_rows() -> list[dict]:
         model_empty = sum(1 for e in convo if (e.get("response_chars") or 0) == 0)
         disc_ev = [e for e in ev if e["event"] == "response_discarded"]
         if disc_ev:  # patch logs discards explicitly
-            discarded = sum(1 for e in disc_ev if e.get("when") in ("after_generation", "retries_exhausted"))
+            discarded = sum(1 for e in disc_ev if e.get("when") in ("after_generation", "retries_exhausted", "aborted_in_flight"))
         else:  # older logs (or no discards): an empty decision right after that agent's non-empty conversation reply
             discarded, last = 0, {}
             for e in ev:
@@ -181,10 +183,11 @@ def stage_b_rows() -> list[dict]:
                "p50_output_tokens": rnd(pct([e.get("completion_tokens") for e in convo], .5), 0),
                "parse_failure_rate": rnd(parse_fail / parse_den, 3) if parse_den else None,
                "discarded_replies": discarded,
-               "discarded_reply_rate": rnd(discarded / len(convo), 3) if convo else None,
+               "discarded_reply_rate": rnd(discarded / (len(convo) + len(aborted)), 3) if convo else None,
+               "aborted_in_flight": len(aborted),
                "command_failure_rate": rnd(act_fail / len(acts), 3) if acts else None,
                "stuck_events": stuck, "agent_restarts": restarts, "self_prompt_restarts": sp_restarts,
-               "llm_errors": len(calls) - len(ok_calls), "notes": "; ".join(notes)}
+               "llm_errors": len(calls) - len(ok_calls) - len(aborted), "notes": "; ".join(notes)}
         row.update(sys_peaks(d / "sys_stats.csv", t0, t1))
         tp = d / "server_tps.csv"
         if tp.exists():

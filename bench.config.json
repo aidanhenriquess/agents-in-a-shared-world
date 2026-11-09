@@ -46,6 +46,7 @@
   "lmstudio": {
     "base_url": "http://127.0.0.1:1234/v1",
     "context_length": 16384,
+    "_context_length_note": "context_length is the per-agent (per-request) budget from the spec. LM Studio's llama.cpp engine shares the loaded context across all parallel slots (unified KV cache), so a llama.cpp model is loaded with context_length x max_concurrent_predictions (models.<key>.load_context_length). Measured 2026-11-08: Andy at 16384 with 10 concurrent ~3.1k-token prompts -> 7 of 10 failed with 'Context size has been exceeded.'; at 163840 -> 10/10 OK. The MLX engine sizes context per request (Qwen at 16384: 10/10 OK).",
     "max_concurrent_predictions": 10,
     "concurrency_setting_as_recorded": "lms load --parallel 10 (= Max Concurrent Predictions 10; `lms ps` PARALLEL column shows 10), LM Studio 0.4.28+2, lms CLI commit 43d4b26, engines selected: mlx-llm 1.14.0, llama.cpp 2.71.0. Recorded 2026-11-08 for qwen36; check passed PARALLEL at 4 and 10 concurrent.",
     "embedding_model": "text-embedding-nomic-embed-text-v1.5"
@@ -53,13 +54,20 @@
 
   "models": {
     "qwen36": {
-      "label": "Qwen3.6-35B-A3B (MLX 4-bit)",
+      "label": "Qwen3.6-35B-A3B (MLX 4-bit, fp16 copy)",
       "lms_get": "https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit",
       "hf_repo": "lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit",
       "hf_revision": "0c4a20a6437ae5985ddc9eb1a3f122ee6c151c3b",
       "engine": "mlx",
       "approx_download_gb": 20.4,
+      "lms_load_key": "mc-bench/qwen3.6-35b-a3b-mlx",
+      "lms_path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+      "fp16_copy": "setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+      "_fp16_note": "Same 4-bit quantized weights; only the bf16 tensors (quantization scales/biases, norms, etc.) are stored as fp16, because the M1 Max has no native bf16. Measured in LM Studio 2026-11-08: one cold ~3k-token prompt 721 -> 824 tok/s; 10 agents' prompts at once 47 s -> 32-37 s. The original download stays in lmstudio-community/ (unused).",
+      "prompt_order": "static_first",
+      "_prompt_order_note": "Mindcraft's default prompt text, reordered so the command docs (~2k of ~3k tokens) come before the per-call stats; see benchlib.static_first_conversing. LM Studio's MLX engine then reuses each agent's previous prompt up to the stats. Measured 2026-11-08 (fp16): 10 agents' prompts at once 32 s -> 14 s; a single agent's next prompt ~3 s -> ~1 s. Not used for Andy: its llama.cpp engine cannot reuse part of a prompt for this model type (measured), and Andy was fine-tuned on the default layout.",
       "identifier": "bench-qwen36",
+      "load_context_length": 16384,
       "params": {}
     },
     "andy42": {
@@ -70,7 +78,11 @@
       "hf_revision": "d3efcb8137c88cd3c23466ddabf985ea59b52fdf",
       "engine": "llama.cpp",
       "approx_download_gb": 9.53,
+      "lms_load_key": "andy-4.2",
+      "lms_path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+      "prompt_order": "default",
       "identifier": "bench-andy42",
+      "load_context_length": 163840,
       "params": {}
     }
   },

@@ -25,5 +25,7 @@
     "idle_staring": true,
     "cheat": false
   },
-  "self_prompt": "You are a player in this Minecraft world. Play the game."
+  "self_prompt": "You are a player in this Minecraft world. Play the game.",
+  "prompt_order": "default",
+  "conversing_override": null
 }

@@ -240,7 +240,7 @@ index 0000000..3b661a0
 +    }
 +}
 diff --git a/src/models/lmstudio.js b/src/models/lmstudio.js
-index 587068a..b79d085 100644
+index 587068a..fad2f43 100644
 --- a/src/models/lmstudio.js
 +++ b/src/models/lmstudio.js
 @@ -1,5 +1,6 @@
@@ -250,7 +250,17 @@ index 587068a..b79d085 100644
  
  export class LMStudio {
      static prefix = 'lmstudio';
-@@ -25,7 +26,29 @@ export class LMStudio {
+@@ -12,7 +13,8 @@ export class LMStudio {
+         });
+     }
+ 
+-    async sendRequest(turns, systemMessage, stop_seq='***') {
++    // opts.signal (bench): AbortSignal from Prompter.promptConvo; aborting closes the request and LM Studio stops generating.
++    async sendRequest(turns, systemMessage, stop_seq='***', opts={}) {
+         let messages = [{ role: 'system', content: systemMessage }].concat(strictFormat(turns));
+         let model = this.model_name || 'andy-4.1';
+         let res = null;
+@@ -25,7 +27,34 @@ export class LMStudio {
                  stop: stop_seq,
                  ...(this.params || {})
              };
@@ -259,8 +269,13 @@ index 587068a..b79d085 100644
 +            const _bench_prompt_chars = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content).length), 0);
 +            let completion;
 +            try {
-+                completion = await this.openai.chat.completions.create(pack);
++                completion = await this.openai.chat.completions.create(pack, opts.signal ? { signal: opts.signal } : undefined);
 +            } catch (callErr) {
++                if (opts.signal?.aborted) {
++                    benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, aborted: true,
++                        latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars });
++                    return '';
++                }
 +                benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, error: String(callErr?.message || callErr).slice(0, 500),
 +                    latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars });
 +                throw callErr;
@@ -281,8 +296,17 @@ index 587068a..b79d085 100644
              if (completion.choices[0].finish_reason === 'length')
                  throw new Error('Context length exceeded');
              console.log('Received.');
+@@ -37,7 +66,7 @@ export class LMStudio {
+         } catch (err) {
+             if ((err.message === 'Context length exceeded' || err.code === 'context_length_exceeded') && turns.length > 1) {
+                 console.log('Context length exceeded, trying again with shorter context.');
+-                return await this.sendRequest(turns.slice(1), systemMessage, stop_seq);
++                return await this.sendRequest(turns.slice(1), systemMessage, stop_seq, opts);
+             } else {
+                 console.log(err);
+                 res = 'My brain disconnected, try again.';
 diff --git a/src/models/prompter.js b/src/models/prompter.js
-index d24b88b..65976d3 100644
+index d24b88b..690bde0 100644
 --- a/src/models/prompter.js
 +++ b/src/models/prompter.js
 @@ -1,4 +1,5 @@
@@ -291,7 +315,23 @@ index d24b88b..65976d3 100644
  import { Examples } from '../utils/examples.js';
  import { getCommandDocs } from '../agent/commands/index.js';
  import { SkillLibrary } from "../agent/library/skill_library.js";
-@@ -218,6 +219,7 @@ export class Prompter {
+@@ -214,10 +215,23 @@ export class Prompter {
+     async promptConvo(messages) {
+         this.most_recent_msg_time = Date.now();
+         let current_msg_time = this.most_recent_msg_time;
++        // bench: from here on, any older promptConvo still waiting on the model is certain to be discarded (both
++        // discard checks compare against most_recent_msg_time), so cancel its request now instead of letting the
++        // model finish thinking for nothing. LM Studio stops generating when the HTTP request is aborted.
++        if (this._convo_abort) this._convo_abort.abort();
++        const abort = this._convo_abort = new AbortController();
++        try {
++            return await this._promptConvo(messages, current_msg_time, abort.signal);
++        } finally {
++            if (this._convo_abort === abort) this._convo_abort = null;
++        }
++    }
+ 
++    async _promptConvo(messages, current_msg_time, signal) {
          for (let i = 0; i < 3; i++) { // try 3 times to avoid hallucinations
              await this.checkCooldown();
              if (current_msg_time !== this.most_recent_msg_time) {
@@ -299,16 +339,21 @@ index d24b88b..65976d3 100644
                  return '';
              }
  
-@@ -226,7 +228,7 @@ export class Prompter {
+@@ -226,7 +240,12 @@ export class Prompter {
              let generation;
  
              try {
 -                generation = await this.chat_model.sendRequest(messages, prompt);
-+                generation = await withPurpose('conversation', () => this.chat_model.sendRequest(messages, prompt));
++                generation = await withPurpose('conversation', () => this.chat_model.sendRequest(messages, prompt, undefined, { signal }));
++                if (signal.aborted) {
++                    benchLog('response_discarded', { when: 'aborted_in_flight', attempt: i });
++                    console.warn(`${this.agent.name} received new message while generating, cancelled old request.`);
++                    return '';
++                }
                  if (typeof generation !== 'string') {
                      console.error('Error: Generated response is not a string', generation);
                      throw new Error('Generated response is not a string');
-@@ -241,11 +243,13 @@ export class Prompter {
+@@ -241,11 +260,13 @@ export class Prompter {
  
              // Check for hallucination or invalid output
              if (generation?.includes('(FROM OTHER BOT)')) {
@@ -322,7 +367,7 @@ index d24b88b..65976d3 100644
                  console.warn(`${this.agent.name} received new message while generating, discarding old response.`);
                  return '';
              }
-@@ -258,6 +262,7 @@ export class Prompter {
+@@ -258,6 +279,7 @@ export class Prompter {
              return generation;
          }
  
@@ -330,7 +375,7 @@ index d24b88b..65976d3 100644
          return '';
      }
  
-@@ -271,7 +276,7 @@ export class Prompter {
+@@ -271,7 +293,7 @@ export class Prompter {
          let prompt = this.profile.coding;
          prompt = await this.replaceStrings(prompt, messages, this.coding_examples);
  
@@ -339,7 +384,7 @@ index d24b88b..65976d3 100644
          this.awaiting_coding = false;
          await this._saveLog(prompt, messages, resp, 'coding');
          return resp;
-@@ -281,7 +286,7 @@ export class Prompter {
+@@ -281,7 +303,7 @@ export class Prompter {
          await this.checkCooldown();
          let prompt = this.profile.saving_memory;
          prompt = await this.replaceStrings(prompt, null, null, to_summarize);
@@ -348,7 +393,7 @@ index d24b88b..65976d3 100644
          await this._saveLog(prompt, to_summarize, resp, 'memSaving');
          if (resp?.includes('</think>')) {
              const [_, afterThink] = resp.split('</think>')
-@@ -296,7 +301,7 @@ export class Prompter {
+@@ -296,7 +318,7 @@ export class Prompter {
          let messages = this.agent.history.getHistory();
          messages.push({role: 'user', content: new_message});
          prompt = await this.replaceStrings(prompt, null, null, messages);
@@ -357,7 +402,7 @@ index d24b88b..65976d3 100644
          return res.trim().toLowerCase() === 'respond';
      }
  
-@@ -304,7 +309,7 @@ export class Prompter {
+@@ -304,7 +326,7 @@ export class Prompter {
          await this.checkCooldown();
          let prompt = this.profile.image_analysis;
          prompt = await this.replaceStrings(prompt, messages, null, null, null);

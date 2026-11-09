@@ -24,7 +24,7 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 2. **After the restart**, bring LM Studio back (all CLI):
    ```
    ~/.lmstudio/bin/lms server start --port 1234 --bind 127.0.0.1
-   ~/.lmstudio/bin/lms load qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y
+   ~/.lmstudio/bin/lms load mc-bench/qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y   # the fp16 copy (step 9b)
    ~/.lmstudio/bin/lms load text-embedding-nomic-embed-text-v1.5 -y
    .venv/bin/python common/lmstudio_check.py --model qwen36     # must print PARALLEL
    .venv/bin/python setup/preflight.py --model qwen36
@@ -45,6 +45,7 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 | 7 | EULA plus server.properties [you: D5] ✅ accepted 2026-11-08 | — | `python setup/prepare_server.py --accept-eula --write-config` |
 | 8 | Generate the clean seeded world (first server start; Paper also downloads the Mojang jar and libraries) ✅ seed 8675309, spark OK | ~60 MB | `python setup/prepare_server.py --generate-world` (also sets `connection-throttle: -1` in bukkit.yml) |
 | 9 | **Qwen3.6-35B-A3B MLX 4-bit** ✅ all 4 shards sha256-verified; model key `qwen3.6-35b-a3b-mlx` | **20.4 GB** | `lms get https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit` (or search "Qwen3.6-35B-A3B MLX" in the app) |
+| 9b | **fp16 copy of Qwen** ✅ 2026-11-08, model key `mc-bench/qwen3.6-35b-a3b-mlx` | **19 GB** disk, no download, ~30 s | `.../mlxenv/bin/python -I setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16` (any venv with `mlx`). Same 4-bit weights; the bf16 tensors become fp16 because the M1 Max has no native bf16. Faster prompt reading: one prompt 721 → 824 tok/s, 10 agents at once 47 s → 32–37 s. `lmstudio_check` and `preflight` fail if `bench-qwen36` is loaded from the original folder. |
 | 10 | **Andy-4.2 GGUF Q8_0** (D2) ✅ sha256-verified; model key `andy-4.2` | **9.5 GB** | Direct download of `andy-4.2.q8_0.gguf` at the pinned revision into `~/.lmstudio/models/Mindcraft-CE/Andy-4.2-GGUF/`, sha256 `e1a5d379…f001b9` checked (`lms get -y` would pick its own quant, not necessarily Q8_0) |
 | 11 | Embedding model ✅ present | small | `text-embedding-nomic-embed-text-v1.5` (bundled with LM Studio. If it's missing, Mindcraft falls back to word-overlap matching, which is fine but gets recorded) |
 
@@ -54,14 +55,21 @@ Then run `python setup/preflight.py`. It's read-only. Everything except "model l
 
 1. `lms server start`. Keep **"Serve on Local Network" off** so the server stays on localhost.
 2. Load **one** model at a time with the identifier the scripts expect. `--parallel 10` sets "Max Concurrent Predictions" (default 4); `lms` 0.4.28 has this flag:
-   - Qwen: `lms load <qwen model key> --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y`
-   - Andy: `lms load <andy model key> --identifier bench-andy42 --context-length 16384 --gpu max --parallel 10 -y`
+   - Qwen: `lms load mc-bench/qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y` (the fp16 copy; `models.qwen36.lms_load_key`)
+   - Andy: `lms load andy-4.2 --identifier bench-andy42 --context-length 163840 --gpu max --parallel 10 -y`
+     **Use 163840 (16k per bot × 10), not 16384.** LM Studio's llama.cpp engine shares the loaded context across all parallel slots. At 16384, 7 of 10 concurrent real Mindcraft prompts failed with "Context size has been exceeded." At 163840 all 10 succeeded (~20.7 GB estimated, `lms load … --estimate-only`). Qwen on the MLX engine sizes context per request, so 16384 is right for Qwen (10 of 10 succeeded). The values are in `bench.config.json` → `models.<key>.load_context_length`.
    - Unload the other model first (`lms unload --all`, then load the embedding model again).
 3. **Concurrency check:** `lms ps` should show the model. The parallelism probe in step 5 is the real test. (The GUI route also exists: Developer → load with "Manually choose model load parameters" → "Show advanced settings" → Max Concurrent Predictions.)
 4. **Record what you set** in `bench.config.json` → `lmstudio.concurrency_setting_as_recorded`: setting name, value, LM Studio version, MLX and llama.cpp engine versions. Every run copies this into its metadata.
 5. `python common/lmstudio_check.py --model qwen36` (about 1 minute). It must print **PARALLEL**. If it prints SERIALIZED, fix step 3 before going further, or every result after this is invalid. The verdict looks at whether the concurrent requests finish *together* (batched) or *staggered* (one at a time). Each request is slower under load; that's expected, especially for MoE models.
    - ✅ qwen36, 2026-11-08: PARALLEL. 4 at once: 68 → 117 tok/s aggregate (×1.71). 10 at once: 68 → 142 tok/s aggregate (×2.09), so about 14 tok/s per request at 10.
+   - The check now also sends 10 real ~3k-token Mindcraft prompts at once (step [4], about 1 min) and fails if any request errors. The short-prompt probe missed Andy's context problem.
 6. Repeat steps 2–5 for `andy42` when you get to it.
+
+**Speed-ups in place (2026-11-08), thinking stays on:**
+- **Qwen fp16 copy** (step 9b above).
+- **Qwen prompt order** (`models.qwen36.prompt_order: static_first`; `gen_profiles.py` writes a `conversing` override into the Qwen profiles). Same prompt text, but the ~2k-token command docs come before the stats that change on every call, so LM Studio reuses each bot's previous prompt up to there. 10 agents' prompts at once: 32 s → 14 s (fp16); one bot's next prompt ~3 s → ~1 s. Andy keeps Mindcraft's default order: its llama.cpp engine can't reuse part of a prompt for this model type, and Andy was fine-tuned on the default layout. Qwen templates were recaptured with the new order (old ones moved to `stage_a/templates_archive/`).
+- **Cancel replies Mindcraft will throw away** (in `bench_hooks.patch`). When a newer message arrives while the model is still thinking, Mindcraft always discards the old reply; now it also cancels that request, so LM Studio stops generating it. Logged as `llm_call` with `aborted: true` and `response_discarded` with `when: aborted_in_flight`. The summary reports these in `aborted_in_flight` and doesn't count them as LLM errors.
 
 ## Phase 4: Smoke test (about 30 min, needed before the long runs) ✅ done 2026-11-08
 

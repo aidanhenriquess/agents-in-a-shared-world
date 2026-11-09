@@ -146,6 +146,33 @@ def lms_ps() -> str | None:
         return None
 
 
+def lms_ps_json(ident: str) -> dict | None:
+    """The loaded instance's row from `lms ps --json` (path, contextLength, parallel, …), or None."""
+    b = lms_bin()
+    if not b:
+        return None
+    try:
+        rows = json.loads(subprocess.run([b, "ps", "--json"], capture_output=True, text=True, timeout=20).stdout)
+        return next((r for r in rows if r.get("identifier") == ident), None)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def static_first_conversing(tpl: str) -> str:
+    """Cache-friendly order of Mindcraft's default `conversing` prompt: same text, different order.
+
+    Default: intro naming the bot -> goal/persona -> memory -> STATS -> INVENTORY -> COMMAND DOCS -> examples.
+    STATS change on every call, so nothing after them can come from LM Studio's prompt cache; the ~2k-token command
+    docs are re-read every time. Here the static text comes first and the bot's name moves below the docs:
+    intro (no name) -> COMMAND DOCS -> "Your name is $NAME." -> goal/persona -> memory -> STATS -> INVENTORY -> examples.
+    """
+    first, rest = tpl.split("\n", 1)
+    if " named $NAME " not in first or rest.count("\n$COMMAND_DOCS") != 1:
+        raise ValueError("unexpected Mindcraft conversing template; review static_first_conversing before using it")
+    return (first.replace(" named $NAME", "") + "\n$COMMAND_DOCS\nYour name is $NAME.\n"
+            + rest.replace("\n$COMMAND_DOCS", ""))
+
+
 def lmstudio_models(base_url: str) -> dict:
     """Best-effort snapshot of what LM Studio reports (OpenAI list + native REST state)."""
     import httpx

@@ -7,7 +7,9 @@ Each simulated agent: starts from a real captured Mindcraft prompt (stage_a/temp
 run_stage_b.py --capture-prompts), sends a streaming chat request, appends the reply + ~300 tokens of fake game state,
 waits think_time_s (1 s), repeats. History is capped like Mindcraft (max_messages) and kept under the context length.
 The numbers in the system prompt's stats/inventory section are perturbed each turn, because in real Mindcraft that
-section changes every call and sits before the command docs (so it breaks prefix caching at the same spot).
+section changes every call (so it breaks prefix caching at the same spot). With the default prompt order that section
+sits before the command docs; with prompt_order "static_first" (Qwen) it sits after them, and the docs stay cacheable.
+Each simulated agent uses its own name (agent_01 in the captured prompt -> agent_NN), like the real profiles.
 
 Per request -> results/raw/stageA/<model>_N<n>/requests.jsonl ; system stats -> sys_stats.csv ; meta.json
 """
@@ -58,13 +60,16 @@ def fake_state(target_tokens: int, chars_per_token: float) -> str:
 
 
 def perturb_system(sys_prompt: str) -> str:
-    """Randomize numbers in the dynamic part (before the command docs), mimicking changing STATS/INVENTORY."""
-    idx = sys_prompt.find("COMMAND DOCS")
-    if idx < 0:
-        idx = len(sys_prompt) // 4
-    head, tail = sys_prompt[:idx], sys_prompt[idx:]
-    head = re.sub(r"\d+(?:\.\d+)?", lambda m: str(max(0, int(float(m.group()) + random.randint(-3, 3)))), head)
-    return head + tail
+    """Randomize numbers in the dynamic STATS/INVENTORY part, mimicking a real call. That part starts at
+    "Summarized memory" and ends at the command docs (default order) or at the examples (static_first order)."""
+    a = sys_prompt.find("Summarized memory")
+    ends = [i for i in (sys_prompt.find("*COMMAND DOCS", max(a, 0)), sys_prompt.find("Examples of how to respond", max(a, 0))) if i > a]
+    if a < 0 or not ends:
+        a, b = 0, len(sys_prompt) // 4
+    else:
+        b = min(ends)
+    mid = re.sub(r"\d+(?:\.\d+)?", lambda m: str(max(0, int(float(m.group()) + random.randint(-3, 3)))), sys_prompt[a:b])
+    return sys_prompt[:a] + mid + sys_prompt[b:]
 
 
 def load_templates(tdir: Path) -> list[dict]:
@@ -125,13 +130,15 @@ async def agent_loop(i: int, n: int, ctx: dict, out, t_warm_end: float, t_end: f
     cfg, templates = ctx["cfg"], ctx["templates"]
     sa = cfg["stage_a"]
     tmpl = templates[i % len(templates)]
-    turns = [dict(m) for m in tmpl["turns"]]
+    name = f"agent_{i + 1:02d}"  # captured prompts are agent_01's; real agents differ only by name
+    turns = [dict(m, content=m["content"].replace("agent_01", name)) if isinstance(m.get("content"), str) else dict(m)
+             for m in tmpl["turns"]]
     cpt = 3.6  # chars per token, recalibrated from real usage
     budget = cfg["lmstudio"]["context_length"] - sa["output_reserve_tokens"]
     await asyncio.sleep(random.uniform(0, 2.0))  # de-synchronize agent starts
     while time.time() < t_end:
         sys_src = templates[random.randrange(len(templates))]["system"]
-        system = perturb_system(sys_src)
+        system = perturb_system(sys_src.replace("agent_01", name))
         turns = turns[-sa["max_history_messages"]:]
         while turns and (len(system) + sum(len(str(m.get("content", ""))) for m in turns)) / cpt > budget:
             turns = turns[1:]
