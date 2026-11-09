@@ -202,6 +202,9 @@ def main() -> int:
             "BENCH_SELF_PROMPT": mc["self_prompt"],
             "BENCH_KEEP_ALIVE": "1" if mc["keep_alive"] else "0",
             "BENCH_CAPTURE_PROMPTS": str(a.capture_prompts),
+            # max_tokens = context_length - ceil(prompt_chars / floor) on every LM Studio call (see lmstudio.enforce_context_limit)
+            "BENCH_CONTEXT_TOKENS": str(lm["context_length"]) if lm.get("enforce_context_limit") else "0",
+            "BENCH_CHARS_PER_TOKEN_FLOOR": str(lm.get("prompt_chars_per_token_floor", 3.0)),
             "MINDCRAFT_BIND_HOST": "127.0.0.1",
         })
         mc_console = open(run_dir / "mindcraft_console.log", "a")

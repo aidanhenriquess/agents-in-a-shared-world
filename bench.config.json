@@ -49,7 +49,10 @@
     "_context_length_note": "context_length is the per-agent (per-request) budget from the spec. LM Studio's llama.cpp engine shares the loaded context across all parallel slots (unified KV cache), so a llama.cpp model is loaded with context_length x max_concurrent_predictions (models.<key>.load_context_length). Measured 2026-11-08: Andy at 16384 with 10 concurrent ~3.1k-token prompts -> 7 of 10 failed with 'Context size has been exceeded.'; at 163840 -> 10/10 OK. The MLX engine sizes context per request (Qwen at 16384: 10/10 OK).",
     "max_concurrent_predictions": 10,
     "concurrency_setting_as_recorded": "lms load --parallel 10 (= Max Concurrent Predictions 10; `lms ps` PARALLEL column shows 10), LM Studio 0.4.28+2, lms CLI commit 43d4b26, engines selected: mlx-llm 1.14.0, llama.cpp 2.71.0. Recorded 2026-11-08 for qwen36; check passed PARALLEL at 4 and 10 concurrent.",
-    "embedding_model": "text-embedding-nomic-embed-text-v1.5"
+    "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+    "enforce_context_limit": true,
+    "prompt_chars_per_token_floor": 3.0,
+    "_enforce_context_limit_note": "LM Studio does not stop a reply when it reaches the loaded context. Measured 2026-11-09 in Stage A: one Qwen reply kept thinking for 23 min (~80k tokens) until the client hung up, and several simulated agents were stuck like this for most of a measurement window. So every request (Stage A and Mindcraft, both models) sends max_tokens = context_length - ceil(prompt_chars / prompt_chars_per_token_floor), keeping prompt + reply inside the spec's 16k per agent. 3.0 chars/token over-estimates these prompts (real ~3.6), so the total stays under 16384. Normal replies are far below the cap (largest seen 2.4k tokens); only runaway thinking loops reach it, and those end with finish_reason \"length\" and are counted in the summary. In Mindcraft a \"length\" finish then follows stock behavior ('Context length exceeded' -> retry with one fewer message)."
   },
 
   "models": {
@@ -127,7 +130,9 @@
     "output_reserve_tokens": 3000,
     "max_tokens": null,
     "stop": ["***"],
-    "pause_between_n_s": 30
+    "pause_between_n_s": 30,
+    "drain_s": 60,
+    "_drain_note": "After the measure window, in-flight requests get drain_s seconds to finish, then are cancelled and recorded as in_flight_at_end. Only requests that finish inside the window are counted either way; this was 900 s before 2026-11-09 and only added waiting."
   },
 
   "stage_b": {

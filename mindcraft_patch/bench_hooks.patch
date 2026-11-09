@@ -163,10 +163,10 @@ index 3251f0e..fb05d8f 100644
              await this.agent.actions.stop();
 diff --git a/src/bench/bench_log.js b/src/bench/bench_log.js
 new file mode 100644
-index 0000000..3b661a0
+index 0000000..cdd71ca
 --- /dev/null
 +++ b/src/bench/bench_log.js
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,83 @@
 +// Capacity-benchmark logging hooks (mc-capacity-bench).
 +// Everything here is a no-op unless BENCH_LOG_DIR is set, and logging errors are swallowed
 +// so instrumentation can never crash a bot.
@@ -176,6 +176,8 @@ index 0000000..3b661a0
 +//   BENCH_CAPTURE_PROMPTS  N: also dump the first N full chat requests per agent to BENCH_LOG_DIR/captured_prompts/
 +//   BENCH_SELF_PROMPT      if set, each agent starts self-prompting with this goal on spawn
 +//   BENCH_KEEP_ALIVE       "1": restart self-prompting if it stops (agent idle >= 10 s)
++//   BENCH_CONTEXT_TOKENS   per-agent context (16384); every LM Studio call sends max_tokens = this - ceil(prompt_chars / floor)
++//   BENCH_CHARS_PER_TOKEN_FLOOR  the floor above (3.0 over-estimates these prompts' tokens, so prompt + reply stay inside the context)
 +import { appendFileSync, mkdirSync, writeFileSync } from 'fs';
 +import path from 'path';
 +import { AsyncLocalStorage } from 'async_hooks';
@@ -215,6 +217,15 @@ index 0000000..3b661a0
 +    return process.env.BENCH_SELF_PROMPT || null;
 +}
 +
++// LM Studio does not stop a reply when it reaches the loaded context (a looping thinking reply ran 23 min, ~80k tokens),
++// so keep prompt + reply inside the per-agent context. null = no cap (BENCH_CONTEXT_TOKENS unset or 0).
++export function benchMaxTokens(promptChars) {
++    const ctx = parseInt(process.env.BENCH_CONTEXT_TOKENS || '0', 10) || 0;
++    if (ctx <= 0) return null;
++    const floor = parseFloat(process.env.BENCH_CHARS_PER_TOKEN_FLOOR || '3') || 3;
++    return Math.max(256, ctx - Math.ceil(promptChars / floor));
++}
++
 +export function benchLog(event, fields = {}) {
 +    if (!LOG_DIR) return;
 +    try {
@@ -240,13 +251,13 @@ index 0000000..3b661a0
 +    }
 +}
 diff --git a/src/models/lmstudio.js b/src/models/lmstudio.js
-index 587068a..fad2f43 100644
+index 587068a..43ec0c8 100644
 --- a/src/models/lmstudio.js
 +++ b/src/models/lmstudio.js
 @@ -1,5 +1,6 @@
  import OpenAIApi from 'openai';
  import { strictFormat } from '../utils/text.js';
-+import { benchLog, benchCapturePrompt, currentPurpose } from '../bench/bench_log.js';
++import { benchLog, benchCapturePrompt, benchMaxTokens, currentPurpose } from '../bench/bench_log.js';
  
  export class LMStudio {
      static prefix = 'lmstudio';
@@ -260,24 +271,28 @@ index 587068a..fad2f43 100644
          let messages = [{ role: 'system', content: systemMessage }].concat(strictFormat(turns));
          let model = this.model_name || 'andy-4.1';
          let res = null;
-@@ -25,7 +27,34 @@ export class LMStudio {
+@@ -25,7 +27,38 @@ export class LMStudio {
                  stop: stop_seq,
                  ...(this.params || {})
              };
 -            const completion = await this.openai.chat.completions.create(pack);
 +            const _bench_t0 = Date.now();
 +            const _bench_prompt_chars = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content).length), 0);
++            const _bench_max_tokens = benchMaxTokens(_bench_prompt_chars);
++            if (_bench_max_tokens && pack.max_tokens == null) pack.max_tokens = _bench_max_tokens;
 +            let completion;
 +            try {
 +                completion = await this.openai.chat.completions.create(pack, opts.signal ? { signal: opts.signal } : undefined);
 +            } catch (callErr) {
 +                if (opts.signal?.aborted) {
 +                    benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, aborted: true,
-+                        latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars });
++                        latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                        max_tokens: pack.max_tokens ?? null });
 +                    return '';
 +                }
 +                benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, error: String(callErr?.message || callErr).slice(0, 500),
-+                    latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars });
++                    latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                    max_tokens: pack.max_tokens ?? null });
 +                throw callErr;
 +            }
 +            {
@@ -288,7 +303,7 @@ index 587068a..fad2f43 100644
 +                    completion_tokens: completion.usage?.completion_tokens ?? null,
 +                    reasoning_tokens: completion.usage?.completion_tokens_details?.reasoning_tokens ?? null,
 +                    finish_reason: completion.choices?.[0]?.finish_reason ?? null,
-+                    n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                    n_messages: messages.length, prompt_chars: _bench_prompt_chars, max_tokens: pack.max_tokens ?? null,
 +                    response_chars: (_m.content || '').length, reasoning_chars: _reasoning.length,
 +                    has_think_tag: (_m.content || '').includes('</think>') });
 +                benchCapturePrompt({ model, request: pack, response_message: _m, usage: completion.usage ?? null });
@@ -296,7 +311,7 @@ index 587068a..fad2f43 100644
              if (completion.choices[0].finish_reason === 'length')
                  throw new Error('Context length exceeded');
              console.log('Received.');
-@@ -37,7 +66,7 @@ export class LMStudio {
+@@ -37,7 +70,7 @@ export class LMStudio {
          } catch (err) {
              if ((err.message === 'Context length exceeded' || err.code === 'context_length_exceeded') && turns.length > 1) {
                  console.log('Context length exceeded, trying again with shorter context.');

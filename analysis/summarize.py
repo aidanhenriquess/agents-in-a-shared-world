@@ -80,7 +80,14 @@ def stage_a_rows() -> list[dict]:
         t0, t1, n = meta["t_measure_start"], meta["t_measure_end"], meta["N"]
         reqs = [json.loads(x) for x in open(d / "requests.jsonl")]
         m = [r for r in reqs if r.get("ok") and r["phase"] == "measure" and r["t_end"] <= t1]
-        errs = [r for r in reqs if not r.get("ok") and t0 <= r["t_start"] <= t1]
+        errs = [r for r in reqs if not r.get("ok") and not r.get("in_flight_at_end") and t0 <= r["t_start"] <= t1]
+        capped = [r for r in reqs if r.get("hit_context_limit") and r["t_start"] <= t1]
+        cut = [r for r in reqs if r.get("in_flight_at_end")]
+        notes = ["parse_failure = reply had no !command (approximation)"]
+        if capped:
+            notes.append(f"{len(capped)} replies hit the 16k context limit (runaway thinking)")
+        if cut:
+            notes.append(f"{len(cut)} requests still running when the window closed (longest {max(r['elapsed_s'] for r in cut):.0f}s)")
         hours = (t1 - t0) / 3600
         row = {"stage": "A", "model": meta["model"], "agents": n, "tick_rate": "", "run_dir": d.name,
                "measure_min": rnd((t1 - t0) / 60, 1),
@@ -94,7 +101,7 @@ def stage_a_rows() -> list[dict]:
                "parse_failure_rate": rnd(sum(1 for r in m if not r.get("has_command")) / len(m), 3) if m else None,
                "command_failure_rate": "", "stuck_events": "", "agent_restarts": "", "self_prompt_restarts": "",
                "tps_mean": "", "tps_min": "", "mspt_med_mean": "", "llm_errors": len(errs),
-               "notes": "parse_failure = reply had no !command (approximation)"}
+               "notes": "; ".join(notes)}
         row.update(sys_peaks(d / "sys_stats.csv", t0, t1))
         rows.append(row)
     return rows
@@ -172,7 +179,7 @@ def stage_b_rows() -> list[dict]:
             notes.append(f"only {len(active_agents)}/{k} agents made decisions")
         lim = [e for e in ok_calls if e.get("finish_reason") == "length"]
         if lim:
-            notes.append(f"{len(lim)} calls hit length limit")
+            notes.append(f"{len(lim)} calls hit the 16k context limit (runaway thinking)")
         row = {"stage": "B" if plan.get("tick_rate", 20) == 20 else "C", "model": plan["model"], "agents": k,
                "tick_rate": plan.get("tick_rate", 20), "run_dir": d.name, "measure_min": rnd((t1 - t0) / 60, 1),
                "decisions_per_agent_hour": rnd(len(used) / k / hours, 1),  # replies the agent acted on

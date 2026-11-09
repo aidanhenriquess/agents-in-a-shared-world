@@ -10,6 +10,9 @@ The numbers in the system prompt's stats/inventory section are perturbed each tu
 section changes every call (so it breaks prefix caching at the same spot). With the default prompt order that section
 sits before the command docs; with prompt_order "static_first" (Qwen) it sits after them, and the docs stay cacheable.
 Each simulated agent uses its own name (agent_01 in the captured prompt -> agent_NN), like the real profiles.
+Each request sends max_tokens = context_length - ceil(prompt_chars / 3.0) (lmstudio.enforce_context_limit), because
+LM Studio does not stop a reply at the loaded context; the same rule is in the Mindcraft patch. After the window,
+in-flight requests get stage_a.drain_s to finish, then are cancelled and logged as in_flight_at_end.
 
 Per request -> results/raw/stageA/<model>_N<n>/requests.jsonl ; system stats -> sys_stats.csv ; meta.json
 """
@@ -18,6 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import random
 import re
 import statistics
@@ -146,11 +150,14 @@ async def agent_loop(i: int, n: int, ctx: dict, out, t_warm_end: float, t_end: f
             turns = turns[1:]
         body = {"model": ctx["identifier"], "messages": [{"role": "system", "content": system}] + turns,
                 "stream": True, "stream_options": {"include_usage": True}, "stop": sa["stop"], **ctx["params"]}
+        prompt_chars = len(system) + sum(len(str(m.get("content", ""))) for m in turns)
         if sa.get("max_tokens"):
             body["max_tokens"] = sa["max_tokens"]
-        prompt_chars = len(system) + sum(len(str(m.get("content", ""))) for m in turns)
+        elif ctx["max_tokens_for"]:
+            body["max_tokens"] = ctx["max_tokens_for"](prompt_chars)
         rec = {"agent": f"sim_{i + 1:02d}", "N": n, "model": ctx["model_key"], "identifier": ctx["identifier"],
-               "n_messages": len(body["messages"]), "prompt_chars": prompt_chars}
+               "n_messages": len(body["messages"]), "prompt_chars": prompt_chars, "max_tokens": body.get("max_tokens")}
+        t_req = time.time()
         try:
             res = await stream_chat(ctx["client"], ctx["url"], body)
             u = res["usage"] or {}
@@ -165,7 +172,8 @@ async def agent_loop(i: int, n: int, ctx: dict, out, t_warm_end: float, t_end: f
                 "reasoning_tokens": (u.get("completion_tokens_details") or {}).get("reasoning_tokens"),
                 "ttft_s": res["ttft_s"], "ttft_content_s": res["ttft_content_s"], "latency_s": lat,
                 "output_tok_per_s": (out_tok / gen_time) if gen_time > 0 and out_tok else None,
-                "finish_reason": res["finish_reason"], "has_command": bool(CMD_RE.search(res["content"])),
+                "finish_reason": res["finish_reason"], "hit_context_limit": res["finish_reason"] == "length",
+                "has_command": bool(CMD_RE.search(res["content"])),
                 "content_chars": len(res["content"]), "reasoning_chars": len(res["reasoning"]),
             })
             if u.get("prompt_tokens"):
@@ -173,6 +181,14 @@ async def agent_loop(i: int, n: int, ctx: dict, out, t_warm_end: float, t_end: f
             reply = re.sub(r"<think>[\s\S]*?</think>", "", res["content"]).strip() or "\t"
             turns.append({"role": "assistant", "content": reply})
             turns.append({"role": "user", "content": "SYSTEM: " + fake_state(sa["filler_tokens"], cpt)})
+        except asyncio.CancelledError:
+            # cut off after the drain period: record that this agent was still waiting (e.g. a runaway reply)
+            now = time.time()
+            rec.update({"ok": False, "in_flight_at_end": True, "t_start": t_req, "t_end": now, "elapsed_s": now - t_req,
+                        "phase": "warmup" if t_req < t_warm_end else "measure"})
+            out.write(json.dumps(rec) + "\n")
+            out.flush()
+            raise
         except Exception as e:  # noqa: BLE001
             now = time.time()
             rec.update({"ok": False, "t_start": now, "t_end": now, "phase": "warmup" if now < t_warm_end else "measure",
@@ -197,10 +213,12 @@ async def run_n(n: int, ctx: dict, warmup: int, measure: int) -> dict:
     print(f"\n=== N={n}: warm-up {warmup}s + measure {measure}s -> {run_dir}")
     with open(run_dir / "requests.jsonl", "a") as out:
         tasks = [asyncio.create_task(agent_loop(i, n, ctx, out, t_warm_end, t_end)) for i in range(n)]
-        # let in-flight requests finish (bounded), so the last turn of each agent is recorded
-        done, pending = await asyncio.wait(tasks, timeout=warmup + measure + 900)
+        # in-flight requests get drain_s to finish (only requests ending inside the window count anyway)
+        done, pending = await asyncio.wait(tasks, timeout=warmup + measure + ctx["cfg"]["stage_a"].get("drain_s", 900))
         for t in pending:
             t.cancel()
+        if pending:
+            await asyncio.wait(pending)
     mon.stop()
     meta["t_finished"] = time.time()
     write_json(run_dir / "meta.json", meta)
@@ -209,8 +227,11 @@ async def run_n(n: int, ctx: dict, warmup: int, measure: int) -> dict:
     m = [r for r in rows if r.get("ok") and r["phase"] == "measure" and r["t_end"] <= t_end]
     lat = [r["latency_s"] for r in m]
     p50 = statistics.median(lat) if lat else float("nan")
-    print(f"    measured requests: {len(m)}  errors: {sum(1 for r in rows if not r.get('ok'))}  p50 latency: {p50:.1f}s  "
-          f"decisions/agent/h: {len(m) / n / (measure / 3600):.0f}")
+    errors = sum(1 for r in rows if not r.get("ok") and not r.get("in_flight_at_end"))
+    capped = sum(1 for r in rows if r.get("hit_context_limit"))
+    cut = sum(1 for r in rows if r.get("in_flight_at_end"))
+    print(f"    measured requests: {len(m)}  errors: {errors}  p50 latency: {p50:.1f}s  "
+          f"decisions/agent/h: {len(m) / n / (measure / 3600):.0f}  hit 16k limit: {capped}  cut off at end: {cut}")
     return {"n": n, "p50": p50, "count": len(m), "calls_per_h": len(m) / (measure / 3600) if measure else float("nan")}
 
 
@@ -237,7 +258,13 @@ async def main() -> int:
         print("! running on battery — plug in for real runs")
     caff = start_caffeinate()
     async with httpx.AsyncClient(limits=httpx.Limits(max_connections=64, max_keepalive_connections=64)) as client:
+        lm = cfg["lmstudio"]
+        max_tokens_for = None
+        if lm.get("enforce_context_limit"):
+            def max_tokens_for(prompt_chars: int) -> int:
+                return max(256, lm["context_length"] - math.ceil(prompt_chars / lm["prompt_chars_per_token_floor"]))
         ctx = {"cfg": cfg, "templates": templates, "client": client, "model_key": a.model, "identifier": mcfg["identifier"],
+               "max_tokens_for": max_tokens_for,
                "params": mcfg.get("params", {}), "label": a.label, "url": cfg["lmstudio"]["base_url"].rstrip("/") + "/chat/completions"}
         results = []
         ns = a.n or sa["n_values"]
