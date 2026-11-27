@@ -86,7 +86,7 @@ def main():
     (OUT / "recorder").mkdir(exist_ok=True)
     (OUT / "mindcraft").mkdir(exist_ok=True)
     ev, a1, a2 = Stream(), AgentLog("agent_01", 4101), AgentLog("agent_02", 4102)
-    seed = -4172093487123456789
+    seed = "-4172093487123456789"   # seeds are JSON strings (INTERFACES change 1)
     ev.add(0, "stream_start", schema="mcrec/1", plugin_version="1.0.0-fixture", run_id="w0001__base", seed=seed,
            expect_seed=seed, paper_version="1.21.11-132", config_sha256="0" * 64)
     ev.add(0, "setup_applied", difficulty="easy", time_of_day=0, border={"size": 512, "center": [0, 0]},

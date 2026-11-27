@@ -1,0 +1,4 @@
+# test work folders (the large synthetic run is ~200 MB) and the fallback cache for read-only run folders
+.test_tmp/
+.cache/
+__pycache__/

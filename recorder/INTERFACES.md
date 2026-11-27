@@ -1,5 +1,13 @@
 # Frozen interfaces: recorder, agent logs, runner, campaign, viewer (v1, 2026-11-27)
 
+> **Changes 2026-11-27 (lead, after the viewer's review):**
+> 1. **Seeds are JSON strings everywhere:** `stream_start.seed`/`expect_seed`, `world_meta.seed`/`seed_reported`, `run_meta.world.seed`/`seed_reported`, ledger `seed`, and the config `expect_seed`. JavaScript can't hold 64-bit integers exactly.
+> 2. **`run_meta.json` has `"status":"running"`** from the first write until the end status is written.
+> 3. **`run_meta.stop` also carries `count`** (`non_empty`|`all`|`command`).
+> 4. **Logs are not gzipped automatically.** The project rule is never to delete files, and gzip replaces the original. Compression is a separate, opt-in step (`--gzip-logs`, default off). Readers still accept `.jsonl.gz`; when both exist, the plain file wins.
+> 5. **Name-or-object fields:** `whisper.from`/`to`, `pickup.thrower`/`src_player` and `mobs[].target` are names (strings). `mobs[].target` may also be an eid (int). `player`/`victim`/`attacker`/`killer` are objects.
+> 6. **Agent `seq` restarts with the agent process.** Merge and order by `t_wall`, never by `seq`.
+
 > **Note 2026-11-27 (recorder builder): clarifications and additive fields only; no existing field was renamed or removed.**
 > - `seq` (§4): assigned only to accepted records, so it never has gaps. `dropped` counts records that never got a `seq`.
 > - `inv` / `inv_full` slots (§4): use the player-window numbering, the same as mineflayer `bot.inventory.slots`: 5–8 armor (helmet→boots), 9–35 main, 36–44 hotbar, 45 offhand.

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>McRec Viewer</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand" title="Replay and live viewer for recorded runs">McRec</div>
+  <select id="runSel" title="Run"></select>
+  <div id="runInfo" class="chips"></div>
+  <div class="spacer"></div>
+  <span id="liveStatus" class="muted small"></span>
+  <button id="liveBtn" class="toggle" title="Live mode: poll for new data every second and follow now (L)"><span class="dot"></span>Live</button>
+  <button id="themeBtn" title="Theme: auto / light / dark">Auto</button>
+</header>
+
+<main id="main">
+  <section id="mapWrap">
+    <canvas id="map" aria-label="Map"></canvas>
+    <div id="mapTools" class="floating">
+      <button id="zoomIn" title="Zoom in (+)">+</button>
+      <button id="zoomOut" title="Zoom out (−)">−</button>
+      <button id="fitBtn" title="Fit agents (F)">Fit</button>
+      <select id="dimSel" title="Dimension">
+        <option value="o">Overworld</option><option value="n">Nether</option><option value="e">End</option>
+      </select>
+      <select id="followSel" title="Keep an agent centred"><option value="">Follow: none</option></select>
+    </div>
+    <div id="readout" class="floating small muted"></div>
+    <div id="tip" class="tip" hidden></div>
+    <div id="toast" class="toast" hidden></div>
+    <div id="loading" class="loading" hidden><div class="spinner"></div><div id="loadingText">Loading…</div></div>
+  </section>
+
+  <aside id="side">
+    <nav class="tabs" role="tablist">
+      <button data-tab="chat" class="active" role="tab">Chat</button>
+      <button data-tab="events" role="tab">Events</button>
+      <button data-tab="filters" role="tab">Filters &amp; layers</button>
+    </nav>
+    <div id="tab-chat" class="tab active">
+      <div class="tabbar small">
+        <label><input type="checkbox" id="chatObs"> observer lines</label>
+        <label><input type="checkbox" id="chatFuture"> show upcoming</label>
+        <label><input type="checkbox" id="chatAgentMsgs"> agent-side messages</label>
+      </div>
+      <div id="chatList" class="list"></div>
+    </div>
+    <div id="tab-events" class="tab">
+      <div class="tabbar small"><span id="evCount" class="muted"></span></div>
+      <div id="evList" class="list"></div>
+    </div>
+    <div id="tab-filters" class="tab">
+      <div class="list pad">
+        <h4>Layers</h4>
+        <div id="layerBox" class="checks"></div>
+        <div class="row small">
+          <label>Trail <select id="trailSpan">
+            <option value="30000">30 s</option><option value="120000" selected>2 min</option>
+            <option value="600000">10 min</option><option value="1800000">30 min</option><option value="-1">all</option>
+          </select></label>
+          <label>Markers <select id="markerSpan">
+            <option value="30000">30 s</option><option value="120000">2 min</option>
+            <option value="600000" selected>10 min</option><option value="3600000">1 h</option><option value="-1">all</option>
+          </select></label>
+        </div>
+        <h4>Event types <button class="link" data-all="groups">all</button> <button class="link" data-none="groups">none</button></h4>
+        <div id="groupBox" class="checks"></div>
+        <h4>Agents <button class="link" data-all="agents">all</button> <button class="link" data-none="agents">none</button></h4>
+        <div id="agentBox" class="checks"></div>
+        <label class="small"><input type="checkbox" id="showObs"> include observer events</label>
+        <h4>Keys</h4>
+        <p class="small muted">Space play/pause · ←/→ ±5 s (Shift ±60 s) · [ ] previous/next event · F fit · L live · drag to pan, wheel to zoom</p>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section id="timeline">
+  <button id="playBtn" class="play" title="Play / pause (Space)">▶</button>
+  <div id="speeds" class="seg" role="group" aria-label="Speed">
+    <button data-speed="1">×1</button><button data-speed="4" class="active">×4</button>
+    <button data-speed="16">×16</button><button data-speed="64">×64</button>
+  </div>
+  <div id="sliderWrap"><canvas id="ticks"></canvas><input type="range" id="slider" min="0" max="1000" step="250" value="0" aria-label="Time"></div>
+  <div id="clock" class="clock" title="Run time / host clock"></div>
+  <div class="jump">
+    <select id="jumpSel" title="Event type to jump to"></select>
+    <button id="prevBtn" title="Previous event ([)">◀</button>
+    <button id="nextBtn" title="Next event (])">▶</button>
+  </div>
+</section>
+<div id="split" title="Drag to resize"></div>
+<section id="lanes" aria-label="Agent lanes"></section>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
