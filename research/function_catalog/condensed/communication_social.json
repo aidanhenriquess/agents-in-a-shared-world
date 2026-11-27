@@ -1,0 +1,472 @@
+{
+  "category": "communication_social",
+  "functions": [
+    {
+      "name": "waitForEntityWithin",
+      "layer": "skill",
+      "description": "Block until a given entity (by id, type or player name) is within, or optionally farther than, a distance of the bot or of a position, or until the timeout. Returns true/false.",
+      "params": [
+        {"name": "target", "type": "string", "description": "Entity id, entity type or player name"},
+        {"name": "distance", "type": "number", "description": "Distance threshold in blocks"},
+        {"name": "mode", "type": "string", "description": "Optional: 'within' (default) or 'beyond'"},
+        {"name": "center", "type": "Vec3", "description": "Optional position to measure from; default is the bot"},
+        {"name": "timeoutSec", "type": "number", "description": "Maximum wait in seconds"}
+      ],
+      "mineflayer_basis": "physicsTick / entityMoved polling with bot.nearestEntity and entity.position.distanceTo; honour bot.interrupt_code",
+      "complexity": "S",
+      "example_uses": [
+        "Wait for a trading partner to arrive before opening a trade window",
+        "Wait for a mob to come within range before swinging a weapon",
+        "Wait until a player has moved farther than 30 blocks, then start a task"
+      ],
+      "implementation_notes": "Optionally belongs in movement_travel or perception; kept here because it is a wait primitive paired with waitForMessage. Accepts inverse condition (until farther than). Return the entity or null on timeout.",
+      "merged_from": ["waitForEntityWithin"],
+      "raw_refs": ["d-movement"],
+      "sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+    },
+    {
+      "name": "writeSign",
+      "layer": "command",
+      "description": "Set up to four lines of text on the front or back of the sign (standing or hanging) at x,y,z. If a sign item name is given and the position is empty, place that sign there first. Reports if the sign did not open an editor.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Sign x"},
+        {"name": "y", "type": "number", "description": "Sign y"},
+        {"name": "z", "type": "number", "description": "Sign z"},
+        {"name": "lines", "type": "string[]", "description": "Up to 4 strings (as a command string: lines separated by '|')"},
+        {"name": "side", "type": "string", "description": "Optional: 'front' (default) or 'back'"},
+        {"name": "placeFirst", "type": "string", "description": "Optional sign item name to place at the position before editing"}
+      ],
+      "mineflayer_basis": "bot.activateBlock(signBlock) then on 'openSign' bot.updateSign(block, text, back); bot.placeBlock for placeFirst",
+      "complexity": "M",
+      "example_uses": [
+        "Label a storage area or waypoint with text",
+        "Leave a persistent message at a location for whoever passes",
+        "Overwrite an existing sign with new text, or blank all four lines",
+        "Write a price list on a sign beside a container"
+      ],
+      "implementation_notes": "Expose as !writeSign and skills.writeSign(bot, pos, lines, side, placeFirst). Go within reach, look at block, activateBlock, await 'openSign' with timeout, then updateSign. Limits: 4 lines, 45 chars per line. The openSign packet carries no side info, so pass the requested side explicitly. Waxed signs open no editor: return the neutral result 'no editor opened (sign may be waxed)'. Any unwaxed sign can be edited by whoever is in reach.",
+      "merged_from": ["setSignText", "writeSignAt", "writeSignText"],
+      "raw_refs": ["d-building", "h-research-frameworks", "gap-redstone-automation-logistics", "d-containers", "d-villagers", "d-communication"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/blocks.js",
+        "https://minecraft.wiki/w/Sign",
+        "https://arxiv.org/html/2411.00114v1",
+        "https://mindcraft-minecollab.github.io"
+      ]
+    },
+    {
+      "name": "readSign",
+      "layer": "query",
+      "description": "Return front and back text lines, dye color, glow state and waxed flag of the sign (standing or hanging) at x,y,z.",
+      "params": [
+        {"name": "x", "type": "number", "description": "x"},
+        {"name": "y", "type": "number", "description": "y"},
+        {"name": "z", "type": "number", "description": "z"}
+      ],
+      "mineflayer_basis": "bot.blockAt(point).getSignText() -> [front, back]; block.blockEntity front_text/back_text (messages, color, has_glowing_text), is_waxed",
+      "complexity": "S",
+      "example_uses": [
+        "Read a label on a storage area",
+        "Read text left at a location by another player or agent",
+        "Read own earlier sign to confirm the text was written",
+        "Compare front and back text of a hanging sign"
+      ],
+      "implementation_notes": "Expose as !readSign and world.getSignText. No sign reading exists in current commands. Fall back to Text1..Text4 for pre-1.20 data. Return 'not a sign' otherwise; omit empty sides.",
+      "merged_from": ["readSignAt", "readSign", "readSignText"],
+      "raw_refs": ["d-villagers", "d-perception", "d-communication"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Sign",
+        "https://raw.githubusercontent.com/PrismarineJS/prismarine-block/master/doc/API.md",
+        "https://raw.githubusercontent.com/PrismarineJS/prismarine-block/master/index.js"
+      ]
+    },
+    {
+      "name": "readSignsInRegion",
+      "layer": "skill",
+      "description": "Find all sign and hanging sign blocks within a radius of a center position and return their coordinates and text.",
+      "params": [
+        {"name": "center", "type": "Vec3", "description": "Center position"},
+        {"name": "radius", "type": "number", "description": "Radius in blocks"}
+      ],
+      "mineflayer_basis": "bot.findBlocks({matching: all *_sign and *_hanging_sign ids, maxDistance, count}) then block.getSignText()",
+      "complexity": "S",
+      "example_uses": [
+        "Survey a settlement's signs to learn the names of places",
+        "Collect all text left around a spawn area",
+        "Find which nearby signs mention a particular item name"
+      ],
+      "implementation_notes": "Combine findBlocks over all sign block ids (wall, standing, hanging variants). Cap result count to keep output short.",
+      "merged_from": ["readSignsInRegion"],
+      "raw_refs": ["d-perception"],
+      "sources": [
+        "https://minecraft.wiki/w/Sign",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "writeBook",
+      "layer": "command",
+      "description": "Write page text into a book and quill in the inventory and optionally sign it with a title (turning it into a written book). Long text is split into pages automatically.",
+      "params": [
+        {"name": "pages", "type": "string[]", "description": "Page strings (as a command string: pages separated by '||')"},
+        {"name": "title", "type": "string", "description": "Optional title (up to 15 chars) to sign the book; empty keeps it editable"},
+        {"name": "slot", "type": "number", "description": "Optional inventory slot of the book and quill; default is the first one found"}
+      ],
+      "mineflayer_basis": "bot.writeBook(slot, pages) and bot.signBook(slot, pages, author, title)",
+      "complexity": "M",
+      "example_uses": [
+        "Record a multi-page log of coordinates and discoveries",
+        "Write a list of item counts and leave the book in a container",
+        "Write a story and sign it with a title",
+        "Write directions that another player can read later"
+      ],
+      "implementation_notes": "Expose as !writeBook and skills.writeBook. Find writable_book in inventory and call writeBook or signBook. Java limits: 100 pages, 1023 chars/page, title 15 chars. Author is set by the server to the bot's name. signBook is not documented in api.md, so verify on the installed mineflayer version (may need a raw edit_book packet).",
+      "merged_from": ["writeBook", "writeInBook", "writeBookPages"],
+      "raw_refs": ["d-containers", "d-communication", "gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/book.js",
+        "https://minecraft.wiki/w/Book_and_Quill"
+      ]
+    },
+    {
+      "name": "readBook",
+      "layer": "query",
+      "description": "Return title, author, generation and page text of a written or writable book from an inventory slot, a container slot, a lectern at x,y,z, or a dropped item entity.",
+      "params": [
+        {"name": "source", "type": "string", "description": "'inventory:<item or slot>', 'container:x,y,z:<slot>', 'lectern:x,y,z', or 'entity:<id>'"}
+      ],
+      "mineflayer_basis": "item components / nbt (written_book_content, writable_book_content) via prismarine-item and prismarine-nbt; window.slots after bot.openContainer; lectern block.blockEntity Book; entity.metadata item stack",
+      "complexity": "M",
+      "example_uses": [
+        "Read a book found in a container",
+        "Read a book on a lectern",
+        "Re-read a book in own inventory before writing a new one",
+        "Read a book dropped on the ground"
+      ],
+      "implementation_notes": "Expose as !readBook and skills.readBook. No mineflayer reader exists. 1.20.5+ uses item components (minecraft:written_book_content {pages, title, author, generation}); fall back to nbt for older versions. For container sources open the block then close the window.",
+      "merged_from": ["readBookText", "readBook", "readBookPages"],
+      "raw_refs": ["d-perception", "d-communication", "gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/prismarine-block/master/doc/API.md",
+        "https://github.com/PrismarineJS/prismarine-entity",
+        "https://minecraft.wiki/w/Book_and_Quill",
+        "https://minecraft.wiki/w/Lectern",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/book.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "readMessageLog",
+      "layer": "query",
+      "description": "Return the last N received messages with sender (if any), channel type (chat, whisper, system, action_bar, title), text, and age in seconds, optionally filtered by sender or channel.",
+      "params": [
+        {"name": "count", "type": "number", "description": "Number of recent messages"},
+        {"name": "sender", "type": "string", "description": "Optional sender name filter"},
+        {"name": "channel", "type": "string", "description": "Optional: chat, whisper, system, action_bar, title, any"}
+      ],
+      "mineflayer_basis": "bot.on('message', (jsonMsg, position, sender, verified)) and 'messagestr', 'chat', 'whisper', 'actionBar', title events written into a ring buffer",
+      "complexity": "S",
+      "example_uses": [
+        "Check what players said to each other in public chat while the bot was busy",
+        "Find the server message announcing a join, leave or death",
+        "Re-read the exact wording of a whisper received earlier",
+        "List all messages from one sender to summarise their activity"
+      ],
+      "implementation_notes": "Expose as !readMessageLog and world.getMessageLog. Currently only own-death messages are parsed and 'chat' is ignored when other agents are connected (agent.js), so most messages are invisible. Add a ~500-entry ring buffer on message/messagestr recording position type (chat/system/game_info). Includes server system messages that Mindcraft's conversation flow may drop. Unlike the existing conversation context this is queryable on demand.",
+      "merged_from": ["getRecentMessages", "readMessageLog", "readChatHistory", "readChatLog"],
+      "raw_refs": ["d-perception", "d-communication", "h-research-frameworks", "h-mc-wiki"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/tree/master/examples",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/chat.js",
+        "https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/agent.js",
+        "https://arxiv.org/html/2411.00114v1",
+        "https://mindcraft-minecollab.github.io",
+        "https://minecraft.wiki/w/Controls"
+      ]
+    },
+    {
+      "name": "getScoreboards",
+      "layer": "query",
+      "description": "Return scoreboards visible in each display slot (sidebar, list, below_name) with title and score entries, plus the bot's team membership.",
+      "params": [
+        {"name": "slot", "type": "string", "description": "Optional: sidebar, list, below_name, all"}
+      ],
+      "mineflayer_basis": "bot.scoreboard (by display slot), bot.scoreboards, scoreboard.items, events scoreboardCreated/scoreUpdated",
+      "complexity": "S",
+      "example_uses": [
+        "Read a sidebar showing server-defined objectives and current scores",
+        "Compare scores shown in the tab list",
+        "Read below-name scores of nearby players"
+      ],
+      "implementation_notes": "Scoreboards and teams reset on each login, so read lazily. ChatMessage titles -> toString(). Absorbs the scoreboard half of readScoreboardsAndBossBars (boss bars are in getHudMessages).",
+      "merged_from": ["getScoreboards", "readScoreboardsAndBossBars"],
+      "raw_refs": ["d-perception", "d-communication"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Scoreboard"
+      ]
+    },
+    {
+      "name": "getTeams",
+      "layer": "query",
+      "description": "List teams with name, color, prefix, suffix, member names, and name-tag visibility, collision and member-to-member damage flags, plus the bot's own team if any.",
+      "params": [
+        {"name": "team", "type": "string", "description": "Optional team name filter"}
+      ],
+      "mineflayer_basis": "bot.teams, bot.teamMap, team.members/color/prefix/suffix/nameTagVisibility/collisionRule and the member-damage flag",
+      "complexity": "S",
+      "example_uses": [
+        "Look up which team a named player belongs to",
+        "Check whether member-to-member damage is enabled for a team",
+        "List members sharing a color to read tab-list groupings"
+      ],
+      "implementation_notes": "Read-only. Changing team membership is a server command, reachable through runChatCommand, so no dedicated function.",
+      "merged_from": ["getTeams"],
+      "raw_refs": ["d-communication"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Scoreboard"
+      ]
+    },
+    {
+      "name": "getHudMessages",
+      "layer": "query",
+      "description": "Return the current title/subtitle, last action bar text, active boss bars (title, health fraction, color), and tab-list header/footer.",
+      "params": [],
+      "mineflayer_basis": "events title/title_times/title_clear, actionBar, bossBarCreated/Updated/Deleted, bot.bossBars, bot.tablist header/footer",
+      "complexity": "S",
+      "example_uses": [
+        "Read a server title announcing a round or event",
+        "Read the boss bar health of a named entity",
+        "Read tab-list header text containing server info"
+      ],
+      "implementation_notes": "Cache latest values from events since they are transient; expire titles by title_times. Absorbs the boss bar / tab list half of readScoreboardsAndBossBars.",
+      "merged_from": ["getHudMessages", "readScoreboardsAndBossBars"],
+      "raw_refs": ["d-communication", "d-perception"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/chat.js"
+      ]
+    },
+    {
+      "name": "listOnlinePlayers",
+      "layer": "query",
+      "description": "List every player connected to the server with username, display name, ping, gamemode, whether their entity is loaded, and position/distance if loaded or last seen position and age otherwise.",
+      "params": [],
+      "mineflayer_basis": "bot.players (username, displayName, uuid, gamemode, ping, entity), playerJoined/playerLeft events, bot.tablist",
+      "complexity": "S",
+      "example_uses": [
+        "Find out who is online before sending a message",
+        "Check whether a named player is within render distance and where",
+        "Detect that a player has joined or left since the last check"
+      ],
+      "implementation_notes": "Expose as !listOnlinePlayers and world.getOnlinePlayers. More general replacement for the 64-block-limited getNearbyPlayerNames (which stays). Track last known position in a small map updated whenever the entity is seen. Names are listed plainly with no marking of agent vs human unless the harness chooses to add it.",
+      "merged_from": ["listOnlinePlayers", "getOnlinePlayers"],
+      "raw_refs": ["d-perception", "d-memory", "d-communication"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/library/world.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js"
+      ]
+    },
+    {
+      "name": "sendMessage",
+      "layer": "command",
+      "description": "Send a text message to public chat, or only to a named player when a recipient is given. Long text is split into chunks.",
+      "params": [
+        {"name": "text", "type": "string", "description": "Message text"},
+        {"name": "recipient", "type": "string", "description": "Optional player name; empty means public chat"}
+      ],
+      "mineflayer_basis": "bot.chat(message) and bot.whisper(username, message); chunking per chat.js (256 chars)",
+      "complexity": "S",
+      "example_uses": [
+        "Announce a coordinate to everyone on the server while continuing a mining action",
+        "Send a message to one named player while two other players are nearby",
+        "Emit a progress line from inside a !newAction script between steps",
+        "Ask a nearby player a question about their build"
+      ],
+      "implementation_notes": "Expose as !sendMessage and skills.sendMessage(bot, text, recipient). Today the agent can speak only through its reply text (agent.openChat) and !startConversation, so it cannot address an arbitrary player or speak from inside !newAction code. When recipient is empty reuse the agent.openChat path for logging; otherwise call bot.whisper. Newlines split into separate messages. Does not replace !startConversation; both coexist.",
+      "merged_from": ["sendMessage", "sendChatMessage", "whisperToPlayer", "sendPrivateMessage"],
+      "raw_refs": ["d-communication", "h-mineflayer-api", "h-mineflayer-plugins", "h-research-frameworks", "h-mc-wiki"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/chat.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Chat",
+        "https://minecraft.wiki/w/Controls",
+        "https://arxiv.org/html/2411.00114v1",
+        "https://mindcraft-minecollab.github.io"
+      ]
+    },
+    {
+      "name": "runChatCommand",
+      "layer": "skill",
+      "description": "Send a slash command line through the chat channel (for example /msg, /me, /teammsg, /trigger, /list, /time query) and return the server response messages collected within a time window.",
+      "params": [
+        {"name": "commandLine", "type": "string", "description": "Command text beginning with '/'"},
+        {"name": "waitMs", "type": "number", "description": "Milliseconds to collect response messages (default 1000)"}
+      ],
+      "mineflayer_basis": "bot.chat('/...') (messages starting with '/' are sent whole); capture via bot.on('messagestr') during the window; bot.tabComplete for argument completion",
+      "complexity": "S",
+      "example_uses": [
+        "Run /me to emit a third-person action line",
+        "Run /trigger on a server-defined trigger objective and read the reply",
+        "Run /list or /time query daytime and read the output",
+        "Run /msg to address a player through the server's own command"
+      ],
+      "implementation_notes": "Content-agnostic pass-through; the server's permission set for the bot account decides what succeeds (a non-op bot cannot run cheat commands, so those fail server-side). Subscribe to messagestr for waitMs and return the collected strings. Ensure ignore_messages in agent.js does not hide the replies. Also expose as !runChatCommand.",
+      "merged_from": ["runChatCommand", "runServerCommand"],
+      "raw_refs": ["d-communication", "gap-progression-and-world-rules"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/chat.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Chat",
+        "https://minecraft.wiki/w/Scoreboard",
+        "https://minecraft.wiki/w/Commands"
+      ]
+    },
+    {
+      "name": "waitForMessage",
+      "layer": "skill",
+      "description": "Block until a message from a given sender and/or matching a text pattern arrives on a given channel, or until the timeout; returns {sender, text, channel} or null.",
+      "params": [
+        {"name": "sender", "type": "string", "description": "Optional sender name"},
+        {"name": "pattern", "type": "string", "description": "Optional substring or regex"},
+        {"name": "channel", "type": "string", "description": "chat, whisper, system, any"},
+        {"name": "timeoutMs", "type": "number", "description": "Maximum wait"}
+      ],
+      "mineflayer_basis": "bot.awaitMessage(...patterns, timeout), bot.addChatPattern/removeChatPattern; message event for sender filtering; fallback to ring buffer polling",
+      "complexity": "S",
+      "example_uses": [
+        "Wait for a named player to answer a question before continuing a task",
+        "Wait for a server system message such as a timer or event announcement",
+        "Wait for any message containing a keyword from anyone before starting a build"
+      ],
+      "implementation_notes": "Use awaitMessage for plain string/regex; sender filtering needs the message event sender field or chat event username. Honour bot.interrupt_code so the wait is cancellable. Shares the message ring buffer with readMessageLog.",
+      "merged_from": ["waitForMessage", "awaitChatMessage"],
+      "raw_refs": ["d-communication", "h-mineflayer-api", "h-mineflayer-plugins"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/chat.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "playBodyAnimations",
+      "layer": "command",
+      "description": "Run a timed list of body steps: swing arm (either hand), start/stop sneaking, jump, look at yaw/pitch or at a target, swap hands, select hotbar slot, wait.",
+      "params": [
+        {"name": "steps", "type": "string", "description": "JSON or ';'-separated steps, e.g. sneak:on;wait:300;sneak:off;swing:right;lookAt:player1"},
+        {"name": "repeat", "type": "number", "description": "Times to repeat the sequence"}
+      ],
+      "mineflayer_basis": "bot.swingArm(hand), bot.setControlState('sneak'|'jump'), bot.look(yaw,pitch), bot.lookAt(point), bot.setQuickBarSlot, hand swap via block_dig status 6 packet",
+      "complexity": "M",
+      "example_uses": [
+        "Crouch twice in succession as a pre-agreed signal",
+        "Swing an arm while looking at a block to point at it",
+        "Spin in place by stepping yaw to look around",
+        "Cycle hotbar slots to change the visible held item"
+      ],
+      "implementation_notes": "Other players see swings, crouch (metadata flag 0x02) and equipment. Always clear control states at the end and honour interrupt_code. Existing !lookAtPlayer and !lookAtPosition cover aiming only. No pre-defined gestures or meanings.",
+      "merged_from": ["playBodyAnimations"],
+      "raw_refs": ["d-communication"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "exportMemoryEntries",
+      "layer": "command",
+      "description": "Serialize selected stored places, regions, notes, container and sighting memory into a compact text string that can be placed in chat, a book or a sign.",
+      "params": [
+        {"name": "kinds", "type": "string", "description": "Comma list: places,regions,notes,containers,sightings"},
+        {"name": "tag", "type": "string", "description": "Optional tag filter"},
+        {"name": "max_chars", "type": "number", "description": "Output length cap"}
+      ],
+      "mineflayer_basis": "Agent-side JSON serialization (memory bank getJson); output pairs with bot.chat or bot.writeBook",
+      "complexity": "S",
+      "example_uses": [
+        "Write coordinates into a book for a later reader",
+        "Paste stored container locations into chat",
+        "Put a compact list of saved places onto a sign"
+      ],
+      "implementation_notes": "Depends on the memory entries proposed in perception_queries_memory (regions, notes, container and sighting memory); !savedPlaces only lists places. Use compact CSV-like text with rounded coordinates.",
+      "merged_from": ["exportMemoryEntries"],
+      "raw_refs": ["d-memory"],
+      "sources": ["https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/history.js"]
+    },
+    {
+      "name": "importMemoryEntries",
+      "layer": "command",
+      "description": "Parse serialized memory text (from exportMemoryEntries or typed by hand) and add the entries to memory, optionally overwriting existing keys.",
+      "params": [
+        {"name": "text", "type": "string", "description": "Serialized entries"},
+        {"name": "overwrite", "type": "boolean", "description": "Replace existing keys"},
+        {"name": "prefix", "type": "string", "description": "Optional key prefix"}
+      ],
+      "mineflayer_basis": "Agent-side parsing; text can come from readBook, readSign or chat",
+      "complexity": "S",
+      "example_uses": [
+        "Store coordinates read from a sign or book",
+        "Merge a list received in chat into own memory",
+        "Restore memory entries previously written to a book"
+      ],
+      "implementation_notes": "Validate numeric fields; tag imported entries with a source field. Depends on the same memory store as exportMemoryEntries.",
+      "merged_from": ["importMemoryEntries"],
+      "raw_refs": ["d-memory"],
+      "sources": [
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/history.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    }
+  ],
+  "rejected": [],
+  "neutrality_changes": [
+    {
+      "from": "getTeams description/basis: 'friendlyFire' flag and 'member-damage' wording from mineflayer team.friendlyFire",
+      "to": "'member-to-member damage flag'",
+      "why": "Removed the banned word 'friendly' from the description; the mechanic is a boolean for whether team members can damage each other."
+    },
+    {
+      "from": "runChatCommand implementation note: 'optional operator-controlled allowlist in settings'",
+      "to": "No function-level allowlist; only the server permission set for the bot account gates commands",
+      "why": "A command allowlist would be a function-level behavioural guard. Content-agnostic pass-through is kept (runServerCommand already said do not filter)."
+    },
+    {
+      "from": "importMemoryEntries neutrality note: 'without judging reliability'; neutrality_note fields on all candidates",
+      "to": "Dropped; descriptions state mechanics only and neutrality_note is not part of the output schema",
+      "why": "Meta-commentary about neutrality is nudging-style text and not needed in function docs."
+    },
+    {
+      "from": "writeSignText / setSignText / writeSignAt: 'Can edit any unwaxed sign; no ownership checks'",
+      "to": "'Any unwaxed sign can be edited by whoever is in reach' (mechanic fact only, no ownership logic in the function)",
+      "why": "Avoid framing around ownership; the function neither checks nor mentions who placed the sign."
+    },
+    {
+      "from": "listOnlinePlayers note: 'Mark which entries are other agents via convoManager.isOtherAgent'",
+      "to": "Names listed plainly; any agent/human marking is an optional harness choice",
+      "why": "Avoid biasing the action space with a social-category label on players."
+    },
+    {
+      "from": "sendMessage implementation note: 'Strip newlines (spam filters)'",
+      "to": "'Newlines split into separate messages'",
+      "why": "Content-filtering language replaced by a plain transport mechanic (Minecraft chat cannot contain raw newlines)."
+    },
+    {
+      "from": "whisperToPlayer, sendPrivateMessage, sendChatMessage, sendMessage (four separate send functions)",
+      "to": "sendMessage(text, recipient?)",
+      "why": "Same mechanic with different recipient scope; one general function with an optional recipient."
+    },
+    {
+      "from": "writeInBook example 'Write a list of rules or terms in a book to leave in a chest'",
+      "to": "'Write a list of item counts and leave the book in a container'",
+      "why": "Removed an example that implied a governance or contract purpose; replaced with a neutral data-record example."
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+connected cond=up halfWidth=0.3 cornerFix=true upstream=true
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 100, 2, 'timeout=60' ] }
+executing code...
+
+[up] rough_ext #0 FAIL 32.4s corr=274 cmd_ms=19181 | Action output: travelTo: partial. Stopped at 802.7, -60.0, 100.5, 29.3 blocks from target (was 31.5). stuck at 802.7, -60.0, 100.5
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 100, 2, 'timeout=60' ] }
+executing code...
+
+[up] rough_ext #1 FAIL 26.2s corr=320 cmd_ms=19091 | Action output: travelTo: partial. Stopped at 805.7, -60.0, 100.4, 26.3 blocks from target (was 31.5). stuck at 805.7, -60.0, 100.4
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 100, 2, 'timeout=60' ] }
+executing code...
+
+[up] rough_ext #2 FAIL 26.0s corr=301 cmd_ms=19022 | Action output: travelTo: partial. Stopped at 802.7, -59.6, 100.4, 29.3 blocks from target (was 31.5). stuck at 802.7, -59.6, 100.4
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 100, 2, 'timeout=60' ] }
+executing code...
+
+[up] rough_ext #3 FAIL 25.3s corr=303 cmd_ms=18364 | Action output: travelTo: partial. Stopped at 802.7, -60.0, 100.5, 29.3 blocks from target (was 31.5). stuck at 802.7, -60.0, 100.5
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 100, 2, 'timeout=60' ] }
+executing code...
+
+[up] rough_ext #4 FAIL 25.7s corr=311 cmd_ms=18998 | Action output: travelTo: partial. Stopped at 802.7, -60.0, 100.5, 29.3 blocks from target (was 31.5). stuck at 802.7, -60.0, 100.5
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 100, 2 ] }
+executing code...
+
+[up] rough_old #0 FAIL 90.8s corr=1372 cmd_ms=81503 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 100, 2 ] }
+executing code...
+
+[up] rough_old #1 FAIL 88.6s corr=1214 cmd_ms=81504 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 100, 2 ] }
+executing code...
+
+[up] rough_old #2 FAIL 88.5s corr=1436 cmd_ms=81501 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 100, 2 ] }
+executing code...
+
+[up] rough_old #3 FAIL 92.6s corr=1455 cmd_ms=81501 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 100, 2 ] }
+executing code...
+
+[up] rough_old #4 FAIL 92.2s corr=1387 cmd_ms=81538 | __HARNESS_TIMEOUT__
+
+SUMMARY
+up:rough_ext                 0/5 ok  median 26.0s  dug 0
+up:rough_old                 0/5 ok  median 90.8s  dug 0

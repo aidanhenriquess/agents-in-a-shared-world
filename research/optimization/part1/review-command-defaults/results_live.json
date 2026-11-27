@@ -1,0 +1,736 @@
+[
+  {
+    "group": "Q23",
+    "message": "!findEntities(\"cow\")",
+    "args": [
+      "cow",
+      16,
+      ""
+    ],
+    "ms": 2,
+    "out": "1 entity within 16 blocks:\n- [67] cow at 10.5, -60, 0.5 (10m)",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q23",
+    "message": "!findEntities(\"cow\", 32)",
+    "args": [
+      "cow",
+      32,
+      ""
+    ],
+    "ms": 0,
+    "out": "2 entities within 32 blocks:\n- [67] cow at 10.5, -60, 0.5 (10m)\n- [71] cow at 0.5, -60, 20.5 (20m)",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q23",
+    "message": "!findBlocks(\"gold_block\")",
+    "args": [
+      "gold_block",
+      16,
+      10,
+      ""
+    ],
+    "ms": 52,
+    "out": "10 block(s) within 16 blocks, nearest first:\n- gold_block at -3, -60, -3 (4.3m)\n- gold_block at -4, -60, -3 (5m)\n- gold_block at -5, -60, -3 (5.9m)\n- gold_block at -6, -60, -3 (6.7m)\n- gold_block at -7, -60, -3 (7.6m)\n- gold_block at -8, -60, -3 (8.6m)\n- gold_block at -9, -60, -3 (9.5m)\n- gold_block at -10, -60, -3 (10.5m)\n- gold_block at -11, -60, -3 (11.4m)\n- gold_block at -12, -60, -3 (12.4m)",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q23",
+    "message": "!findBlocks(\"gold_block\", 24, 20)",
+    "args": [
+      "gold_block",
+      24,
+      20,
+      ""
+    ],
+    "ms": 19,
+    "out": "13 block(s) within 24 blocks, nearest first:\n- gold_block at -3, -60, -3 (4.3m)\n- gold_block at -4, -60, -3 (5m)\n- gold_block at -5, -60, -3 (5.9m)\n- gold_block at -6, -60, -3 (6.7m)\n- gold_block at -7, -60, -3 (7.6m)\n- gold_block at -8, -60, -3 (8.6m)\n- gold_block at -9, -60, -3 (9.5m)\n- gold_block at -10, -60, -3 (10.5m)\n- gold_block at -11, -60, -3 (11.4m)\n- gold_block at -12, -60, -3 (12.4m)\n- gold_block at -13, -60, -3 (13.4m)\n- gold_block at -14, -60, -3 (14.3m)\n- gold_block at -20, -60, 0 (20m)",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q23",
+    "message": "!equipToSlot(\"iron_sword\", \"hand\")",
+    "args": [
+      "iron_sword",
+      "hand"
+    ],
+    "ms": 2,
+    "out": "iron_sword is already in hand.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q23",
+    "message": "!attackEntity(\"zombie\")",
+    "args": [
+      "zombie",
+      0,
+      30
+    ],
+    "ms": 3727,
+    "out": "Stopped attacking zombie (id 83): target gone. Hits registered: 4. Time: 3.2s. Own health: 20. Target: zombie (id 83) died.\n",
+    "err": null,
+    "check": {
+      "zombiesLeft": 0,
+      "health": 20
+    },
+    "startPos": "(0, -60, 0)",
+    "endPos": "(2, -60, 2)"
+  },
+  {
+    "group": "Q23",
+    "message": "!tossItem(\"dirt\", \"2\")",
+    "args": [
+      "dirt",
+      "2",
+      "here"
+    ],
+    "ms": 503,
+    "out": "Dropped 2 dirt (2 items).\n",
+    "err": null,
+    "check": {
+      "dirtBefore": 5,
+      "dirtAfter": 3,
+      "dirtOnGround": [
+        {
+          "name": "dirt",
+          "count": 2,
+          "at": "(4, -60, 4)"
+        }
+      ]
+    },
+    "startPos": "(2, -60, 2)",
+    "endPos": "(2, -60, 2)"
+  },
+  {
+    "group": "Q23",
+    "message": "!collectDroppedItems(\"oak_sapling\")",
+    "args": [
+      "oak_sapling",
+      16
+    ],
+    "ms": 1474,
+    "out": "Collected 3 oak_sapling within 16 blocks (1 item entities approached).\n",
+    "err": null,
+    "check": {
+      "saplingsBefore": 0,
+      "saplingsAfter": 3,
+      "stillOnGround": [
+        {
+          "name": "oak_sapling",
+          "count": 2,
+          "at": "(-22, -60, 0)"
+        }
+      ]
+    },
+    "startPos": "(2, -60, 2)",
+    "endPos": "(6, -60, 0)"
+  },
+  {
+    "group": "Q23",
+    "message": "!travelTo(0, -60, 0, 0)",
+    "args": [
+      0,
+      -60,
+      0,
+      0,
+      ""
+    ],
+    "ms": 1046,
+    "out": "travelTo: success. Reached 0, -60, 0 (distance 0.7).\n",
+    "err": null,
+    "check": null,
+    "startPos": "(6, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q24",
+    "message": "!getCraftingPlan(\"stick\")",
+    "args": [
+      "stick",
+      1
+    ],
+    "ms": 1,
+    "out": "\nYou are missing the following items:\n- 1 oak_log\n\nOnce you have these items, here's your crafting plan:\n\nCraft 1 oak_log -> 4 oak_planks\nCraft 2 oak_planks -> 4 stick\nNote: Any varient of wood can be used for this recipe.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q24",
+    "message": "!getCraftingPlan(\"stick\", 3)",
+    "args": [
+      "stick",
+      3
+    ],
+    "ms": 0,
+    "out": "\nYou are missing the following items:\n- 1 oak_log\n\nOnce you have these items, here's your crafting plan:\n\nCraft 1 oak_log -> 4 oak_planks\nCraft 2 oak_planks -> 4 stick\nNote: Any varient of wood can be used for this recipe.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q26",
+    "message": "!breakBlocksInRegion(3, -60, -6, 5, -60, -6, \"stone\")",
+    "args": [
+      3,
+      -60,
+      -6,
+      5,
+      -60,
+      -6,
+      "stone",
+      ""
+    ],
+    "ms": 2323,
+    "out": "Breaking 3 blocks in (3, -60, -6)-(5, -60, -6).\nBroke 3 of 3 matching blocks. Inventory change: none.\n",
+    "err": null,
+    "check": {
+      "cobbleBefore": 0,
+      "cobbleAfter": 0,
+      "blocks": [
+        "air",
+        "air",
+        "air"
+      ],
+      "dropsLeft": [
+        {
+          "name": "cobblestone",
+          "count": 1,
+          "at": "(2, -60, -7)"
+        },
+        {
+          "name": "cobblestone",
+          "count": 1,
+          "at": "(4, -60, -6)"
+        },
+        {
+          "name": "cobblestone",
+          "count": 1,
+          "at": "(5, -60, -6)"
+        }
+      ]
+    },
+    "startPos": "(0, -60, 0)",
+    "endPos": "(2, -60, -4)"
+  },
+  {
+    "group": "Q26",
+    "message": "!breakBlocksInRegion(3, -60, 8, 5, -60, 8, \"stone\", \"pickup=true\")",
+    "args": [
+      3,
+      -60,
+      8,
+      5,
+      -60,
+      8,
+      "stone",
+      "pickup=true"
+    ],
+    "ms": 4732,
+    "out": "Breaking 3 blocks in (3, -60, 8)-(5, -60, 8).\nBroke 3 of 3 matching blocks. Inventory change: cobblestone x3.\n",
+    "err": null,
+    "check": {
+      "cobbleBefore": 0,
+      "cobbleAfter": 3,
+      "blocks": [
+        "air",
+        "air",
+        "air"
+      ],
+      "dropsLeft": []
+    },
+    "startPos": "(2, -60, -4)",
+    "endPos": "(6, -60, 9)"
+  },
+  {
+    "group": "Q26",
+    "message": "!travelTo(0, -60, 0, 0)",
+    "args": [
+      0,
+      -60,
+      0,
+      0,
+      ""
+    ],
+    "ms": 2091,
+    "out": "travelTo: success. Reached 0, -60, 0 (distance 0.7).\n",
+    "err": null,
+    "check": null,
+    "startPos": "(6, -60, 9)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q28",
+    "message": "!placeBlockAt(\"oak_planks\", 2, -60, 2)",
+    "args": [
+      "oak_planks",
+      2,
+      -60,
+      2,
+      "auto",
+      ""
+    ],
+    "ms": 502,
+    "out": "Failed: (2, -60, 2) is occupied by stone.\n",
+    "err": null,
+    "check": "stone",
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q28",
+    "message": "!placeBlockAt(\"oak_planks\", 2, -60, 2, \"auto\", \"replace=false\")",
+    "args": [
+      "oak_planks",
+      2,
+      -60,
+      2,
+      "auto",
+      "replace=false"
+    ],
+    "ms": 501,
+    "out": "Failed: (2, -60, 2) is occupied by stone.\n",
+    "err": null,
+    "check": "stone",
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q28",
+    "message": "!placeBlockAt(\"oak_planks\", 2, -60, 2, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      2,
+      -60,
+      2,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 862,
+    "out": "Broke stone, then placed oak_planks at (2, -60, 2).\n",
+    "err": null,
+    "check": {
+      "block": "oak_planks",
+      "planksBefore": 8,
+      "planksAfter": 7,
+      "cobbleDrop": [
+        {
+          "name": "cobblestone",
+          "count": 1,
+          "at": "(3, -60, 2)"
+        }
+      ]
+    },
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q28",
+    "message": "!placeBlockAt(\"oak_planks\", 2, -60, 2, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      2,
+      -60,
+      2,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 503,
+    "out": "Oak_planks already at (2, -60, 2).\n",
+    "err": null,
+    "check": "oak_planks",
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q28",
+    "message": "!placeBlockAt(\"glass\", 2, -60, -2, \"auto\", \"replace=true\")",
+    "args": [
+      "glass",
+      2,
+      -60,
+      -2,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 502,
+    "out": "Failed: no glass in inventory.\n",
+    "err": null,
+    "check": "stone",
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q28",
+    "message": "!placeBlockAt(\"oak_planks\", -2, -60, 2, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      -2,
+      -60,
+      2,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 503,
+    "out": "Failed: could not break bedrock at (-2, -60, 2): unbreakable.\n",
+    "err": null,
+    "check": "bedrock",
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q28",
+    "message": "!placeBlockAt(\"oak_planks\", 0, -60, 6, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      0,
+      -60,
+      6,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 1875,
+    "out": "Broke dirt, then placed oak_planks at (0, -60, 6).\n",
+    "err": null,
+    "check": "oak_planks",
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 3)"
+  },
+  {
+    "group": "Q28x",
+    "message": "hotbar 0-8 and slot 9 before",
+    "out": {
+      "slots": [
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "diamond_pickaxe"
+      ],
+      "held": "oak_planks",
+      "quickBarSlot": 0
+    }
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 6, -60, -4, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      6,
+      -60,
+      -4,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 2081,
+    "out": "Broke stone, then placed oak_planks at (6, -60, -4).\n",
+    "err": null,
+    "check": {
+      "block": "oak_planks",
+      "held": "oak_planks",
+      "planks": 8,
+      "slots": [
+        "diamond_pickaxe",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        null
+      ]
+    },
+    "startPos": "(0, -60, 3)",
+    "endPos": "(4, -60, -2)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 6, -60, -6, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      6,
+      -60,
+      -6,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 8538,
+    "out": "Broke stone (no drop: no tool that harvests it), then placed oak_planks at (6, -60, -6).\n",
+    "err": null,
+    "check": {
+      "block": "oak_planks",
+      "drops": []
+    },
+    "startPos": "(4, -60, -2)",
+    "endPos": "(5, -60, -4)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 8, -60, -4, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      8,
+      -60,
+      -4,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 2360,
+    "out": "Broke stone, then placed oak_planks at (8, -60, -4).\n",
+    "err": null,
+    "check": {
+      "cell": "oak_planks",
+      "above": "sand",
+      "above2": "air"
+    },
+    "startPos": "(5, -60, -4)",
+    "endPos": "(5, -60, -4)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 10, -60, -4, \"auto\", \"replace\")",
+    "args": [
+      "oak_planks",
+      10,
+      -60,
+      -4,
+      "auto",
+      "replace"
+    ],
+    "ms": 2082,
+    "out": "Broke dirt, then placed oak_planks at (10, -60, -4).\n",
+    "err": null,
+    "check": "oak_planks",
+    "startPos": "(5, -60, -4)",
+    "endPos": "(8, -60, -5)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!travelTo(0, -60, 0, 0)",
+    "args": [
+      0,
+      -60,
+      0,
+      0,
+      ""
+    ],
+    "ms": 2127,
+    "out": "travelTo: success. Reached 0, -60, 0 (distance 0.9).\n",
+    "err": null,
+    "check": null,
+    "startPos": "(8, -60, -5)",
+    "endPos": "(0, -60, 0)"
+  },
+  {
+    "group": "Q32",
+    "message": "!travelTo(0, -60, 1, 0)",
+    "args": [
+      0,
+      -60,
+      1,
+      0,
+      ""
+    ],
+    "ms": 198,
+    "out": "travelTo: success. Reached 0, -60, 1 (distance 0.6).\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 0)",
+    "endPos": "(0, -60, 1)"
+  },
+  {
+    "group": "Q32",
+    "message": "!inspectContainerAt(0, -60, 3)",
+    "args": [
+      0,
+      -60,
+      3
+    ],
+    "ms": 318,
+    "out": "chest at (0, -60, 3): 1/27 slots used.\n- slot 0: 2 apple\n(26 empty slots not listed)\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 1)",
+    "endPos": "(0, -60, 1)"
+  },
+  {
+    "group": "Q32",
+    "message": "!getEventLog(\"containers\", 120)",
+    "args": [
+      "containers",
+      120,
+      0,
+      15,
+      "self"
+    ],
+    "ms": 3,
+    "out": "Events, newest first (last 2m, kinds=containers; 6 of 6 lines):\n1s chestLidMove chest closed at 0,-60,3; players near: OtherBot 1.5m\n2s chestLidMove chest open viewers=1 at 0,-60,3; players near: OtherBot 1.5m\n7s chestLidMove chest closed at 0,-60,3; players near: none (2 times)\n7s chestLidMove chest open viewers=1 at 0,-60,3; players near: none\n7s windowClose chest at 0,-60,3\n7s windowOpen chest at 0,-60,3",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 1)",
+    "endPos": "(0, -60, 1)"
+  },
+  {
+    "group": "Q32",
+    "message": "raw chestLidMove entries (newest first)",
+    "out": [
+      {
+        "open": false,
+        "viewers": 0,
+        "nearbyPlayers": [
+          {
+            "name": "OtherBot",
+            "distance": 1.5
+          }
+        ]
+      },
+      {
+        "open": true,
+        "viewers": 1,
+        "nearbyPlayers": [
+          {
+            "name": "OtherBot",
+            "distance": 1.5
+          }
+        ]
+      },
+      {
+        "open": false,
+        "viewers": 0,
+        "nearbyPlayers": []
+      },
+      {
+        "open": false,
+        "viewers": 0,
+        "nearbyPlayers": []
+      },
+      {
+        "open": true,
+        "viewers": 1,
+        "nearbyPlayers": []
+      }
+    ]
+  },
+  {
+    "group": "Q45",
+    "message": "slots 5-8 and the spare helmet",
+    "out": {
+      "head": "iron_helmet",
+      "torso": null,
+      "legs": null,
+      "feet": "iron_boots",
+      "carriedHelmets": 1
+    }
+  },
+  {
+    "group": "Q45",
+    "message": "!inventory",
+    "args": [],
+    "ms": 0,
+    "out": "\nINVENTORY\n- oak_planks: 1\n- diamond_pickaxe: 1\n- iron_helmet: 1\n- iron_ingot: 5\nWEARING: \nHead: iron_helmet\nFeet: iron_boots\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 1)",
+    "endPos": "(0, -60, 1)"
+  },
+  {
+    "group": "Q45",
+    "message": "!getCraftingPlan(\"iron_helmet\")",
+    "args": [
+      "iron_helmet",
+      1
+    ],
+    "ms": 0,
+    "out": "\nYou already have 1 iron_helmet in your inventory. If you need to craft more,\nYou have all items required to craft this item!\nHere's your crafting plan:\n\nCraft 5 iron_ingot -> 1 iron_helmet\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 1)",
+    "endPos": "(0, -60, 1)"
+  },
+  {
+    "group": "Q45",
+    "message": "getInventoryCounts (upstream_fixes follows extended_commands = on)",
+    "out": {
+      "oak_planks": 1,
+      "diamond_pickaxe": 1,
+      "iron_helmet": 1,
+      "iron_ingot": 5
+    }
+  },
+  {
+    "group": "Q45",
+    "message": "getInventoryCounts with upstream_fixes=false (the old count)",
+    "out": {
+      "iron_helmet": 2,
+      "iron_boots": 1,
+      "oak_planks": 1,
+      "diamond_pickaxe": 1,
+      "iron_ingot": 5
+    }
+  },
+  {
+    "group": "Q45",
+    "message": "!inventory",
+    "args": [],
+    "ms": 0,
+    "out": "\nINVENTORY\n- iron_helmet: 2\n- iron_boots: 1\n- oak_planks: 1\n- diamond_pickaxe: 1\n- iron_ingot: 5\nWEARING: \nHead: iron_helmet\nFeet: iron_boots\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 1)",
+    "endPos": "(0, -60, 1)"
+  },
+  {
+    "group": "Q45x",
+    "message": "getInventoryCounts (fix on)",
+    "out": {
+      "oak_log": 2,
+      "torch": 5
+    }
+  },
+  {
+    "group": "Q45x",
+    "message": "!inventory",
+    "args": [],
+    "ms": 0,
+    "out": "\nINVENTORY\n- oak_log: 2\n- torch: 5\nWEARING: \nTorso: iron_chestplate\n",
+    "err": null,
+    "check": null,
+    "startPos": "(0, -60, 1)",
+    "endPos": "(0, -60, 1)"
+  },
+  {
+    "group": "Q45x",
+    "message": "getInventoryCounts with upstream_fixes=false",
+    "out": {
+      "iron_chestplate": 1,
+      "oak_log": 2,
+      "torch": 5
+    }
+  }
+]

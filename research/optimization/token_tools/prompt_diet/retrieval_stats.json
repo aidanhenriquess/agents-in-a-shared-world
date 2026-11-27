@@ -1,0 +1,35 @@
+{
+ "calls": 1455,
+ "with_docs": 283,
+ "docs": 304,
+ "chars": 42503,
+ "by_name": {
+  "!nearbyBlocks": 109,
+  "!moveAway": 57,
+  "!equip": 47,
+  "!craftable": 38,
+  "!searchForBlock": 11,
+  "!getCraftingPlan": 11,
+  "!goToSurface": 11,
+  "!startConversation": 4,
+  "!goToCoordinates": 4,
+  "!searchForEntity": 3,
+  "!useOn": 3,
+  "!stay": 3,
+  "!digDown": 3
+ },
+ "per_model": {
+  "andy42": {
+   "calls": 537,
+   "with_docs": 86,
+   "docs": 89,
+   "chars": 15068
+  },
+  "qwen36": {
+   "calls": 918,
+   "with_docs": 197,
+   "docs": 215,
+   "chars": 27435
+  }
+ }
+}

@@ -1,0 +1,2466 @@
+--- base/settings.js	2026-11-23 21:56:40
++++ final_tree/settings.js	2026-11-24 00:11:37
+@@ -52,6 +52,14 @@
+     "summary_max_in_flight": 2, // only with extended_commands and background_summaries: memory summaries in flight at once across all agent processes on this machine (per LLM server URL), so conversation requests get the server first; 0 = no limit
+     "llm_request_timeout_s": 1800, // only with extended_commands, LM Studio chat requests: seconds before a request is given up. No 300 s header timeout underneath and no automatic resend of a timed-out request
+     "embedding_cache": true, // only with extended_commands: embeddings of the example and skill-doc texts are saved in bots/<name>/embedding_cache.json and reused after a restart; false = embed them on every start as before
++    // Optional fix switches, deliberately not set here: each one follows extended_commands unless it is set to true or false
++    // (for example in SETTINGS_JSON). Reports in research/optimization/.
++    //   "movement_fixes":   collision width, per-window click state ids, inventory re-sync, pathfinder step-up (movement.md)
++    //   "flow_fixes":       interrupted actions return text, item pickup limits, elbow_room back-off, unknown-command hint,
++    //                       parser and example-call fixes (error-fixes.md)
++    //   "unstuck_progress": progress-based unstuck mode with no process kill (upstream-port.md, patch 5)
++    //   "upstream_fixes":   ported mindcraft-ce fixes: full path search, diagonal corner check, failure texts (upstream-port.md)
++    //   "craft_fix":        crafting one click per server snapshot, counts read after the craft (crafting-bug.md)
+ 
+     "max_messages": 15, // max number of messages to keep in context
+     "summary_chunk_size": 5, // messages folded into the memory summary each time max_messages is reached (fewer summary calls when larger)
+diff -ruN base/src/agent/action_manager.js final_tree/src/agent/action_manager.js
+--- base/src/agent/action_manager.js	2026-11-23 23:35:18
++++ final_tree/src/agent/action_manager.js	2026-11-24 00:18:28
+@@ -1,4 +1,5 @@
+ import { benchLog } from '../bench/bench_log.js';
++import { upstreamFixesEnabled } from '../utils/upstream_fixes.js';
+ export class ActionManager {
+     constructor(agent) {
+         this.agent = agent;
+@@ -190,10 +191,16 @@
+             await this.stop();
+             err = err.toString();
+ 
+-            let message = this.getBotOutputSummary() +
+-                '!!Code threw exception!!\n' +
+-                'Error: ' + err + '\n' +
+-                'Stack trace:\n' + err.stack+'\n';
++            // upstream_fixes (mindcraft-ce 0e07205): err is a string by now, so the stack line always read
++            // "Stack trace:\nundefined". The stack is still logged to the console above.
++            let message = upstreamFixesEnabled()
++                ? this.getBotOutputSummary() +
++                    '!!Code threw exception!!\n' +
++                    'Error: ' + err + '\n'
++                : this.getBotOutputSummary() +
++                    '!!Code threw exception!!\n' +
++                    'Error: ' + err + '\n' +
++                    'Stack trace:\n' + err.stack+'\n';
+ 
+             let interrupted = this.agent.bot.interrupt_code;
+             benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
+diff -ruN base/src/agent/agent.js final_tree/src/agent/agent.js
+--- base/src/agent/agent.js	2026-11-23 22:16:10
++++ final_tree/src/agent/agent.js	2026-11-24 00:11:37
+@@ -5,7 +5,8 @@
+ import { Prompter } from '../models/prompter.js';
+ import { initModes } from './modes.js';
+ import { initBot } from '../utils/mcdata.js';
+-import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands } from './commands/index.js';
++import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands, getCommandNames } from './commands/index.js';
++import { flowFixesEnabled, closestCommandHint } from './ext/flow_fixes.js';
+ import { ActionManager } from './action_manager.js';
+ import { NPCContoller } from './npc/controller.js';
+ import { MemoryBank } from './memory_bank.js';
+@@ -21,6 +22,7 @@
+ import { Task } from './tasks/tasks.js';
+ import { speak } from './speak.js';
+ import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
++import { loginSkinCommand } from '../utils/upstream_fixes.js';
+ 
+ export class Agent {
+     async start(load_mem=false, init_message=null, count_id=0) {
+@@ -105,10 +107,10 @@
+             serverProxy.login();
+             
+             // Set skin for profile, requires Fabric Tailor. (https://modrinth.com/mod/fabrictailor)
+-            if (this.prompter.profile.skin)
+-                this.bot.chat(`/skin set URL ${this.prompter.profile.skin.model} ${this.prompter.profile.skin.path}`);
+-            else
+-                this.bot.chat(`/skin clear`);
++            // upstream_fixes (mindcraft-ce c2932b6): with no skin configured, nothing is sent.
++            const skin = loginSkinCommand(this.prompter.profile);
++            if (skin)
++                this.bot.chat(skin);
+         });
+ 		const spawnTimeoutDuration = settings.spawn_timeout;
+         const spawnTimeout = setTimeout(() => {
+@@ -399,7 +401,9 @@
+                 this.history.add(this.name, res);
+                 
+                 if (!commandExists(command_name)) {
+-                    this.history.add('system', `Command ${command_name} does not exist.`);
++                    // flow fixes (extended_commands): " Closest command: !x." when a known name is close
++                    const hint = flowFixesEnabled() ? closestCommandHint(command_name, getCommandNames().filter(n => commandExists(n) && !this.blocked_actions.includes(n))) : '';
++                    this.history.add('system', `Command ${command_name} does not exist.${hint}`);
+                     console.warn('Agent hallucinated command:', command_name)
+                     continue;
+                 }
+diff -ruN base/src/agent/commands/actions.js final_tree/src/agent/commands/actions.js
+--- base/src/agent/commands/actions.js	2026-11-08 02:32:06
++++ final_tree/src/agent/commands/actions.js	2026-11-24 00:11:37
+@@ -1,6 +1,7 @@
+ import * as skills from '../library/skills.js';
+ import settings from '../settings.js';
+ import convoManager from '../conversation.js';
++import { flowFixesEnabled } from '../ext/flow_fixes.js';
+ 
+ 
+ function runAsAction (actionFn, resume = false, timeout = -1) {
+@@ -18,7 +19,8 @@
+         };
+         const code_return = await agent.actions.runAction(`action:${actionLabel}`, actionFnWithAgent, { timeout, resume });
+         if (code_return.interrupted && !code_return.timedout)
+-            return;
++            // flow fixes (extended_commands): ActionManager's "!X was interrupted by ... after N s." text
++            return flowFixesEnabled() ? (code_return.message || undefined) : undefined;
+         return code_return.message;
+     }
+ 
+diff -ruN base/src/agent/commands/index.js final_tree/src/agent/commands/index.js
+--- base/src/agent/commands/index.js	2026-11-23 21:36:06
++++ final_tree/src/agent/commands/index.js	2026-11-24 00:11:37
+@@ -8,8 +8,10 @@
+ import * as extG4 from './ext/G4-items-containers.js';
+ import * as extG5 from './ext/G5-perception.js';
+ import * as extG6 from './ext/G6-memory-comm-meta.js';
++import * as extG7 from './ext/G7-events.js';
+ import { REMOVED_COMMANDS, applyLegacyOverrides } from './legacy_overrides.js';
+ import { renderCompactDocs, formatCompactDoc, findMentionedCommands, resolveDocsOptions, RETRIEVED_HEADER } from './docs_layout.js';
++import { flowFixesEnabled, findCommandMatch, unreadableArgsText } from '../ext/flow_fixes.js';
+ 
+ let suppressNoDomainWarning = true;
+ 
+@@ -21,7 +23,10 @@
+ 
+ // Extended (Tier 1) command set, only when settings.extended_commands is true.
+ // With the flag off, commandList/commandMap/isAction are exactly as before.
+-// Groups G1-G4 are actions, G5 are queries, G6 lists its own split.
++// Groups G1-G4 are actions, G5 and G7 are queries, G6 lists its own split.
++// Compact docs layout (docs_layout.js): only the 32 commands of DEFAULT_CORE_COMMANDS get a full line; every other
++// command, including G7's !getEventLog, is a signature in the index (block B), with its full one-line doc added per
++// call when it is named in a recent message (block C) or read with !searchDocs.
+ const extCommandGroups = [
+     { file: 'G1-movement', commands: extG1.commands, isAction: () => true },
+     { file: 'G2-blocks-building', commands: extG2.commands, isAction: () => true },
+@@ -29,6 +34,7 @@
+     { file: 'G4-items-containers', commands: extG4.commands, isAction: () => true },
+     { file: 'G5-perception', commands: extG5.commands, isAction: () => false },
+     { file: 'G6-memory-comm-meta', commands: extG6.commands, isAction: (name) => extG6.actionCommandNames.includes(name) },
++    { file: 'G7-events', commands: extG7.commands, isAction: (name) => extG7.actionCommandNames.includes(name) },
+ ];
+ const extActionNames = new Set();
+ export const extendedCommandsEnabled = settings.extended_commands === true;
+@@ -70,9 +76,17 @@
+ 
+ const commandRegex = /!(\w+)(?:\(((?:-?\d+(?:\.\d+)?|true|false|"[^"]*")(?:\s*,\s*(?:-?\d+(?:\.\d+)?|true|false|"[^"]*"))*)\))?/
+ const argRegex = /-?\d+(?:\.\d+)?|true|false|"[^"]*"/g;
++// flow fixes (extended_commands): skip a backticked `!name` when a plain call follows, and prefer the call of the same
++// command that has arguments. With the flag off this is exactly message.match(commandRegex). containsCommand,
++// parseCommandMessage and truncCommandMessage all use it, so truncation keeps the call that is parsed.
++const matchCommand = (message) => flowFixesEnabled() ? findCommandMatch(message, commandRegex) : message.match(commandRegex);
+ 
++/** Names in the command list (removed ones excluded). blacklistCommands only takes a name out of the map, so callers
++ * that need usable names also check commandExists and agent.blocked_actions (agent.js unknown-command hint). */
++export function getCommandNames() { return commandList.map(c => c.name); }
++
+ export function containsCommand(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (commandMatch)
+         return "!" + commandMatch[1];
+     return null;
+@@ -137,8 +151,9 @@
+  * @returns {string | Object}
+  */
+ export function parseCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (!commandMatch) return `Command is incorrectly formatted`;
++    if (flowFixesEnabled()) { const e = unreadableArgsText(message, commandMatch); if (e) return e; }
+ 
+     const commandName = "!"+commandMatch[1];
+ 
+@@ -230,7 +245,7 @@
+ }
+ 
+ export function truncCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (commandMatch) {
+         return message.substring(0, commandMatch.index + commandMatch[0].length);
+     }
+diff -ruN base/src/agent/commands/queries.js final_tree/src/agent/commands/queries.js
+--- base/src/agent/commands/queries.js	2026-11-23 21:30:15
++++ final_tree/src/agent/commands/queries.js	2026-11-24 00:11:37
+@@ -4,6 +4,7 @@
+ import convoManager from '../conversation.js';
+ import { checkLevelBlueprint, checkBlueprint } from '../tasks/construction_tasks.js';
+ import { load } from 'cheerio';
++import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
+ import settings from '../settings.js';
+ 
+ // extended_commands only: the same state text in fewer tokens ($STATS is in every prompt). With the flag off the
+@@ -198,7 +199,8 @@
+                 entityCounts[entity.name]++;
+                 
+                 if (entity.name === 'villager') {
+-                    if (entity.metadata && entity.metadata[16] === 1) {
++                    // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++                    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+                         babyVillagerIds.push(entity.id);
+                     } else {
+                         const profession = world.getVillagerProfession(entity);
+diff -ruN base/src/agent/library/index.js final_tree/src/agent/library/index.js
+--- base/src/agent/library/index.js	2026-11-23 18:24:32
++++ final_tree/src/agent/library/index.js	2026-11-24 00:11:37
+@@ -7,6 +7,7 @@
+ import * as extG4 from './ext/G4-items-containers.js';
+ import * as extG5 from './ext/G5-perception.js';
+ import * as extG6 from './ext/G6-memory-comm-meta.js';
++import * as extG7 from './ext/G7-events.js';
+ 
+ 
+ export function docHelper(functions, module_name) {
+@@ -33,6 +34,8 @@
+     { file: 'G4-items-containers', module: extG4, namespace: 'skills' },
+     { file: 'G5-perception', module: extG5, namespace: 'world' },
+     { file: 'G6-memory-comm-meta', module: extG6, namespace: 'skills' },
++    // world.getEventLog: the recorder's entries as data (the !getEventLog command formats them as text)
++    { file: 'G7-events', module: extG7, namespace: 'world' },
+ ];
+ 
+ function isDocumented(fn) {
+diff -ruN base/src/agent/library/skills.js final_tree/src/agent/library/skills.js
+--- base/src/agent/library/skills.js	2026-11-23 23:36:34
++++ final_tree/src/agent/library/skills.js	2026-11-24 00:17:49
+@@ -4,6 +4,8 @@
+ import pf from 'mineflayer-pathfinder';
+ import Vec3 from 'vec3';
+ import settings from "../../../settings.js";
++import { craftFixEnabled, craftAndReport } from '../../utils/craft_fix.js';
++import { upstreamFixesEnabled, searchPath } from "../../utils/upstream_fixes.js";
+ 
+ const blockPlaceDelay = settings.block_place_delay == null ? 0 : settings.block_place_delay;
+ const useDelay = blockPlaceDelay > 0;
+@@ -44,8 +46,11 @@
+      * await skills.craftRecipe(bot, "stick");
+      **/
+     let placedTable = false;
++    const upstream = upstreamFixesEnabled();
+ 
+-    if (mc.getItemCraftingRecipes(itemName).length == 0) {
++    // upstream_fixes (mindcraft-ce 89cc2dd): an item with no crafting recipe, or a name that is no item,
++    // gets null from the lookup, not an empty list, so reading its length threw a TypeError.
++    if (upstream ? !mc.getItemCraftingRecipes(itemName)?.length : mc.getItemCraftingRecipes(itemName).length == 0) {
+         log(bot, `${itemName} is either not an item, or it does not have a crafting recipe!`);
+         return false;
+     }
+@@ -64,8 +69,29 @@
+ 
+             // Try to place crafting table
+             let hasTable = world.getInventoryCounts(bot)['crafting_table'] > 0;
+-            if (hasTable) {
++            if (hasTable && upstream) {
++                // upstream_fixes (mindcraft-ce df71a8a): without a free spot, or with a table that didn't go
++                // down, a table recipe can't be crafted. Before, no spot threw a TypeError and a failed
++                // placement went on to craft with no table.
+                 let pos = world.getNearestFreeSpace(bot, 1, 6);
++                if (!pos) {
++                    log(bot, `Could not find a free space to place a crafting table for ${itemName}.`);
++                    return false;
++                }
++                if (!await placeBlock(bot, 'crafting_table', pos.x, pos.y, pos.z)) {
++                    log(bot, `Could not place a crafting table for ${itemName}.`);
++                    return false;
++                }
++                craftingTable = world.getNearestBlock(bot, 'crafting_table', craftingTableRange);
++                if (!craftingTable) {
++                    log(bot, `Could not find the crafting table placed for ${itemName}.`);
++                    return false;
++                }
++                recipes = bot.recipesFor(mc.getItemId(itemName), null, 1, craftingTable);
++                placedTable = true;
++            }
++            else if (hasTable) {
++                let pos = world.getNearestFreeSpace(bot, 1, 6);
+                 await placeBlock(bot, 'crafting_table', pos.x, pos.y, pos.z);
+                 craftingTable = world.getNearestBlock(bot, 'crafting_table', craftingTableRange);
+                 if (craftingTable) {
+@@ -106,6 +132,17 @@
+     const inventory = world.getInventoryCounts(bot); //Items in the agents inventory
+     const requiredIngredients = mc.ingredientsFromPrismarineRecipe(recipe); //Items required to use the recipe once.
+     const craftLimit = mc.calculateLimitingResource(inventory, requiredIngredients);
++
++    if (craftFixEnabled()) {
++        // craft_fix.js: one click per server snapshot, and counts read after the craft (extended_commands).
++        const crafted = await craftAndReport(bot, { recipe, itemName, num, craftLimit, craftingTable,
++            ingredients: requiredIngredients, log: (msg) => log(bot, msg) });
++        if (placedTable) {
++            await collectBlock(bot, 'crafting_table', 1);
++        }
++        if (crafted) bot.armorManager.equipAll();
++        return crafted;
++    }
+     
+     await bot.craft(recipe, Math.min(craftLimit.num, num), craftingTable);
+     if(craftLimit.num<num) log(bot, `Not enough ${craftLimit.limitingResource} to craft ${num}, crafted ${craftLimit.num}. You now have ${world.getInventoryCounts(bot)[itemName]} ${itemName}.`);
+@@ -855,7 +892,11 @@
+             return true;
+         }
+     } catch (err) {
+-        log(bot, `Failed to place ${blockType} at ${target_dest}.`);
++        // upstream_fixes (mindcraft-ce 1b92b5e): say why, so the next try can differ.
++        if (upstreamFixesEnabled())
++            log(bot, `Failed to place ${blockType} at ${target_dest}: ${err?.message ?? err}`);
++        else
++            log(bot, `Failed to place ${blockType} at ${target_dest}.`);
+         return false;
+     }
+ }
+@@ -1082,14 +1123,17 @@
+         log(bot, `You cannot give items to yourself.`);
+         return false;
+     }
+-    let player = bot.players[username].entity
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server gets "Could not find", not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
+     if (!player) {
+         log(bot, `Could not find ${username}.`);
+         return false;
+     }
+     await goToPlayer(bot, username, 3);
+     // if we are 2 below the player
+-    log(bot, bot.entity.position.y, player.position.y);
++    // upstream_fixes (mindcraft-ce 61059c1): this leftover debug line wrote the bot's height as a bare number.
++    if (!upstreamFixesEnabled())
++        log(bot, bot.entity.position.y, player.position.y);
+     if (bot.entity.position.y < player.position.y - 1) {
+         await goToPlayer(bot, username, 1);
+     }
+@@ -1146,6 +1190,9 @@
+      * @param {pf.goals.Goal} goal, the goal to navigate to.
+      **/
+ 
++    const upstream = upstreamFixesEnabled();
++    if (upstream && bot.interrupt_code) return false;
++
+     const nonDestructiveMovements = new pf.Movements(bot);
+     const dontBreakBlocks = ['glass', 'glass_pane'];
+     for (let block of dontBreakBlocks) {
+@@ -1159,7 +1206,26 @@
+     let final_movements = destructiveMovements;
+ 
+     const pathfind_timeout = 1000;
+-    if (await bot.pathfinder.getPathTo(nonDestructiveMovements, goal, pathfind_timeout).status === 'success') {
++    if (upstream) {
++        // upstream_fixes (mindcraft-ce b3888b7): getPathTo runs only the first 40 ms slice of the search, so
++        // any route that took longer to find counted as none and the bot dug and towered where it could walk.
++        // searchPath runs the search slice by slice for the whole second, and stops if the action is stopped.
++        const nonDestructivePath = await searchPath(bot, nonDestructiveMovements, goal, pathfind_timeout);
++        if (bot.interrupt_code) return false;
++        if (nonDestructivePath?.status === 'success') {
++            final_movements = nonDestructiveMovements;
++            log(bot, `Found non-destructive path.`);
++        } else {
++            const destructivePath = await searchPath(bot, destructiveMovements, goal, pathfind_timeout);
++            if (bot.interrupt_code) return false;
++            if (destructivePath?.status === 'success') {
++                log(bot, `Found destructive path.`);
++            } else {
++                log(bot, `Path not found, but attempting to navigate anyway using destructive movements.`);
++            }
++        }
++    }
++    else if (await bot.pathfinder.getPathTo(nonDestructiveMovements, goal, pathfind_timeout).status === 'success') {
+         final_movements = nonDestructiveMovements;
+         log(bot, `Found non-destructive path.`);
+     }
+@@ -1385,7 +1451,8 @@
+ 
+     bot.modes.pause('self_defense');
+     bot.modes.pause('cowardice');
+-    let player = bot.players[username].entity
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server gets "Could not find", not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
+     if (!player) {
+         log(bot, `Could not find ${username}.`);
+         return false;
+@@ -1409,9 +1476,14 @@
+      * @example
+      * await skills.followPlayer(bot, "player");
+      **/
+-    let player = bot.players[username].entity
+-    if (!player)
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server returns false, not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
++    if (!player) {
++        // integrate: the same text goToPlayer and giveToPlayer give, so the command result is not empty
++        if (upstreamFixesEnabled())
++            log(bot, `Could not find ${username}.`);
+         return false;
++    }
+ 
+     const move = new pf.Movements(bot);
+     move.digCost = 10;
+@@ -1622,7 +1694,8 @@
+      **/
+     const beds = bot.findBlocks({
+         matching: (block) => {
+-            return block.name.includes('bed');
++            // upstream_fixes (mindcraft-ce 1854b04): includes('bed') also matches bedrock.
++            return upstreamFixesEnabled() ? block.name.endsWith('_bed') : block.name.includes('bed');
+         },
+         maxDistance: 32,
+         count: 1
+@@ -1761,7 +1834,8 @@
+         let villager_list = "Available villagers:\n";
+         for (let entity of entities) {
+             if (entity.name === 'villager') {
+-                if (entity.metadata && entity.metadata[16] === 1) {
++                // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++                if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+                     villager_list += `${entity.id}: baby villager\n`;
+                 } else {
+                     const profession = world.getVillagerProfession(entity);
+@@ -1782,7 +1856,7 @@
+         return null;
+     }
+     
+-    if (entity.metadata && entity.metadata[16] === 1) {
++    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+         log(bot, 'This is either a baby villager or a villager with no job - neither can trade');
+         return null;
+     }
+@@ -2059,7 +2133,12 @@
+      * @param {string} targetName - entity type, block type, or "nothing" for no target
+      * @returns {Promise<boolean>} true if action succeeded
+      */
+-    if (!bot.inventory.slots.find(slot => slot && slot.name === toolName) && !bot.game.gameMode === 'creative') {
++    // upstream_fixes (mindcraft-ce 8c5481d): `!bot.game.gameMode === 'creative'` is always false, so the check
++    // never fired and the bot went on to use a tool it didn't have. "hand" needs no tool.
++    const missingTool = upstreamFixesEnabled()
++        ? toolName !== 'hand' && bot.game.gameMode !== 'creative' && !bot.inventory.slots.some(slot => slot?.name === toolName)
++        : !bot.inventory.slots.find(slot => slot && slot.name === toolName) && !bot.game.gameMode === 'creative';
++    if (missingTool) {
+         log(bot, `You do not have any ${toolName} to use.`);
+         return false;
+     }
+diff -ruN base/src/agent/library/world.js final_tree/src/agent/library/world.js
+--- base/src/agent/library/world.js	2026-11-08 02:32:06
++++ final_tree/src/agent/library/world.js	2026-11-24 00:11:37
+@@ -1,5 +1,6 @@
+ import pf from 'mineflayer-pathfinder';
+ import * as mc from '../../utils/mcdata.js';
++import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
+ 
+ 
+ export function getNearestFreeSpace(bot, size=1, distance=8) {
+@@ -52,7 +53,8 @@
+      * let blockAbove = world.getBlockAtPosition(bot, 0, 2, 0); since minecraft position is at the feet
+      **/
+     let block = bot.blockAt(bot.entity.position.offset(x, y, z));
+-    if (!block) block = {name: 'air'};
++    // upstream_fixes (mindcraft-ce dea5488): no block means the chunk isn't loaded; "air" would say open space.
++    if (!block) block = {name: upstreamFixesEnabled() ? 'unknown' : 'air'};
+        
+     return block;
+ }
+@@ -100,6 +102,8 @@
+     let height = 0
+     for (let i = 0; i < distance; i++) {
+         let block = bot.blockAt(bot.entity.position.offset(0, i+2, 0));
++        // upstream_fixes (mindcraft-ce dea5488): an unloaded cell ends the scan instead of counting as air.
++        if (!block && upstreamFixesEnabled()) return 'unknown (incomplete scan)';
+         if (!block) block = {name: 'air'};
+         // Ignore and continue
+         if (ignore_blocks.includes(block.name)) continue;
+@@ -251,7 +255,8 @@
+     }
+     
+     // If we can't determine profession but it's an adult villager
+-    if (entity.metadata && entity.metadata[16] !== 1) { // Not a baby
++    // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] !== true : entity.metadata[16] !== 1)) { // Not a baby
+         return 'Adult';
+     }
+     
+@@ -427,5 +432,9 @@
+      * let biome = world.getBiomeName(bot);
+      **/
+     const biomeId = bot.world.getBiome(bot.entity.position);
++    // upstream_fixes (mindcraft-ce 1c401a3): game data with no entry for this biome threw here, and the
++    // status built from it on every prompt then failed.
++    if (upstreamFixesEnabled())
++        return mc.getAllBiomes()[biomeId]?.name ?? 'unknown';
+     return mc.getAllBiomes()[biomeId].name;
+ }
+diff -ruN base/src/models/prompter.js final_tree/src/models/prompter.js
+--- base/src/models/prompter.js	2026-11-23 22:08:02
++++ final_tree/src/models/prompter.js	2026-11-24 00:11:37
+@@ -6,6 +6,7 @@
+ import { stringifyTurns } from '../utils/text.js';
+ import { getCommand } from '../agent/commands/index.js';
+ import { mapRemovedCommandsInExamples } from '../agent/commands/legacy_overrides.js';
++import { fixExampleCommandCallsInExamples } from '../agent/ext/flow_fixes.js';
+ import settings from '../agent/settings.js';
+ import { promises as fs } from 'fs';
+ import path from 'path';
+@@ -126,9 +127,11 @@
+         try {
+             this.convo_examples = new Examples(this.embedding_model, settings.num_examples);
+             this.coding_examples = new Examples(this.embedding_model, settings.num_examples);
+-            // extended_commands: example calls to removed old commands use their replacements (legacy_overrides.js)
++            // extended_commands: example calls to removed old commands use their replacements (legacy_overrides.js),
++            // and calls to non-existent names (!collectBlock, !craftItem) or with single quotes get the working syntax
++            // (flow_fixes.js; a no-op when flow fixes are off)
+             const conversation_examples = settings.extended_commands === true
+-                ? mapRemovedCommandsInExamples(this.profile.conversation_examples)
++                ? fixExampleCommandCallsInExamples(mapRemovedCommandsInExamples(this.profile.conversation_examples))
+                 : this.profile.conversation_examples;
+ 
+             // Wait for both examples to load before proceeding
+diff -ruN base/src/utils/craft_fix.js final_tree/src/utils/craft_fix.js
+--- base/src/utils/craft_fix.js	1969-12-31 16:00:00
++++ final_tree/src/utils/craft_fix.js	2026-11-24 00:11:37
+@@ -0,0 +1,277 @@
++// Crafting for mineflayer 4.39 against Paper 1.21.11, used by skills.craftRecipe when craftFixEnabled().
++// node_modules stay untouched. Evidence and before/after trials: research/optimization/crafting-bug.md.
++//
++// Why mineflayer's bot.craft fails here: Paper answers every full window snapshot (window_items) with
++// one more set_slot for player slot 45 that carries the next state id. mineflayer sends its next click
++// before that set_slot is read, so the click carries an old state id and the server answers it with
++// another full snapshot. mineflayer's syncWindow (used after every crafting-grid click) takes the first
++// snapshot that arrives, which answers an earlier click, so the local window goes back in time. The next
++// clicks are chosen from that old view: the wrong item goes into the grid, the result slot stays empty,
++// bot.craft still resolves, and the crafted item never exists ("you now have undefined X").
++//
++// craftSynced does one click at a time. Each click is sent with state id -1, which makes the server apply
++// it and then send the whole window; the next click waits for that snapshot (and a short quiet gap), so
++// every decision is made from the server's own view. It checks the result slot before taking it, so a
++// craft that did not happen is an error instead of a silent success.
++import settings from '../agent/settings.js';
++import prismarineItem from 'prismarine-item';
++
++// settings.craft_fix (boolean) wins; otherwise it follows settings.extended_commands.
++export function craftFixEnabled(s = settings) {
++    if (typeof s?.craft_fix === 'boolean') return s.craft_fix;
++    return s?.extended_commands === true;
++}
++
++export const CRAFT_DEFAULTS = Object.freeze({
++    clickTimeoutMs: 3000, // no snapshot after this long: give up (the server ignores clicks on a window it closed)
++    quietMs: 20,          // after our snapshot, wait until no window packet arrives for this long
++    firstQuietMs: 100,    // longer gap for the first sync, to absorb snapshots still in flight from earlier clicks
++    openTimeoutMs: 4000,  // crafting table window
++});
++
++export class CraftError extends Error {}
++
++function itemName(bot, id) {
++    return bot.registry?.items?.[id]?.name ?? String(id);
++}
++
++function holds(item, cell) {
++    return !!item && item.type === cell.id && (cell.metadata == null || item.metadata === cell.metadata);
++}
++
++/**
++ * Sends one window click with state id -1 and resolves once the server's full snapshot of that window has
++ * arrived and no further window packet came for quietMs. mineflayer's own window_items/set_slot handlers
++ * (registered before this listener) have already applied the snapshot to `window` by then.
++ */
++export function clickAndWait(bot, window, slot, mouseButton, mode, opts = {}) {
++    const { clickTimeoutMs = CRAFT_DEFAULTS.clickTimeoutMs, quietMs = CRAFT_DEFAULTS.quietMs } = opts;
++    const client = bot._client;
++    const Item = prismarineItem(bot.registry);
++    return new Promise((resolve, reject) => {
++        let gotSnapshot = false;
++        let settled = false;
++        let quietTimer = null;
++        const timer = setTimeout(() => finish(new CraftError('no inventory update from the server')), clickTimeoutMs);
++        function finish(err) {
++            if (settled) return;
++            settled = true;
++            clearTimeout(timer);
++            clearTimeout(quietTimer);
++            client.removeListener('window_items', onItems);
++            client.removeListener('set_slot', onSlot);
++            client.removeListener('close_window', onClose);
++            if (err) reject(err); else resolve();
++        }
++        function arm() {
++            clearTimeout(quietTimer);
++            quietTimer = setTimeout(() => finish(), quietMs);
++        }
++        function onItems(p) {
++            if (p?.windowId === window.id) gotSnapshot = true;
++            if (gotSnapshot) arm();
++        }
++        function onSlot() { if (gotSnapshot) arm(); }
++        function onClose(p) {
++            if (window.id !== 0 && p?.windowId === window.id) finish(new CraftError('the crafting window was closed'));
++        }
++        client.on('window_items', onItems);
++        client.on('set_slot', onSlot);
++        client.on('close_window', onClose);
++        try {
++            client.write('window_click', {
++                windowId: window.id,
++                stateId: -1,
++                slot,
++                mouseButton,
++                mode,
++                changedSlots: [],
++                cursorItem: Item.toNotch(window.selectedItem ?? null),
++            });
++        } catch (err) {
++            finish(err);
++        }
++    });
++}
++
++// No-op click (end of a drag that never started): the server changes nothing and sends the full window.
++export function syncWindow(bot, window, opts = {}) {
++    return clickAndWait(bot, window, -999, 2, 5, opts);
++}
++
++// Grid slots of a recipe in a w x h grid (slot 0 is the result).
++export function recipeCells(recipe, w) {
++    const cells = [];
++    const used = new Set();
++    if (recipe.inShape) {
++        recipe.inShape.forEach((row, y) => row.forEach((ing, x) => {
++            if (ing && ing.id !== -1) {
++                const slot = 1 + x + w * y;
++                cells.push({ slot, id: ing.id, metadata: ing.metadata ?? null });
++                used.add(slot);
++            }
++        }));
++    }
++    if (recipe.ingredients) {
++        let next = 1;
++        for (const ing of recipe.ingredients) {
++            while (used.has(next)) next++;
++            cells.push({ slot: next, id: ing.id, metadata: ing.metadata ?? null });
++            used.add(next);
++        }
++    }
++    return cells;
++}
++
++function countInRange(window, id) {
++    let n = 0;
++    for (let i = window.inventoryStart; i < window.inventoryEnd; i++) {
++        const it = window.slots[i];
++        if (it && it.type === id) n += it.count;
++    }
++    return n;
++}
++
++function gridSlots(window) {
++    const n = window.type === 'minecraft:inventory' ? 4 : 9;
++    return Array.from({ length: n }, (_, i) => i + 1);
++}
++
++// Put the item on the cursor into the inventory part of the window.
++async function stowCursor(bot, window, opts) {
++    for (let guard = 0; window.selectedItem && guard < 4; guard++) {
++        const held = window.selectedItem;
++        const join = window.findItemRange(window.inventoryStart, window.inventoryEnd, held.type, held.metadata, true, held.nbt);
++        const slot = join ? join.slot : window.firstEmptySlotRange(window.inventoryStart, window.inventoryEnd);
++        if (slot === null || slot === undefined) throw new CraftError('no free inventory slot');
++        await clickAndWait(bot, window, slot, 0, 0, opts);
++    }
++    if (window.selectedItem) throw new CraftError('could not put the held item back into the inventory');
++}
++
++// Shift-click everything in the crafting grid back into the inventory.
++async function clearGrid(bot, window, opts) {
++    for (const slot of gridSlots(window)) {
++        if (!window.slots[slot]) continue;
++        await clickAndWait(bot, window, slot, 0, 1, opts);
++        if (window.slots[slot]) throw new CraftError('no free inventory slot to empty the crafting grid');
++    }
++}
++
++async function craftOnce(bot, window, recipe, opts) {
++    const w = window.type === 'minecraft:inventory' ? 2 : 3;
++    const resultName = itemName(bot, recipe.result.id);
++    if (gridSlots(window).some(s => window.slots[s])) await clearGrid(bot, window, opts);
++    for (const cell of recipeCells(recipe, w)) {
++        if (!holds(window.selectedItem, cell)) {
++            await stowCursor(bot, window, opts);
++            const src = window.findItemRange(window.inventoryStart, window.inventoryEnd, cell.id, cell.metadata, false);
++            if (!src) throw new CraftError(`missing ingredient ${itemName(bot, cell.id)}`);
++            await clickAndWait(bot, window, src.slot, 0, 0, opts);
++            if (!holds(window.selectedItem, cell)) throw new CraftError(`could not pick up ${itemName(bot, cell.id)}`);
++        }
++        await clickAndWait(bot, window, cell.slot, 1, 0, opts); // right click: one item into the grid slot
++        if (!holds(window.slots[cell.slot], cell)) throw new CraftError(`${itemName(bot, cell.id)} did not go into the crafting grid`);
++    }
++    await stowCursor(bot, window, opts);
++    const result = window.slots[0];
++    if (!result || result.type !== recipe.result.id)
++        throw new CraftError(`the crafting grid did not produce ${resultName}`);
++    const before = countInRange(window, recipe.result.id);
++    await clickAndWait(bot, window, 0, 0, 1, opts); // shift click: the result goes into the inventory
++    if (countInRange(window, recipe.result.id) - before < recipe.result.count)
++        throw new CraftError(`no free inventory slot for ${resultName}`);
++}
++
++function onceWindowOpen(bot, timeoutMs) {
++    return new Promise((resolve, reject) => {
++        const onOpen = (win) => { clearTimeout(timer); resolve(win); };
++        const timer = setTimeout(() => {
++            bot.removeListener('windowOpen', onOpen);
++            // a window that opens after we gave up would stay open and block later clicks on the inventory
++            const late = (win) => { try { bot.closeWindow(win); } catch (_) { /* already closed */ } };
++            bot.once('windowOpen', late);
++            setTimeout(() => bot.removeListener('windowOpen', late), 3000).unref?.();
++            reject(new CraftError('the crafting table did not open'));
++        }, timeoutMs);
++        bot.once('windowOpen', onOpen);
++    });
++}
++
++/**
++ * Drop-in for bot.craft(recipe, count, craftingTable). Resolves when every craft is in the inventory and
++ * bot.inventory matches the server; throws CraftError when a craft did not happen.
++ */
++export async function craftSynced(bot, recipe, count = 1, craftingTable = null, opts = {}) {
++    opts = { ...CRAFT_DEFAULTS, ...opts };
++    count = parseInt(count ?? 1, 10);
++    if (!recipe) throw new CraftError('no recipe');
++    if (recipe.requiresTable && !craftingTable)
++        throw new CraftError('Recipe requires craftingTable, but one was not supplied: ' + JSON.stringify(recipe));
++    let window = bot.inventory;
++    let failed = null;
++    try {
++        if (bot.currentWindow) bot.closeWindow(bot.currentWindow);
++        if (craftingTable) {
++            const opened = onceWindowOpen(bot, opts.openTimeoutMs);
++            bot.activateBlock(craftingTable).catch(() => {});
++            window = await opened;
++            if (!window.type.startsWith('minecraft:crafting'))
++                throw new CraftError('crafting: non craftingTable used as craftingTable: ' + window.type);
++        }
++        await syncWindow(bot, window, { ...opts, quietMs: opts.firstQuietMs });
++        for (let i = 0; i < count; i++) {
++            if (bot.interrupt_code) break;
++            await craftOnce(bot, window, recipe, opts);
++        }
++    } catch (err) {
++        failed = err;
++    }
++    // Leave nothing in the grid or on the cursor, and leave bot.inventory equal to the server's.
++    try {
++        if (window !== bot.inventory) {
++            if (bot.currentWindow === window) bot.closeWindow(window);
++        } else if (failed && (window.selectedItem || gridSlots(window).some(s => window.slots[s]))) {
++            bot._client.write('close_window', { windowId: 0 }); // the server returns grid and cursor items
++        }
++        await syncWindow(bot, bot.inventory, opts);
++    } catch (err) {
++        failed = failed ?? err;
++    }
++    if (failed) throw failed;
++}
++
++function inventoryCount(bot, name) {
++    let n = 0;
++    for (const it of bot.inventory.items()) if (it.name === name) n += it.count;
++    return n;
++}
++
++/**
++ * The craft-and-report tail of skills.craftRecipe with the fix on. Returns true when at least one item was
++ * crafted. All counts come from the inventory after the craft, so the text never says "undefined".
++ */
++export async function craftAndReport(bot, { recipe, itemName: name, num, craftLimit, craftingTable, log, ingredients = {}, opts = {} }) {
++    const times = Math.min(craftLimit.num, num);
++    const before = inventoryCount(bot, name);
++    let error = null;
++    try {
++        if (!(times >= 1)) throw new CraftError(`not enough ${craftLimit.limitingResource}`);
++        await craftSynced(bot, recipe, times, craftingTable, opts);
++    } catch (err) {
++        error = err;
++    }
++    const after = inventoryCount(bot, name);
++    const made = after - before;
++    const wanted = times * recipe.result.count;
++    if (!error && made >= wanted) {
++        if (craftLimit.num < num) log(`Not enough ${craftLimit.limitingResource} to craft ${num}, crafted ${craftLimit.num}. You now have ${after} ${name}.`);
++        else log(`Successfully crafted ${name}, you now have ${after} ${name}.`);
++        return true;
++    }
++    const reason = error ? error.message : 'the crafted items did not reach the inventory';
++    const have = Object.keys(ingredients).map(k => `${k} ${inventoryCount(bot, k)}`).join(', ');
++    if (made > 0) log(`Crafted ${made} of ${wanted} ${name} (${reason}). You now have ${after} ${name}.${have ? ` Have: ${have}.` : ''}`);
++    else log(`Could not craft ${name}: ${reason}. You have ${after} ${name}.${have ? ` Have: ${have}.` : ''}`);
++    return made > 0;
++}
+diff -ruN base/src/utils/mcdata.js final_tree/src/utils/mcdata.js
+--- base/src/utils/mcdata.js	2026-11-23 20:56:28
++++ final_tree/src/utils/mcdata.js	2026-11-24 00:11:37
+@@ -1,5 +1,6 @@
+ import minecraftData from 'minecraft-data';
+ import settings from '../agent/settings.js';
++import { applyUpstreamBotFixes } from './upstream_fixes.js';
+ import { createBot } from 'mineflayer';
+ import prismarine_items from 'prismarine-item';
+ import { pathfinder } from 'mineflayer-pathfinder';
+@@ -163,6 +164,8 @@
+     bot.loadPlugin(collectblock);
+     bot.loadPlugin(autoEat);
+     bot.loadPlugin(armorManager); // auto equip armor
++    // upstream_fixes (defaults to extended_commands): pathfinder fixes ported from mindcraft-ce develop.
++    applyUpstreamBotFixes(bot);
+     bot.once('resourcePack', () => {
+         bot.acceptResourcePack();
+     });
+diff -ruN base/src/utils/upstream_fixes.js final_tree/src/utils/upstream_fixes.js
+--- base/src/utils/upstream_fixes.js	1969-12-31 16:00:00
++++ final_tree/src/utils/upstream_fixes.js	2026-11-24 00:11:37
+@@ -0,0 +1,91 @@
++// Fixes ported from mindcraft-ce `develop` after our pinned commit 0cbe67b (all dated 2026-11-19).
++// Each one is used only when upstreamFixesEnabled() is true. With extended_commands off and no
++// upstream_fixes setting, nothing in this file runs, so the bot does and says exactly what it did before.
++// Commit list, what was taken and what was skipped: research/optimization/upstream-port.md.
++import settings from '../agent/settings.js';
++import pf from 'mineflayer-pathfinder';
++
++// settings.upstream_fixes (boolean) wins; otherwise it follows settings.extended_commands.
++export function upstreamFixesEnabled(s = settings) {
++    if (typeof s?.upstream_fixes === 'boolean') return s.upstream_fixes;
++    return s?.extended_commands === true;
++}
++
++// mindcraft-ce b3888b7 (#112). Searches for a path to the goal for up to timeoutMs and returns the
++// pathfinder's last result.
++//
++// bot.pathfinder.getPathTo(movements, goal, timeout) runs only the first slice of the search: the
++// pathfinder stops after bot.pathfinder.tickTimeout (40 ms) and reports "partial", expecting to be called
++// again. So any route that takes longer than 40 ms to find came back as "not found". This keeps going until
++// the search succeeds, fails or runs out of time, and lets the game run between slices.
++export async function searchPath(bot, movements, goal, timeoutMs) {
++    movements.updateLavaAvoidance?.(); // getPathTo does this before searching
++    let last = null;
++    for (const { result } of bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout: timeoutMs })) {
++        last = result;
++        if (result.status !== 'partial' || bot.interrupt_code) break;
++        await new Promise(resolve => setImmediate(resolve));
++        if (bot.interrupt_code) break;
++    }
++    return last;
++}
++
++// mindcraft-ce a8f8254 (#131), their backport of PrismarineJS/mineflayer-pathfinder#393.
++// A diagonal step is planned only when the two cells beside it are open at feet and head height, and a
++// raised block is never climbed diagonally. The pathfinder's walker can take neither move (the bot is too
++// wide to cut a solid corner), so it stood still, reported "stuck" and planned the same step again; in a
++// one-block-wide tunnel that happens at every turn.
++//
++// mindcraft-ce changes the library through patches/mineflayer-pathfinder+2.4.5.patch. Here the same checks
++// run in front of the library's own getMoveDiagonal at runtime, so node_modules stay untouched and nothing
++// changes until this is installed. Installed once per process; it applies to every Movements object
++// (skills.js, the extended commands, mineflayer-collectblock).
++const ORIGINAL_DIAGONAL = Symbol.for('mindcraft.upstream.originalGetMoveDiagonal');
++
++export function diagonalCornerFixInstalled(Movements = pf.Movements) {
++    return Boolean(Movements?.prototype?.[ORIGINAL_DIAGONAL]);
++}
++
++export function installDiagonalCornerFix(Movements = pf.Movements) {
++    const proto = Movements?.prototype;
++    if (!proto || typeof proto.getMoveDiagonal !== 'function') return false;
++    if (proto[ORIGINAL_DIAGONAL]) return true;
++    const original = proto.getMoveDiagonal;
++    Object.defineProperty(proto, ORIGINAL_DIAGONAL, { value: original, configurable: true });
++    proto.getMoveDiagonal = function getMoveDiagonal(node, dir, neighbors) {
++        // The library reads the landing cell first; a solid one means a diagonal jump up by one block.
++        if (this.getBlock(node, dir.x, 0, dir.z).physical) return;
++        // Both cells beside the diagonal must be open at feet and head height (the library's blockC1/B1 and
++        // blockC2/B2 for a move on the same level).
++        if (!this.getBlock(node, 0, 0, dir.z).safe || !this.getBlock(node, 0, 1, dir.z).safe) return;
++        if (!this.getBlock(node, dir.x, 0, 0).safe || !this.getBlock(node, dir.x, 1, 0).safe) return;
++        return original.call(this, node, dir, neighbors);
++    };
++    return true;
++}
++
++// For tests: puts the library's own getMoveDiagonal back.
++export function uninstallDiagonalCornerFix(Movements = pf.Movements) {
++    const proto = Movements?.prototype;
++    if (!proto?.[ORIGINAL_DIAGONAL]) return false;
++    proto.getMoveDiagonal = proto[ORIGINAL_DIAGONAL];
++    delete proto[ORIGINAL_DIAGONAL];
++    return true;
++}
++
++// mindcraft-ce c2932b6 (#106). The chat command sent at login for the profile's skin, or null for none.
++// The skin command comes from the Fabric Tailor mod. With no skin configured the flag-off code sends
++// "/skin clear", which a server without the mod answers with an unknown-command error at every login; with
++// the fix nothing is sent.
++export function loginSkinCommand(profile, s = settings) {
++    if (profile?.skin)
++        return `/skin set URL ${profile.skin.model} ${profile.skin.path}`;
++    return upstreamFixesEnabled(s) ? null : `/skin clear`;
++}
++
++// Called from initBot() for every bot. Does nothing unless upstreamFixesEnabled().
++export function applyUpstreamBotFixes(bot, s = settings) {
++    if (!upstreamFixesEnabled(s)) return false;
++    installDiagonalCornerFix();
++    return true;
++}
+diff -ruN base/tests/craft_fix.test.js final_tree/tests/craft_fix.test.js
+--- base/tests/craft_fix.test.js	1969-12-31 16:00:00
++++ final_tree/tests/craft_fix.test.js	2026-11-24 00:11:37
+@@ -0,0 +1,466 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { EventEmitter } from 'node:events';
++import { createRequire } from 'node:module';
++import {
++    craftFixEnabled, clickAndWait, recipeCells, craftSynced, craftAndReport, CraftError
++} from '../src/utils/craft_fix.js';
++
++const require = createRequire(import.meta.url);
++const registry = require('prismarine-registry')('1.21.11');
++const Item = require('prismarine-item')(registry);
++const Recipe = require('prismarine-recipe')(registry).Recipe;
++const injectInventory = require('mineflayer/lib/plugins/inventory.js');
++const injectCraft = require('mineflayer/lib/plugins/craft.js');
++
++const ID = (name) => registry.itemsByName[name].id;
++const FAST = { quietMs: 5, firstQuietMs: 10, clickTimeoutMs: 1000, openTimeoutMs: 500 };
++
++// ---------------------------------------------------------------------------
++// Simulated Paper 1.21.11 window handling (what the live server showed, see crafting-bug.md):
++// - clicks are applied in order whatever their state id;
++// - a click whose state id is not the server's current one (or -1) is answered with a full snapshot
++//   (window_items), otherwise with set_slot for each slot the client predicted wrong;
++// - every full snapshot is followed by set_slot for player slot 45 with window 0's next state id;
++// - every outgoing packet is delivered in its own macrotask (as after async decompression), so a client
++//   that clicks as soon as window_items arrives still holds the previous state id.
++// ---------------------------------------------------------------------------
++const ALL_RECIPES = [];
++for (const [resultId, list] of Object.entries(registry.recipes)) {
++    for (const r of list) ALL_RECIPES.push({ resultId: Number(resultId), r });
++}
++const idOf = (x) => (x == null ? null : typeof x === 'number' ? x : Array.isArray(x) ? x[0] : x.id ?? null);
++
++function trim(matrix) {
++    const rows = matrix.map((row, y) => ({ row, y })).filter(({ row }) => row.some(v => v != null)).map(({ y }) => y);
++    if (!rows.length) return [];
++    const cols = [];
++    for (let x = 0; x < matrix[0].length; x++) if (matrix.some(row => row[x] != null)) cols.push(x);
++    const out = [];
++    for (let y = rows[0]; y <= rows[rows.length - 1]; y++) {
++        const row = [];
++        for (let x = cols[0]; x <= cols[cols.length - 1]; x++) row.push(matrix[y][x] ?? null);
++        out.push(row);
++    }
++    return out;
++}
++const sameMatrix = (a, b) => a.length === b.length && a.every((row, y) => row.length === b[y].length && row.every((v, x) => v === b[y][x]));
++
++function matchRecipe(grid, w) {
++    const matrix = [];
++    for (let y = 0; y < grid.length / w; y++) matrix.push(grid.slice(y * w, y * w + w).map(it => (it ? it.type : null)));
++    const t = trim(matrix);
++    if (!t.length) return null;
++    const flat = t.flat().filter(v => v != null).sort((a, b) => a - b);
++    for (const { r } of ALL_RECIPES) {
++        if (r.inShape) {
++            const shape = trim(r.inShape.map(row => row.map(idOf)));
++            const mirrored = shape.map(row => [...row].reverse());
++            if (sameMatrix(t, shape) || sameMatrix(t, mirrored)) return new Item(idOf(r.result), r.result.count ?? 1);
++        } else if (r.ingredients) {
++            const ing = r.ingredients.map(idOf).sort((a, b) => a - b);
++            if (ing.length === flat.length && ing.every((v, i) => v === flat[i])) return new Item(idOf(r.result), r.result.count ?? 1);
++        }
++    }
++    return null;
++}
++
++const clone = (it) => (it ? new Item(it.type, it.count) : null);
++const same = (a, b) => (!a && !b) || (!!a && !!b && a.type === b.type && a.count === b.count);
++const fromNotch = (n) => Item.fromNotch(n);
++
++class PaperSim {
++    constructor(bot, { trailingSlot45 = true } = {}) {
++        this.bot = bot;
++        this.trailing = trailingSlot45;
++        this.inv = new Array(46).fill(null); // window 0 layout
++        this.table = new Array(10).fill(null); // window 1: 0 result, 1-9 grid
++        this.carried = null;
++        this.open = 0;
++        this.stateId = { 0: 0, 1: 0 };
++        this.remote = { 0: new Array(46).fill(null), 1: new Array(46).fill(null) };
++        this.remoteCarried = null;
++        this.queue = [];
++        this.running = false;
++        this.clicks = 0;
++        this.ignored = 0;
++        bot._client.write = (name, params) => this.enqueue(() => this.receive(name, params));
++    }
++    enqueue(task) {
++        this.queue.push(task);
++        if (!this.running) { this.running = true; setImmediate(() => this.pump()); }
++    }
++    pump() {
++        const task = this.queue.shift();
++        if (task) task();
++        if (this.queue.length) setImmediate(() => this.pump()); else this.running = false;
++    }
++    send(name, packet) { this.enqueue(() => this.bot._client.emit(name, packet)); }
++    // window slot accessors
++    size(w) { return 46; }
++    get(w, i) {
++        if (w === 0) return this.inv[i];
++        if (i <= 9) return this.table[i];
++        return this.inv[i - 1]; // 10-45 -> 9-44
++    }
++    set(w, i, it) {
++        if (w === 0) this.inv[i] = it; else if (i <= 9) this.table[i] = it; else this.inv[i - 1] = it;
++    }
++    grid(w) { return w === 0 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6, 7, 8, 9]; }
++    invRange(w) { return w === 0 ? [9, 45] : [10, 46]; }
++    recompute(w) {
++        const items = this.grid(w).map(i => this.get(w, i));
++        this.set(w, 0, matchRecipe(items, w === 0 ? 2 : 3));
++    }
++    consume(w) {
++        for (const i of this.grid(w)) {
++            const it = this.get(w, i);
++            if (it) { it.count -= 1; if (it.count <= 0) this.set(w, i, null); }
++        }
++    }
++    insert(w, item, start, end, reverse) {
++        const stack = registry.items[item.type].stackSize;
++        const order = []; for (let i = start; i < end; i++) order.push(i); if (reverse) order.reverse();
++        let left = item.count;
++        for (const i of order) { const s = this.get(w, i); if (left && s && s.type === item.type && s.count < stack) { const m = Math.min(stack - s.count, left); s.count += m; left -= m; } }
++        for (const i of order) { if (left && !this.get(w, i)) { const m = Math.min(stack, left); this.set(w, i, new Item(item.type, m)); left -= m; } }
++        return left;
++    }
++    canFit(w, item, start, end) {
++        const stack = registry.items[item.type].stackSize;
++        let room = 0;
++        for (let i = start; i < end; i++) { const s = this.get(w, i); room += !s ? stack : s.type === item.type ? stack - s.count : 0; }
++        return room >= item.count;
++    }
++    applyClick(w, slot, button, mode) {
++        const [is, ie] = this.invRange(w);
++        if (mode === 5) return; // drag packets: only the no-op "end of a drag that never started" is used
++        if (mode === 0 && slot === -999) { this.carried = null; return; }
++        if (mode === 0 && slot === 0) {
++            const res = this.get(w, 0);
++            if (!res) return;
++            const stack = registry.items[res.type].stackSize;
++            if (!this.carried) this.carried = clone(res);
++            else if (this.carried.type === res.type && this.carried.count + res.count <= stack) this.carried.count += res.count;
++            else return;
++            this.consume(w); this.recompute(w); return;
++        }
++        if (mode === 1 && slot === 0) {
++            for (let guard = 0; guard < 64; guard++) {
++                const res = this.get(w, 0);
++                if (!res || !this.canFit(w, res, is, ie)) break;
++                this.insert(w, res, is, ie, true);
++                this.consume(w); this.recompute(w);
++            }
++            return;
++        }
++        if (mode === 1) {
++            const it = this.get(w, slot);
++            if (!it) return;
++            if (this.grid(w).includes(slot)) {
++                const left = this.insert(w, it, is, ie, false);
++                this.set(w, slot, left ? new Item(it.type, left) : null);
++                this.recompute(w);
++            }
++            return;
++        }
++        if (mode !== 0) return;
++        const s = this.get(w, slot);
++        const c = this.carried;
++        if (button === 0) {
++            if (!c) { this.carried = s; this.set(w, slot, null); }
++            else if (!s) { this.set(w, slot, c); this.carried = null; }
++            else if (s.type === c.type) {
++                const m = Math.min(registry.items[s.type].stackSize - s.count, c.count);
++                s.count += m; c.count -= m; if (!c.count) this.carried = null;
++            } else { this.set(w, slot, c); this.carried = s; }
++        } else if (button === 1) {
++            if (!c) { if (s) { const take = Math.ceil(s.count / 2); this.carried = new Item(s.type, take); s.count -= take; if (!s.count) this.set(w, slot, null); } }
++            else if (!s) { this.set(w, slot, new Item(c.type, 1)); c.count -= 1; if (!c.count) this.carried = null; }
++            else if (s.type === c.type && s.count < registry.items[s.type].stackSize) { s.count += 1; c.count -= 1; if (!c.count) this.carried = null; }
++            else { this.set(w, slot, c); this.carried = s; }
++        }
++        if (this.grid(w).includes(slot)) this.recompute(w);
++    }
++    sendFull(w) {
++        this.stateId[w] += 1;
++        const items = []; for (let i = 0; i < 46; i++) items.push(Item.toNotch(this.get(w, i)));
++        this.send('window_items', { windowId: w, stateId: this.stateId[w], items, carriedItem: Item.toNotch(this.carried) });
++        for (let i = 0; i < 46; i++) this.remote[w][i] = clone(this.get(w, i));
++        this.remoteCarried = clone(this.carried);
++        if (this.trailing) {
++            this.stateId[0] += 1;
++            this.send('set_slot', { windowId: 0, stateId: this.stateId[0], slot: 45, item: Item.toNotch(this.inv[45]) });
++        }
++    }
++    broadcastChanges(w) {
++        for (let i = 0; i < 46; i++) {
++            if (!same(this.get(w, i), this.remote[w][i])) {
++                this.stateId[w] += 1;
++                this.send('set_slot', { windowId: w, stateId: this.stateId[w], slot: i, item: Item.toNotch(this.get(w, i)) });
++                this.remote[w][i] = clone(this.get(w, i));
++            }
++        }
++        if (!same(this.carried, this.remoteCarried)) {
++            this.send('set_cursor_item', { contents: Item.toNotch(this.carried) }); // mineflayer 4.39 ignores this packet
++            this.remoteCarried = clone(this.carried);
++        }
++    }
++    receive(name, p) {
++        if (name === 'window_click') {
++            this.clicks++;
++            if (p.windowId !== this.open) { this.ignored++; return; } // vanilla: clicks for another container are dropped
++            const mismatch = p.stateId !== this.stateId[p.windowId];
++            this.applyClick(p.windowId, p.slot, p.mouseButton, p.mode);
++            for (const cs of p.changedSlots || []) this.remote[p.windowId][cs.location] = fromNotch(cs.item);
++            this.remoteCarried = fromNotch(p.cursorItem);
++            if (mismatch) this.sendFull(p.windowId); else this.broadcastChanges(p.windowId);
++        } else if (name === 'close_window') {
++            const w = this.open;
++            for (const i of this.grid(w)) { const it = this.get(w, i); if (it) { this.insert(0, it, 9, 45, false); this.set(w, i, null); } }
++            this.set(w, 0, null);
++            if (this.carried) { this.insert(0, this.carried, 9, 45, false); this.carried = null; }
++            this.open = 0;
++        }
++    }
++    openTable() {
++        this.enqueue(() => {
++            this.open = 1;
++            this.stateId[1] = 0;
++            this.remote[1] = new Array(46).fill(null);
++            this.send('open_window', { windowId: 1, inventoryType: 'minecraft:crafting', windowTitle: '"Crafting"' });
++            this.sendFull(1);
++        });
++    }
++    closeFromServer() {
++        this.enqueue(() => { this.receive('close_window', { windowId: this.open }); this.send('close_window', { windowId: 1 }); });
++    }
++    give(name, count, slot) { this.inv[slot] = new Item(ID(name), count); }
++    // authoritative counts in the player inventory (9-44), grid and cursor
++    counts() {
++        const c = {};
++        for (let i = 9; i < 45; i++) { const it = this.inv[i]; if (it) c[registry.items[it.type].name] = (c[registry.items[it.type].name] || 0) + it.count; }
++        return c;
++    }
++    leftovers() {
++        return [...this.grid(0).map(i => this.inv[i]), ...this.table.slice(1), this.carried].filter(Boolean).length;
++    }
++}
++
++function clientCounts(bot) {
++    const c = {};
++    for (const it of bot.inventory.items()) c[it.name] = (c[it.name] || 0) + it.count;
++    return c;
++}
++
++async function makeBot(setup, simOpts) {
++    const bot = new EventEmitter();
++    bot._client = new EventEmitter();
++    bot._client.write = () => {};
++    bot.registry = registry;
++    bot.version = '1.21.11';
++    bot.supportFeature = registry.supportFeature;
++    bot.entity = { id: 1 };
++    injectInventory(bot, { hideErrors: true });
++    injectCraft(bot);
++    const sim = new PaperSim(bot, simOpts);
++    setup(sim);
++    bot.activateBlock = async () => { sim.openTable(); };
++    sim.sendFull(0); // initial inventory, as on join
++    await new Promise(r => setTimeout(r, 20));
++    return { bot, sim };
++}
++
++const recipeFor = (bot, name, table = null) => bot.recipesFor(ID(name), null, 1, table)[0];
++// The oak-planks variant of a recipe, flipped upside down: a grid no recipe matches.
++function oakRecipe(name) {
++    return Recipe.find(ID(name)).find(r => r.inShape?.flat().some(i => i.id === ID('oak_planks')));
++}
++function upsideDown(recipe) {
++    recipe.inShape = [...recipe.inShape].reverse();
++    return recipe;
++}
++const TABLE = { position: { x: 2, y: 0, z: 0 }, name: 'crafting_table' };
++
++// ---------------------------------------------------------------------------
++// Settings gate
++// ---------------------------------------------------------------------------
++test('craftFixEnabled follows extended_commands unless craft_fix is a boolean', () => {
++    assert.equal(craftFixEnabled({}), false);
++    assert.equal(craftFixEnabled({ extended_commands: false }), false);
++    assert.equal(craftFixEnabled({ extended_commands: true }), true);
++    assert.equal(craftFixEnabled({ extended_commands: 'true' }), false);
++    assert.equal(craftFixEnabled({ extended_commands: true, craft_fix: false }), false);
++    assert.equal(craftFixEnabled({ extended_commands: false, craft_fix: true }), true);
++    assert.equal(craftFixEnabled(null), false);
++});
++
++test('recipeCells maps shapes and shapeless recipes onto grid slots', () => {
++    const pick = Recipe.find(ID('wooden_pickaxe'))[0];
++    assert.deepEqual(recipeCells(pick, 3).map(c => c.slot), [1, 2, 3, 5, 8]);
++    const stick = Recipe.find(ID('stick'))[0];
++    assert.deepEqual(recipeCells(stick, 2).map(c => c.slot), [1, 3]);
++    assert.deepEqual(recipeCells(stick, 3).map(c => c.slot), [1, 4]);
++    const planks = Recipe.find(ID('oak_planks'))[0];
++    assert.equal(recipeCells(planks, 2).length, 1);
++});
++
++// ---------------------------------------------------------------------------
++// The bug: mineflayer 4.39 bot.craft (with the REPO's patch) against the simulated Paper behaviour
++// ---------------------------------------------------------------------------
++// mineflayer's once() keeps a 20 s timer after it resolves; unref long timers so the file ends promptly.
++async function withUnrefLongTimers(fn) {
++    const orig = globalThis.setTimeout;
++    globalThis.setTimeout = (cb, ms, ...args) => { const t = orig(cb, ms, ...args); if (ms >= 10000) t.unref?.(); return t; };
++    try { return await fn(); } finally { globalThis.setTimeout = orig; }
++}
++
++test('baseline: mineflayer bot.craft loses crafts when Paper sends the trailing slot-45 update', () => withUnrefLongTimers(async () => {
++    let lost = 0; let desync = 0;
++    for (const [name, count, give] of [['oak_planks', 3, [['oak_log', 5, 36]]], ['stick', 2, [['oak_planks', 6, 36]]]]) {
++        const { bot, sim } = await makeBot(s => give.forEach(g => s.give(...g)));
++        const before = sim.counts()[name] || 0;
++        try { await bot.craft(recipeFor(bot, name), count, null); } catch (_) { /* counted below */ }
++        await new Promise(r => setTimeout(r, 50));
++        const got = (sim.counts()[name] || 0) - before;
++        if (got < count * 4) lost++;
++        if (JSON.stringify(clientCounts(bot)) !== JSON.stringify(sim.counts())) desync++;
++    }
++    assert.ok(lost + desync > 0, 'the simulated server should reproduce the lost-craft bug');
++}));
++
++test('control: without the trailing slot-45 update mineflayer bot.craft works in the simulation', () => withUnrefLongTimers(async () => {
++    const { bot, sim } = await makeBot(s => s.give('oak_log', 5, 36), { trailingSlot45: false });
++    await bot.craft(recipeFor(bot, 'oak_planks'), 3, null);
++    await new Promise(r => setTimeout(r, 50));
++    assert.equal(sim.counts().oak_planks, 12);
++}));
++
++// ---------------------------------------------------------------------------
++// The fix
++// ---------------------------------------------------------------------------
++test('craftSynced: 2x2 crafts give the exact count and the client matches the server', async () => {
++    for (const [name, count, give, expected] of [
++        ['oak_planks', 1, [['oak_log', 3, 36]], 4],
++        ['oak_planks', 3, [['oak_log', 5, 36], ['birch_log', 2, 37]], 12],
++        ['stick', 2, [['oak_planks', 6, 36], ['oak_log', 2, 9]], 8],
++        ['crafting_table', 1, [['oak_planks', 5, 40], ['stick', 2, 12]], 1],
++    ]) {
++        const { bot, sim } = await makeBot(s => give.forEach(g => s.give(...g)));
++        const before = sim.counts()[name] || 0;
++        await craftSynced(bot, recipeFor(bot, name), count, null, FAST);
++        assert.equal((sim.counts()[name] || 0) - before, expected, `${name} x${count} on the server`);
++        assert.deepEqual(clientCounts(bot), sim.counts(), `${name}: bot.inventory equals the server right after the craft`);
++        assert.equal(sim.leftovers(), 0, `${name}: nothing left in the grid or on the cursor`);
++    }
++});
++
++test('craftSynced: 3x3 crafts at a table, from split stacks, close the window and sync the inventory', async () => {
++    for (const [name, count, give, expected] of [
++        ['wooden_pickaxe', 1, [['oak_planks', 4, 36], ['stick', 3, 37], ['dirt', 10, 38]], 1],
++        ['wooden_pickaxe', 2, [['oak_planks', 7, 36], ['stick', 5, 37]], 2],
++        ['wooden_pickaxe', 1, [['oak_planks', 1, 36], ['dirt', 5, 39], ['oak_planks', 1, 13], ['oak_planks', 1, 29], ['stick', 1, 43], ['stick', 1, 24]], 1],
++        ['stone_pickaxe', 1, [['cobblestone', 5, 36], ['stick', 3, 37]], 1],
++        ['furnace', 1, [['cobblestone', 9, 36]], 1],
++        ['chest', 1, [['oak_planks', 9, 36]], 1],
++    ]) {
++        const { bot, sim } = await makeBot(s => give.forEach(g => s.give(...g)));
++        const before = sim.counts()[name] || 0;
++        await craftSynced(bot, recipeFor(bot, name, TABLE), count, TABLE, FAST);
++        assert.equal((sim.counts()[name] || 0) - before, expected, `${name} x${count} on the server`);
++        assert.equal(sim.open, 0, 'table window closed');
++        assert.equal(bot.currentWindow, null);
++        assert.deepEqual(clientCounts(bot), sim.counts(), `${name}: bot.inventory equals the server right after the craft`);
++        assert.equal(sim.leftovers(), 0);
++    }
++});
++
++test('craftSynced: a snapshot still in flight from an earlier click does not mislead it', async () => {
++    const { bot, sim } = await makeBot(s => s.give('oak_log', 4, 36));
++    // an earlier click with a stale state id (e.g. an equip right before the craft): its snapshot is in flight
++    bot._client.write('window_click', { windowId: 0, stateId: 999, slot: 36, mouseButton: 0, mode: 0, changedSlots: [], cursorItem: Item.toNotch(null) });
++    await craftSynced(bot, recipeFor(bot, 'oak_planks'), 4, null, FAST);
++    assert.equal(sim.counts().oak_planks, 16);
++    assert.deepEqual(clientCounts(bot), sim.counts());
++});
++
++test('craftSynced: a grid that produces nothing is an error, and the items go back', async () => {
++    const { bot, sim } = await makeBot(s => { s.give('oak_planks', 4, 36); s.give('stick', 2, 37); });
++    const bogus = upsideDown(oakRecipe('wooden_pickaxe')); // no such recipe
++    await assert.rejects(craftSynced(bot, bogus, 1, TABLE, FAST), (err) => err instanceof CraftError && /did not produce wooden_pickaxe/.test(err.message));
++    assert.deepEqual(sim.counts(), { oak_planks: 4, stick: 2 });
++    assert.deepEqual(clientCounts(bot), sim.counts());
++    assert.equal(sim.leftovers(), 0);
++});
++
++test('craftSynced: missing ingredient is an error naming the item', async () => {
++    const { bot } = await makeBot(s => s.give('oak_planks', 3, 36));
++    await assert.rejects(craftSynced(bot, oakRecipe('wooden_pickaxe'), 1, TABLE, FAST), /missing ingredient stick/);
++});
++
++test('craftSynced: the server closing the table window ends the craft without waiting for timeouts', async () => {
++    const { bot, sim } = await makeBot(s => { s.give('oak_planks', 9, 36); s.give('stick', 6, 37); });
++    const origWrite = bot._client.write;
++    let n = 0;
++    bot._client.write = (name, p) => { if (name === 'window_click' && ++n === 4) sim.closeFromServer(); return origWrite(name, p); };
++    const t0 = Date.now();
++    await assert.rejects(craftSynced(bot, recipeFor(bot, 'wooden_pickaxe', TABLE), 3, TABLE, { ...FAST, clickTimeoutMs: 5000 }), CraftError);
++    assert.ok(Date.now() - t0 < 2000, 'no 5 s click timeout');
++    assert.deepEqual(clientCounts(bot), sim.counts());
++});
++
++test('craftSynced: a table that never opens fails after openTimeoutMs', async () => {
++    const { bot } = await makeBot(s => { s.give('oak_planks', 3, 36); s.give('stick', 2, 37); });
++    bot.activateBlock = async () => {}; // out of reach: the server never opens it
++    await assert.rejects(craftSynced(bot, recipeFor(bot, 'wooden_pickaxe', TABLE), 1, TABLE, FAST), /did not open/);
++});
++
++test('craftSynced: interrupt stops between crafts', async () => {
++    const { bot, sim } = await makeBot(s => s.give('oak_log', 10, 36));
++    let crafted = 0;
++    bot.on('setWindowItems:0', () => { if ((sim.counts().oak_planks || 0) >= 8) bot.interrupt_code = true; crafted = sim.counts().oak_planks; });
++    await craftSynced(bot, recipeFor(bot, 'oak_planks'), 10, null, FAST);
++    assert.ok(sim.counts().oak_planks < 40);
++    assert.deepEqual(clientCounts(bot), sim.counts());
++    assert.ok(crafted >= 8);
++});
++
++test('clickAndWait resolves on the snapshot for its window and times out when none comes', async () => {
++    const { bot, sim } = await makeBot(s => s.give('dirt', 5, 36));
++    await clickAndWait(bot, bot.inventory, 36, 0, 0, FAST);
++    assert.equal(bot.inventory.selectedItem?.name, 'dirt');
++    await clickAndWait(bot, bot.inventory, 20, 0, 0, FAST);
++    assert.equal(bot.inventory.slots[20]?.count, 5);
++    sim.open = 1; // server has another container open: clicks on window 0 are dropped
++    await assert.rejects(clickAndWait(bot, bot.inventory, 20, 0, 0, { ...FAST, clickTimeoutMs: 100 }), /no inventory update/);
++});
++
++// ---------------------------------------------------------------------------
++// Result text
++// ---------------------------------------------------------------------------
++test('craftAndReport: counts come from the inventory after the craft (never "undefined")', async () => {
++    const { bot } = await makeBot(s => s.give('oak_log', 2, 36));
++    const lines = [];
++    const ok = await craftAndReport(bot, { recipe: recipeFor(bot, 'oak_planks'), itemName: 'oak_planks', num: 1,
++        craftLimit: { num: 2, limitingResource: 'oak_log' }, craftingTable: null, log: l => lines.push(l), opts: FAST });
++    assert.equal(ok, true);
++    assert.deepEqual(lines, ['Successfully crafted oak_planks, you now have 4 oak_planks.']);
++
++    const lines2 = [];
++    await craftAndReport(bot, { recipe: recipeFor(bot, 'oak_planks'), itemName: 'oak_planks', num: 3,
++        craftLimit: { num: 1, limitingResource: 'oak_log' }, craftingTable: null, log: l => lines2.push(l), opts: FAST });
++    assert.deepEqual(lines2, ['Not enough oak_log to craft 3, crafted 1. You now have 8 oak_planks.']);
++});
++
++test('craftAndReport: a failed craft says so, with the counts it has', async () => {
++    const { bot } = await makeBot(s => { s.give('oak_planks', 4, 36); s.give('stick', 2, 37); });
++    const bogus = upsideDown(oakRecipe('wooden_pickaxe'));
++    const lines = [];
++    const ok = await craftAndReport(bot, { recipe: bogus, itemName: 'wooden_pickaxe', num: 1,
++        craftLimit: { num: 1, limitingResource: null }, craftingTable: TABLE, ingredients: { oak_planks: 3, stick: 2 },
++        log: l => lines.push(l), opts: FAST });
++    assert.equal(ok, false);
++    assert.equal(lines.length, 1);
++    assert.match(lines[0], /^Could not craft wooden_pickaxe: the crafting grid did not produce wooden_pickaxe\. You have 0 wooden_pickaxe\. Have: oak_planks 4, stick 2\.$/);
++    assert.doesNotMatch(lines[0], /undefined/);
++});
+diff -ruN base/tests/ext_flow_fixes.test.js final_tree/tests/ext_flow_fixes.test.js
+--- base/tests/ext_flow_fixes.test.js	2026-11-23 23:52:14
++++ final_tree/tests/ext_flow_fixes.test.js	2026-11-24 00:11:37
+@@ -196,13 +196,18 @@
+ }));
+ 
+ test('flag off (and flow_fixes:false): interrupted actions return what they did before', quiet(async () => {
+-    for (const s of [FLAG_OFF, TIER1_ONLY]) {
++    // upstream_fixes (upstream-port patch 4, mindcraft-ce 0e07205) drops the 'Stack trace: undefined' lines on its
++    // own gate, so the old text is checked with it off too; with it on, only that line is gone.
++    for (const s of [FLAG_OFF, { ...TIER1_ONLY, upstream_fixes: false }, TIER1_ONLY]) {
+         useSettings(s);
+         const [r1] = await interruptOnce(makeAgent());
+         assert.equal(r1.interrupted, true);
+         assert.equal(r1.message, '');
+         const [r2] = await interruptOnce(makeAgent(), { throwAfter: true });
+-        assert.match(r2.message, /^!!Code threw exception!!\nError: Error: PathStopped.*\nStack trace:\nundefined\n$/);
++        if (s === TIER1_ONLY)
++            assert.match(r2.message, /^!!Code threw exception!!\nError: Error: PathStopped.*\n$/);
++        else
++            assert.match(r2.message, /^!!Code threw exception!!\nError: Error: PathStopped.*\nStack trace:\nundefined\n$/);
+     }
+ }));
+ 
+@@ -288,6 +293,8 @@
+         collectBlock: { cancelTask() {} }, pvp: { stop() {} },
+         pathfinder: {
+             getPathTo() { bot.pathCalls++; return { status: 'success', path: [] }; },
++            // upstream_fixes (patch 3) searches with getPathFromTo, slice by slice, as mineflayer-pathfinder does
++            *getPathFromTo() { bot.pathCalls++; yield { result: { status: 'success', path: [] } }; },
+             setMovements() {},
+             goto() { bot.gotoCalls++; return new Promise((_, reject) => { rejectGoto = reject; }); },
+             setGoal(g) { if (g === null && rejectGoto) { rejectGoto(new Error('GoalChanged')); rejectGoto = null; } },
+diff -ruN base/tests/ext_integrate.test.js final_tree/tests/ext_integrate.test.js
+--- base/tests/ext_integrate.test.js	1969-12-31 16:00:00
++++ final_tree/tests/ext_integrate.test.js	2026-11-24 00:18:36
+@@ -0,0 +1,221 @@
++// Integration of the optimization round (research/optimization/integrate.md), flag on:
++//   - !getEventLog (G7) registered in commands/index.js and library/index.js like G1-G6; index-only in the
++//     compact docs (block B), full one-line doc in block C when named, full doc in the 'full' layout
++//   - error-fix handoffs (handoff_error_fixes.md #1-#4): old commands return the interrupted text, the unknown-command
++//     hint, the backtick / unreadable-argument parser fixes; #4 (examples) is tested in ext_legacy_overrides.test.js
++//   - the gates of the applied patches (craft_fix, upstream_fixes) follow extended_commands
++// Flag-off counterpart: tests/ext_integrate_flag_off.test.js.
++// Run: node --test tests/ext_integrate.test.js
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import Vec3 from 'vec3';
++
++const settings = (await import('../src/agent/settings.js')).default;
++const rootSettings = (await import('../settings.js')).default;
++Object.assign(settings, rootSettings, { minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline',
++    extended_commands: true, language: 'en' });
++
++const mcdata = await import('../src/utils/mcdata.js');
++const origConsoleError = console.error;
++console.error = () => {}; // mineflayer logs the expected ECONNREFUSED
++const offlineBot = mcdata.initBot('integrate_test');
++offlineBot.on('error', () => {});
++offlineBot.emit('login');
++console.error = origConsoleError;
++
++const cmd = await import('../src/agent/commands/index.js');
++const { actionsList } = await import('../src/agent/commands/actions.js');
++const lib = await import('../src/agent/library/index.js');
++const { INDEX_HEADER, COMPACT_HEADER, DEFAULT_CORE_COMMANDS } = await import('../src/agent/commands/docs_layout.js');
++const { EventLog } = await import('../src/agent/ext/event_log.js');
++const { Agent } = await import('../src/agent/agent.js');
++const { craftFixEnabled } = await import('../src/utils/craft_fix.js');
++const { upstreamFixesEnabled } = await import('../src/utils/upstream_fixes.js');
++const { unstuckProgressEnabled } = await import('../src/agent/progress.js');
++const { movementFixesEnabled } = await import('../src/utils/movement_fixes.js');
++const { flowFixesEnabled } = await import('../src/agent/ext/flow_fixes.js');
++
++const agentStub = { blocked_actions: rootSettings.blocked_actions ?? [] };
++
++function withSettings(values, fn) {
++    const saved = {};
++    for (const k of Object.keys(values)) saved[k] = settings[k];
++    Object.assign(settings, values);
++    const restore = () => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete settings[k]; else settings[k] = v; } };
++    let out;
++    try { out = fn(); } catch (e) { restore(); throw e; }
++    if (out && typeof out.then === 'function') return out.finally(restore);
++    restore();
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------ G7 registration
++
++test('!getEventLog is registered as a query with the flag on', () => {
++    assert.equal(cmd.commandExists('!getEventLog'), true);
++    assert.equal(cmd.isAction('!getEventLog'), false);
++    assert.ok(cmd.getCommandNames().includes('!getEventLog'));
++    assert.deepEqual(cmd.validateCommandParams(cmd.getCommand('!getEventLog')), []);
++});
++
++test('compact docs: !getEventLog is a signature in the index (block B), not a core line', () => {
++    assert.ok(!DEFAULT_CORE_COMMANDS.includes('!getEventLog'));
++    const docs = cmd.getCommandDocs(agentStub);
++    assert.ok(docs.startsWith(COMPACT_HEADER));
++    const index = docs.slice(docs.indexOf(INDEX_HEADER) + INDEX_HEADER.length).split('\n');
++    assert.ok(index.includes('!getEventLog(kinds="*", seconds=300, radius=0, count=15, center="self")'), 'index line');
++    const core = docs.slice(0, docs.indexOf(INDEX_HEADER));
++    assert.ok(!core.includes('!getEventLog'), 'not in block A');
++    // alphabetical position in the index: between !getCraftingPlan and the next name
++    const names = index.filter(l => l.startsWith('!')).map(l => l.split('(')[0].toLowerCase());
++    assert.deepEqual(names, [...names].sort());
++});
++
++test('full docs and retrieved docs carry the whole !getEventLog description', () => {
++    const full = withSettings({ command_docs_layout: 'full' }, () => cmd.getCommandDocs(agentStub));
++    assert.match(full, /\n!getEventLog: Recorded events, newest first/);
++    assert.ok(cmd.getFullCommandDocs(agentStub).includes('!getEventLog: Recorded events'));
++    const r = cmd.getRetrievedCommandDocs(agentStub, [{ role: 'assistant', content: '!getEventLog("blocks", 120, 16)' }]);
++    assert.deepEqual(r.names, ['!getEventLog']);
++    assert.match(r.text, /^Docs of commands named in recent messages:\n!getEventLog\(kinds="\*", seconds=300, radius=0, count=15, center="self"\): Recorded events/);
++});
++
++test('!getEventLog parses with all defaults and runs through executeCommand', async () => {
++    assert.deepEqual(cmd.parseCommandMessage('!getEventLog'), { commandName: '!getEventLog', args: ['*', 300, 0, 15, 'self'] });
++    assert.deepEqual(cmd.parseCommandMessage('!getEventLog("chat", 0)'), { commandName: '!getEventLog', args: ['chat', 0, 0, 15, 'self'] });
++    const bot = { username: 'Bot1', entity: { id: 1, position: new Vec3(0, 64, 0) }, time: { age: 0 }, players: {}, entities: {} };
++    const events = new EventLog(bot);
++    events.record('chat', { from: 'Bot2', text: 'hello' });
++    const agent = { bot, ext: { events } };
++    const out = await cmd.executeCommand(agent, '!getEventLog');
++    assert.equal(typeof out, 'string');
++    assert.doesNotMatch(out, /failed/);
++    assert.match(out, /chat Bot2: hello/);
++});
++
++test('library: world.getEventLog is exposed to generated code and documented', () => {
++    const ns = lib.getSkillNamespaces();
++    assert.equal(typeof ns.world.getEventLog, 'function');
++    assert.equal(ns.skills.getEventLog, undefined);
++    const docs = lib.getSkillDocs();
++    assert.equal(docs.filter(d => d.startsWith('world.getEventLog\n')).length, 1);
++});
++
++// ------------------------------------------------------------------------------------------ handoff #1
++
++function fakeRunAgent(result) {
++    return { actions: { runAction: async () => result } };
++}
++
++test('handoff #1: an old action command returns the interrupted text with flow fixes, nothing without', async () => {
++    const goTo = actionsList.find(a => a.name === '!goToCoordinates');
++    const text = '!goToCoordinates was interrupted by !craftRecipe after 3 s.';
++    const interrupted = { success: true, message: text, interrupted: true, timedout: false };
++    assert.equal(await goTo.perform(fakeRunAgent(interrupted), 1, 2, 3, 1), text);
++    assert.equal(await goTo.perform(fakeRunAgent({ ...interrupted, message: '' }), 1, 2, 3, 1), undefined);
++    await withSettings({ flow_fixes: false }, async () => {
++        assert.equal(await goTo.perform(fakeRunAgent(interrupted), 1, 2, 3, 1), undefined);
++    });
++    // a timed-out or finished action returns its message as before
++    assert.equal(await goTo.perform(fakeRunAgent({ success: true, message: 'done', interrupted: false, timedout: false }), 1, 2, 3, 1), 'done');
++    assert.equal(await goTo.perform(fakeRunAgent({ success: true, message: 'timed out', interrupted: true, timedout: true }), 1, 2, 3, 1), 'timed out');
++});
++
++// ------------------------------------------------------------------------------------------ handoff #2
++
++function fakeAgent({ replies, blocked = [] }) {
++    const turns = [];
++    const agent = Object.create(Agent.prototype);
++    Object.assign(agent, {
++        name: 'agent_x', shut_up: false, last_sender: null, blocked_actions: blocked,
++        checkTaskDone: async () => {},
++        routeResponse: () => {},
++        history: { turns, add: async (name, content) => { turns.push({ name, content }); }, save: () => {}, getHistory: () => turns.slice() },
++        prompter: { promptConvo: async () => replies.shift() ?? '' },
++        self_prompter: { shouldInterrupt: () => false, isActive: () => true, handleUserPromptedCmd: () => {} },
++        bot: { modes: { flushBehaviorLog: () => '' } },
++        actions: { executing: false, currentActionLabel: '' },
++        _peerMessages: [],
++    });
++    return { agent, turns };
++}
++
++const unknownTexts = (turns) => turns.filter(t => t.name === 'system' && t.content.startsWith('Command ')).map(t => t.content);
++
++test('handoff #2: an unknown command gets the closest existing name with flow fixes', async () => {
++    let { agent, turns } = fakeAgent({ replies: ['!collectBlock("oak_log", 5)', '!craftItem("oak_planks", 1)', ''] });
++    await agent.handleMessage('system', 'SELF PROMPT', -1);
++    assert.deepEqual(unknownTexts(turns), [
++        'Command !collectBlock does not exist. Closest command: !collectBlocks.',
++        'Command !craftItem does not exist. Closest command: !craftRecipe.',
++    ]);
++    // a blocked command is never suggested; a name with nothing close gets no hint
++    ({ agent, turns } = fakeAgent({ replies: ['!collectBlock("oak_log", 5)', '!flyToTheMoon', ''], blocked: ['!collectBlocks'] }));
++    await agent.handleMessage('system', 'SELF PROMPT', -1);
++    const [a, b] = unknownTexts(turns);
++    assert.doesNotMatch(a, /!collectBlocks\./);
++    assert.equal(b, 'Command !flyToTheMoon does not exist.');
++    // removed old commands (legacy_overrides.js) are never suggested either
++    ({ agent, turns } = fakeAgent({ replies: ['!attackPlayr("bob")', ''] }));
++    await agent.handleMessage('system', 'SELF PROMPT', -1);
++    assert.doesNotMatch(unknownTexts(turns)[0], /!attackPlayer\b/);
++});
++
++test('handoff #2: flow_fixes false keeps the old unknown-command text', async () => {
++    await withSettings({ flow_fixes: false }, async () => {
++        const { agent, turns } = fakeAgent({ replies: ['!collectBlock("oak_log", 5)', ''] });
++        await agent.handleMessage('system', 'SELF PROMPT', -1);
++        assert.deepEqual(unknownTexts(turns), ['Command !collectBlock does not exist.']);
++    });
++});
++
++// ------------------------------------------------------------------------------------------ handoff #3
++
++test('handoff #3: a backticked name before the real call; containsCommand, trunc and parse agree', () => {
++    const msg = 'I meant `!collectBlocks`. !collectBlocks("oak_log", 5) and then more text';
++    assert.equal(cmd.containsCommand(msg), '!collectBlocks');
++    assert.equal(cmd.truncCommandMessage(msg), 'I meant `!collectBlocks`. !collectBlocks("oak_log", 5)');
++    assert.deepEqual(cmd.parseCommandMessage(cmd.truncCommandMessage(msg)), { commandName: '!collectBlocks', args: ['oak_log', 5] });
++    withSettings({ flow_fixes: false }, () => {
++        assert.equal(cmd.truncCommandMessage(msg), 'I meant `!collectBlocks');
++        assert.match(cmd.parseCommandMessage(msg), /^Command !collectBlocks was given 0 args/);
++    });
++});
++
++test('handoff #3: unreadable arguments are named; plain calls parse as before', () => {
++    assert.match(cmd.parseCommandMessage("!collectBlocks('oak_log', 5)"), /^Could not read the arguments of !collectBlocks\. Strings need double quotes/);
++    assert.match(cmd.parseCommandMessage('!getEventLog(blocks)'), /^Could not read the arguments of !getEventLog\./);
++    assert.deepEqual(cmd.parseCommandMessage('!stats()'), { commandName: '!stats', args: [] }); // empty () is not unreadable
++    assert.deepEqual(cmd.parseCommandMessage('!collectBlocks("oak_log", 5)'), { commandName: '!collectBlocks', args: ['oak_log', 5] });
++    withSettings({ flow_fixes: false }, () => {
++        assert.match(cmd.parseCommandMessage("!collectBlocks('oak_log', 5)"), /^Command !collectBlocks was given 0 args/);
++    });
++});
++
++// ------------------------------------------------------------------------------------------ gates
++
++test('every fix gate follows extended_commands unless set to a boolean', () => {
++    const gates = { craftFixEnabled, upstreamFixesEnabled, unstuckProgressEnabled, movementFixesEnabled, flowFixesEnabled };
++    const keys = { craftFixEnabled: 'craft_fix', upstreamFixesEnabled: 'upstream_fixes', unstuckProgressEnabled: 'unstuck_progress',
++        movementFixesEnabled: 'movement_fixes', flowFixesEnabled: 'flow_fixes' };
++    for (const [name, gate] of Object.entries(gates)) {
++        assert.equal(gate({ extended_commands: true }), true, name);
++        assert.equal(gate({ extended_commands: false }), false, name);
++        assert.equal(gate({}), false, name);
++        assert.equal(gate({ extended_commands: true, [keys[name]]: false }), false, name);
++        assert.equal(gate({ extended_commands: false, [keys[name]]: true }), true, name);
++    }
++    // none of the optional switches is set in settings.js
++    for (const key of Object.values(keys))
++        assert.equal(key in rootSettings, false, key);
++});
++
++// ------------------------------------------------------------------------------------------ found by the live smoke test
++
++const skills = await import('../src/agent/library/skills.js');
++
++test('followPlayer: an unknown name says so (same text as goToPlayer)', async () => {
++    const bot = { username: 'Andy', players: {}, output: '', modes: { pause() {}, unpause() {}, isOn: () => false } };
++    assert.equal(await skills.followPlayer(bot, 'Nobody'), false);
++    assert.match(bot.output, /Could not find Nobody\./);
++});
+diff -ruN base/tests/ext_integrate_flag_off.test.js final_tree/tests/ext_integrate_flag_off.test.js
+--- base/tests/ext_integrate_flag_off.test.js	1969-12-31 16:00:00
++++ final_tree/tests/ext_integrate_flag_off.test.js	2026-11-24 00:18:36
+@@ -0,0 +1,89 @@
++// Integration of the optimization round, flag off (extended_commands false, no fix keys set): everything in
++// tests/ext_integrate.test.js is absent and the old results come back unchanged.
++// Run: node --test tests/ext_integrate_flag_off.test.js
++import test from 'node:test';
++import assert from 'node:assert/strict';
++
++const settings = (await import('../src/agent/settings.js')).default;
++const rootSettings = (await import('../settings.js')).default;
++Object.assign(settings, rootSettings, { minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline', language: 'en' });
++assert.equal(settings.extended_commands, false);
++
++const mcdata = await import('../src/utils/mcdata.js');
++const origConsoleError = console.error;
++console.error = () => {};
++const offlineBot = mcdata.initBot('integrate_flag_off_test');
++offlineBot.on('error', () => {});
++offlineBot.emit('login');
++console.error = origConsoleError;
++
++const cmd = await import('../src/agent/commands/index.js');
++const { actionsList } = await import('../src/agent/commands/actions.js');
++const lib = await import('../src/agent/library/index.js');
++const skillsModule = await import('../src/agent/library/skills.js');
++const worldModule = await import('../src/agent/library/world.js');
++const { Agent } = await import('../src/agent/agent.js');
++const { craftFixEnabled } = await import('../src/utils/craft_fix.js');
++const { upstreamFixesEnabled } = await import('../src/utils/upstream_fixes.js');
++const { flowFixesEnabled } = await import('../src/agent/ext/flow_fixes.js');
++
++const agentStub = { blocked_actions: rootSettings.blocked_actions ?? [] };
++
++test('flag off: no !getEventLog command, docs and library unchanged', () => {
++    assert.equal(cmd.commandExists('!getEventLog'), false);
++    assert.ok(!cmd.getCommandNames().includes('!getEventLog'));
++    assert.equal(cmd.getCommandDocs(agentStub), cmd.getFullCommandDocs(agentStub));
++    assert.ok(!cmd.getCommandDocs(agentStub).includes('getEventLog'));
++    assert.ok(!lib.getSkillDocs().some(d => d.includes('getEventLog')));
++    const ns = lib.getSkillNamespaces();
++    assert.equal(ns.skills, skillsModule);
++    assert.equal(ns.world, worldModule);
++});
++
++test('flag off: every fix gate is off', () => {
++    assert.equal(flowFixesEnabled(), false);
++    assert.equal(craftFixEnabled(), false);
++    assert.equal(upstreamFixesEnabled(), false);
++});
++
++test('flag off: an interrupted old action command returns nothing, as before', async () => {
++    const goTo = actionsList.find(a => a.name === '!goToCoordinates');
++    const agent = { actions: { runAction: async () => ({ success: true, message: 'some text', interrupted: true, timedout: false }) } };
++    assert.equal(await goTo.perform(agent, 1, 2, 3, 1), undefined);
++});
++
++test('flag off: unknown command text has no hint', async () => {
++    const turns = [];
++    const replies = ['!collectBlock("oak_log", 5)', ''];
++    const agent = Object.create(Agent.prototype);
++    Object.assign(agent, {
++        name: 'agent_x', shut_up: false, last_sender: null, blocked_actions: [],
++        checkTaskDone: async () => {}, routeResponse: () => {},
++        history: { add: async (name, content) => { turns.push({ name, content }); }, save: () => {}, getHistory: () => turns.slice() },
++        prompter: { promptConvo: async () => replies.shift() ?? '' },
++        self_prompter: { shouldInterrupt: () => false, isActive: () => true, handleUserPromptedCmd: () => {} },
++        bot: { modes: { flushBehaviorLog: () => '' } },
++        actions: { executing: false, currentActionLabel: '' },
++    });
++    await agent.handleMessage('system', 'SELF PROMPT', -1);
++    assert.deepEqual(turns.map(t => [t.name, t.content]), [
++        ['system', 'SELF PROMPT'],
++        ['agent_x', '!collectBlock("oak_log", 5)'],
++        ['system', 'Command !collectBlock does not exist.'],
++    ]);
++});
++
++test('flag off: the parser takes the first match, as before', () => {
++    const msg = 'I meant `!collectBlocks`. !collectBlocks("oak_log", 5)';
++    assert.equal(cmd.containsCommand(msg), '!collectBlocks');
++    assert.equal(cmd.truncCommandMessage(msg), 'I meant `!collectBlocks');
++    assert.equal(cmd.parseCommandMessage(msg), 'Command !collectBlocks was given 0 args, but requires 2 args.');
++    assert.equal(cmd.parseCommandMessage("!collectBlocks('oak_log', 5)"), 'Command !collectBlocks was given 0 args, but requires 2 args.');
++});
++
++test('flag off: followPlayer with an unknown name still throws the old TypeError', async () => {
++    const skills = await import('../src/agent/library/skills.js');
++    const bot = { username: 'Andy', players: {}, output: '', modes: { pause() {}, unpause() {}, isOn: () => false } };
++    await assert.rejects(skills.followPlayer(bot, 'Nobody'), TypeError);
++    assert.equal(bot.output, '');
++});
+diff -ruN base/tests/ext_legacy_overrides.test.js final_tree/tests/ext_legacy_overrides.test.js
+--- base/tests/ext_legacy_overrides.test.js	2026-11-23 21:27:04
++++ final_tree/tests/ext_legacy_overrides.test.js	2026-11-24 00:11:37
+@@ -6,6 +6,7 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'fs';
++import { fixExampleCommandCallsInExamples } from '../src/agent/ext/flow_fixes.js';
+ 
+ import settings from '../src/agent/settings.js';
+ import * as mcdata from '../src/utils/mcdata.js';
+@@ -221,7 +222,8 @@
+     const profile = defaultProfile();
+     const on = await loadExamples(profile.conversation_examples);
+     assert.notEqual(on, profile.conversation_examples);
+-    assert.deepEqual(on, mapRemovedCommandsInExamples(profile.conversation_examples));
++    // flow fixes (on with the flag) also correct !collectBlock / !craftItem / single-quoted calls in the examples
++    assert.deepEqual(on, fixExampleCommandCallsInExamples(mapRemovedCommandsInExamples(profile.conversation_examples)));
+     assert.ok(!JSON.stringify(on).match(REMOVED_CALL));
+     settings.extended_commands = false;
+     try {
+diff -ruN base/tests/ext_parser.test.js final_tree/tests/ext_parser.test.js
+--- base/tests/ext_parser.test.js	2026-11-23 21:27:04
++++ final_tree/tests/ext_parser.test.js	2026-11-24 00:11:37
+@@ -197,10 +197,16 @@
+ 
+ test('generic malformed messages are unchanged', () => {
+     for (const msg of ['no command here', '!notARealCommand', '!notARealCommand("x")', '!stats()', '!stats',
+-        '!goal(\'single quoted\')', '!collectBlocks(oak_log, 3)', '!goToCoordinates(1, 2, 3)',
++        '!goToCoordinates(1, 2, 3)',
+         '!goToCoordinates(-1.5, 64, 2.25, 1)', '!stay(-1)', '!setMode("hunting", true)', '!setMode("hunting", "off")']) {
+         assert.deepEqual(parseCommandMessage(msg), legacyParseCommandMessage(msg), msg);
+     }
++});
++
++test('flow fixes: unreadable argument lists are named as such', () => {
++    // flow_fixes follows extended_commands (src/agent/ext/flow_fixes.js unreadableArgsText)
++    for (const msg of ['!goal(\'single quoted\')', '!collectBlocks(oak_log, 3)'])
++        assert.match(parseCommandMessage(msg), /^Could not read the arguments of !/, msg);
+ });
+ 
+ test('spot checks of exact parse results', () => {
+diff -ruN base/tests/upstream_corner_fix.test.js final_tree/tests/upstream_corner_fix.test.js
+--- base/tests/upstream_corner_fix.test.js	1969-12-31 16:00:00
++++ final_tree/tests/upstream_corner_fix.test.js	2026-11-24 00:11:37
+@@ -0,0 +1,183 @@
++// Ported mindcraft-ce develop fix a8f8254 (#131), a backport of PrismarineJS/mineflayer-pathfinder#393:
++// no diagonal step past a solid corner, no diagonal jump onto a raised block. Installed at runtime on
++// Movements.prototype by initBot() only when upstream_fixes is on (default: follows extended_commands).
++// See research/optimization/upstream-port.md.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import minecraftData from 'minecraft-data';
++import blockFactory from 'prismarine-block';
++import pf from 'mineflayer-pathfinder';
++import rootSettings from '../settings.js';
++import { setSettings } from '../src/agent/settings.js';
++import {
++    upstreamFixesEnabled, installDiagonalCornerFix, uninstallDiagonalCornerFix,
++    diagonalCornerFixInstalled, applyUpstreamBotFixes
++} from '../src/utils/upstream_fixes.js';
++import { initBot } from '../src/utils/mcdata.js';
++
++const VERSION = '1.21.11';
++
++function useSettings(extra) {
++    setSettings({ ...rootSettings, minecraft_version: VERSION, host: '127.0.0.1', port: 1, auth: 'offline', ...extra });
++}
++
++// ---------------------------------------------------------------------------
++// Gate
++// ---------------------------------------------------------------------------
++test('upstreamFixesEnabled follows extended_commands unless upstream_fixes is a boolean', () => {
++    assert.equal(upstreamFixesEnabled({}), false);
++    assert.equal(upstreamFixesEnabled(null), false);
++    assert.equal(upstreamFixesEnabled({ extended_commands: false }), false);
++    assert.equal(upstreamFixesEnabled({ extended_commands: true }), true);
++    assert.equal(upstreamFixesEnabled({ extended_commands: 'true' }), false);
++    assert.equal(upstreamFixesEnabled({ extended_commands: true, upstream_fixes: false }), false);
++    assert.equal(upstreamFixesEnabled({ extended_commands: false, upstream_fixes: true }), true);
++    assert.equal(upstreamFixesEnabled({ extended_commands: true, upstream_fixes: 'no' }), true);
++});
++
++// ---------------------------------------------------------------------------
++// a8f8254: diagonal corner fix
++// ---------------------------------------------------------------------------
++const registry = minecraftData(VERSION);
++const Block = blockFactory(VERSION);
++
++// A pretend bot in a world of stone. Open cells are dug out at feet and head height (y 64 and 65);
++// raised cells have stone at y 64 and air above.
++function botInWorld(openCells, raisedCells = []) {
++    const open = new Set(openCells.map(([x, z]) => `${x},${z}`));
++    const raised = new Set(raisedCells.map(([x, z]) => `${x},${z}`));
++    const make = (name, pos) => {
++        const block = Block.fromStateId(registry.blocksByName[name].defaultState, 0);
++        block.position = pos;
++        return block;
++    };
++    return {
++        registry, version: VERSION, game: { minY: -64 }, entity: { effects: {} },
++        pathfinder: { bestHarvestTool: () => null },
++        inventory: { items: () => [], slots: [] },
++        entities: {},
++        blockAt(pos) {
++            const p = pos.floored();
++            const key = `${p.x},${p.z}`;
++            if (raised.has(key)) return make(p.y === 64 ? 'stone' : p.y >= 65 && p.y <= 66 ? 'air' : 'stone', p);
++            if ((p.y === 64 || p.y === 65) && open.has(key)) return make('air', p);
++            return make('stone', p);
++        },
++    };
++}
++
++function movesFrom(movements, x, z) {
++    return movements.getNeighbors({ x, y: 64, z, remainingBlocks: 0 }).map(m => `${m.x},${m.y},${m.z}`);
++}
++
++// An L-shaped tunnel one block wide: north along x = 0, then east along z = 3.
++const tunnel = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [3, 3]];
++const openSquare = [];
++for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) openSquare.push([x, z]);
++
++test('without the fix (flag off) the library plans the step past the inside corner', () => {
++    uninstallDiagonalCornerFix();
++    const movements = new pf.Movements(botInWorld(tunnel));
++    movements.canDig = false;
++    assert.ok(movesFrom(movements, 0, 2).includes('1,64,3'));
++    assert.ok(movesFrom(new pf.Movements(botInWorld(openSquare, [[1, 1]])), 0, 0).includes('1,65,1'),
++        'and the diagonal jump onto a raised block');
++});
++
++test('with the fix: no diagonal step past the inside corner of a 1-wide tunnel', () => {
++    installDiagonalCornerFix();
++    try {
++        const movements = new pf.Movements(botInWorld(tunnel));
++        movements.canDig = false;
++        const moves = movesFrom(movements, 0, 2);
++        assert.ok(!moves.includes('1,64,3'), 'no step past the corner');
++        assert.ok(moves.includes('0,64,3') && moves.includes('0,64,1'), 'still walks along the tunnel');
++        // Nor by digging the corner out: going round costs nothing.
++        assert.ok(!movesFrom(new pf.Movements(botInWorld(tunnel)), 0, 2).includes('1,64,3'));
++    } finally { uninstallDiagonalCornerFix(); }
++});
++
++test('with the fix: diagonal steps in open ground are untouched', () => {
++    installDiagonalCornerFix();
++    try {
++        const moves = movesFrom(new pf.Movements(botInWorld(openSquare)), 0, 0);
++        for (const corner of ['1,64,1', '1,64,-1', '-1,64,1', '-1,64,-1']) assert.ok(moves.includes(corner), corner);
++    } finally { uninstallDiagonalCornerFix(); }
++});
++
++test('with the fix: a raised block is climbed straight on, not diagonally', () => {
++    installDiagonalCornerFix();
++    try {
++        const moves = movesFrom(new pf.Movements(botInWorld(openSquare, [[1, 1], [0, -1]])), 0, 0);
++        assert.ok(!moves.includes('1,65,1'), 'no diagonal jump onto the raised block');
++        assert.ok(moves.includes('0,65,-1'), 'the straight jump up is still there');
++    } finally { uninstallDiagonalCornerFix(); }
++});
++
++test('the fix gives the same moves as mindcraft-ce\'s patched library on a mixed field', () => {
++    // Reference: the upstream patch, written out (return before the move when y === 1 or a side is not safe).
++    function referenceDiagonal(movements, node, dir) {
++        const blockC = movements.getBlock(node, dir.x, 0, dir.z);
++        if (blockC.physical) return false;
++        const sides = [movements.getBlock(node, 0, 1, dir.z), movements.getBlock(node, 0, 0, dir.z),
++            movements.getBlock(node, dir.x, 1, 0), movements.getBlock(node, dir.x, 0, 0)];
++        return sides.every(b => b.safe);
++    }
++    const open = [], raised = [];
++    let seed = 7;
++    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
++    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
++        const r = rnd();
++        if (r < 0.6) open.push([x, z]); else if (r < 0.75) raised.push([x, z]);
++    }
++    const world = botInWorld(open, raised);
++    const dirs = [{ x: 1, z: 1 }, { x: 1, z: -1 }, { x: -1, z: 1 }, { x: -1, z: -1 }];
++    let compared = 0;
++    for (const [x, z] of open) {
++        for (const dir of dirs) {
++            uninstallDiagonalCornerFix();
++            const before = []; new pf.Movements(world).getMoveDiagonal({ x, y: 64, z, remainingBlocks: 0 }, dir, before);
++            installDiagonalCornerFix();
++            const after = []; new pf.Movements(world).getMoveDiagonal({ x, y: 64, z, remainingBlocks: 0 }, dir, after);
++            uninstallDiagonalCornerFix();
++            const allowed = referenceDiagonal(new pf.Movements(world), { x, y: 64, z }, dir);
++            assert.deepEqual(after.map(m => [m.x, m.y, m.z, m.cost]), allowed ? before.map(m => [m.x, m.y, m.z, m.cost]) : []);
++            compared++;
++        }
++    }
++    assert.ok(compared > 50);
++});
++
++test('install is idempotent and uninstall restores the library function', () => {
++    const original = pf.Movements.prototype.getMoveDiagonal;
++    assert.equal(diagonalCornerFixInstalled(), false);
++    assert.equal(installDiagonalCornerFix(), true);
++    const patched = pf.Movements.prototype.getMoveDiagonal;
++    assert.notEqual(patched, original);
++    assert.equal(installDiagonalCornerFix(), true);
++    assert.equal(pf.Movements.prototype.getMoveDiagonal, patched, 'not wrapped twice');
++    assert.equal(uninstallDiagonalCornerFix(), true);
++    assert.equal(pf.Movements.prototype.getMoveDiagonal, original);
++    assert.equal(uninstallDiagonalCornerFix(), false);
++});
++
++test('initBot installs the corner fix only when the gate is on', () => {
++    const cases = [
++        [{}, false],
++        [{ extended_commands: false }, false],
++        [{ extended_commands: true }, true],
++        [{ extended_commands: true, upstream_fixes: false }, false],
++        [{ extended_commands: false, upstream_fixes: true }, true],
++    ];
++    for (const [extra, expected] of cases) {
++        uninstallDiagonalCornerFix();
++        useSettings(extra);
++        const bot = initBot('GateCheck');
++        bot.on('error', () => {});
++        bot.end();
++        assert.equal(diagonalCornerFixInstalled(), expected, JSON.stringify(extra));
++    }
++    uninstallDiagonalCornerFix();
++    assert.equal(applyUpstreamBotFixes({}, { extended_commands: false }), false);
++    assert.equal(diagonalCornerFixInstalled(), false);
++});
+diff -ruN base/tests/upstream_path_search.test.js final_tree/tests/upstream_path_search.test.js
+--- base/tests/upstream_path_search.test.js	1969-12-31 16:00:00
++++ final_tree/tests/upstream_path_search.test.js	2026-11-24 00:11:37
+@@ -0,0 +1,178 @@
++// Ported mindcraft-ce develop fix b3888b7 (#112): goToGoal's path check searches for its whole second,
++// not one 40 ms slice. Runs only when upstream_fixes is on (default: follows extended_commands); the
++// flag-off tests pin the old behaviour. See research/optimization/upstream-port.md.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import minecraftData from 'minecraft-data';
++import { Vec3 } from 'vec3';
++import rootSettings from '../settings.js';
++import { setSettings } from '../src/agent/settings.js';
++import { searchPath } from '../src/utils/upstream_fixes.js';
++import { initBot } from '../src/utils/mcdata.js';
++import { goToGoal } from '../src/agent/library/skills.js';
++import { getSkillDocs } from '../src/agent/library/index.js';
++
++const VERSION = '1.21.11';
++
++function useSettings(extra) {
++    setSettings({ ...rootSettings, minecraft_version: VERSION, host: '127.0.0.1', port: 1, auth: 'offline', ...extra });
++}
++
++// ---------------------------------------------------------------------------
++// b3888b7: searchPath
++// ---------------------------------------------------------------------------
++// A stand-in for mineflayer-pathfinder's search: the same generator shape as bot.pathfinder.getPathFromTo,
++// one result per slice, and a getPathTo that, like the real one, returns only the first.
++function fakeSearchBot(statuses, { onSlice } = {}) {
++    const calls = { slices: 0, lava: 0, options: null, getPathTo: 0 };
++    const bot = {
++        entity: { position: { x: 0, y: 64, z: 0 } },
++        pathfinder: {
++            getPathFromTo: function* (_movements, _start, _goal, options) {
++                calls.options = options;
++                for (const status of statuses) {
++                    calls.slices++;
++                    const until = Date.now() + 3; // a real slice thinks for up to 40 ms
++                    while (Date.now() < until) { /* thinking */ }
++                    onSlice?.(bot, calls.slices);
++                    yield { result: { status, path: [] } };
++                    if (status !== 'partial') return;
++                }
++            },
++            getPathTo(movements, goal, timeout) {
++                calls.getPathTo++;
++                return this.getPathFromTo(movements, bot.entity.position, goal, { timeout }).next().value.result;
++            },
++        },
++    };
++    const movements = { updateLavaAvoidance: () => { calls.lava++; } };
++    return { bot, movements, calls };
++}
++
++test('the first slice alone says "partial", which is why reading only it found no route', () => {
++    const { bot, movements } = fakeSearchBot(['partial', 'partial', 'success']);
++    assert.equal(bot.pathfinder.getPathTo(movements, {}, 1000).status, 'partial');
++});
++
++test('searchPath reports a route found in a later slice', async () => {
++    const { bot, movements, calls } = fakeSearchBot(['partial', 'partial', 'success']);
++    const result = await searchPath(bot, movements, {}, 1000);
++    assert.equal(result.status, 'success');
++    assert.equal(calls.slices, 3);
++    assert.equal(calls.options.timeout, 1000, 'the whole budget is passed on to the search');
++    assert.equal(calls.lava, 1, 'lava avoidance is refreshed first, as getPathTo does');
++});
++
++test('searchPath says so when the search runs out of time or finds nothing', async () => {
++    for (const end of ['timeout', 'noPath']) {
++        const { bot, movements } = fakeSearchBot(['partial', end]);
++        assert.equal((await searchPath(bot, movements, {}, 1000)).status, end);
++    }
++});
++
++test('the game keeps running between slices', async () => {
++    let timerRan = false;
++    setTimeout(() => { timerRan = true; }, 0);
++    const { bot, movements } = fakeSearchBot(['partial', 'partial', 'partial', 'success']);
++    await searchPath(bot, movements, {}, 1000);
++    assert.ok(timerRan);
++});
++
++test('an interrupted action stops searching at the next slice', async () => {
++    const { bot, movements, calls } = fakeSearchBot(['partial', 'partial', 'partial', 'success'], {
++        onSlice: (b, n) => { if (n === 2) b.interrupt_code = true; },
++    });
++    const result = await searchPath(bot, movements, {}, 1000);
++    assert.equal(result.status, 'partial');
++    assert.equal(calls.slices, 2);
++});
++
++test('skills.js gains no export and no skill doc from the port', async () => {
++    const skills = await import('../src/agent/library/skills.js');
++    assert.equal(skills.searchPath, undefined);
++    assert.ok(!getSkillDocs().some(doc => doc.startsWith('skills.searchPath')));
++});
++
++// goToGoal against a pretend pathfinder whose route is found in slice 3. Game data is needed for
++// mc.getBlockId (goToGoal's glass list) and for new pf.Movements(bot).
++let gameDataLoaded = false;
++function loadGameData() {
++    if (gameDataLoaded) return;
++    useSettings({});
++    const loader = initBot('GameData');
++    loader.on('error', () => {});
++    loader.emit('login');
++    loader.end();
++    gameDataLoaded = true;
++}
++
++function goalBot(statuses) {
++    const seen = { searches: 0, getPathTo: 0, movements: null, goto: 0 };
++    const bot = {
++        registry: minecraftData(VERSION), version: VERSION, game: { minY: -64 },
++        entity: { position: new Vec3(0, 64, 0) }, output: '', interrupt_code: false,
++        inventory: { items: () => [], slots: [] },
++        pathfinder: {
++            *getPathFromTo() {
++                seen.searches++;
++                for (const status of statuses) {
++                    yield { result: { status, path: [] } };
++                    if (status !== 'partial') return;
++                }
++            },
++            getPathTo(movements, goal, timeout) {
++                seen.getPathTo++;
++                return this.getPathFromTo(movements, bot.entity.position, goal, { timeout }).next().value.result;
++            },
++            setMovements(m) { seen.movements = m; },
++            goto: () => { seen.goto++; return Promise.resolve(); },
++        },
++    };
++    return { bot, seen };
++}
++
++test('flag on: goToGoal walks without digging when the route takes more than one slice to find', async () => {
++    loadGameData();
++    useSettings({ extended_commands: true });
++    const { bot, seen } = goalBot(['partial', 'partial', 'success']);
++    assert.equal(await goToGoal(bot, {}), true);
++    assert.match(bot.output, /Found non-destructive path\./);
++    assert.equal(seen.getPathTo, 0);
++    assert.equal(seen.movements.digCost, 10, 'the non-destructive movements were chosen');
++});
++
++test('flag off: goToGoal reads one slice, as before, and falls back to destructive movements', async () => {
++    loadGameData();
++    useSettings({ extended_commands: false });
++    const { bot, seen } = goalBot(['partial', 'partial', 'success']);
++    assert.equal(await goToGoal(bot, {}), true);
++    assert.match(bot.output, /Path not found, but attempting to navigate anyway using destructive movements\./);
++    assert.equal(seen.getPathTo, 2);
++    assert.notEqual(seen.movements.digCost, 10);
++});
++
++test('flag on: an action stopped during either search never starts walking', async () => {
++    loadGameData();
++    useSettings({ extended_commands: true });
++    for (const cancelOn of [1, 2]) {
++        let searches = 0;
++        const bot = {
++            registry: minecraftData(VERSION), version: VERSION, game: { minY: -64 },
++            entity: { position: new Vec3(0, 64, 0) }, output: '', inventory: { items: () => [], slots: [] },
++            pathfinder: {
++                *getPathFromTo() {
++                    if (++searches === cancelOn) {
++                        setImmediate(() => { bot.interrupt_code = true; });
++                        yield { result: { status: 'partial' } };
++                        assert.fail('search continued after the stop');
++                    }
++                    yield { result: { status: 'noPath' } };
++                },
++                setMovements() { assert.fail('movements changed after the stop'); },
++                goto() { assert.fail('walking started after the stop'); },
++            },
++        };
++        assert.equal(await goToGoal(bot, {}), false);
++        assert.equal(searches, cancelOn);
++    }
++});
+diff -ruN base/tests/upstream_text_and_crash_fixes.test.js final_tree/tests/upstream_text_and_crash_fixes.test.js
+--- base/tests/upstream_text_and_crash_fixes.test.js	1969-12-31 16:00:00
++++ final_tree/tests/upstream_text_and_crash_fixes.test.js	2026-11-24 00:11:37
+@@ -0,0 +1,317 @@
++// Ported mindcraft-ce develop fixes for failure text and crashes (research/optimization/upstream-port.md).
++// Each runs only when upstream_fixes is on (default: follows extended_commands). Every test checks the
++// new behaviour with the flag on and the old behaviour, unchanged, with the flag off.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { Vec3 } from 'vec3';
++import rootSettings from '../settings.js';
++import { setSettings } from '../src/agent/settings.js';
++import { initBot } from '../src/utils/mcdata.js';
++import * as mc from '../src/utils/mcdata.js';
++import * as skills from '../src/agent/library/skills.js';
++import * as world from '../src/agent/library/world.js';
++import '../src/agent/commands/index.js'; // first: queries.js and index.js import each other
++import { queryList } from '../src/agent/commands/queries.js';
++import { ActionManager } from '../src/agent/action_manager.js';
++import { uninstallDiagonalCornerFix, loginSkinCommand } from '../src/utils/upstream_fixes.js';
++
++const VERSION = '1.21.11';
++function flag(on) {
++    setSettings({ ...rootSettings, minecraft_version: VERSION, host: '127.0.0.1', port: 1, auth: 'offline', extended_commands: on });
++}
++
++// mcdata.js loads its game data when a bot logs in. A bot pointed at a closed port never connects;
++// telling it that it logged in loads the data all the same.
++let loaded = false;
++function loadGameData() {
++    if (loaded) return;
++    flag(false);
++    const bot = initBot('GameData');
++    bot.on('error', () => {});
++    bot.emit('login');
++    bot.end();
++    uninstallDiagonalCornerFix();
++    loaded = true;
++}
++
++const both = [true, false];
++
++// ---------------------------------------------------------------------------
++// 5bc7b2b: a player who is not on the server
++// ---------------------------------------------------------------------------
++function loneBot() {
++    const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0, 64, 0) };
++    return { username: 'Andy', players: {}, entities: { 1: me }, entity: me, output: '',
++        modes: { isOn: () => false, pause: () => {}, unpause: () => {} } };
++}
++
++test('5bc7b2b flag on: giveToPlayer, goToPlayer and followPlayer report a missing player', async () => {
++    flag(true);
++    const bot = loneBot();
++    assert.equal(await skills.giveToPlayer(bot, 'oak_log', 'Nobody'), false);
++    assert.match(bot.output, /Could not find Nobody\./);
++    assert.equal(await skills.goToPlayer(bot, 'Nobody'), false);
++    assert.equal(await skills.followPlayer(bot, 'Nobody'), false);
++});
++
++test('5bc7b2b flag off: the same calls throw a TypeError, as before', async () => {
++    flag(false);
++    for (const call of [
++        b => skills.giveToPlayer(b, 'oak_log', 'Nobody'),
++        b => skills.goToPlayer(b, 'Nobody'),
++        b => skills.followPlayer(b, 'Nobody'),
++    ]) await assert.rejects(call(loneBot()), TypeError);
++});
++
++// ---------------------------------------------------------------------------
++// 61059c1: leftover debug line in giveToPlayer
++// ---------------------------------------------------------------------------
++test('61059c1: the bare height line is gone with the flag on and still there with it off', async () => {
++    for (const on of both) {
++        flag(on);
++        const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0, 70, 0) };
++        const other = { id: 2, type: 'player', username: 'Bea', position: new Vec3(0, 64, 3) };
++        const bot = { username: 'Andy', players: { Bea: { entity: other } }, entities: { 1: me, 2: other }, entity: me,
++            output: '', modes: { isOn: (m) => m === 'cheat', pause: () => {}, unpause: () => {} },
++            chat: () => {}, inventory: { items: () => [] }, lookAt: async () => {} };
++        await skills.giveToPlayer(bot, 'oak_log', 'Bea').catch(() => {});
++        const lines = bot.output.split('\n');
++        assert.equal(lines.includes('70'), !on, `flag ${on}: ${JSON.stringify(lines)}`);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 1854b04: bedrock is not a bed
++// ---------------------------------------------------------------------------
++test('1854b04: goToBed matches beds only with the flag on, bedrock too with it off', async () => {
++    for (const on of both) {
++        flag(on);
++        let matching = null;
++        const bot = { output: '', findBlocks: (o) => { matching = o.matching; return []; } };
++        assert.equal(await skills.goToBed(bot), false);
++        assert.equal(matching({ name: 'red_bed' }), true);
++        assert.equal(matching({ name: 'bedrock' }), !on);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 89cc2dd + df71a8a: craftRecipe
++// ---------------------------------------------------------------------------
++test('89cc2dd flag on: craftRecipe says an item has no crafting recipe', async () => {
++    loadGameData();
++    flag(true);
++    for (const name of ['raw_porkchop', 'not_an_item']) {
++        const bot = { output: '', entity: { position: new Vec3(0, 64, 0) } };
++        assert.equal(await skills.craftRecipe(bot, name, 1), false, name);
++        assert.match(bot.output, new RegExp(`${name} is either not an item, or it does not have a crafting recipe!`));
++    }
++});
++
++test('89cc2dd flag off: the same names still throw a TypeError', async () => {
++    loadGameData();
++    flag(false);
++    for (const name of ['raw_porkchop', 'not_an_item']) {
++        const bot = { output: '', entity: { position: new Vec3(0, 64, 0) } };
++        await assert.rejects(skills.craftRecipe(bot, name, 1), TypeError, name);
++    }
++});
++
++// A bot carrying planks and a crafting table, with no table nearby. The chest recipe needs a table.
++function tableCrafter({ freeSpot }) {
++    const slots = [{ name: 'oak_planks', count: 8, type: mc.getItemId('oak_planks') },
++        { name: 'crafting_table', count: 1, type: mc.getItemId('crafting_table') }];
++    const crafted = [];
++    const air = position => ({ name: 'air', position, drops: [], diggable: false });
++    const ground = position => ({ name: 'stone', position, drops: [1], diggable: true });
++    const bot = {
++        output: '', interrupt_code: false,
++        entity: { position: new Vec3(0, 64, 0) },
++        inventory: { slots, items: () => slots, findInventoryItem: () => null },
++        modes: { isOn: () => false },
++        game: { gameMode: 'survival' },
++        recipesFor: (_id, _meta, _count, table) => (table ? [{ id: mc.getItemId('chest'), inShape: [] }] : []),
++        craft: (...args) => { crafted.push(args); return Promise.resolve(); },
++        findBlocks: ({ matching }) => (typeof matching === 'function' && freeSpot ? [freeSpot] : []),
++        blockAt: position => (freeSpot && position.y < freeSpot.y ? ground(position) : air(position)),
++    };
++    return { bot, crafted };
++}
++
++test('df71a8a flag on: no free spot for the crafting table means nothing is crafted', async () => {
++    loadGameData();
++    flag(true);
++    const { bot, crafted } = tableCrafter({ freeSpot: null });
++    assert.equal(await skills.craftRecipe(bot, 'chest', 1), false);
++    assert.match(bot.output, /Could not find a free space to place a crafting table for chest\./);
++    assert.deepEqual(crafted, []);
++});
++
++test('df71a8a flag on: a crafting table that can\'t be placed means nothing is crafted', async () => {
++    loadGameData();
++    flag(true);
++    const { bot, crafted } = tableCrafter({ freeSpot: new Vec3(2, 64, 0) });
++    assert.equal(await skills.craftRecipe(bot, 'chest', 1), false);
++    assert.match(bot.output, /Could not place a crafting table for chest\./);
++    assert.deepEqual(crafted, []);
++});
++
++test('df71a8a flag off: no free spot still throws a TypeError', async () => {
++    loadGameData();
++    flag(false);
++    const { bot } = tableCrafter({ freeSpot: null });
++    await assert.rejects(skills.craftRecipe(bot, 'chest', 1), TypeError);
++});
++
++// ---------------------------------------------------------------------------
++// 1b92b5e: placement failure says why
++// ---------------------------------------------------------------------------
++test('1b92b5e: a failed placement gives its reason with the flag on, not with it off', async () => {
++    for (const on of both) {
++        flag(on);
++        const dest = new Vec3(1, 64, 2);
++        const bot = {
++            output: '', modes: { isOn: () => false }, game: { gameMode: 'survival' },
++            entity: { position: dest.offset(0.5, 0, 0.5) },
++            blockAt: position => ({ name: position.equals(dest) ? 'air' : 'stone', position }),
++            inventory: { findInventoryItem: () => ({ name: 'torch', type: 1 }) },
++            equip: () => Promise.resolve(), lookAt: () => Promise.resolve(),
++            placeBlock: () => Promise.reject(new Error('No block has been placed: the block is still air')),
++        };
++        assert.equal(await skills.placeBlock(bot, 'torch', dest.x, dest.y, dest.z), false);
++        if (on) assert.match(bot.output, /Failed to place torch at \(1, 64, 2\): No block has been placed: the block is still air\n/);
++        else assert.match(bot.output, /Failed to place torch at \(1, 64, 2\)\.\n$/);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 8c5481d: useToolOn notices a missing tool
++// ---------------------------------------------------------------------------
++test('8c5481d: useToolOn stops on a missing tool with the flag on; with it off it carries on', async () => {
++    for (const on of both) {
++        flag(on);
++        let equipped = 0;
++        const bot = { output: '', game: { gameMode: 'survival' }, inventory: { slots: [null, { name: 'dirt' }], items: () => [] },
++            equip: () => { equipped++; return Promise.resolve(); }, activateItem: () => Promise.resolve() };
++        const res = await skills.useToolOn(bot, 'shears', 'nothing').catch(err => err);
++        if (on) {
++            assert.equal(res, false);
++            assert.match(bot.output, /You do not have any shears to use\./);
++        } else {
++            assert.doesNotMatch(bot.output, /You do not have any shears to use\./);
++        }
++    }
++    // Hand needs no tool, and creative mode needs none either.
++    flag(true);
++    for (const [tool, mode] of [['hand', 'survival'], ['shears', 'creative']]) {
++        const bot = { output: '', game: { gameMode: mode }, inventory: { slots: [], items: () => [] } };
++        await skills.useToolOn(bot, tool, 'nothing').catch(() => {});
++        assert.doesNotMatch(bot.output, /You do not have any/, `${tool} in ${mode}`);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 1c401a3: unknown biome. (ad9015c, the !stats "Current Action" line break, is already in REPO from the
++// main run's prompt work, gated on extended_commands, so it is not part of this port.)
++// ---------------------------------------------------------------------------
++function statsAgent({ biome = 1, timeOfDay = 13000 } = {}) {
++    const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0.5, 64, 0.5) };
++    const bot = {
++        username: 'Andy', entity: me, entities: { 1: me }, players: {},
++        game: { gameMode: 'survival' }, health: 20, food: 20, rainState: 0, thunderState: 0,
++        time: { timeOfDay }, world: { getBiome: () => biome },
++        modes: { getMiniDocs: () => 'Agent Modes:' },
++    };
++    return { name: 'Andy', bot, actions: { currentActionLabel: '' }, isIdle: () => true };
++}
++const stats = queryList.find(q => q.name === '!stats');
++
++test('1c401a3: a biome missing from the game data reads "unknown" with the flag on; throws with it off', () => {
++    loadGameData();
++    flag(true);
++    assert.equal(world.getBiomeName(statsAgent({ biome: 99999 }).bot), 'unknown');
++    assert.match(stats.perform(statsAgent({ biome: 99999 })), /\n- Biome: unknown\n/);
++    assert.notEqual(world.getBiomeName(statsAgent({ biome: 1 }).bot), 'unknown');
++    flag(false);
++    assert.throws(() => world.getBiomeName(statsAgent({ biome: 99999 }).bot), TypeError);
++});
++
++// ---------------------------------------------------------------------------
++// dea5488: a block the bot has no data for is "unknown", not "air"
++// ---------------------------------------------------------------------------
++test('dea5488: unloaded cells read "unknown" with the flag on and "air" with it off', () => {
++    const bot = { entity: { position: new Vec3(0, 64, 0) }, blockAt: () => null };
++    flag(true);
++    assert.equal(world.getBlockAtPosition(bot, 0, -1, 0).name, 'unknown');
++    assert.deepEqual(world.getSurroundingBlocks(bot), ['Block Below: unknown', 'Block at Legs: unknown', 'Block at Head: unknown']);
++    assert.equal(world.getFirstBlockAboveHead(bot, null, 32), 'unknown (incomplete scan)');
++    flag(false);
++    assert.equal(world.getBlockAtPosition(bot, 0, -1, 0).name, 'air');
++    assert.equal(world.getFirstBlockAboveHead(bot, null, 32), 'none');
++    // Loaded cells read the same either way.
++    const stone = { entity: { position: new Vec3(0, 64, 0) }, blockAt: (p) => ({ name: p.y >= 70 ? 'stone' : 'air' }) };
++    for (const on of both) {
++        flag(on);
++        assert.equal(world.getFirstBlockAboveHead(stone, null, 32), 'stone (4 blocks up)');
++    }
++});
++
++// ---------------------------------------------------------------------------
++// e883f76: baby villagers
++// ---------------------------------------------------------------------------
++test('e883f76: !entities lists a baby villager as a baby with the flag on, as an adult with it off', () => {
++    const entities = queryList.find(q => q.name === '!entities');
++    const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0, 64, 0) };
++    const baby = { id: 7, type: 'mob', name: 'villager', position: new Vec3(2, 64, 0), metadata: { 16: true } };
++    const bot = { username: 'Andy', entity: me, entities: { 1: me, 7: baby }, players: {} };
++    const agent = { name: 'Andy', bot };
++    flag(true);
++    assert.match(entities.perform(agent), /Baby IDs: 7 \(babies cannot trade\)/);
++    assert.equal(world.getVillagerProfession(baby), 'Unknown');
++    flag(false);
++    assert.match(entities.perform(agent), /Adults: \(7:Adult\)/);
++    assert.equal(world.getVillagerProfession(baby), 'Adult');
++});
++
++// ---------------------------------------------------------------------------
++// 0e07205: no "Stack trace: undefined" in a failed action's result
++// ---------------------------------------------------------------------------
++function fakeAgent() {
++    const bot = { output: '', interrupt_code: false, emit: () => {} };
++    const agent = {
++        bot, history: { add: () => {} }, self_prompter: { isActive: () => false },
++        clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
++        requestInterrupt() { bot.interrupt_code = true; },
++        cleanKill() { throw new Error('cleanKill should not be called'); },
++    };
++    agent.actions = new ActionManager(agent);
++    return agent;
++}
++
++test('0e07205: a failed action\'s result has no stack line with the flag on; flag off keeps it', async () => {
++    const quiet = console.error;
++    console.error = () => {};
++    try {
++        for (const on of both) {
++            flag(on);
++            const agent = fakeAgent();
++            const res = await agent.actions.runAction('action:test', () => { agent.bot.output += 'did a thing\n'; return Promise.reject(new Error('boom')); });
++            assert.equal(res.success, false);
++            assert.match(res.message, /!!Code threw exception!!\nError: Error: boom\n/);
++            if (on) assert.doesNotMatch(res.message, /Stack trace/);
++            else assert.match(res.message, /Stack trace:\nundefined\n$/);
++        }
++    } finally { console.error = quiet; }
++});
++
++// ---------------------------------------------------------------------------
++// c2932b6: no "/skin clear" at login when the profile has no skin
++// ---------------------------------------------------------------------------
++test('c2932b6: with no skin nothing is sent with the flag on; "/skin clear" with it off', () => {
++    const skinned = { skin: { model: 'classic', path: 'https://example.invalid/s.png' } };
++    for (const on of both) {
++        const s = { extended_commands: on };
++        assert.equal(loginSkinCommand({}, s), on ? null : '/skin clear');
++        assert.equal(loginSkinCommand(undefined, s), on ? null : '/skin clear');
++        assert.equal(loginSkinCommand(skinned, s), '/skin set URL classic https://example.invalid/s.png');
++    }
++});

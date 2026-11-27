@@ -1,0 +1,14 @@
+import path from 'path'; import fs from 'fs'; import { pathToFileURL } from 'url';
+globalThis.fetch = async (x) => { throw new Error('network blocked: ' + x); };
+const [root, out] = process.argv.slice(2);
+const u = p => pathToFileURL(path.join(root, p)).href;
+const BENCH = '<BENCH>';
+const cfg = JSON.parse(fs.readFileSync(path.join(BENCH, 'bench.config.json'), 'utf8'));
+const rs = (await import(u('settings.js'))).default;
+const sm = await import(u('src/agent/settings.js'));
+sm.setSettings({ ...rs, ...cfg.mindcraft.settings_overrides, extended_commands: true });
+const cmd = await import(u('src/agent/commands/index.js'));
+const agent = { name: 'agent_01', blocked_actions: cfg.mindcraft.settings_overrides.blocked_actions || rs.blocked_actions };
+fs.writeFileSync(out + '_compact.txt', cmd.getCommandDocs(agent));
+fs.writeFileSync(out + '_full.txt', cmd.getFullCommandDocs(agent));
+process.exit(0);

@@ -1,0 +1,327 @@
+{
+  "plan": {
+    "run": "andy42_K3_off",
+    "model": "andy42",
+    "identifier": "bench-andy42",
+    "k": 3,
+    "warmup_s": 30,
+    "measure_s": 90,
+    "tick_rate": 20,
+    "profiles": [
+      "<SCRATCH>/opt/final-verify/kit_mock/profiles/bench/andy42/agent_01.json",
+      "<SCRATCH>/opt/final-verify/kit_mock/profiles/bench/andy42/agent_02.json",
+      "<SCRATCH>/opt/final-verify/kit_mock/profiles/bench/andy42/agent_03.json"
+    ]
+  },
+  "started": 1795537490.1816719,
+  "config_snapshot": {
+    "_comment": "Single source of truth for the capacity benchmark. Scripts read this file; run_meta.json in every run folder snapshots it.",
+    "mindcraft": {
+      "repo": "https://github.com/mindcraft-ce/mindcraft-ce.git",
+      "branch": "develop",
+      "commit": "0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da",
+      "dir": "<SCRATCH>/opt/final-verify/kit_mock/tree",
+      "patch": "mindcraft_patch/bench_hooks.patch",
+      "node_min": "22.13.0",
+      "mindserver_port": 8643,
+      "settings_overrides": {
+        "minecraft_version": "1.21.11",
+        "host": "localhost",
+        "port": 25565,
+        "auth": "offline",
+        "base_profile": "assistant",
+        "load_memory": false,
+        "init_message": "",
+        "only_chat_with": [],
+        "allow_insecure_coding": false,
+        "allow_vision": false,
+        "speak": false,
+        "render_bot_view": false,
+        "auto_open_ui": false,
+        "log_all_prompts": false,
+        "extended_commands": false
+      },
+      "self_prompt": "You are a player in this Minecraft world. Play the game.",
+      "keep_alive": true,
+      "agent_name_prefix": "agent_",
+      "max_agents": 10,
+      "modes": {
+        "self_preservation": true,
+        "unstuck": true,
+        "cowardice": false,
+        "self_defense": true,
+        "hunting": false,
+        "item_collecting": true,
+        "torch_placing": true,
+        "elbow_room": true,
+        "idle_staring": true,
+        "cheat": false
+      }
+    },
+    "lmstudio": {
+      "base_url": "http://127.0.0.1:18622/v1",
+      "context_length": 16384,
+      "_context_length_note": "context_length is the per-agent (per-request) budget from the spec. LM Studio's llama.cpp engine shares the loaded context across all parallel slots (unified KV cache), so a llama.cpp model is loaded with context_length x max_concurrent_predictions (models.<key>.load_context_length). Measured 2026-11-08: Andy at 16384 with 10 concurrent ~3.1k-token prompts -> 7 of 10 failed with 'Context size has been exceeded.'; at 163840 -> 10/10 OK. The MLX engine sizes context per request (Qwen at 16384: 10/10 OK).",
+      "max_concurrent_predictions": 10,
+      "concurrency_setting_as_recorded": "lms load --parallel 10 (= Max Concurrent Predictions 10; `lms ps` PARALLEL column shows 10), LM Studio 0.4.28+2, lms CLI commit 43d4b26, engines selected: mlx-llm 1.14.0, llama.cpp 2.71.0. Recorded 2026-11-08 for qwen36; check passed PARALLEL at 4 and 10 concurrent.",
+      "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+      "enforce_context_limit": true,
+      "prompt_chars_per_token_floor": 3.0,
+      "_enforce_context_limit_note": "LM Studio does not stop a reply when it reaches the loaded context. Measured 2026-11-09 in Stage A: one Qwen reply kept thinking for 23 min (~80k tokens) until the client hung up, and several simulated agents were stuck like this for most of a measurement window. So every request (Stage A and Mindcraft, both models) sends max_tokens = context_length - ceil(prompt_chars / prompt_chars_per_token_floor), keeping prompt + reply inside the spec's 16k per agent. 3.0 chars/token over-estimates these prompts (real ~3.6), so the total stays under 16384. Normal replies are far below the cap (largest seen 2.4k tokens); only runaway thinking loops reach it, and those end with finish_reason \"length\" and are counted in the summary. In Mindcraft a \"length\" finish then follows stock behavior ('Context length exceeded' -> retry with one fewer message)."
+    },
+    "models": {
+      "qwen36": {
+        "label": "Qwen3.6-35B-A3B (MLX 4-bit, fp16 copy)",
+        "lms_get": "https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit",
+        "hf_repo": "lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit",
+        "hf_revision": "0c4a20a6437ae5985ddc9eb1a3f122ee6c151c3b",
+        "engine": "mlx",
+        "approx_download_gb": 20.4,
+        "lms_load_key": "qwen3.6-35b-a3b-mlx",
+        "lms_path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+        "fp16_copy": "setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+        "_fp16_note": "Same 4-bit quantized weights; only the bf16 tensors (quantization scales/biases, norms, etc.) are stored as fp16, because the M1 Max has no native bf16. Measured in LM Studio 2026-11-08: one cold ~3k-token prompt 721 -> 824 tok/s; 10 agents' prompts at once 47 s -> 32-37 s. The original bf16 download was moved to the macOS Trash on 2026-11-08 at the user's request; to rebuild the fp16 copy, re-download it (lms_get) first.",
+        "prompt_order": "static_first",
+        "_prompt_order_note": "Mindcraft's default prompt text, reordered so the command docs (~2k of ~3k tokens) come before the per-call stats; see benchlib.static_first_conversing. LM Studio's MLX engine then reuses each agent's previous prompt up to the stats. Measured 2026-11-08 (fp16): 10 agents' prompts at once 32 s -> 14 s; a single agent's next prompt ~3 s -> ~1 s. Not used for Andy: its llama.cpp engine cannot reuse part of a prompt for this model type (measured), and Andy was fine-tuned on the default layout.",
+        "identifier": "bench-qwen36",
+        "load_context_length": 16384,
+        "params": {}
+      },
+      "andy42": {
+        "label": "Andy-4.2 (GGUF Q8_0, llama.cpp engine; no MLX build exists)",
+        "lms_get": "https://huggingface.co/Mindcraft-CE/Andy-4.2-GGUF",
+        "hf_repo": "Mindcraft-CE/Andy-4.2-GGUF",
+        "hf_file": "andy-4.2.q8_0.gguf",
+        "hf_revision": "d3efcb8137c88cd3c23466ddabf985ea59b52fdf",
+        "engine": "llama.cpp",
+        "approx_download_gb": 9.53,
+        "lms_load_key": "andy-4.2",
+        "lms_path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+        "prompt_order": "default",
+        "identifier": "bench-andy42",
+        "load_context_length": 163840,
+        "params": {}
+      }
+    },
+    "server": {
+      "paper_version": "1.21.11",
+      "paper_build": 132,
+      "paper_url": "https://fill-data.papermc.io/v1/objects/5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba/paper-1.21.11-132.jar",
+      "paper_sha256": "5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba",
+      "paper_jar": "paper-1.21.11-132.jar",
+      "java_min": 21,
+      "java_bin": "auto",
+      "xms": "4G",
+      "xmx": "4G",
+      "seed": "8675309",
+      "properties": {
+        "server-ip": "127.0.0.1",
+        "server-port": "25643",
+        "online-mode": "false",
+        "enforce-secure-profile": "false",
+        "enable-rcon": "false",
+        "enable-query": "false",
+        "spawn-protection": "0",
+        "max-players": "20",
+        "difficulty": "easy",
+        "gamemode": "survival",
+        "view-distance": "10",
+        "simulation-distance": "10",
+        "motd": "mc-capacity-bench (local only)"
+      },
+      "ready_timeout_s": 300,
+      "stop_timeout_s": 120
+    },
+    "stage_a": {
+      "n_values": [
+        1,
+        3,
+        6,
+        10
+      ],
+      "warmup_s": 120,
+      "measure_s": 600,
+      "think_time_s": 1.0,
+      "filler_tokens": 300,
+      "max_history_messages": 15,
+      "output_reserve_tokens": 3000,
+      "max_tokens": null,
+      "stop": [
+        "***"
+      ],
+      "pause_between_n_s": 30,
+      "drain_s": 60,
+      "_drain_note": "After the measure window, in-flight requests get drain_s seconds to finish, then are cancelled and recorded as in_flight_at_end. Only requests that finish inside the window are counted either way; this was 900 s before 2026-11-09 and only added waiting."
+    },
+    "stage_b": {
+      "k_values": [
+        3,
+        6,
+        10
+      ],
+      "warmup_s": 300,
+      "measure_s": 1800,
+      "tick_rate": 20
+    },
+    "stage_c": {
+      "k": 10,
+      "tick_rates": [
+        10,
+        5
+      ]
+    },
+    "sysmon_interval_s": 5,
+    "tps_interval_s": 5,
+    "targets": {
+      "min_decisions_per_agent_hour": 120,
+      "decisions_per_agent_per_world": 500,
+      "max_swap_growth_gb": 0.5,
+      "_max_swap_growth_gb_note": "swap growth during the measured window (peak minus start). macOS rarely frees swap, so absolute swap mostly reflects earlier activity; restart the Mac before real runs so it starts near 0.",
+      "max_swap_at_start_gb": 1.0,
+      "min_mean_tps": 19.0
+    },
+    "_kit": {
+      "mock": true,
+      "arm": "off",
+      "variant": null,
+      "tree": "<SCRATCH>/opt/final-verify/kit_mock/tree",
+      "out": "<SCRATCH>/opt/final-verify/kit_mock",
+      "tree_source": "<BENCH>/mindcraft-ce",
+      "kit": "<BENCH>/research/optimization/overnight"
+    }
+  },
+  "mindcraft_commit": "0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da",
+  "bench_patch_sha256_16": "5dbecf5d3001f072",
+  "node": "22.16.0",
+  "java": "/opt/homebrew/opt/openjdk@21/bin/java",
+  "java_major": 21,
+  "settings_json": {
+    "minecraft_version": "1.21.11",
+    "host": "localhost",
+    "port": 25643,
+    "auth": "offline",
+    "base_profile": "assistant",
+    "load_memory": false,
+    "init_message": "",
+    "only_chat_with": [],
+    "allow_insecure_coding": false,
+    "allow_vision": false,
+    "speak": false,
+    "render_bot_view": false,
+    "auto_open_ui": false,
+    "log_all_prompts": false,
+    "extended_commands": false,
+    "mindserver_port": 8643
+  },
+  "self_prompt": "You are a player in this Minecraft world. Play the game.",
+  "keep_alive": true,
+  "lmstudio_models": {
+    "openai_models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "bench-andy42",
+          "object": "model",
+          "owned_by": "organization_owner"
+        },
+        {
+          "id": "text-embedding-nomic-embed-text-v1.5",
+          "object": "model",
+          "owned_by": "organization_owner"
+        }
+      ]
+    },
+    "rest_v0_models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.6-35b-a3b-mlx",
+          "object": "model",
+          "type": "llm",
+          "state": "not-loaded",
+          "max_context_length": 262144
+        },
+        {
+          "id": "andy-4.2",
+          "object": "model",
+          "type": "llm",
+          "state": "loaded",
+          "max_context_length": 262144
+        },
+        {
+          "id": "text-embedding-nomic-embed-text-v1.5",
+          "object": "model",
+          "type": "embeddings",
+          "state": "loaded",
+          "max_context_length": 2048
+        }
+      ]
+    },
+    "rest_v1_models": {
+      "models": [
+        {
+          "type": "llm",
+          "key": "qwen3.6-35b-a3b-mlx",
+          "path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+          "loaded_instances": []
+        },
+        {
+          "type": "llm",
+          "key": "andy-4.2",
+          "path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+          "loaded_instances": [
+            {
+              "id": "bench-andy42",
+              "config": {
+                "context_length": 163840,
+                "parallel": 10,
+                "gpu": "max"
+              }
+            }
+          ]
+        },
+        {
+          "type": "embedding",
+          "key": "text-embedding-nomic-embed-text-v1.5",
+          "path": "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf",
+          "loaded_instances": [
+            {
+              "id": "text-embedding-nomic-embed-text-v1.5",
+              "config": {
+                "context_length": 2048,
+                "parallel": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lms_ps": "IDENTIFIER MODEL STATUS CONTEXT PARALLEL\nbench-andy42 Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf IDLE 163840 10\ntext-embedding-nomic-embed-text-v1.5 nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf IDLE 2048 -\n",
+  "concurrency_setting_as_recorded": "lms load --parallel 10 (= Max Concurrent Predictions 10; `lms ps` PARALLEL column shows 10), LM Studio 0.4.28+2, lms CLI commit 43d4b26, engines selected: mlx-llm 1.14.0, llama.cpp 2.71.0. Recorded 2026-11-08 for qwen36; check passed PARALLEL at 4 and 10 concurrent.",
+  "embedding_cache_at_start": {
+    "dir": "<SCRATCH>/opt/final-verify/kit_mock/tree/bots/_embedding_cache",
+    "files": {
+      "lmstudio__127.0.0.1_18622__text-embedding-nomic-embed-text-v1.5.json": {
+        "sha256": "abf64361443587386c6dabca4a4791435841bf41b549f3b05e9f773a4cc55d70",
+        "entries": 122
+      }
+    }
+  },
+  "t_mindcraft_start": 1795537496.701988,
+  "t_measure_start": 1795537526.701988,
+  "t_measure_end": 1795537616.701988,
+  "t_stop_begin": 1795537617.0885298,
+  "t_end": 1795537618.918593,
+  "status": "ok",
+  "server_exit_code": 0,
+  "embedding_cache_at_end": {
+    "dir": "<SCRATCH>/opt/final-verify/kit_mock/tree/bots/_embedding_cache",
+    "files": {
+      "lmstudio__127.0.0.1_18622__text-embedding-nomic-embed-text-v1.5.json": {
+        "sha256": "abf64361443587386c6dabca4a4791435841bf41b549f3b05e9f773a4cc55d70",
+        "entries": 122
+      }
+    }
+  }
+}

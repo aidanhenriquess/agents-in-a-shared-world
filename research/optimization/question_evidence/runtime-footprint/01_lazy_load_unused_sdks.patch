@@ -1,0 +1,86 @@
+--- a/src/models/mistral.js
++++ b/src/models/mistral.js
+@@ -1,4 +1,9 @@
+-import { Mistral as MistralClient } from '@mistralai/mistralai';
++// SDK is loaded on first use: importing it costs ~117 MB RSS and ~0.7 s CPU in every agent process.
++let MistralClient = null;
++async function loadClient() {
++    if (!MistralClient) ({ Mistral: MistralClient } = await import('@mistralai/mistralai'));
++    return MistralClient;
++}
+ import { getKey } from '../utils/keys.js';
+ import { strictFormat } from '../utils/text.js';
+ 
+@@ -19,11 +24,7 @@
+             throw new Error("Mistral API Key missing, make sure to set MISTRAL_API_KEY in settings.json")
+         }
+ 
+-        this.#client = new MistralClient(
+-            {
+-                apiKey: getKey("MISTRAL_API_KEY")
+-            }
+-        );
++        this.#client = null;
+ 
+         
+         // Prevents the following code from running when model not specified
+@@ -49,6 +50,10 @@
+             messages.push(...strictFormat(turns));
+ 
+             console.log('Awaiting mistral api response...')
++            if (!this.#client) {
++                const Client = await loadClient();
++                this.#client = new Client({ apiKey: getKey("MISTRAL_API_KEY") });
++            }
+             const response  = await this.#client.chat.complete({
+                 model,
+                 messages,
+--- a/src/agent/coder.js
++++ b/src/agent/coder.js
+@@ -7,7 +7,6 @@
+ import * as world from './library/world.js';
+ import { getSkillNamespaces } from './library/index.js';
+ import { Vec3 } from 'vec3';
+-import {ESLint} from "eslint";
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+ 
+@@ -133,6 +132,7 @@
+             return result;
+         }
+ 
++        const { ESLint } = await import('eslint');
+         const eslint = new ESLint();
+         const results = await eslint.lintText(code);
+         const codeLines = code.split('\n');
+--- a/src/agent/vision/vision_interpreter.js
++++ b/src/agent/vision/vision_interpreter.js
+@@ -1,5 +1,4 @@
+ import { Vec3 } from 'vec3';
+-import { Camera } from "./camera.js";
+ import fs from 'fs';
+ 
+ export class VisionInterpreter {
+@@ -8,7 +7,7 @@
+         this.allow_vision = allow_vision;
+         this.fp = './bots/'+agent.name+'/screenshots/';
+         if (allow_vision) {
+-            this.camera = new Camera(agent.bot, this.fp);
++            import('./camera.js').then(({ Camera }) => { this.camera = new Camera(agent.bot, this.fp); });
+         }
+     }
+ 
+--- a/src/agent/vision/browser_viewer.js
++++ b/src/agent/vision/browser_viewer.js
+@@ -1,8 +1,7 @@
+ import settings from '../settings.js';
+-import prismarineViewer from 'prismarine-viewer';
+-const mineflayerViewer = prismarineViewer.mineflayer;
+ 
+ export function addBrowserViewer(bot, count_id) {
+     if (settings.render_bot_view)
+-        mineflayerViewer(bot, { port: 3000+count_id, firstPerson: true, });
++        import('prismarine-viewer').then(({ default: prismarineViewer }) =>
++            prismarineViewer.mineflayer(bot, { port: 3000+count_id, firstPerson: true, }));
+ }
+\ No newline at end of file

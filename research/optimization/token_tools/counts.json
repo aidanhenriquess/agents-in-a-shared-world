@@ -1,0 +1,7506 @@
+{
+ "off": [
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:median:typical",
+   "total": 3221,
+   "system": 2944,
+   "history": 267,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 267,
+     "kind": "call",
+     "n_messages": 5
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 2174,
+   "stable_until_stats": 2249,
+   "mem_prompt": 369,
+   "br_prompt": 525,
+   "coding_prompt": 1584
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:full_median:typical",
+   "total": 3347,
+   "system": 2944,
+   "history": 393,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 393,
+     "kind": "call",
+     "n_messages": 11
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 2174,
+   "stable_until_stats": 2249,
+   "mem_prompt": 361,
+   "br_prompt": 638,
+   "coding_prompt": 1710
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:full_p90:typical",
+   "total": 3424,
+   "system": 2944,
+   "history": 470,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 470,
+     "kind": "call",
+     "n_messages": 7
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 2174,
+   "stable_until_stats": 2249,
+   "mem_prompt": 386,
+   "br_prompt": 728,
+   "coding_prompt": 1787
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:full_p90:rich",
+   "total": 3546,
+   "system": 3066,
+   "history": 470,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 125,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 340,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 35,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 470,
+     "kind": "call",
+     "n_messages": 7
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 69
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 96
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 2174,
+   "stable_until_stats": 2300,
+   "mem_prompt": 437,
+   "br_prompt": 728,
+   "coding_prompt": 1909
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:empty:typical",
+   "total": 2928,
+   "system": 2870,
+   "history": 48,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 143,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 48,
+     "kind": "call",
+     "n_messages": 1
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 2175,
+   "stable_until_stats": 2175,
+   "mem_prompt": 195,
+   "br_prompt": 307,
+   "coding_prompt": 1291
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:median:typical",
+   "total": 3136,
+   "system": 2925,
+   "history": 201,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 201,
+     "kind": "call",
+     "n_messages": 7
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 274,
+   "mem_prompt": 359,
+   "br_prompt": 452,
+   "coding_prompt": 1503
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:full_median:typical",
+   "total": 3325,
+   "system": 2925,
+   "history": 390,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 390,
+     "kind": "call",
+     "n_messages": 9
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 274,
+   "mem_prompt": 369,
+   "br_prompt": 640,
+   "coding_prompt": 1692
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:full_p90:typical",
+   "total": 3393,
+   "system": 2925,
+   "history": 458,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 458,
+     "kind": "call",
+     "n_messages": 5
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 274,
+   "mem_prompt": 362,
+   "br_prompt": 719,
+   "coding_prompt": 1760
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:full_p90:rich",
+   "total": 3530,
+   "system": 3062,
+   "history": 458,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 125,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 340,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 35,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 458,
+     "kind": "call",
+     "n_messages": 5
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 69
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 96
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 325,
+   "mem_prompt": 413,
+   "br_prompt": 719,
+   "coding_prompt": 1897
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:empty:typical",
+   "total": 2909,
+   "system": 2851,
+   "history": 48,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 143,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 1971,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 48,
+     "kind": "call",
+     "n_messages": 1
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 84
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 83
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!placeHere",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!attack",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!attackPlayer",
+     "tokens": 48
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 51
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 41
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 73
+    }
+   ],
+   "n_commands": 51,
+   "stable_prefix_tokens": 200,
+   "stable_until_stats": 200,
+   "mem_prompt": 195,
+   "br_prompt": 307,
+   "coding_prompt": 1276
+  }
+ ],
+ "on": [
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:median:typical",
+   "total": 7496,
+   "system": 7219,
+   "history": 267,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 267,
+     "kind": "call",
+     "n_messages": 5
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 6449,
+   "stable_until_stats": 6524,
+   "mem_prompt": 369,
+   "br_prompt": 525,
+   "coding_prompt": 1584
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:full_median:typical",
+   "total": 7622,
+   "system": 7219,
+   "history": 393,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 393,
+     "kind": "call",
+     "n_messages": 11
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 6449,
+   "stable_until_stats": 6524,
+   "mem_prompt": 361,
+   "br_prompt": 638,
+   "coding_prompt": 1710
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:full_p90:typical",
+   "total": 7699,
+   "system": 7219,
+   "history": 470,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 470,
+     "kind": "call",
+     "n_messages": 7
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 6449,
+   "stable_until_stats": 6524,
+   "mem_prompt": 386,
+   "br_prompt": 728,
+   "coding_prompt": 1787
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:full_p90:rich",
+   "total": 7821,
+   "system": 7341,
+   "history": 470,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 125,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 340,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 35,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 470,
+     "kind": "call",
+     "n_messages": 7
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 69
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 96
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 6449,
+   "stable_until_stats": 6575,
+   "mem_prompt": 437,
+   "br_prompt": 728,
+   "coding_prompt": 1909
+  },
+  {
+   "model": "qwen36",
+   "scenario": "qwen36:empty:typical",
+   "total": 7203,
+   "system": 7145,
+   "history": 48,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 30,
+     "kind": "static"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "name_line",
+     "tokens": 9,
+     "kind": "agent"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 143,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 291,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 15,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 48,
+     "kind": "call",
+     "n_messages": 1
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 33
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 83
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 6450,
+   "stable_until_stats": 6450,
+   "mem_prompt": 195,
+   "br_prompt": 307,
+   "coding_prompt": 1291
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:median:typical",
+   "total": 7411,
+   "system": 7200,
+   "history": 201,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 201,
+     "kind": "call",
+     "n_messages": 7
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 274,
+   "mem_prompt": 359,
+   "br_prompt": 452,
+   "coding_prompt": 1503
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:full_median:typical",
+   "total": 7600,
+   "system": 7200,
+   "history": 390,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 390,
+     "kind": "call",
+     "n_messages": 9
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 274,
+   "mem_prompt": 369,
+   "br_prompt": 640,
+   "coding_prompt": 1692
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:full_p90:typical",
+   "total": 7668,
+   "system": 7200,
+   "history": 458,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 74,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 458,
+     "kind": "call",
+     "n_messages": 5
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 274,
+   "mem_prompt": 362,
+   "br_prompt": 719,
+   "coding_prompt": 1760
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:full_p90:rich",
+   "total": 7805,
+   "system": 7337,
+   "history": 458,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 142,
+     "kind": "agent"
+    },
+    {
+     "section": "MEMORY",
+     "tokens": 125,
+     "kind": "summary"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 340,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 35,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 1,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 458,
+     "kind": "call",
+     "n_messages": 5
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 69
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 96
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 199,
+   "stable_until_stats": 325,
+   "mem_prompt": 413,
+   "br_prompt": 719,
+   "coding_prompt": 1897
+  },
+  {
+   "model": "andy42",
+   "scenario": "andy42:empty:typical",
+   "total": 7184,
+   "system": 7126,
+   "history": 48,
+   "rows": [
+    {
+     "section": "intro",
+     "tokens": 35,
+     "kind": "static"
+    },
+    {
+     "section": "SELF_PROMPT",
+     "tokens": 22,
+     "kind": "agent"
+    },
+    {
+     "section": "persona",
+     "tokens": 143,
+     "kind": "agent"
+    },
+    {
+     "section": "STATS",
+     "tokens": 255,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "INVENTORY",
+     "tokens": 36,
+     "kind": "call"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "COMMAND_DOCS",
+     "tokens": 6246,
+     "kind": "static"
+    },
+    {
+     "section": "memory_label",
+     "tokens": 0,
+     "kind": "agent"
+    },
+    {
+     "section": "EXAMPLES",
+     "tokens": 386,
+     "kind": "call"
+    },
+    {
+     "section": "convo_begin",
+     "tokens": 3,
+     "kind": "static"
+    },
+    {
+     "section": "chat_template+gen_prompt",
+     "tokens": 10,
+     "kind": "static"
+    },
+    {
+     "section": "HISTORY(messages)",
+     "tokens": 48,
+     "kind": "call",
+     "n_messages": 1
+    }
+   ],
+   "sub": [
+    {
+     "section": "STATS.stats_core",
+     "tokens": 98
+    },
+    {
+     "section": "STATS.agent_modes",
+     "tokens": 77
+    },
+    {
+     "section": "STATS.entities",
+     "tokens": 8
+    },
+    {
+     "section": "STATS.nearbyBlocks",
+     "tokens": 72
+    },
+    {
+     "section": "DOCS.header",
+     "tokens": 106
+    },
+    {
+     "section": "DOC!stats",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!inventory",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!nearbyBlocks",
+     "tokens": 13
+    },
+    {
+     "section": "DOC!craftable",
+     "tokens": 16
+    },
+    {
+     "section": "DOC!entities",
+     "tokens": 11
+    },
+    {
+     "section": "DOC!modes",
+     "tokens": 18
+    },
+    {
+     "section": "DOC!savedPlaces",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!getCraftingPlan",
+     "tokens": 90
+    },
+    {
+     "section": "DOC!searchWiki",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!help",
+     "tokens": 12
+    },
+    {
+     "section": "DOC!newAction",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!stop",
+     "tokens": 15
+    },
+    {
+     "section": "DOC!stfu",
+     "tokens": 17
+    },
+    {
+     "section": "DOC!restart",
+     "tokens": 9
+    },
+    {
+     "section": "DOC!clearChat",
+     "tokens": 10
+    },
+    {
+     "section": "DOC!goToPlayer",
+     "tokens": 46
+    },
+    {
+     "section": "DOC!followPlayer",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!goToCoordinates",
+     "tokens": 65
+    },
+    {
+     "section": "DOC!searchForBlock",
+     "tokens": 58
+    },
+    {
+     "section": "DOC!searchForEntity",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!moveAway",
+     "tokens": 34
+    },
+    {
+     "section": "DOC!rememberHere",
+     "tokens": 31
+    },
+    {
+     "section": "DOC!goToRememberedPlace",
+     "tokens": 32
+    },
+    {
+     "section": "DOC!givePlayer",
+     "tokens": 63
+    },
+    {
+     "section": "DOC!consume",
+     "tokens": 29
+    },
+    {
+     "section": "DOC!equip",
+     "tokens": 27
+    },
+    {
+     "section": "DOC!putInChest",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!takeFromChest",
+     "tokens": 47
+    },
+    {
+     "section": "DOC!viewChest",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!discard",
+     "tokens": 44
+    },
+    {
+     "section": "DOC!collectBlocks",
+     "tokens": 42
+    },
+    {
+     "section": "DOC!craftRecipe",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!smeltItem",
+     "tokens": 53
+    },
+    {
+     "section": "DOC!clearFurnace",
+     "tokens": 19
+    },
+    {
+     "section": "DOC!goToBed",
+     "tokens": 14
+    },
+    {
+     "section": "DOC!stay",
+     "tokens": 39
+    },
+    {
+     "section": "DOC!setMode",
+     "tokens": 60
+    },
+    {
+     "section": "DOC!goal",
+     "tokens": 33
+    },
+    {
+     "section": "DOC!endGoal",
+     "tokens": 25
+    },
+    {
+     "section": "DOC!showVillagerTrades",
+     "tokens": 40
+    },
+    {
+     "section": "DOC!tradeWithVillager",
+     "tokens": 72
+    },
+    {
+     "section": "DOC!startConversation",
+     "tokens": 99
+    },
+    {
+     "section": "DOC!endConversation",
+     "tokens": 54
+    },
+    {
+     "section": "DOC!lookAtPlayer",
+     "tokens": 64
+    },
+    {
+     "section": "DOC!lookAtPosition",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!digDown",
+     "tokens": 45
+    },
+    {
+     "section": "DOC!goToSurface",
+     "tokens": 23
+    },
+    {
+     "section": "DOC!useOn",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!travelTo",
+     "tokens": 196
+    },
+    {
+     "section": "DOC!goToEntity",
+     "tokens": 104
+    },
+    {
+     "section": "DOC!keepDistanceFromEntity",
+     "tokens": 111
+    },
+    {
+     "section": "DOC!breakBlockAt",
+     "tokens": 70
+    },
+    {
+     "section": "DOC!breakBlocksInRegion",
+     "tokens": 261
+    },
+    {
+     "section": "DOC!placeBlockAt",
+     "tokens": 207
+    },
+    {
+     "section": "DOC!placeBlocks",
+     "tokens": 98
+    },
+    {
+     "section": "DOC!fillRegion",
+     "tokens": 234
+    },
+    {
+     "section": "DOC!useItemOnBlockAt",
+     "tokens": 236
+    },
+    {
+     "section": "DOC!useItemOnBlocksInRegion",
+     "tokens": 258
+    },
+    {
+     "section": "DOC!useItemOnEntity",
+     "tokens": 159
+    },
+    {
+     "section": "DOC!attackEntity",
+     "tokens": 113
+    },
+    {
+     "section": "DOC!equipToSlot",
+     "tokens": 75
+    },
+    {
+     "section": "DOC!useItem",
+     "tokens": 184
+    },
+    {
+     "section": "DOC!inspectContainerAt",
+     "tokens": 76
+    },
+    {
+     "section": "DOC!putInContainerAt",
+     "tokens": 149
+    },
+    {
+     "section": "DOC!takeFromContainerAt",
+     "tokens": 157
+    },
+    {
+     "section": "DOC!tossItem",
+     "tokens": 128
+    },
+    {
+     "section": "DOC!collectDroppedItems",
+     "tokens": 57
+    },
+    {
+     "section": "DOC!findEntities",
+     "tokens": 198
+    },
+    {
+     "section": "DOC!entityInfo",
+     "tokens": 100
+    },
+    {
+     "section": "DOC!blockInfo",
+     "tokens": 71
+    },
+    {
+     "section": "DOC!findBlocks",
+     "tokens": 239
+    },
+    {
+     "section": "DOC!scanRegion",
+     "tokens": 175
+    },
+    {
+     "section": "DOC!rememberPlace",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!listPlaces",
+     "tokens": 74
+    },
+    {
+     "section": "DOC!writeNote",
+     "tokens": 38
+    },
+    {
+     "section": "DOC!readNotes",
+     "tokens": 55
+    },
+    {
+     "section": "DOC!sendMessage",
+     "tokens": 52
+    },
+    {
+     "section": "DOC!readMessageLog",
+     "tokens": 80
+    },
+    {
+     "section": "DOC!writeSign",
+     "tokens": 123
+    },
+    {
+     "section": "DOC!readSigns",
+     "tokens": 79
+    },
+    {
+     "section": "DOC!searchDocs",
+     "tokens": 74
+    }
+   ],
+   "n_commands": 81,
+   "stable_prefix_tokens": 200,
+   "stable_until_stats": 200,
+   "mem_prompt": 195,
+   "br_prompt": 307,
+   "coding_prompt": 1276
+  }
+ ]
+}

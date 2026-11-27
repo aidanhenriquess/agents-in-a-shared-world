@@ -1,0 +1,19 @@
+### OVERNIGHT KIT dry run 
+plan 'full': 11 steps -> <BENCH>/research/optimization/overnight/runs/20261125-0316_full
+  live trials: warm-up 5.0 min + measure 30.0 min each; latency sims: 12 min each (warm-up 3 min)
+  step                                  est      ends
+  B-qwen36-K10-on                         40m00s   ~03:56
+  B-qwen36-K10-off                        40m00s   ~04:36
+  B-andy42-K10-off                        40m00s   ~05:16
+  B-andy42-K10-on                         40m00s   ~05:56
+  B-qwen36-K3-on                          40m00s   ~06:36
+  B-qwen36-K3-off                         40m00s   ~07:16
+  B-andy42-K3-off                         40m00s   ~07:56
+  B-andy42-K3-on                          40m00s   ~08:36
+  L-qwen36                                 1h36m   ~10:12
+  L-andy42                                 1h36m   ~11:48
+  analysis                                 1m00s   ~11:49
+  total ~8h32m, ends ~Wed 11:49
+  arm on        extended_commands=true; sub-settings on: background_summaries, balanced_examples, craft_fix, elbow_room_off, embedding_cache, fast_torch_check, flow_fixes, goto_default_movements, item_collecting_off, movement_fixes, neutral_persona, scripted_chat_off, scripted_lines_to_log, unstuck_progress, upstream_fixes; chat_routing=queue
+  arm off       extended_commands=false; sub-settings on: none; chat_routing=stock
+(dry run: nothing started, nothing loaded, no request sent, no folder created)

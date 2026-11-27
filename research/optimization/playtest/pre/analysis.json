@@ -1,0 +1,669 @@
+{
+ "llm_calls": {
+  "conversation:ok": 161,
+  "conversation:aborted": 40,
+  "memory_summary:ok": 74
+ },
+ "response_discarded": {
+  "aborted_in_flight": 43,
+  "before_request": 20
+ },
+ "commands_sent": 157,
+ "commands_executed": 141,
+ "silent_drops": 17,
+ "silent_drop_cmds": {
+  "!travelTo": 2,
+  "!craftRecipe": 2,
+  "!placeHere": 1,
+  "!scanRegion": 2,
+  "!setMode": 1,
+  "!findEntities": 1,
+  "!breakBlocksInRegion": 1,
+  "!readMessageLog": 1,
+  "!inventory": 1,
+  "!placeBlockAt": 1,
+  "!writeNote": 1,
+  "!readNotes": 1,
+  "!equip": 1,
+  "!stats": 1
+ },
+ "per_command": [
+  {
+   "cmd": "!craftRecipe",
+   "sent": 32,
+   "executed": 30,
+   "ok": 20,
+   "fail_or_partial": 6,
+   "no_output": 4,
+   "dur_med_s": 0.1,
+   "dur_max_s": 21.7
+  },
+  {
+   "cmd": "!placeBlockAt",
+   "sent": 11,
+   "executed": 10,
+   "fail_or_partial": 3,
+   "ok": 7,
+   "dur_med_s": 0.1,
+   "dur_max_s": 0.7
+  },
+  {
+   "cmd": "!findBlocks",
+   "sent": 10,
+   "executed": 10,
+   "ok": 8,
+   "fail_or_partial": 2,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!findEntities",
+   "sent": 10,
+   "executed": 9,
+   "ok": 9,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!inventory",
+   "sent": 7,
+   "executed": 6,
+   "ok": 6,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!scanRegion",
+   "sent": 7,
+   "executed": 5,
+   "ok": 5,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!collectBlocks",
+   "sent": 6,
+   "executed": 6,
+   "no_output": 5,
+   "ok": 1,
+   "dur_med_s": 23.6,
+   "dur_max_s": 30.3
+  },
+  {
+   "cmd": "!sendMessage",
+   "sent": 6,
+   "executed": 6,
+   "ok": 6,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!travelTo",
+   "sent": 5,
+   "executed": 3,
+   "fail_or_partial": 3,
+   "dur_med_s": 16.9,
+   "dur_max_s": 19.1
+  },
+  {
+   "cmd": "!breakBlocksInRegion",
+   "sent": 4,
+   "executed": 3,
+   "ok": 2,
+   "fail_or_partial": 1,
+   "dur_med_s": 29.5,
+   "dur_max_s": 33.8
+  },
+  {
+   "cmd": "!entityInfo",
+   "sent": 3,
+   "executed": 3,
+   "ok": 3,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!attackEntity",
+   "sent": 3,
+   "executed": 3,
+   "no_output": 3,
+   "dur_med_s": 20.4,
+   "dur_max_s": 24.6
+  },
+  {
+   "cmd": "!readMessageLog",
+   "sent": 3,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!equip",
+   "sent": 3,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.0
+  },
+  {
+   "cmd": "!putInContainerAt",
+   "sent": 3,
+   "executed": 3,
+   "ok": 3,
+   "dur_med_s": 0.6,
+   "dur_max_s": 1.1
+  },
+  {
+   "cmd": "!breakBlockAt",
+   "sent": 2,
+   "executed": 2,
+   "fail_or_partial": 2,
+   "dur_med_s": 4.2,
+   "dur_max_s": 8.3
+  },
+  {
+   "cmd": "!digDown",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 1.2,
+   "dur_max_s": 1.7
+  },
+  {
+   "cmd": "!rememberPlace",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!goToRememberedPlace",
+   "sent": 2,
+   "executed": 2,
+   "no_output": 2,
+   "dur_med_s": 22.5,
+   "dur_max_s": 23.0
+  },
+  {
+   "cmd": "!inspectContainerAt",
+   "sent": 2,
+   "executed": 2,
+   "fail_or_partial": 1,
+   "ok": 1,
+   "dur_med_s": 6.6,
+   "dur_max_s": 12.3
+  },
+  {
+   "cmd": "!blockInfo",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!takeFromContainerAt",
+   "sent": 2,
+   "executed": 2,
+   "fail_or_partial": 1,
+   "ok": 1,
+   "dur_med_s": 4.5,
+   "dur_max_s": 8.8
+  },
+  {
+   "cmd": "!consume",
+   "sent": 2,
+   "executed": 2,
+   "fail_or_partial": 2,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.0
+  },
+  {
+   "cmd": "!givePlayer",
+   "sent": 2,
+   "executed": 2,
+   "no_output": 1,
+   "ok": 1,
+   "dur_med_s": 12.0,
+   "dur_max_s": 21.4
+  },
+  {
+   "cmd": "!writeNote",
+   "sent": 2,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!writeSign",
+   "sent": 2,
+   "executed": 2,
+   "fail_or_partial": 1,
+   "ok": 1,
+   "dur_med_s": 0.1,
+   "dur_max_s": 0.1
+  },
+  {
+   "cmd": "!equipToSlot",
+   "sent": 2,
+   "executed": 2,
+   "ok": 1,
+   "fail_or_partial": 1,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.1
+  },
+  {
+   "cmd": "!getCraftingPlan",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!placeHere",
+   "sent": 1,
+   "executed": 1,
+   "no_output": 1,
+   "dur_med_s": 17.9,
+   "dur_max_s": 17.9
+  },
+  {
+   "cmd": "!goToSurface",
+   "sent": 1,
+   "executed": 1,
+   "no_output": 1,
+   "dur_med_s": 22.5,
+   "dur_max_s": 22.5
+  },
+  {
+   "cmd": "!goToCoordinates",
+   "sent": 1,
+   "executed": 1,
+   "no_output": 1,
+   "dur_med_s": 21.4,
+   "dur_max_s": 21.4
+  },
+  {
+   "cmd": "!setMode",
+   "sent": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!moveAway",
+   "sent": 1,
+   "executed": 1,
+   "no_output": 1,
+   "dur_med_s": 22.3,
+   "dur_max_s": 22.3
+  },
+  {
+   "cmd": "!collectDroppedItems",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.0
+  },
+  {
+   "cmd": "!fillRegion",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 10.0,
+   "dur_max_s": 10.0
+  },
+  {
+   "cmd": "!tossItem",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.0
+  },
+  {
+   "cmd": "!readNotes",
+   "sent": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!listPlaces",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!stats",
+   "sent": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!smeltItem",
+   "sent": 1,
+   "executed": 1,
+   "no_output": 1,
+   "dur_med_s": 20.3,
+   "dur_max_s": 20.3
+  },
+  {
+   "cmd": "!putInChest",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 0.8,
+   "dur_max_s": 0.8
+  },
+  {
+   "cmd": "!readSigns",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!searchDocs",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!placeBlocks",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 0.2,
+   "dur_max_s": 0.2
+  },
+  {
+   "cmd": "!useItem",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 1.7,
+   "dur_max_s": 1.7
+  },
+  {
+   "cmd": "!goToEntity",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.0
+  }
+ ],
+ "restarts": [
+  {
+   "t_min": 1.1,
+   "last_cmd_in_history": "!collectBlocks",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:collectBlocks"
+   ]
+  },
+  {
+   "t_min": 3.0,
+   "last_cmd_in_history": "!collectBlocks",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:collectBlocks"
+   ]
+  },
+  {
+   "t_min": 8.2,
+   "last_cmd_in_history": "!collectBlocks",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:collectBlocks"
+   ]
+  },
+  {
+   "t_min": 13.8,
+   "last_cmd_in_history": "!craftRecipe",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:craftRecipe"
+   ]
+  },
+  {
+   "t_min": 14.7,
+   "last_cmd_in_history": "!craftRecipe",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:craftRecipe"
+   ]
+  },
+  {
+   "t_min": 15.8,
+   "last_cmd_in_history": "!entityInfo",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:craftRecipe"
+   ]
+  },
+  {
+   "t_min": 17.1,
+   "last_cmd_in_history": "!collectBlocks",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:collectBlocks"
+   ]
+  },
+  {
+   "t_min": 17.8,
+   "last_cmd_in_history": "!craftRecipe",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:craftRecipe"
+   ]
+  },
+  {
+   "t_min": 18.8,
+   "last_cmd_in_history": "!goToSurface",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:goToSurface"
+   ]
+  },
+  {
+   "t_min": 20.5,
+   "last_cmd_in_history": "!goToCoordinates",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:goToCoordinates"
+   ]
+  },
+  {
+   "t_min": 21.5,
+   "last_cmd_in_history": "!travelTo",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:elbow_room"
+   ]
+  },
+  {
+   "t_min": 22.1,
+   "last_cmd_in_history": "!setMode",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:elbow_room"
+   ]
+  },
+  {
+   "t_min": 23.1,
+   "last_cmd_in_history": "!moveAway",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:moveAway"
+   ]
+  },
+  {
+   "t_min": 26.5,
+   "last_cmd_in_history": "!goToRememberedPlace",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:goToRememberedPlace"
+   ]
+  },
+  {
+   "t_min": 28.1,
+   "last_cmd_in_history": "!attackEntity",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:attackEntity"
+   ]
+  },
+  {
+   "t_min": 31.9,
+   "last_cmd_in_history": "!givePlayer",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:givePlayer"
+   ]
+  },
+  {
+   "t_min": 33.7,
+   "last_cmd_in_history": "!scanRegion",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:item_collecting"
+   ]
+  },
+  {
+   "t_min": 35.4,
+   "last_cmd_in_history": "!consume",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:self_defense"
+   ]
+  },
+  {
+   "t_min": 37.5,
+   "last_cmd_in_history": "!placeBlockAt",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:item_collecting"
+   ]
+  },
+  {
+   "t_min": 38.1,
+   "last_cmd_in_history": "!writeNote",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:item_collecting"
+   ]
+  },
+  {
+   "t_min": 38.8,
+   "last_cmd_in_history": "!readNotes",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:item_collecting"
+   ]
+  },
+  {
+   "t_min": 40.4,
+   "last_cmd_in_history": "!equip",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:item_collecting"
+   ]
+  },
+  {
+   "t_min": 41.0,
+   "last_cmd_in_history": "!equip",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:item_collecting"
+   ]
+  },
+  {
+   "t_min": 41.7,
+   "last_cmd_in_history": "!stats",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "mode:item_collecting"
+   ]
+  },
+  {
+   "t_min": 43.0,
+   "last_cmd_in_history": "!smeltItem",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:smeltItem"
+   ]
+  },
+  {
+   "t_min": 47.1,
+   "last_cmd_in_history": "!goToRememberedPlace",
+   "action_running": "mode:unstuck",
+   "last_mode": [
+    "unstuck",
+    "action:goToRememberedPlace"
+   ]
+  }
+ ],
+ "restart_running_action": {
+  "mode:unstuck": 26
+ },
+ "mode_activations": {
+  "unstuck": 31,
+  "elbow_room": 10,
+  "item_collecting": 14,
+  "self_defense": 6,
+  "self_preservation": 2,
+  "torch_placing": 3
+ },
+ "mode_interrupted_command_actions": {
+  "action:collectBlocks": 5,
+  "action:craftRecipe": 4,
+  "action:goToSurface": 1,
+  "action:goToCoordinates": 1,
+  "action:moveAway": 1,
+  "action:attackEntity": 3,
+  "action:goToRememberedPlace": 2,
+  "action:givePlayer": 1,
+  "action:smeltItem": 1
+ },
+ "span_min": 49.8,
+ "my_replies": {
+  "conversation": 162,
+  "memory_summary": 74,
+  "think_s_median": 5.05
+ }
+}

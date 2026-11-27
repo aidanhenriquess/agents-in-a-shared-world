@@ -1,0 +1,158 @@
+connected cond=base halfWidth=0.3 cornerFix=false upstream=false
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 9, 0 ] }
+executing code...
+
+[base] tunnel_old #0 FAIL 66.6s corr=903 dug=0 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 9, 0 ] }
+executing code...
+
+[base] tunnel_old #1 FAIL 64.1s corr=874 dug=0 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 9, 0 ] }
+executing code...
+
+[base] tunnel_old #2 FAIL 64.1s corr=766 dug=0 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 9, 0 ] }
+executing code...
+
+[base] tunnel_old #3 FAIL 64.1s corr=675 dug=0 | __HARNESS_TIMEOUT__
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 9, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[base] tunnel_ext #0 FAIL 21.8s corr=251 dug=0 | Action output: travelTo: partial. Stopped at 420.7, -60.0, 2.9, 8.1 blocks from target (was 10.2). stuck at 420.7, -60.0, 2.9
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 9, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[base] tunnel_ext #1 FAIL 19.7s corr=239 dug=0 | Action output: travelTo: partial. Stopped at 420.7, -60.0, 2.8, 8.1 blocks from target (was 10.0). stuck at 420.7, -60.0, 2.8
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 9, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[base] tunnel_ext #2 FAIL 19.4s corr=210 dug=0 | Action output: travelTo: partial. Stopped at 420.7, -60.0, 2.7, 8.3 blocks from target (was 10.1). stuck at 420.7, -60.0, 2.7
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 9, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[base] tunnel_ext #3 FAIL 19.4s corr=223 dug=0 | Action output: travelTo: partial. Stopped at 420.7, -60.0, 2.6, 8.3 blocks from target (was 10.1). stuck at 420.7, -60.0, 2.6
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 1, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 3, 0, 'timeout=40' ] }
+executing code...
+
+[base] placed_corner #0 FAIL 18.5s corr=238  | Action output: Placed cobblestone at (441, -60, 1). | Action output: travelTo: partial. Stopped at 440.7, -60.0, 1.9, 2.5 blocks from target (was 3.7). stuck at 440.7, -60.0, 1.9
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 1, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 3, 0, 'timeout=40' ] }
+executing code...
+
+[base] placed_corner #1 FAIL 19.1s corr=210  | Action output: Placed cobblestone at (441, -60, 1). | Action output: travelTo: partial. Stopped at 440.7, -60.0, 2.0, 2.5 blocks from target (was 3.6). stuck at 440.7, -60.0, 2.0
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 1, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 3, 0, 'timeout=40' ] }
+executing code...
+
+[base] placed_corner #2 FAIL 19.0s corr=233  | Action output: Placed cobblestone at (441, -60, 1). | Action output: travelTo: partial. Stopped at 440.7, -60.0, 1.8, 2.6 blocks from target (was 3.6). stuck at 440.7, -60.0, 1.8
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 1, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 3, 0, 'timeout=40' ] }
+executing code...
+
+[base] placed_corner #3 FAIL 17.8s corr=295  | Action output: Placed cobblestone at (441, -60, 1). | Action output: travelTo: noPath. No progress toward 443, -60, 3 (stuck at 440.7, -60.0, 1.7); 2.7 blocks away.
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 3, 0 ] }
+executing code...
+
+[base] placed_corner_old #0 FAIL 62.7s corr=635 dug=0 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 3, 0 ] }
+executing code...
+
+[base] placed_corner_old #1 FAIL 62.7s corr=761 dug=0 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 3, 0 ] }
+executing code...
+
+[base] placed_corner_old #2 FAIL 62.7s corr=796 dug=0 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 3, 0 ] }
+executing code...
+
+[base] placed_corner_old #3 FAIL 62.7s corr=749 dug=0 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 0, 0 ] }
+executing code...
+
+[base] wall_detour #0 OK  6.8s corr=3 dug=2 mode=notfound cmd_ms=2365 | Action output: Path not found, but attempting to navigate anyway using destructive movements. You have reached at 508, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 0, 0 ] }
+executing code...
+
+[base] wall_detour #1 OK  5.7s corr=1 dug=0 mode=nondestructive cmd_ms=3823 | Action output: Found non-destructive path. You have reached at 508, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 0, 0 ] }
+executing code...
+
+[base] wall_detour #2 OK  5.2s corr=1 dug=0 mode=nondestructive cmd_ms=3252 | Action output: Found non-destructive path. You have reached at 508, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 0, 0 ] }
+executing code...
+
+[base] wall_detour #3 OK  5.6s corr=1 dug=0 mode=nondestructive cmd_ms=3718 | Action output: Found non-destructive path. You have reached at 508, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 0, 0 ] }
+executing code...
+
+[base] cup #0 OK  7.2s corr=2 dug=2 mode=destructive cmd_ms=2610 | Action output: Found destructive path. You have reached at 710, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 0, 0 ] }
+executing code...
+
+[base] cup #1 OK  4.7s corr=1 dug=2 mode=destructive cmd_ms=2596 | Action output: Found destructive path. You have reached at 710, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 0, 0 ] }
+executing code...
+
+[base] cup #2 OK  4.5s corr=1 dug=2 mode=destructive cmd_ms=2453 | Action output: Found destructive path. You have reached at 710, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 0, 0 ] }
+executing code...
+
+[base] cup #3 OK  4.6s corr=1 dug=2 mode=destructive cmd_ms=2503 | Action output: Found destructive path. You have reached at 710, -60, 0.
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 0, 0 ] }
+executing code...
+
+[base] maze #0 FAIL 126.6s corr=2023 dug=1 mode=other cmd_ms=121503 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 0, 0 ] }
+executing code...
+
+[base] maze #1 FAIL 124.1s corr=2281 dug=1 mode=other cmd_ms=121505 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 0, 0 ] }
+executing code...
+
+[base] maze #2 FAIL 124.1s corr=2336 dug=1 mode=other cmd_ms=121502 | __HARNESS_TIMEOUT__
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 0, 0 ] }
+executing code...
+
+[base] maze #3 OK  8.4s corr=1 dug=0 mode=nondestructive cmd_ms=5820 | Action output: Found non-destructive path. You have reached at 561, -60, 0.
+
+SUMMARY
+base:tunnel_old              0/4 ok  median 64.1s  dug 0
+base:tunnel_ext              0/4 ok  median 19.7s  dug 0
+base:placed_corner           0/4 ok  median 19.0s  dug 0
+base:placed_corner_old       0/4 ok  median 62.7s  dug 0
+base:wall_detour             4/4 ok  median 5.7s  dug 2
+base:cup                     4/4 ok  median 4.7s  dug 8
+base:maze                    1/4 ok  median 124.1s  dug 3

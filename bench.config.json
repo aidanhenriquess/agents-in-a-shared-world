@@ -23,8 +23,11 @@
       "speak": false,
       "render_bot_view": false,
       "auto_open_ui": false,
-      "log_all_prompts": false
+      "log_all_prompts": false,
+      "extended_commands": true,
+      "craft_fix": true
     },
+    "_settings_overrides_note": "Passed to Mindcraft as SETTINGS_JSON. extended_commands true (QUESTIONS.md Q1, accepted 2026-11-25): runs use the new setup (Tier 1 commands and compact docs, neutral persona and balanced examples, chat queue for everyone, mode lines to the log, item_collecting/elbow_room starting off, and the fixes). Its sub-settings (movement_fixes, flow_fixes, unstuck_progress, upstream_fixes, craft_fix, fast_torch_check, embedding_cache, background_summaries, chat_routing, ...; see mindcraft-ce/settings.js) follow it unless set here. craft_fix true (Q41): an old-setup run (extended_commands set to false here) still gets working crafting; with extended_commands true it changes nothing. Results from before 2026-11-25 (results/raw, Stage A templates) were made with neither key, that is the old setup without the crafting fix. Every run records the effective value of each setting and sub-setting in run_meta.json (effective_settings, conditions, condition_id; Q20). The overnight kit's OFF arm sets extended_commands and every sub-setting to the old behaviour explicitly, so it stays a pure baseline.",
     "self_prompt": "You are a player in this Minecraft world. Play the game.",
     "keep_alive": true,
     "agent_name_prefix": "agent_",

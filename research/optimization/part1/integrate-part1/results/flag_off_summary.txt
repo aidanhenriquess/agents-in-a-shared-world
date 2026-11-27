@@ -1,0 +1,19 @@
+verify_base == baseline_pre_tier1/tree: yes
+docs (dump_docs.mjs) REPO vs docs_base.json: identical
+docs verify_base vs docs_base.json: identical
+request bodies (pre-Part-1 bench config) req_repo_qwen36_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+request bodies (pre-Part-1 bench config) req_repo_qwen36_absent.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+request bodies (current bench config, craft_fix true) req_repo_qwen36_benchcfg_now_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+full prompts qwen36 pair: identical (143852 chars)
+full prompts qwen36 select: identical (133324 chars)
+render_prompt qwen36: identical (   53224 bytes)
+real histories qwen36 K1: identical (10 conversing prompts + mem 5/10/20 + bot_responder + coding)
+real histories qwen36 K10: identical (10 conversing prompts + mem 5/10/20 + bot_responder + coding)
+request bodies (pre-Part-1 bench config) req_repo_andy42_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+request bodies (pre-Part-1 bench config) req_repo_andy42_absent.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+request bodies (current bench config, craft_fix true) req_repo_andy42_benchcfg_now_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+full prompts andy42 pair: identical (142566 chars)
+full prompts andy42 select: identical (134291 chars)
+render_prompt andy42: identical (   53179 bytes)
+real histories andy42 K1: identical (10 conversing prompts + mem 5/10/20 + bot_responder + coding)
+real histories andy42 K10: identical (10 conversing prompts + mem 5/10/20 + bot_responder + coding)

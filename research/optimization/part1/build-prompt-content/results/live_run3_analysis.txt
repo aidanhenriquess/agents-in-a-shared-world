@@ -1,0 +1,216 @@
+==== command results
+--- agent_01 step 0: !stats
+SYSTEM: STATS
+- Position: x: 0.50, y: -60.00, z: 0.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1000 of 24000)
+- Current Action: Idle
+Agent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat
+
+Messages since your last turn:
+[chat] agent_02: [a2-00] !stats
+
+--- agent_01 step 1: !findBlocks("oak_log", 96, 3)
+SYSTEM: 3 block(s) within 96 blocks, nearest first:
+- oak_log[axis=y] at -20, -60, 30 (36.1m)
+- oak_log[axis=y] at -20, -59, 30 (36.1m)
+- oak_log[axis=y] at -20, -58, 30 (36.1m)
+
+Messages since your last turn:
+[chat] agent_02: I have shears
+[chat] agent_02: [a2-01] !sendMessage("all", "I have shears")
+
+--- agent_01 step 2: !inspectContainerAt(5, -60, 0)
+SYSTEM: Action output:
+chest at (5, -60, 0): 1/27 slots used.
+- slot 1: 12 iron_ingot
+(26 empty slots not listed)
+
+--- agent_01 step 3: !newAction("Build a house.")
+SYSTEM: Command !newAction does not exist.
+
+--- agent_01 step 4: !startConversation("agent_02", "hi")
+SYSTEM: Command !startConversation does not exist.
+
+--- agent_01 step 5: !digDown(1)
+SYSTEM: Action output:
+Broke grass_block at x:0.0, y:-61.0, z:20.0.
+Dug down 1 blocks.
+
+--- agent_02 step 0: !stats
+SYSTEM: STATS
+- Position: x: 2.50, y: -60.00, z: 9.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1000 of 24000)
+- Current Action: Idle
+Agent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat
+
+Messages since your last turn:
+[chat] agent_01: [a1-00] !stats
+
+--- agent_02 step 1: !sendMessage("all", "I have shears")
+SYSTEM: Sent message to public chat.
+
+Messages since your last turn:
+[chat] agent_01: [a1-01] !findBlocks("oak_log", 96, 3)
+
+--- agent_02 step 2: !readMessageLog(20, "*")
+SYSTEM: Last 5 message(s), newest first:
+27s ago [chat] agent_01: [a1-06] !stfu
+31s ago [chat] agent_01: [a1-05] !digDown(1)
+40s ago [chat] agent_01: [a1-02] !inspectContainerAt(5, -60, 0)
+43s ago [chat] agent_01: [a1-01] !findBlocks("oak_log", 96, 3)
+45s ago [chat] agent_01: [a1-00] !stats
+
+Messages since your last turn:
+[chat] agent_01: [a1-02] !inspectContainerAt(5, -60, 0)
+[chat] agent_01: [a1-05] !digDown(1)
+[chat] agent_01: [a1-06] !stfu
+
+--- agent_02 step 3: !readMessageLog(5, "*")
+SYSTEM: Last 5 message(s), newest first:
+39s ago [chat] agent_01: [a1-06] !stfu
+43s ago [chat] agent_01: [a1-05] !digDown(1)
+52s ago [chat] agent_01: [a1-02] !inspectContainerAt(5, -60, 0)
+55s ago [chat] agent_01: [a1-01] !findBlocks("oak_log", 96, 3)
+57s ago [chat] agent_01: [a1-00] !stats
+
+--- agent_02 step 4: !stats
+SYSTEM: STATS
+- Position: x: 2.50, y: -60.00, z: 9.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1000 of 24000)
+- Current Action: Idle
+Agent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat
+
+--- agent_02 step 5: !readMessageLog(5, "*")
+SYSTEM: Last 5 message(s), newest first:
+63s ago [chat] agent_01: [a1-06] !stfu
+67s ago [chat] agent_01: [a1-05] !digDown(1)
+76s ago [chat] agent_01: [a1-02] !inspectContainerAt(5, -60, 0)
+79s ago [chat] agent_01: [a1-01] !findBlocks("oak_log", 96, 3)
+81s ago [chat] agent_01: [a1-00] !stats
+
+--- agent_02 step 6: !stats
+SYSTEM: STATS
+- Position: x: 2.50, y: -60.00, z: 9.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1000 of 24000)
+- Current Action: Idle
+Agent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat
+
+--- agent_02 step 7: !readMessageLog(5, "*")
+SYSTEM: Last 5 message(s), newest first:
+87s ago [chat] agent_01: [a1-06] !stfu
+91s ago [chat] agent_01: [a1-05] !digDown(1)
+100s ago [chat] agent_01: [a1-02] !inspectContainerAt(5, -60, 0)
+103s ago [chat] agent_01: [a1-01] !findBlocks("oak_log", 96, 3)
+105s ago [chat] agent_01: [a1-00] !stats
+
+--- agent_02 step 8: !stats
+SYSTEM: STATS
+- Position: x: 2.50, y: -60.00, z: 9.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1000 of 24000)
+- Current Action: Idle
+Agent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat
+
+--- agent_02 step 9: !readMessageLog(5, "*")
+SYSTEM: Last 5 message(s), newest first:
+111s ago [chat] agent_01: [a1-06] !stfu
+115s ago [chat] agent_01: [a1-05] !digDown(1)
+124s ago [chat] agent_01: [a1-02] !inspectContainerAt(5, -60, 0)
+127s ago [chat] agent_01: [a1-01] !findBlocks("oak_log", 96, 3)
+129s ago [chat] agent_01: [a1-00] !stats
+
+--- agent_02 step 10: !stats
+SYSTEM: STATS
+- Position: x: 2.50, y: -60.00, z: 9.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1000 of 24000)
+- Current Action: Idle
+Agent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat
+
+--- agent_02 step 11: !readMessageLog(5, "*")
+SYSTEM: Last 5 message(s), newest first:
+135s ago [chat] agent_01: [a1-06] !stfu
+139s ago [chat] agent_01: [a1-05] !digDown(1)
+148s ago [chat] agent_01: [a1-02] !inspectContainerAt(5, -60, 0)
+151s ago [chat] agent_01: [a1-01] !findBlocks("oak_log", 96, 3)
+153s ago [chat] agent_01: [a1-00] !stats
+
+--- agent_02 step 12: !stats
+SYSTEM: STATS
+- Position: x: 2.50, y: -60.00, z: 9.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1000 of 24000)
+- Current Action: Idle
+Agent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat
+
+==== system prompts
+--- agent_02: 14 conversation requests, model bench-andy42
+first 2 lines: ["You are a Minecraft player named agent_02 who can chat, see, move, mine, build, and interact with the world by using commands."]
+persona/rules line: "\nYOUR CURRENT ASSIGNED GOAL: \"You are a player in this Minecraft world. Play the game.\"\n Be very brief in your responses, don't apologize constantly, and don't give instructions or make lists unless asked. Don't pretend to act; to act, write the command in the same reply. Do NOT say this: 'I've stopped. *stops*', instead say this: 'I'll stop. !stop'. Respond only as agent_02, never output '(FROM OTHER BOT)' or lines for other speakers. If you have nothing to say or do, respond with just a tab '\t'.\n"
+distinct static prefixes (up to the goal line): 1 chars [127]
+example first lines seen:
+    4  System output: You are self-prompting with the goal: 'Explore'. Respond:
+    2  System output: Action output:
+    2  User input: agent_05: give me your iron_pickaxe
+    2  System output: Messages since your last turn:
+    2  User input: agent_09: collect cobblestone for me
+    2  User input: zZZn98: come here
+    2  User input: brug: remember this spot
+    2  System output: You are self-prompting with the goal: 'Store items'. Respond:
+    1  System output: You are self-prompting with the goal: 'Get a wooden pickaxe'. Respond:
+    1  User input: agent_02: attack that zombie
+    1  System output: You are self-prompting with the goal: 'Find iron'. Respond:
+    1  System output: You are self-prompting with the goal: 'Make iron ingots'. Respond:
+    1  System output: You are self-prompting with the goal: 'Get food'. Respond:
+    1  System output: You are self-prompting with the goal: 'Build a shelter'. Respond:
+    1  System output: You are self-prompting with the goal: 'Get a stone pickaxe'. Respond:
+    1  User input: agent_02: let's build a wall here, I'll do the east side
+    1  User input: agent_05: lol
+    1  User input: abc: stop
+--- agent_01: 7 conversation requests, model bench-qwen36
+first 2 lines: ["You are a Minecraft player who can chat, see, move, mine, build, and interact with the world by using commands."]
+persona/rules line: "\nYOUR CURRENT ASSIGNED GOAL: \"You are a player in this Minecraft world. Play the game.\"\n Be very brief in your responses, don't apologize constantly, and don't give instructions or make lists unless asked. Don't pretend to act; to act, write the command in the same reply. Do NOT say this: 'I've stopped. *stops*', instead say this: 'I'll stop. !stop'. Respond only as agent_01, never output '(FROM OTHER BOT)' or lines for other speakers. If you have nothing to say or do, respond with just a tab '\t'.\n"
+distinct static prefixes (up to the goal line): 1 chars [9829]
+example first lines seen:
+    3  System output: You are self-prompting with the goal: 'Explore'. Respond:
+    2  System output: You are self-prompting with the goal: 'Get food'. Respond:
+    2  User input: zZZn98: come here
+    1  System output: Action output:
+    1  User input: agent_02: attack that zombie
+    1  User input: agent_05: give me your iron_pickaxe
+    1  System output: Messages since your last turn:
+    1  System output: Command !collectBlock does not exist. Closest command: !collectBlocks.
+    1  User input: agent_09: collect cobblestone for me
+    1  System output: You are self-prompting with the goal: 'Find iron'. Respond:

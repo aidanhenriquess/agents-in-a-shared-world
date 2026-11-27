@@ -1,0 +1,600 @@
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x1 #0
+    236 ms: Successfully crafted oak_planks, you now have 4 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 2 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x2 #1
+    337 ms: Successfully crafted oak_planks, you now have 8 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 3 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x3 #2
+    408 ms: Successfully crafted oak_planks, you now have 12 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x1 #3
+    232 ms: Successfully crafted oak_planks, you now have 4 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 2 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x2 #4
+    312 ms: Successfully crafted oak_planks, you now have 8 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 3 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x3 #5
+    403 ms: Successfully crafted oak_planks, you now have 12 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x1 #6
+    216 ms: Successfully crafted oak_planks, you now have 4 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 2 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x2 #7
+    311 ms: Successfully crafted oak_planks, you now have 8 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 3 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x3 #8
+    412 ms: Successfully crafted oak_planks, you now have 12 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'oak_planks', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: oak_planks x1 #9
+    214 ms: Successfully crafted oak_planks, you now have 4 oak_planks.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x1 #0
+    248 ms: Successfully crafted stick, you now have 4 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 2 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x2 #1
+    369 ms: Successfully crafted stick, you now have 8 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 3 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x3 #2
+    471 ms: Successfully crafted stick, you now have 12 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x1 #3
+    248 ms: Successfully crafted stick, you now have 4 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 2 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x2 #4
+    372 ms: Successfully crafted stick, you now have 8 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 3 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x3 #5
+    485 ms: Successfully crafted stick, you now have 12 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x1 #6
+    242 ms: Successfully crafted stick, you now have 4 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 2 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x2 #7
+    358 ms: Successfully crafted stick, you now have 8 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 3 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x3 #8
+    465 ms: Successfully crafted stick, you now have 12 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'stick', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stick x1 #9
+    237 ms: Successfully crafted stick, you now have 4 stick.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #0
+    294 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #1
+    283 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #2
+    301 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #3
+    308 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #4
+    287 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #5
+    290 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #6
+    301 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #7
+    286 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #8
+    291 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'crafting_table', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: crafting_table x1 #9
+    284 ms: Successfully crafted crafting_table, you now have 1 crafting_table.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #0
+    442 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #1
+    718 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #2
+    1049 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #3
+    1105 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #4
+    1122 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #5
+    1048 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #6
+    1026 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #7
+    1039 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #8
+    1076 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (table) x1 #9
+    1059 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #0
+    1030 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #1
+    1069 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #2
+    1122 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #3
+    1027 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #4
+    1041 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #5
+    1061 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #6
+    1012 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #7
+    1096 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #8
+    1076 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'stone_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: stone_pickaxe (table) x1 #9
+    1052 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #0
+    1267 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #1
+    1139 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #2
+    1105 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #3
+    1243 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #4
+    1134 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #5
+    1094 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #6
+    1135 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #7
+    1234 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #8
+    1132 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'furnace', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: furnace (table) x1 #9
+    1121 ms: Successfully crafted furnace, you now have 1 furnace.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #0
+    1153 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #1
+    1103 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #2
+    1192 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #3
+    1174 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #4
+    1184 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #5
+    1185 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #6
+    1107 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #7
+    1166 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #8
+    1137 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'chest', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: chest (table) x1 #9
+    1133 ms: Successfully crafted chest, you now have 1 chest.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (carried table) x1 #0
+    5925 ms: Collected 1 crafting_table block. Inventory change: crafting_table x1.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (carried table) x1 #1
+    5422 ms: Collected 1 crafting_table block. Inventory change: crafting_table x1.
+parsed command: { commandName: '!craftRecipe', args: [ 'wooden_pickaxe', 1 ] }
+executing code...
+
+crafting...
+=== [PASS] craft: wooden_pickaxe (carried table) x1 #2
+    5386 ms: Collected 1 crafting_table block. Inventory change: crafting_table x1.
+
+CRAFT TALLY
+oak_planks: made 10/10, text right 10/10, client==server at return 10/10, median 312 ms
+stick: made 10/10, text right 10/10, client==server at return 10/10, median 369 ms
+crafting_table: made 10/10, text right 10/10, client==server at return 10/10, median 291 ms
+wooden_pickaxe (table): made 10/10, text right 10/10, client==server at return 10/10, median 1049 ms
+stone_pickaxe (table): made 10/10, text right 10/10, client==server at return 10/10, median 1061 ms
+furnace (table): made 10/10, text right 10/10, client==server at return 10/10, median 1135 ms
+chest (table): made 10/10, text right 10/10, client==server at return 10/10, median 1166 ms
+wooden_pickaxe (carried table): made 3/3, text right 3/3, client==server at return 3/3, median 5422 ms
+parsed command: { commandName: '!smeltItem', args: [ 'raw_iron', 2 ] }
+executing code...
+
+smelting...
+Added 1 coal to furnace fuel.
+Unpausing mode unstuck
+=== [PASS] smelt: raw_iron x2: no restart, 2 iron_ingot, client == server at return and 2 s later
+    21363 ms; kills []; Action output:
+    Using coal as fuel.
+    Added 1 coal to furnace fuel.
+    Successfully smelted raw_iron, got 2 iron_ingot.
+    client {"iron_ingot":2} server {"iron_ingot":2}
+parsed command: { commandName: '!smeltItem', args: [ 'beef', 2 ] }
+executing code...
+
+smelting...
+Added 1 coal to furnace fuel.
+Unpausing mode unstuck
+=== [PASS] smelt: beef x2: no restart, 2 cooked_beef, client == server at return and 2 s later
+    20557 ms; kills []; Action output:
+    Using coal as fuel.
+    Added 1 coal to furnace fuel.
+    Successfully smelted beef, got 2 cooked_beef.
+    client {"cooked_beef":2,"coal":1} server {"cooked_beef":2,"coal":1}
+parsed command: { commandName: '!goToCoordinates', args: [ 3070, -60, 3000, 0 ] }
+executing code...
+
+=== [PASS] pathcheck: cup #0: !goToCoordinates walks round (non-destructive path, 0 blocks dug)
+    3748 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3000.
+parsed command: { commandName: '!goToCoordinates', args: [ 3070, -60, 3040, 0 ] }
+executing code...
+
+=== [PASS] pathcheck: cup #1: !goToCoordinates walks round (non-destructive path, 0 blocks dug)
+    3717 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3040.
+parsed command: { commandName: '!goToCoordinates', args: [ 3070, -60, 3080, 0 ] }
+executing code...
+
+=== [PASS] pathcheck: cup #2: !goToCoordinates walks round (non-destructive path, 0 blocks dug)
+    3717 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3080.
+parsed command: { commandName: '!goToCoordinates', args: [ 3070, -60, 3120, 0 ] }
+executing code...
+
+=== [PASS] pathcheck: cup #3: !goToCoordinates walks round (non-destructive path, 0 blocks dug)
+    3702 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3120.
+parsed command: { commandName: '!goToCoordinates', args: [ 3128, -60, 3000, 0 ] }
+executing code...
+
+=== [PASS] pathcheck: wall detour #0: walks round the 30-block wall
+    3871 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3128, -60, 3000.
+parsed command: { commandName: '!goToCoordinates', args: [ 3128, -60, 3050, 0 ] }
+executing code...
+
+=== [PASS] pathcheck: wall detour #1: walks round the 30-block wall
+    4676 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3128, -60, 3050.
+parsed command: { commandName: '!goToCoordinates', args: [ 3206, -60, 3009, 0 ] }
+executing code...
+
+=== [PASS] corners: tunnel !goToCoordinates #0: through 4 inside corners, no snag
+    2749 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3009.
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 3226, -60, 3009, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+=== [PASS] corners: tunnel !travelTo #0: through 4 inside corners, no snag
+    2758 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3009 (distance 0.7).
+parsed command: { commandName: '!goToCoordinates', args: [ 3206, -60, 3029, 0 ] }
+executing code...
+
+=== [PASS] corners: tunnel !goToCoordinates #1: through 4 inside corners, no snag
+    2797 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3029.
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 3226, -60, 3029, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+=== [PASS] corners: tunnel !travelTo #1: through 4 inside corners, no snag
+    2801 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3029 (distance 0.7).
+parsed command: { commandName: '!goToCoordinates', args: [ 3206, -60, 3049, 0 ] }
+executing code...
+
+=== [PASS] corners: tunnel !goToCoordinates #2: through 4 inside corners, no snag
+    2766 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3049.
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 3226, -60, 3049, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+=== [PASS] corners: tunnel !travelTo #2: through 4 inside corners, no snag
+    2775 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3049 (distance 0.7).
+parsed command: { commandName: '!goToCoordinates', args: [ 3206, -60, 3069, 0 ] }
+executing code...
+
+=== [PASS] corners: tunnel !goToCoordinates #3: through 4 inside corners, no snag
+    2766 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3069.
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 3226, -60, 3069, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+=== [PASS] corners: tunnel !travelTo #3: through 4 inside corners, no snag
+    2807 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3069 (distance 0.7).
+executing code...
+
+Mode torch_placing finished executing, code_return: Action output:
+Placed torch at (2940, -60, 3000).
+
+executing code...
+
+Mode torch_placing finished executing, code_return: Action output:
+Placed torch at (2952, -60, 3000).
+
+executing code...
+
+Mode torch_placing finished executing, code_return: Action output:
+Placed torch at (2880, -60, 3000).
+
+executing code...
+
+Mode torch_placing finished executing, code_return: Action output:
+Placed torch at (2892, -60, 3000).
+
+=== [PASS] torch: torch_placing places the same torches with the fast check as with the original order
+    {"fast":{"open_ground":1,"torch_3_away":1,"moved_12":2,"no_torch_left":2,"searches_in_5s_without_torch":0,"placed":["(2940, -60, 3000)","(2952, -60, 3000)"]},"original":{"open_ground":1,"torch_3_away":1,"moved_12":2,"no_torch_left":2,"searches_in_5s_without_torch":34,"placed":["(2880, -60, 3000)","(2892, -60, 3000)"]}}
+=== [PASS] torch: with no torch in the inventory the fast check runs no block search (original: two per modes tick)
+    fast 0, original 34 searches in 5 s
+=== [PASS] torch: shouldPlaceTorch cost per call with no torch in the inventory (microseconds)
+    {"original":[6643,6645.2],"fast":[0.2,0.2]}
+Prismarine viewer web server running on *:3642
+=== [PASS] viewer: render_bot_view: prismarine-viewer is imported on demand and serves the bot view
+    HTTP 200 after 524 ms
+=== [PASS] viewer: viewer port closed again
+Using version: 1.21.4
+saved screenshot_2026-11-24T15-37-35-908Z
+=== [PASS] viewer: allow_vision: the camera module is imported on demand and !lookAtPosition captures an image
+    camera "ready" after 775 ms; lookAtPosition: "Looking at coordinate 2872, -60, 3000\nImage analysis: \"stub image description\nNo block in center view\""; screenshots ["screenshot_2026-11-24T15-37-35-908Z.jpg"]
+
+SUMMARY {
+  "mode": "on",
+  "groups": [
+    "all"
+  ],
+  "total": 95,
+  "pass": 95,
+  "fail": 0,
+  "kills": [],
+  "failed": []
+}

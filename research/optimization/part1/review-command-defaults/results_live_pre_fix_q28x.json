@@ -1,0 +1,134 @@
+[
+  {
+    "group": "Q28x",
+    "message": "hotbar 0-8 and slot 9 before",
+    "out": {
+      "slots": [
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "diamond_pickaxe"
+      ],
+      "held": "oak_planks",
+      "quickBarSlot": 0
+    }
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 6, -60, -4, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      6,
+      -60,
+      -4,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 1801,
+    "out": "Broke stone, then placed oak_planks at (6, -60, -4).\n",
+    "err": null,
+    "check": {
+      "block": "oak_planks",
+      "held": "oak_planks",
+      "planks": 8,
+      "slots": [
+        "diamond_pickaxe",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        "oak_planks",
+        null
+      ]
+    },
+    "startPos": "(0, -60, 0)",
+    "endPos": "(4, -60, -2)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 6, -60, -6, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      6,
+      -60,
+      -6,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 8529,
+    "out": "Broke stone (no drop: no tool that harvests it), then placed oak_planks at (6, -60, -6).\n",
+    "err": null,
+    "check": {
+      "block": "oak_planks",
+      "drops": []
+    },
+    "startPos": "(4, -60, -2)",
+    "endPos": "(5, -60, -4)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 8, -60, -4, \"auto\", \"replace=true\")",
+    "args": [
+      "oak_planks",
+      8,
+      -60,
+      -4,
+      "auto",
+      "replace=true"
+    ],
+    "ms": 2361,
+    "out": "Broke stone, then placed oak_planks at (8, -60, -4).\n",
+    "err": null,
+    "check": {
+      "cell": "oak_planks",
+      "above": "sand",
+      "above2": "air"
+    },
+    "startPos": "(5, -60, -4)",
+    "endPos": "(5, -60, -4)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!placeBlockAt(\"oak_planks\", 10, -60, -4, \"auto\", \"replace\")",
+    "args": [
+      "oak_planks",
+      10,
+      -60,
+      -4,
+      "auto",
+      "replace"
+    ],
+    "ms": 2099,
+    "out": "Broke dirt, then placed oak_planks at (10, -60, -4).\n",
+    "err": null,
+    "check": "oak_planks",
+    "startPos": "(5, -60, -4)",
+    "endPos": "(8, -60, -5)"
+  },
+  {
+    "group": "Q28x",
+    "message": "!travelTo(0, -60, 0, 0)",
+    "args": [
+      0,
+      -60,
+      0,
+      0,
+      ""
+    ],
+    "ms": 1848,
+    "out": "travelTo: success. Reached 0, -60, 0 (distance 0.7).\n",
+    "err": null,
+    "check": null,
+    "startPos": "(8, -60, -5)",
+    "endPos": "(0, -60, 0)"
+  }
+]

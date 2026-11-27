@@ -1,0 +1,212 @@
+--- a/src/agent/modes.js	2026-11-23 20:59:49
++++ b/src/agent/modes.js	2026-11-23 21:01:34
+@@ -24,8 +24,8 @@
+ // to perform longer actions, use the execute function which won't block the update loop
+ const modes_list = [
+     {
+-        name: 'self_preservation',
+-        description: 'Respond to drowning, burning, and damage at low health. Interrupts all actions.',
++        name: 'escape_hazards', // was self_preservation
++        description: 'Jump when underwater; move out of lava, fire and falling sand/gravel; move 20 blocks away after taking damage below 5 health. Interrupts all actions.',
+         interrupts: ['all'],
+         on: true,
+         active: false,
+@@ -89,8 +89,8 @@
+         }
+     },
+     {
+-        name: 'unstuck',
+-        description: 'Attempt to get unstuck when in the same place for a while. Interrupts some actions.',
++        name: 'move_when_stuck', // was unstuck
++        description: 'Move 5 blocks away after 20 s of an action without moving 2 blocks. Interrupts all actions.',
+         interrupts: ['all'],
+         on: true,
+         active: false,
+@@ -139,8 +139,8 @@
+         }
+     },
+     {
+-        name: 'cowardice',
+-        description: 'Run away from enemies. Interrupts all actions.',
++        name: 'move_away_from_hostile_mobs', // was cowardice
++        description: 'Move away from hostile-category mobs within 16 blocks. Interrupts all actions.',
+         interrupts: ['all'],
+         on: true,
+         active: false,
+@@ -155,8 +155,8 @@
+         }
+     },
+     {
+-        name: 'self_defense',
+-        description: 'Attack nearby enemies. Interrupts all actions.',
++        name: 'attack_nearby_hostile_mobs', // was self_defense
++        description: 'Attack hostile-category mobs within 8 blocks until none remain, whether or not they attacked. Interrupts all actions.',
+         interrupts: ['all'],
+         on: true,
+         active: false,
+@@ -171,8 +171,8 @@
+         }
+     },
+     {
+-        name: 'hunting',
+-        description: 'Hunt nearby animals when idle.',
++        name: 'attack_nearby_animals', // was hunting
++        description: 'Attack chickens, cows, llamas, mooshrooms, pigs, rabbits and sheep within 8 blocks when idle.',
+         interrupts: ['action:followPlayer'],
+         on: true,
+         active: false,
+@@ -187,8 +187,46 @@
+         }
+     },
+     {
+-        name: 'item_collecting',
+-        description: 'Collect nearby items when idle.',
++        // Q15 option (b): reacts to whoever damaged the agent (player or mob, human or agent), never to entity type.
++        // Off by default; on only if the experiment chooses "retaliate for both".
++        name: 'retaliate_when_hit',
++        description: 'Attack the player or mob that damaged you in the last 5 s while it is within 8 blocks; stop 5 s after the last hit or after 15 s. Interrupts all actions.',
++        interrupts: ['all'],
++        on: false,
++        active: false,
++        update: async function (agent) {
++            const hit = agent.bot.lastDamageSource; // set in agent.js from mineflayer entityHurt (damage_event sourceCauseId)
++            if (!hit || Date.now() - hit.time > 5000) return;
++            const target = agent.bot.entities[hit.id];
++            if (!target || target.position.distanceTo(agent.bot.entity.position) > 8) return;
++            const label = target.username || target.name;
++            say(agent, `Hit by ${label}; attacking ${label}.`);
++            execute(this, agent, async () => {
++                const t0 = Date.now();
++                while (agent.bot.entities[hit.id] && Date.now() - t0 < 15000 &&
++                       Date.now() - agent.bot.lastDamageSource.time < 5000 && !agent.bot.interrupt_code) {
++                    if (target.position.distanceTo(agent.bot.entity.position) > 3.5) {
++                        try { await skills.goToPosition(agent.bot, target.position.x, target.position.y, target.position.z, 2); } catch {}
++                    }
++                    agent.bot.pvp.attack(target);
++                    await new Promise(r => setTimeout(r, 500));
++                }
++                agent.bot.pvp.stop();
++            });
++        }
++    },
++    {
++        // Q14: auto-eat as a visible, switchable mode (mineflayer-auto-eat does the eating; see agent.js).
++        name: 'auto_eat',
++        description: 'Eat food from the inventory when hunger is below 14. Skips rotten_flesh, spider_eye, poisonous_potato, pufferfish, chicken (raw).',
++        interrupts: [],
++        on: true,
++        active: false,
++        update: function (agent) { /* event-driven: toggled in ModeController.setOn / loadJson */ }
++    },
++    {
++        name: 'pick_up_nearby_items', // was item_collecting
++        description: 'Pick up dropped items within 8 blocks when idle.',
+         interrupts: ['action:followPlayer'],
+         on: true,
+         active: false,
+@@ -218,8 +256,8 @@
+         }
+     },
+     {
+-        name: 'torch_placing',
+-        description: 'Place torches when idle and there are no torches nearby.',
++        name: 'place_torches', // was torch_placing
++        description: 'Place a torch when idle and no torch is nearby.',
+         interrupts: ['action:followPlayer'],
+         on: true,
+         active: false,
+@@ -237,8 +275,8 @@
+         }
+     },
+     {
+-        name: 'elbow_room',
+-        description: 'Move away from nearby players when idle.',
++        name: 'move_away_from_players', // was elbow_room
++        description: 'Move away from players within 0.5 blocks when idle.',
+         interrupts: ['action:followPlayer'],
+         on: true,
+         active: false,
+@@ -258,8 +296,8 @@
+         }
+     },
+     {
+-        name: 'idle_staring',
+-        description: 'Animation to look around at entities when idle.',
++        name: 'look_at_nearby_entities', // was idle_staring
++        description: 'Turn the head toward nearby entities when idle (no movement).',
+         interrupts: [],
+         on: true,
+         active: false,
+@@ -329,7 +367,26 @@
+         agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted_action}' was interrupted by ${mode.name}.
+         Your behavior log: ${logs}\nRespond accordingly.`);
+     }
++}
++
++// Old mode names (profiles, bench.config.json, !setMode, skills.js pause/unpause calls) keep working.
++export const MODE_ALIASES = {
++    self_preservation: 'escape_hazards',
++    unstuck: 'move_when_stuck',
++    cowardice: 'move_away_from_hostile_mobs',
++    self_defense: 'attack_nearby_hostile_mobs',
++    hunting: 'attack_nearby_animals',
++    item_collecting: 'pick_up_nearby_items',
++    torch_placing: 'place_torches',
++    elbow_room: 'move_away_from_players',
++    idle_staring: 'look_at_nearby_entities',
++};
++function applyAutoEat() {
++    const ae = _agent?.bot?.autoEat;
++    if (!ae) return;
++    if (modes_map['auto_eat']?.on) ae.enableAuto(); else ae.disableAuto();
+ }
++const resolveMode = (name) => (MODE_ALIASES[name] && !modes_map[name]) ? MODE_ALIASES[name] : name;
+ 
+ let _agent = null;
+ const modes_map = {};
+@@ -349,23 +406,28 @@
+     }
+ 
+     exists(mode_name) {
++        mode_name = resolveMode(mode_name);
+         return modes_map[mode_name] != null;
+     }
+ 
+     setOn(mode_name, on) {
++        mode_name = resolveMode(mode_name);
+         modes_map[mode_name].on = on;
++        if (mode_name === 'auto_eat') applyAutoEat();
+     }
+ 
+     isOn(mode_name) {
++        mode_name = resolveMode(mode_name);
+         return modes_map[mode_name].on;
+     }
+ 
+     pause(mode_name) {
++        mode_name = resolveMode(mode_name);
+         modes_map[mode_name].paused = true;
+     }
+ 
+     unpause(mode_name) {
+-        const mode = modes_map[mode_name];
++        const mode = modes_map[resolveMode(mode_name)];
+         //if  unpause func is defined and mode is currently paused
+         if (mode.unpause && mode.paused) {
+             mode.unpause();
+@@ -426,11 +488,11 @@
+     }
+ 
+     loadJson(json) {
+-        for (let mode of modes_list) {
+-            if (json[mode.name] != undefined) {
+-                mode.on = json[mode.name];
+-            }
++        for (let key of Object.keys(json || {})) {
++            const mode = modes_map[resolveMode(key)];
++            if (mode && json[key] != undefined) mode.on = json[key];
+         }
++        applyAutoEat();
+     }
+ }
+ 

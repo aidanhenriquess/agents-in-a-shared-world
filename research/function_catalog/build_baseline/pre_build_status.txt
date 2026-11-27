@@ -1,0 +1,8 @@
+ M src/agent/action_manager.js
+ M src/agent/agent.js
+ M src/agent/modes.js
+ M src/agent/self_prompter.js
+ M src/models/lmstudio.js
+ M src/models/prompter.js
+ M src/process/agent_process.js
+?? src/bench/

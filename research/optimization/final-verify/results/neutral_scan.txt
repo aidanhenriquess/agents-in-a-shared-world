@@ -1,0 +1,145 @@
+== allowed: 2
+    src/agent/ext/flow_fixes.js | 'inject_allowed'
+    src/utils/movement_fixes.js | 'inject_allowed'
+== attack: 13
+    src/agent/commands/ext/G3-use-combat-equip.js | '!attackEntity'
+    src/agent/commands/ext/G3-use-combat-equip.js | 'Move to and attack the target with the held item until it is gone, your health is at or below stopAtOwnHealth, or maxSeconds pass. Drops are not picked up.'
+    src/agent/library/ext/G3-use-combat-equip.js | `Did not attack ${label}: own health ${Math.round(bot.health)} is at or below ${healthStop}.`
+    src/agent/library/ext/G3-use-combat-equip.js | `Stopped attacking ${label}: ${out.reason}. Hits registered: ${out.hits}. Time: ${out.seconds}s. Own health: ${Math.round(bot.health)}. Target: ${targetState}.`
+    src/agent/library/ext/G5-perception.js | 'spin_attack'
+    src/agent/ext/flow_fixes.js | 'attackEntity'
+    src/agent/commands/docs_layout.js | '!attackEntity'
+    src/agent/commands/legacy_overrides.js | '!attackPlayer'
+    src/agent/commands/legacy_overrides.js | '!attack'
+    src/agent/commands/legacy_overrides.js | `!attackEntity("${target}", 0, ${ATTACK_ENTITY_MAX_SECONDS})`
+    src/agent/library/index.js (+diff) | 'attackEntityUntil'
+== cheat: 4
+    src/agent/library/ext/G1-movement.js | 'cheat'
+    src/agent/library/ext/G2-blocks-building.js | 'cheat'
+    src/agent/library/ext/G4-items-containers.js | 'cheat'
+    src/agent/library/ext/G6-memory-comm-meta.js | 'cheat'
+== defens: 1
+    src/agent/library/ext/G3-use-combat-equip.js | 'self_defense'
+== help: 1
+    src/agent/commands/legacy_overrides.js | '!help'
+== hurt: 13
+    src/agent/commands/ext/G7-events.js | 'Recorded events, newest first, one line each: block changes, entities appearing/leaving/hurt/dead (with damage source), item pickups, container lids opening/closing (with players near), your own windows, inventory chang
+    src/agent/library/ext/G3-use-combat-equip.js | 'entityHurt'
+    src/agent/library/ext/G6-memory-comm-meta.js | 'entityHurt'
+    src/agent/library/ext/G7-events.js | 'entityHurt'
+    src/agent/ext/event_log.js | 'entityHurt'
+== kill: 21
+    src/agent/commands/ext/G2-blocks-building.js | '../../library/skills.js'
+    src/agent/commands/ext/G6-memory-comm-meta.js | `Skill functions matching "${q}" (for !newAction code):\n`
+    src/agent/commands/ext/G6-memory-comm-meta.js | `No commands${codingEnabled(agent) ? ' or skills' : ''} match "${q}".`
+    src/agent/commands/ext/G6-memory-comm-meta.js | 'Full docs of the commands (and skill functions, when coding is on) that best match query.'
+    src/agent/commands/ext/G6-memory-comm-meta.js | 'Maximum commands (and skills) returned, 1-20.'
+    src/agent/library/ext/G1-movement.js | '../skills.js'
+    src/agent/library/ext/G2-blocks-building.js | '../skills.js'
+    src/agent/library/ext/G3-use-combat-equip.js | '../skills.js'
+    src/agent/library/ext/G4-items-containers.js | '../skills.js'
+    src/agent/library/ext/G5-perception.js | '../skills.js'
+    src/agent/library/ext/G6-memory-comm-meta.js | '../skills.js'
+    src/agent/library/ext/G6-memory-comm-meta.js | 'skills'
+    src/agent/library/ext/G7-events.js | '../skills.js'
+    src/agent/action_manager.js (+diff) | `Code execution refused stop after ${Math.round(STOP_KILL_MS / 1000)} seconds (stuck action: "${stuckActionLabel}"). Killing process.`
+    src/agent/agent.js (+diff) | 'clean_kill'
+    src/agent/library/index.js (+diff) | 'skills'
+    src/agent/library/index.js (+diff) | `\\b(?:skills|world)\\.${exportName}\\(`
+== kind: 9
+    src/agent/commands/ext/G7-events.js | 'Comma-separated groups (blocks, entities, damage, items, containers, players, chat, self) or kind names (blockUpdate, entitySpawn, entityGone, entityHurt, entityDead, playerCollect, chestLidMove, playerJoined, playerLef
+    src/agent/library/ext/G7-events.js | `Unknown event kind(s): ${filter.unknown.join(', ')}. ${kindsHelp()}`
+    src/agent/library/ext/G7-events.js | `${e.kind}|${e.id}|${e.item ?? ''}|${e.count ?? ''}|${e.self ? 1 : 0}`
+    src/agent/library/ext/G7-events.js | `${e.kind}|${e.id}|${e.source?.id ?? ''}|${e.self ? 1 : 0}`
+    src/agent/library/ext/G7-events.js | `${e.kind}|${e.x},${e.y},${e.z}|${e.open}|${e.viewers}`
+    src/agent/library/ext/G7-events.js | `${age} ${e.kind} ${eventDetails(e, selfName)}${times}`
+    src/agent/ext/event_log.js | `${ago}s ago [${e.kind}]`
+    src/agent/ext/memory_store.js | `unknown kind ${JSON.stringify(kind)}; use place, region or note`
+    src/models/lmstudio.js (+diff) | `LM Studio request failed (${kind})`
+== must: 12
+    src/agent/commands/ext/G6-memory-comm-meta.js | '"*" for all notes, or words that must all appear in the key or text.'
+    src/agent/library/ext/G2-blocks-building.js | 'coordinates must be numbers'
+    src/agent/library/ext/G2-blocks-building.js | 'Shape centre must be three numbers.'
+    src/agent/library/ext/G2-blocks-building.js | 'breakBlockAt: coordinates must be numbers.'
+    src/agent/library/ext/G2-blocks-building.js | 'breakBlocksInRegion: corners must be six numbers.'
+    src/agent/library/ext/G2-blocks-building.js | 'fillRegion: corners must be six numbers.'
+    src/agent/library/ext/G5-perception.js | 'All six coordinates must be numbers.'
+    src/agent/ext/memory_store.js | `${label} must be a number, got ${JSON.stringify(v)}`
+    src/agent/ext/memory_store.js | `${label} must not be empty`
+    src/agent/commands/index.js (+diff) | `Error: Param '${paramNames[i]}' must be of type ${param.type}.${usage}`
+    src/agent/commands/index.js (+diff) | `${command.name}: optional param '${names[i]}' is followed by a required param, so it is treated as required. Optional params must be trailing.`
+    src/models/claude.js (+diff) | `max_tokens must be above thinking.budget_tokens; using ${budget + DEFAULT_MAX_TOKENS.budget_answer}.`
+== never: 1
+    src/agent/library/ext/G1-movement.js | `goToEntity: partial. Never got within range ${range} of ${t.label}.${tail} Final distance ${fmtNum(dist)}.`
+== owner: 8
+    src/agent/commands/ext/G5-perception.js | 'List entities (players, mobs, items, vehicles) within radius blocks, nearest first: id, type, name, position, distance and state (baby, tamed, owner, sitting, custom name, held item; sheep: color, sheared; items: item a
+    src/agent/commands/ext/G5-perception.js | '"field:value ..." on result fields (baby, tamed, sitting, owner, name, custom_name, held, item, count, color, sheared, profession, level, kind), e.g. "baby:false"; ! before a value negates, >,< compare numbers.'
+    src/agent/commands/ext/G5-perception.js | 'Observable state of one entity or yourself: position, velocity, health if sent, equipment with durability, effects, pose flags, vehicle, owner, villager profession and level, sheep color and sheared.'
+    src/agent/library/ext/G5-perception.js | 'owneruuid'
+    src/agent/library/ext/G5-perception.js | `owner=${rec.owner}`
+== safe: 1
+    src/models/ext/llm_gate.js | `${safeKey}__${name}`
+== target: 69
+    src/agent/commands/ext/G1-movement.js | 'Path to within range blocks of the target.'
+    src/agent/commands/ext/G1-movement.js | 'target'
+    src/agent/commands/ext/G1-movement.js | 'Keep the distance to the target between minDist and maxDist blocks, moving away when closer and toward it when farther.'
+    src/agent/commands/ext/G3-use-combat-equip.js | 'Hold item and right-click the target entity. Moves into reach first. Returns the entity state after use.'
+    src/agent/commands/ext/G3-use-combat-equip.js | 'target'
+    src/agent/commands/ext/G3-use-combat-equip.js | `Target "${target}" is not an entity.`
+    src/agent/commands/ext/G3-use-combat-equip.js | 'Hold item, face target, press use for holdTicks (20 ticks = 1 s; 0 = one click), then release. For bow, crossbow, shield, food (32 ticks), potion, ender pearl, egg, snowball, fishing rod (cast/reel), empty map, firework
+    src/agent/commands/ext/G5-perception.js | 'target'
+    src/agent/commands/ext/G5-perception.js | `No entity for target "${target}". Use an entity id, player name, entity type or "self".`
+    src/agent/library/ext/G1-movement.js | 'no target given'
+    src/agent/library/ext/G1-movement.js | 'unrecognised target object'
+    src/agent/library/ext/G1-movement.js | `no entity with id ${target} in view`
+    src/agent/library/ext/G1-movement.js | `could not resolve target "${target}"`
+    src/agent/library/ext/G1-movement.js | `target "${target}" is not in view`
+    src/agent/library/ext/G1-movement.js | `target "${target}" has no position`
+    src/agent/library/ext/G1-movement.js | `target "${target}" is a direction; give an entity id, player name, entity type or x,y,z`
+    src/agent/library/ext/G1-movement.js | `target "${target}" does not name an entity or position`
+    src/agent/library/ext/G1-movement.js | `travelTo: partial. Stopped at ${here}, ${fmtNum(endDist)} blocks from target (was ${fmtNum(startDist)}). ${result.error?.message || ''}`
+    src/agent/library/ext/G1-movement.js | `travelTo: timeout after ${o.timeout}s at ${here}, ${fmtNum(endDist)} blocks from target.`
+    src/agent/library/ext/G1-movement.js | `travelTo: interrupted at ${here}, ${fmtNum(endDist)} blocks from target.`
+    src/agent/library/ext/G1-movement.js | 'goToEntity: success. Target is this bot; no movement needed.'
+    src/agent/library/ext/G1-movement.js | 'targetLost'
+    src/agent/library/ext/G1-movement.js | `goToEntity: targetLost. ${t.label} is no longer in view.${tail}`
+    src/agent/library/ext/G1-movement.js | 'keepDistanceFromEntity: badArgs. Target is this bot.'
+    src/agent/library/ext/G1-movement.js | `keepDistanceFromEntity: targetLost. ${t.label} is no longer in view. ${summary}`
+    src/agent/library/ext/G2-blocks-building.js | `stopped after ${MAX_REACH_FAILS} reach failures in a row: cannot reach targets, stuck at ${r1(p.x)}, ${r1(p.y)}, ${r1(p.z)}`
+    src/agent/library/ext/G2-blocks-building.js | `broke ${r.name} at ${fmtPos(target)}`
+    src/agent/library/ext/G2-blocks-building.js | `${fmtPos(target)} is already ${r.name}`
+    src/agent/library/ext/G2-blocks-building.js | `could not clear ${r.name ?? 'block'} at ${fmtPos(target)}: ${r.reason}`
+    src/agent/library/ext/G2-blocks-building.js | `${fmtPos(target)} is not loaded`
+    src/agent/library/ext/G2-blocks-building.js | `${res.state} already at ${fmtPos(target)}`
+    src/agent/library/ext/G2-blocks-building.js | `${fmtPos(target)} is occupied by ${current.name}`
+    src/agent/library/ext/G2-blocks-building.js | `/setblock ${target.x} ${target.y} ${target.z} ${blockName}${stateStr}`
+    src/agent/library/ext/G2-blocks-building.js | `set ${res.state} at ${fmtPos(target)}`
+    src/agent/library/ext/G2-blocks-building.js | `/setblock sent for ${blockName} at ${fmtPos(target)}; no change seen yet`
+    src/agent/library/ext/G2-blocks-building.js | `nothing to place against at ${fmtPos(target)} (needs a block on the ${plans.map(p => p.ref).join('/')} side)`
+    src/agent/library/ext/G2-blocks-building.js | `${fmtPos(target)} is ${reach.reason}`
+    src/agent/library/ext/G2-blocks-building.js | `the bot is standing in ${fmtPos(target)}`
+    src/agent/library/ext/G2-blocks-building.js | `${fmtPos(target)} is out of reach`
+    src/agent/library/ext/G2-blocks-building.js | `${blockName} not placed at ${fmtPos(target)}${placeErr ? `
+    src/agent/library/ext/G2-blocks-building.js | `placed ${res.state} at ${fmtPos(target)}`
+    src/agent/library/ext/G2-blocks-building.js | `Breaking ${targets.length} blocks in ${fmtPos({ x: box.minX, y: box.minY, z: box.minZ })}-${fmtPos({ x: box.maxX, y: box.maxY, z: box.maxZ })}.`
+    src/agent/library/ext/G3-use-combat-equip.js | `Found ${matched} matching block(s); using ${normalizeName(item) || 'held item'} on ${targets.length}.`
+    src/agent/library/ext/G3-use-combat-equip.js | `Used ${normalizeName(item) || 'held item'} on ${used} of ${targets.length} block(s)`
+    src/agent/library/ext/G3-use-combat-equip.js | `, stopped: cannot reach targets, stuck at ${fmtPos(bot.entity.position.floored())}`
+    src/agent/library/ext/G3-use-combat-equip.js | `Target "${target}" is not an entity.`
+    src/agent/library/ext/G3-use-combat-equip.js | 'target gone'
+    src/agent/library/ext/G3-use-combat-equip.js | 'no target'
+    src/agent/library/ext/G3-use-combat-equip.js | 'target out of range'
+    src/agent/library/ext/G4-items-containers.js | 'Target entity has no position.'
+    src/agent/library/ext/G4-items-containers.js | 'Target position missing.'
+    src/agent/library/ext/G4-items-containers.js | `Cannot face target: ${look.error}`
+    src/agent/library/ext/G4-items-containers.js | `Could not turn toward target: ${err.message}`
+    src/agent/library/ext/G4-items-containers.js | ` toward ${typeof toward === 'string' ? toward : 'target'}`
+    src/agent/library/ext/G5-perception.js | 'Target is not within loaded range.'
+    src/agent/commands/arg_utils.js | `Invalid target. ${TARGET_HELP}`
+    src/agent/commands/arg_utils.js | `Unknown target "${s}". ${TARGET_HELP}`
+    src/agent/library/skills.js (+diff) | `Failed to place ${blockType} at ${target_dest}: ${err?.message ?? err}`
+    src/agent/library/skills.js (+diff) | `Failed to place ${blockType} at ${target_dest}.`
+== weapon: 1
+    src/agent/library/ext/G5-perception.js | 'weaponsmith'
+== win: 1
+    src/agent/library/ext/G3-use-combat-equip.js | `opened ${win.type || 'window'} ${title} (${summary}) and closed it`

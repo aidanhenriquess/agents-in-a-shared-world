@@ -1,0 +1,971 @@
+{
+  "plan": {
+    "run": "andy42_K2_off",
+    "model": "andy42",
+    "identifier": "bench-andy42",
+    "k": 2,
+    "warmup_s": 18,
+    "measure_s": 72,
+    "tick_rate": 20,
+    "profiles": [
+      "<SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench/andy42/agent_01.json",
+      "<SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench/andy42/agent_02.json"
+    ]
+  },
+  "started": 1795606648.685427,
+  "config_snapshot": {
+    "_comment": "Single source of truth for the capacity benchmark. Scripts read this file; run_meta.json in every run folder snapshots it.",
+    "mindcraft": {
+      "repo": "https://github.com/mindcraft-ce/mindcraft-ce.git",
+      "branch": "develop",
+      "commit": "0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da",
+      "dir": "<SCRATCH>/opt/integrate-part1/kit/mock_run/tree",
+      "patch": "mindcraft_patch/bench_hooks.patch",
+      "node_min": "22.13.0",
+      "mindserver_port": 8097,
+      "settings_overrides": {
+        "minecraft_version": "1.21.11",
+        "host": "localhost",
+        "port": 25565,
+        "auth": "offline",
+        "base_profile": "assistant",
+        "load_memory": false,
+        "init_message": "",
+        "only_chat_with": [],
+        "allow_insecure_coding": false,
+        "allow_vision": false,
+        "speak": false,
+        "render_bot_view": false,
+        "auto_open_ui": false,
+        "log_all_prompts": false,
+        "extended_commands": false,
+        "craft_fix": false,
+        "movement_fixes": false,
+        "flow_fixes": false,
+        "unstuck_progress": false,
+        "upstream_fixes": false,
+        "fast_torch_check": false,
+        "item_collecting_off": false,
+        "elbow_room_off": false,
+        "scripted_chat_off": false,
+        "goto_default_movements": false,
+        "scripted_lines_to_log": false,
+        "neutral_persona": false,
+        "background_summaries": false,
+        "embedding_cache": false,
+        "balanced_examples": false,
+        "run_player_chat_commands": false,
+        "chat_routing": "stock"
+      },
+      "_settings_overrides_note": "Passed to Mindcraft as SETTINGS_JSON. extended_commands true (QUESTIONS.md Q1, accepted 2026-11-25): runs use the new setup (Tier 1 commands and compact docs, neutral persona and balanced examples, chat queue for everyone, mode lines to the log, item_collecting/elbow_room starting off, and the fixes). Its sub-settings (movement_fixes, flow_fixes, unstuck_progress, upstream_fixes, craft_fix, fast_torch_check, embedding_cache, background_summaries, chat_routing, ...; see mindcraft-ce/settings.js) follow it unless set here. craft_fix true (Q41): an old-setup run (extended_commands set to false here) still gets working crafting; with extended_commands true it changes nothing. Results from before 2026-11-25 (results/raw, Stage A templates) were made with neither key, that is the old setup without the crafting fix. Every run records the effective value of each setting and sub-setting in run_meta.json (effective_settings, conditions, condition_id; Q20). The overnight kit's OFF arm sets extended_commands and every sub-setting to the old behaviour explicitly, so it stays a pure baseline.",
+      "self_prompt": "You are a player in this Minecraft world. Play the game.",
+      "keep_alive": true,
+      "agent_name_prefix": "agent_",
+      "max_agents": 10,
+      "modes": {
+        "self_preservation": true,
+        "unstuck": true,
+        "cowardice": false,
+        "self_defense": true,
+        "hunting": false,
+        "item_collecting": true,
+        "torch_placing": true,
+        "elbow_room": true,
+        "idle_staring": true,
+        "cheat": false
+      }
+    },
+    "lmstudio": {
+      "base_url": "http://127.0.0.1:18698/v1",
+      "context_length": 16384,
+      "_context_length_note": "context_length is the per-agent (per-request) budget from the spec. LM Studio's llama.cpp engine shares the loaded context across all parallel slots (unified KV cache), so a llama.cpp model is loaded with context_length x max_concurrent_predictions (models.<key>.load_context_length). Measured 2026-11-08: Andy at 16384 with 10 concurrent ~3.1k-token prompts -> 7 of 10 failed with 'Context size has been exceeded.'; at 163840 -> 10/10 OK. The MLX engine sizes context per request (Qwen at 16384: 10/10 OK).",
+      "max_concurrent_predictions": 10,
+      "concurrency_setting_as_recorded": "lms load --parallel 10 (= Max Concurrent Predictions 10; `lms ps` PARALLEL column shows 10), LM Studio 0.4.28+2, lms CLI commit 43d4b26, engines selected: mlx-llm 1.14.0, llama.cpp 2.71.0. Recorded 2026-11-08 for qwen36; check passed PARALLEL at 4 and 10 concurrent.",
+      "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+      "enforce_context_limit": true,
+      "prompt_chars_per_token_floor": 3.0,
+      "_enforce_context_limit_note": "LM Studio does not stop a reply when it reaches the loaded context. Measured 2026-11-09 in Stage A: one Qwen reply kept thinking for 23 min (~80k tokens) until the client hung up, and several simulated agents were stuck like this for most of a measurement window. So every request (Stage A and Mindcraft, both models) sends max_tokens = context_length - ceil(prompt_chars / prompt_chars_per_token_floor), keeping prompt + reply inside the spec's 16k per agent. 3.0 chars/token over-estimates these prompts (real ~3.6), so the total stays under 16384. Normal replies are far below the cap (largest seen 2.4k tokens); only runaway thinking loops reach it, and those end with finish_reason \"length\" and are counted in the summary. In Mindcraft a \"length\" finish then follows stock behavior ('Context length exceeded' -> retry with one fewer message)."
+    },
+    "models": {
+      "qwen36": {
+        "label": "Qwen3.6-35B-A3B (MLX 4-bit, fp16 copy)",
+        "lms_get": "https://huggingface.co/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit",
+        "hf_repo": "lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit",
+        "hf_revision": "0c4a20a6437ae5985ddc9eb1a3f122ee6c151c3b",
+        "engine": "mlx",
+        "approx_download_gb": 20.4,
+        "lms_load_key": "qwen3.6-35b-a3b-mlx",
+        "lms_path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+        "fp16_copy": "setup/make_fp16_mlx.py ~/.lmstudio/models/lmstudio-community/Qwen3.6-35B-A3B-MLX-4bit ~/.lmstudio/models/mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+        "_fp16_note": "Same 4-bit quantized weights; only the bf16 tensors (quantization scales/biases, norms, etc.) are stored as fp16, because the M1 Max has no native bf16. Measured in LM Studio 2026-11-08: one cold ~3k-token prompt 721 -> 824 tok/s; 10 agents' prompts at once 47 s -> 32-37 s. The original bf16 download was moved to the macOS Trash on 2026-11-08 at the user's request; to rebuild the fp16 copy, re-download it (lms_get) first.",
+        "prompt_order": "static_first",
+        "_prompt_order_note": "Mindcraft's default prompt text, reordered so the command docs (~2k of ~3k tokens) come before the per-call stats; see benchlib.static_first_conversing. LM Studio's MLX engine then reuses each agent's previous prompt up to the stats. Measured 2026-11-08 (fp16): 10 agents' prompts at once 32 s -> 14 s; a single agent's next prompt ~3 s -> ~1 s. Not used for Andy: its llama.cpp engine cannot reuse part of a prompt for this model type (measured), and Andy was fine-tuned on the default layout.",
+        "identifier": "bench-qwen36",
+        "load_context_length": 16384,
+        "params": {}
+      },
+      "andy42": {
+        "label": "Andy-4.2 (GGUF Q8_0, llama.cpp engine; no MLX build exists)",
+        "lms_get": "https://huggingface.co/Mindcraft-CE/Andy-4.2-GGUF",
+        "hf_repo": "Mindcraft-CE/Andy-4.2-GGUF",
+        "hf_file": "andy-4.2.q8_0.gguf",
+        "hf_revision": "d3efcb8137c88cd3c23466ddabf985ea59b52fdf",
+        "engine": "llama.cpp",
+        "approx_download_gb": 9.53,
+        "lms_load_key": "andy-4.2",
+        "lms_path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+        "prompt_order": "default",
+        "identifier": "bench-andy42",
+        "load_context_length": 163840,
+        "params": {}
+      }
+    },
+    "server": {
+      "paper_version": "1.21.11",
+      "paper_build": 132,
+      "paper_url": "https://fill-data.papermc.io/v1/objects/5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba/paper-1.21.11-132.jar",
+      "paper_sha256": "5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba",
+      "paper_jar": "paper-1.21.11-132.jar",
+      "java_min": 21,
+      "java_bin": "auto",
+      "xms": "4G",
+      "xmx": "4G",
+      "seed": "8675309",
+      "properties": {
+        "server-ip": "127.0.0.1",
+        "server-port": "25675",
+        "online-mode": "false",
+        "enforce-secure-profile": "false",
+        "enable-rcon": "false",
+        "enable-query": "false",
+        "spawn-protection": "0",
+        "max-players": "20",
+        "difficulty": "easy",
+        "gamemode": "survival",
+        "view-distance": "10",
+        "simulation-distance": "10",
+        "motd": "mc-capacity-bench (local only)"
+      },
+      "ready_timeout_s": 300,
+      "stop_timeout_s": 120
+    },
+    "stage_a": {
+      "n_values": [
+        1,
+        3,
+        6,
+        10
+      ],
+      "warmup_s": 120,
+      "measure_s": 600,
+      "think_time_s": 1.0,
+      "filler_tokens": 300,
+      "max_history_messages": 15,
+      "output_reserve_tokens": 3000,
+      "max_tokens": null,
+      "stop": [
+        "***"
+      ],
+      "pause_between_n_s": 30,
+      "drain_s": 60,
+      "_drain_note": "After the measure window, in-flight requests get drain_s seconds to finish, then are cancelled and recorded as in_flight_at_end. Only requests that finish inside the window are counted either way; this was 900 s before 2026-11-09 and only added waiting."
+    },
+    "stage_b": {
+      "k_values": [
+        3,
+        6,
+        10
+      ],
+      "warmup_s": 300,
+      "measure_s": 1800,
+      "tick_rate": 20
+    },
+    "stage_c": {
+      "k": 10,
+      "tick_rates": [
+        10,
+        5
+      ]
+    },
+    "sysmon_interval_s": 5,
+    "tps_interval_s": 5,
+    "targets": {
+      "min_decisions_per_agent_hour": 120,
+      "decisions_per_agent_per_world": 500,
+      "max_swap_growth_gb": 0.5,
+      "_max_swap_growth_gb_note": "swap growth during the measured window (peak minus start). macOS rarely frees swap, so absolute swap mostly reflects earlier activity; restart the Mac before real runs so it starts near 0.",
+      "max_swap_at_start_gb": 1.0,
+      "min_mean_tps": 19.0
+    },
+    "_kit": {
+      "mock": true,
+      "arm": "off",
+      "variant": null,
+      "tree": "<SCRATCH>/opt/integrate-part1/kit/mock_run/tree",
+      "out": "<SCRATCH>/opt/integrate-part1/kit/mock_run",
+      "tree_source": "<BENCH>/mindcraft-ce",
+      "kit": "<BENCH>/research/optimization/overnight",
+      "fix_switches": null,
+      "load": {
+        "method": "lms",
+        "argv": [
+          "load",
+          "andy-4.2",
+          "--identifier",
+          "bench-andy42",
+          "--context-length",
+          "163840",
+          "--gpu",
+          "max",
+          "--parallel",
+          "10",
+          "-y"
+        ],
+        "variant": null,
+        "embedding_argv": [
+          "load",
+          "text-embedding-nomic-embed-text-v1.5",
+          "-y"
+        ]
+      }
+    }
+  },
+  "mindcraft_commit": "0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da",
+  "bench_patch_sha256_16": "5dbecf5d3001f072",
+  "node": "22.16.0",
+  "java": "/opt/homebrew/opt/openjdk@21/bin/java",
+  "java_major": 21,
+  "settings_json": {
+    "minecraft_version": "1.21.11",
+    "host": "localhost",
+    "port": 25675,
+    "auth": "offline",
+    "base_profile": "assistant",
+    "load_memory": false,
+    "init_message": "",
+    "only_chat_with": [],
+    "allow_insecure_coding": false,
+    "allow_vision": false,
+    "speak": false,
+    "render_bot_view": false,
+    "auto_open_ui": false,
+    "log_all_prompts": false,
+    "extended_commands": false,
+    "craft_fix": false,
+    "movement_fixes": false,
+    "flow_fixes": false,
+    "unstuck_progress": false,
+    "upstream_fixes": false,
+    "fast_torch_check": false,
+    "item_collecting_off": false,
+    "elbow_room_off": false,
+    "scripted_chat_off": false,
+    "goto_default_movements": false,
+    "scripted_lines_to_log": false,
+    "neutral_persona": false,
+    "background_summaries": false,
+    "embedding_cache": false,
+    "balanced_examples": false,
+    "run_player_chat_commands": false,
+    "chat_routing": "stock",
+    "mindserver_port": 8097
+  },
+  "self_prompt": "You are a player in this Minecraft world. Play the game.",
+  "keep_alive": true,
+  "lmstudio_models": {
+    "openai_models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "bench-andy42",
+          "object": "model",
+          "owned_by": "organization_owner"
+        },
+        {
+          "id": "text-embedding-nomic-embed-text-v1.5",
+          "object": "model",
+          "owned_by": "organization_owner"
+        }
+      ]
+    },
+    "rest_v0_models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.6-35b-a3b-mlx",
+          "object": "model",
+          "type": "llm",
+          "state": "not-loaded",
+          "max_context_length": 262144
+        },
+        {
+          "id": "andy-4.2",
+          "object": "model",
+          "type": "llm",
+          "state": "loaded",
+          "max_context_length": 262144
+        },
+        {
+          "id": "text-embedding-nomic-embed-text-v1.5",
+          "object": "model",
+          "type": "embeddings",
+          "state": "loaded",
+          "max_context_length": 2048
+        }
+      ]
+    },
+    "rest_v1_models": {
+      "models": [
+        {
+          "type": "llm",
+          "key": "qwen3.6-35b-a3b-mlx",
+          "path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+          "loaded_instances": []
+        },
+        {
+          "type": "llm",
+          "key": "andy-4.2",
+          "path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+          "loaded_instances": [
+            {
+              "id": "bench-andy42",
+              "config": {
+                "context_length": 163840,
+                "parallel": 10,
+                "gpu": "max"
+              }
+            }
+          ]
+        },
+        {
+          "type": "embedding",
+          "key": "text-embedding-nomic-embed-text-v1.5",
+          "path": "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf",
+          "loaded_instances": [
+            {
+              "id": "text-embedding-nomic-embed-text-v1.5",
+              "config": {
+                "context_length": 2048,
+                "parallel": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lms_ps": "IDENTIFIER MODEL STATUS CONTEXT PARALLEL\nbench-andy42 Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf IDLE 163840 10\ntext-embedding-nomic-embed-text-v1.5 nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf IDLE 2048 -\n",
+  "concurrency_setting_as_recorded": "lms load --parallel 10 (= Max Concurrent Predictions 10; `lms ps` PARALLEL column shows 10), LM Studio 0.4.28+2, lms CLI commit 43d4b26, engines selected: mlx-llm 1.14.0, llama.cpp 2.71.0. Recorded 2026-11-08 for qwen36; check passed PARALLEL at 4 and 10 concurrent.",
+  "condition_label": "",
+  "condition_id": "d958052b2b3a",
+  "code_id": "fd0bb91af9fb",
+  "conditions": {
+    "settings": {
+      "allow_insecure_coding": false,
+      "allow_vision": false,
+      "auth": "offline",
+      "background_summaries": false,
+      "balanced_examples": false,
+      "base_profile": "assistant",
+      "block_place_delay": 0,
+      "blocked_actions": [
+        "!checkBlueprint",
+        "!checkBlueprintLevel",
+        "!getBlueprint",
+        "!getBlueprintLevel"
+      ],
+      "chat_bot_messages": true,
+      "chat_ingame": true,
+      "chat_routing": "stock",
+      "code_timeout_mins": -1,
+      "command_docs_layout": "compact",
+      "command_docs_retrieved": 3,
+      "craft_fix": false,
+      "elbow_room_off": false,
+      "embedding_cache": false,
+      "extended_commands": false,
+      "fast_torch_check": false,
+      "flow_fixes": false,
+      "goto_default_movements": false,
+      "init_message": "",
+      "item_collecting_off": false,
+      "language": "en",
+      "llm_request_timeout_s": 1800,
+      "load_memory": false,
+      "max_commands": -1,
+      "max_messages": 15,
+      "minecraft_version": "1.21.11",
+      "movement_fixes": false,
+      "narrate_behavior": true,
+      "neutral_persona": false,
+      "num_examples": 2,
+      "only_chat_with": [],
+      "relevant_docs_count": 5,
+      "run_player_chat_commands": false,
+      "scripted_chat_off": false,
+      "scripted_lines_to_log": false,
+      "show_command_syntax": "full",
+      "spawn_timeout": 30,
+      "speak": false,
+      "summary_chunk_size": 5,
+      "summary_max_in_flight": 2,
+      "unstuck_progress": false,
+      "upstream_fixes": false
+    },
+    "sub_settings": {
+      "extended_commands": false,
+      "background_summaries": false,
+      "balanced_examples": false,
+      "chat_routing": "stock",
+      "command_docs_layout": "inactive (extended_commands off)",
+      "command_docs_retrieved": "inactive (extended_commands off)",
+      "craft_fix": false,
+      "elbow_room_off": false,
+      "embedding_cache": false,
+      "fast_torch_check": false,
+      "flow_fixes": false,
+      "goto_default_movements": false,
+      "item_collecting_off": false,
+      "llm_request_timeout_s": "inactive (extended_commands off)",
+      "movement_fixes": false,
+      "neutral_persona": false,
+      "run_player_chat_commands": false,
+      "scripted_chat_off": false,
+      "scripted_lines_to_log": false,
+      "summary_max_in_flight": "inactive (extended_commands off)",
+      "unstuck_progress": false,
+      "upstream_fixes": false
+    },
+    "gates": {
+      "hiddenCommandNames": [
+        "!newAction"
+      ],
+      "chatRouting": "stock",
+      "chatQueueInUse": false,
+      "conversationPathOn": true,
+      "scriptedLinesToLog": false,
+      "runPlayerChatCommands": false,
+      "typedCommandRepliesToLog": false,
+      "flowFixesEnabled": false,
+      "startOffModes": [],
+      "scriptedChatOff": false,
+      "narrateModesInChat": true,
+      "unstuckProgressEnabled": false,
+      "neutralPersonaOn": false,
+      "balancedExamplesOn": false,
+      "promptContentInfo": {
+        "persona": "profile",
+        "conversation_examples": "profile"
+      },
+      "extendedOn": false,
+      "backgroundSummariesOn": false,
+      "summaryMaxInFlight": 2,
+      "summaryChunkCaps": {
+        "maxChunkTurns": 10,
+        "maxChunkChars": 8000
+      },
+      "embeddingCacheOn": false,
+      "requestTimeoutMs": 1800000,
+      "craftFixEnabled": false,
+      "movementFixesEnabled": false,
+      "fastTorchCheckEnabled": false,
+      "upstreamFixesEnabled": false
+    },
+    "profiles": [
+      {
+        "bot_responder": {
+          "chars": 965,
+          "sha256_16": "3f0d3fe9f139054b"
+        },
+        "coding": {
+          "chars": 1045,
+          "sha256_16": "dae4a3ee7d3ad113"
+        },
+        "coding_examples": {
+          "n": 6,
+          "sha256_16": "12e94e3a7c1e2aea"
+        },
+        "conversation_examples": {
+          "n": 29,
+          "sha256_16": "4d8ac70dcb0445f3"
+        },
+        "conversing": {
+          "chars": 817,
+          "sha256_16": "a056caa44807e868"
+        },
+        "conversing_first_placeholder": "$SELF_PROMPT",
+        "cooldown": 3000,
+        "embedding": {
+          "api": "lmstudio",
+          "model": "text-embedding-nomic-embed-text-v1.5"
+        },
+        "image_analysis": {
+          "chars": 467,
+          "sha256_16": "16de4dfda8bab3a1"
+        },
+        "model": {
+          "api": "lmstudio",
+          "params": {}
+        },
+        "modes_at_start": {
+          "cheat": false,
+          "cowardice": false,
+          "elbow_room": true,
+          "hunting": false,
+          "idle_staring": true,
+          "item_collecting": true,
+          "self_defense": true,
+          "self_preservation": true,
+          "torch_placing": true,
+          "unstuck": true
+        },
+        "other_keys": [
+          "speak_model"
+        ],
+        "profile_modes": {
+          "cheat": false,
+          "cowardice": false,
+          "elbow_room": true,
+          "hunting": false,
+          "idle_staring": true,
+          "item_collecting": true,
+          "self_defense": true,
+          "self_preservation": true,
+          "torch_placing": true,
+          "unstuck": true
+        },
+        "saving_memory": {
+          "chars": 682,
+          "sha256_16": "46f271394fd5b66f"
+        }
+      }
+    ],
+    "profile_errors": [],
+    "self_prompt": "You are a player in this Minecraft world. Play the game.",
+    "keep_alive": true,
+    "max_tokens_rule": {
+      "context_length": 16384,
+      "enforce_context_limit": true,
+      "prompt_chars_per_token_floor": 3.0
+    },
+    "model": {
+      "key": "andy42",
+      "engine": "llama.cpp",
+      "hf_repo": "Mindcraft-CE/Andy-4.2-GGUF",
+      "hf_revision": "d3efcb8137c88cd3c23466ddabf985ea59b52fdf",
+      "hf_file": "andy-4.2.q8_0.gguf",
+      "lms_path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+      "prompt_order": "default",
+      "params": {},
+      "load_flags": {
+        "method": "lms",
+        "model": "andy-4.2",
+        "context-length": "163840",
+        "gpu": "max",
+        "parallel": "10",
+        "extra": []
+      },
+      "embedding_model": "text-embedding-nomic-embed-text-v1.5"
+    },
+    "world": {
+      "seed": "8675309",
+      "paper_version": "1.21.11",
+      "paper_build": 132,
+      "difficulty": "easy",
+      "gamemode": "survival",
+      "view_distance": "10",
+      "simulation_distance": "10",
+      "spawn_protection": "0",
+      "tick_rate": 20
+    }
+  },
+  "effective_settings": {
+    "overrides": {
+      "minecraft_version": "1.21.11",
+      "host": "localhost",
+      "port": 25675,
+      "auth": "offline",
+      "base_profile": "assistant",
+      "load_memory": false,
+      "init_message": "",
+      "only_chat_with": [],
+      "allow_insecure_coding": false,
+      "allow_vision": false,
+      "speak": false,
+      "render_bot_view": false,
+      "auto_open_ui": false,
+      "log_all_prompts": false,
+      "extended_commands": false,
+      "craft_fix": false,
+      "movement_fixes": false,
+      "flow_fixes": false,
+      "unstuck_progress": false,
+      "upstream_fixes": false,
+      "fast_torch_check": false,
+      "item_collecting_off": false,
+      "elbow_room_off": false,
+      "scripted_chat_off": false,
+      "goto_default_movements": false,
+      "scripted_lines_to_log": false,
+      "neutral_persona": false,
+      "background_summaries": false,
+      "embedding_cache": false,
+      "balanced_examples": false,
+      "run_player_chat_commands": false,
+      "chat_routing": "stock",
+      "mindserver_port": 8097
+    },
+    "settings_js_sha256": "aeefcf8e8039c2ea0f87a0db80568e177600318888ed2c07a0cc798ec44e53db",
+    "env_overrides": {
+      "profiles": [
+        "<SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench/andy42/agent_01.json",
+        "<SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench/andy42/agent_02.json"
+      ]
+    },
+    "merged": {
+      "minecraft_version": "1.21.11",
+      "host": "localhost",
+      "port": 25675,
+      "auth": "offline",
+      "mindserver_port": 8097,
+      "auto_open_ui": false,
+      "base_profile": "assistant",
+      "profiles": [
+        "<SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench/andy42/agent_01.json",
+        "<SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench/andy42/agent_02.json"
+      ],
+      "load_memory": false,
+      "init_message": "",
+      "only_chat_with": [],
+      "speak": false,
+      "chat_ingame": true,
+      "language": "en",
+      "render_bot_view": false,
+      "allow_insecure_coding": false,
+      "allow_vision": false,
+      "blocked_actions": [
+        "!checkBlueprint",
+        "!checkBlueprintLevel",
+        "!getBlueprint",
+        "!getBlueprintLevel"
+      ],
+      "code_timeout_mins": -1,
+      "relevant_docs_count": 5,
+      "extended_commands": false,
+      "command_docs_layout": "compact",
+      "command_docs_retrieved": 3,
+      "background_summaries": false,
+      "summary_max_in_flight": 2,
+      "llm_request_timeout_s": 1800,
+      "embedding_cache": false,
+      "max_messages": 15,
+      "summary_chunk_size": 5,
+      "num_examples": 2,
+      "max_commands": -1,
+      "show_command_syntax": "full",
+      "narrate_behavior": true,
+      "chat_bot_messages": true,
+      "spawn_timeout": 30,
+      "block_place_delay": 0,
+      "log_all_prompts": false,
+      "craft_fix": false,
+      "movement_fixes": false,
+      "flow_fixes": false,
+      "unstuck_progress": false,
+      "upstream_fixes": false,
+      "fast_torch_check": false,
+      "item_collecting_off": false,
+      "elbow_room_off": false,
+      "scripted_chat_off": false,
+      "goto_default_movements": false,
+      "scripted_lines_to_log": false,
+      "neutral_persona": false,
+      "balanced_examples": false,
+      "run_player_chat_commands": false,
+      "chat_routing": "stock"
+    },
+    "sub_settings": {
+      "extended_commands": false,
+      "background_summaries": false,
+      "balanced_examples": false,
+      "chat_routing": "stock",
+      "command_docs_layout": "inactive (extended_commands off)",
+      "command_docs_retrieved": "inactive (extended_commands off)",
+      "craft_fix": false,
+      "elbow_room_off": false,
+      "embedding_cache": false,
+      "fast_torch_check": false,
+      "flow_fixes": false,
+      "goto_default_movements": false,
+      "item_collecting_off": false,
+      "llm_request_timeout_s": "inactive (extended_commands off)",
+      "movement_fixes": false,
+      "neutral_persona": false,
+      "run_player_chat_commands": false,
+      "scripted_chat_off": false,
+      "scripted_lines_to_log": false,
+      "summary_max_in_flight": "inactive (extended_commands off)",
+      "unstuck_progress": false,
+      "upstream_fixes": false
+    },
+    "gates": {
+      "hiddenCommandNames": [
+        "!newAction"
+      ],
+      "chatRouting": "stock",
+      "chatQueueInUse": false,
+      "conversationPathOn": true,
+      "scriptedLinesToLog": false,
+      "runPlayerChatCommands": false,
+      "typedCommandRepliesToLog": false,
+      "flowFixesEnabled": false,
+      "startOffModes": [],
+      "scriptedChatOff": false,
+      "narrateModesInChat": true,
+      "unstuckProgressEnabled": false,
+      "neutralPersonaOn": false,
+      "balancedExamplesOn": false,
+      "promptContentInfo": {
+        "persona": "profile",
+        "conversation_examples": "profile"
+      },
+      "extendedOn": false,
+      "backgroundSummariesOn": false,
+      "summaryMaxInFlight": 2,
+      "summaryChunkCaps": {
+        "maxChunkTurns": 10,
+        "maxChunkChars": 8000
+      },
+      "embeddingCacheOn": false,
+      "requestTimeoutMs": 1800000,
+      "craftFixEnabled": false,
+      "movementFixesEnabled": false,
+      "fastTorchCheckEnabled": false,
+      "upstreamFixesEnabled": false
+    },
+    "gate_files": {
+      "hiddenCommandNames": "src/agent/commands/legacy_overrides.js",
+      "chatRouting": "src/agent/ext/chat_routing.js",
+      "chatQueueInUse": "src/agent/ext/chat_routing.js",
+      "conversationPathOn": "src/agent/ext/chat_routing.js",
+      "scriptedLinesToLog": "src/agent/ext/chat_routing.js",
+      "runPlayerChatCommands": "src/agent/ext/chat_routing.js",
+      "typedCommandRepliesToLog": "src/agent/ext/chat_routing.js",
+      "flowFixesEnabled": "src/agent/ext/flow_fixes.js",
+      "startOffModes": "src/agent/modes.js",
+      "scriptedChatOff": "src/agent/modes.js",
+      "narrateModesInChat": "src/agent/modes.js",
+      "unstuckProgressEnabled": "src/agent/progress.js",
+      "neutralPersonaOn": "src/models/ext/prompt_content.js",
+      "balancedExamplesOn": "src/models/ext/prompt_content.js",
+      "promptContentInfo": "src/models/ext/prompt_content.js",
+      "extendedOn": "src/models/ext/request_options.js",
+      "backgroundSummariesOn": "src/models/ext/request_options.js",
+      "summaryMaxInFlight": "src/models/ext/request_options.js",
+      "summaryChunkCaps": "src/models/ext/request_options.js",
+      "embeddingCacheOn": "src/models/ext/request_options.js",
+      "requestTimeoutMs": "src/models/ext/request_options.js",
+      "craftFixEnabled": "src/utils/craft_fix.js",
+      "movementFixesEnabled": "src/utils/movement_fixes.js",
+      "fastTorchCheckEnabled": "src/utils/runtime_speedups.js",
+      "upstreamFixesEnabled": "src/utils/upstream_fixes.js"
+    },
+    "gate_errors": null,
+    "gates_on": [
+      "conversationPathOn",
+      "hiddenCommandNames",
+      "narrateModesInChat"
+    ]
+  },
+  "code": {
+    "git": {
+      "head": "0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da",
+      "dirty": true,
+      "n_modified": 25,
+      "n_untracked": 80,
+      "tracked_diff_sha256_16": "95baac7c38ad269a",
+      "status_sha256_16": "088c74b13fea0f18"
+    },
+    "worktree": {
+      "sha256_16": "9d0df86b3134781a",
+      "n_files": 151,
+      "parts": {
+        "src": {
+          "sha256_16": "31fbfd4169f9a76e",
+          "n_files": 111
+        },
+        "settings.js": {
+          "sha256_16": "0fbdfd97e10eabe1",
+          "n_files": 1
+        },
+        "profiles": {
+          "sha256_16": "368bd38360ae05ed",
+          "n_files": 26
+        },
+        "other": {
+          "sha256_16": "b1d0df602406d0a8",
+          "n_files": 13
+        }
+      }
+    },
+    "deps": {
+      "mineflayer": "4.39.0",
+      "mineflayer-pathfinder": "2.4.5",
+      "minecraft-protocol": "1.68.0",
+      "minecraft-data": "3.117.0",
+      "prismarine-physics": "1.11.1",
+      "mineflayer-collectblock": "1.6.0",
+      "mineflayer-pvp": "1.3.2",
+      "mineflayer-auto-eat": "5.0.3",
+      "ses": "2.2.0",
+      "openai": "6.48.0",
+      "@anthropic-ai/sdk": "0.112.3",
+      "patches": {
+        "mineflayer+4.39.0.patch": "feed2d92fadff781",
+        "mineflayer-collectblock+1.6.0.patch": "6ace7389929918a5",
+        "mineflayer-pathfinder+2.4.5.patch": "d5b273ec513034f8",
+        "mineflayer-pvp+1.3.2.patch": "6bdcdc6596babaa6",
+        "prismarine-item+1.18.0.patch": "1d8c9c7a487dbf6d",
+        "prismarine-viewer+1.33.0.patch": "b306cc8db775f7d3",
+        "protodef+1.19.0.patch": "a26c92eb693090c3"
+      }
+    },
+    "node": "v22.16.0",
+    "bench_files": {
+      "sha256_16": "70e9335fd2f12942",
+      "n_files": 35
+    },
+    "bench_profiles": {
+      "sha256_16": "ec51741fc8dfa4aa",
+      "n_files": 11
+    },
+    "bench_patch_sha256_16": "5dbecf5d3001f072",
+    "kit_files": {
+      "sha256_16": "c3aa4ca45bc499ba",
+      "n_files": 3
+    }
+  },
+  "profiles_sha256": {
+    "agent_01.json": "46d49a99cf646de600d3f4b900c7d765a1bedec7fdb694d543cf4fd16f563edb",
+    "agent_02.json": "4338da67b209a815fd96853de8af34cfb58b6d21448e8d4e63197a486929c598"
+  },
+  "embedding_cache_at_start": {
+    "dir": "<SCRATCH>/opt/integrate-part1/kit/mock_run/tree/bots/_embedding_cache",
+    "files": {
+      "lmstudio__127.0.0.1_18698__text-embedding-nomic-embed-text-v1.5.json": {
+        "sha256": "7056a706b222a2b8dda6effc453fdfc737888ac45aa8ab60e6aaea3377da41d9",
+        "entries": 123
+      }
+    }
+  },
+  "lmstudio_load": {
+    "load": {
+      "source": "overnight kit",
+      "method": "lms",
+      "argv": [
+        "load",
+        "andy-4.2",
+        "--identifier",
+        "bench-andy42",
+        "--context-length",
+        "163840",
+        "--gpu",
+        "max",
+        "--parallel",
+        "10",
+        "-y"
+      ],
+      "variant": null,
+      "embedding_argv": [
+        "load",
+        "text-embedding-nomic-embed-text-v1.5",
+        "-y"
+      ]
+    },
+    "lms_ps_row": {
+      "type": "llm",
+      "modelKey": "andy-4.2",
+      "path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+      "identifier": "bench-andy42",
+      "contextLength": 163840,
+      "maxContextLength": 262144,
+      "parallel": 10,
+      "status": "idle",
+      "queued": 0,
+      "loadConfig": {
+        "gpu": "max"
+      },
+      "via": "lms"
+    },
+    "embedding_ps_row": {
+      "type": "embedding",
+      "modelKey": "text-embedding-nomic-embed-text-v1.5",
+      "path": "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf",
+      "identifier": "text-embedding-nomic-embed-text-v1.5",
+      "contextLength": 2048,
+      "maxContextLength": 2048,
+      "parallel": null,
+      "status": "idle",
+      "queued": 0,
+      "loadConfig": {},
+      "via": "lms"
+    },
+    "lms_version": "fake_lms (mock for the overnight kit)",
+    "lms_runtime_ls": "fake_lms runtime list (mock): no real engines"
+  },
+  "machine_at_start": {
+    "os": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "loadavg": [
+      2.87548828125,
+      5.26708984375,
+      6.25732421875
+    ],
+    "top_cpu_processes": ["<REDACTED>"],
+    "swap": "total = 12288.00M  used = 11020.25M  free = 1267.75M  (encrypted)",
+    "other_paper_servers": 0
+  },
+  "profiles_used": {
+    "agent_01.json": "46d49a99cf646de600d3f4b900c7d765a1bedec7fdb694d543cf4fd16f563edb",
+    "agent_02.json": "4338da67b209a815fd96853de8af34cfb58b6d21448e8d4e63197a486929c598"
+  },
+  "t_mindcraft_start": 1795606656.194299,
+  "t_measure_start": 1795606674.194299,
+  "t_measure_end": 1795606746.194299,
+  "t_stop_begin": 1795606746.489939,
+  "t_end": 1795606748.306299,
+  "status": "ok",
+  "server_exit_code": 0,
+  "code_at_end": {
+    "sha256_16": "9d0df86b3134781a",
+    "n_files": 151,
+    "parts": {
+      "src": {
+        "sha256_16": "31fbfd4169f9a76e",
+        "n_files": 111
+      },
+      "settings.js": {
+        "sha256_16": "0fbdfd97e10eabe1",
+        "n_files": 1
+      },
+      "profiles": {
+        "sha256_16": "368bd38360ae05ed",
+        "n_files": 26
+      },
+      "other": {
+        "sha256_16": "b1d0df602406d0a8",
+        "n_files": 13
+      }
+    }
+  },
+  "code_changed_during_run": false,
+  "code_parts_changed_during_run": [],
+  "embedding_cache_at_end": {
+    "dir": "<SCRATCH>/opt/integrate-part1/kit/mock_run/tree/bots/_embedding_cache",
+    "files": {
+      "lmstudio__127.0.0.1_18698__text-embedding-nomic-embed-text-v1.5.json": {
+        "sha256": "7056a706b222a2b8dda6effc453fdfc737888ac45aa8ab60e6aaea3377da41d9",
+        "entries": 123
+      }
+    }
+  }
+}

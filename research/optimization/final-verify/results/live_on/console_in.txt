@@ -1,0 +1,29 @@
+[9.5] gamerule advance_time false
+[9.7] time set day
+[9.9] gamerule spawn_mobs false
+[10.0] gamerule spawn_monsters false
+[10.2] difficulty easy
+[10.3] gamerule fire_spread_radius_around_player 0
+[10.5] setworldspawn 0 -60 0
+[10.6] gamerule respawn_radius 0
+[13.7] clear agent_02
+[13.7] clear agent_01
+[13.9] tp agent_02 4 -60 26
+[13.9] tp agent_01 0 -60 0
+[14.0] give agent_01 iron_sword 1
+[14.2] effect give agent_01 minecraft:saturation 600 1 true
+[22.7] fill 10 -62 0 10 -61 0 air
+[22.9] tp agent_01 10.5 -62 0.5
+[36.8] fill 29 -60 -2 37 -58 7 stone
+[36.9] fill 30 -60 -2 30 -59 6 air
+[37.1] fill 31 -60 6 37 -59 6 air
+[37.2] tp agent_01 30.5 -60 -0.5
+[45.6] fill 5 -60 12 5 -56 12 oak_log
+[45.8] fill 7 -60 12 7 -58 12 oak_log
+[114.0] fill 0 -62 16 3 -61 18 stone
+[165.1] setblock 2 -61 21 iron_ore
+[165.3] setblock 3 -61 21 iron_ore
+[190.3] give agent_01 coal 2
+[201.2] setblock 8 -60 20 minecraft:chest{Items:[{Slot:0b,id:"minecraft:bread",count:5},{Slot:1b,id:"minecraft:torch",count:8}]}
+[284.1] execute at agent_01 run summon zombie ^ ^ ^3 {PersistenceRequired:1b,equipment:{head:{id:"minecraft:iron_helmet",count:1}}}
+[360.2] stop

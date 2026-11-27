@@ -1,0 +1,201 @@
+--- a/settings.js
++++ b/settings.js
+@@ -44,6 +44,7 @@
+     "allow_vision": false, // allows vision model to interpret screenshots as inputs
+     "blocked_actions" : ["!checkBlueprint", "!checkBlueprintLevel", "!getBlueprint", "!getBlueprintLevel"] , // commands to disable and remove from docs. Ex: ["!setMode"]
+     "code_timeout_mins": -1, // minutes code is allowed to run. -1 for no timeout
++    "code_sandbox": { "enabled": false }, // process containment for agent processes (macOS sandbox-exec, Node --permission, heap cap, heartbeat watchdog); see src/process/sandbox.js
+     "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
+     "extended_commands": false, // adds the Tier 1 extended command set, event/message logs and memory store; see research/function_catalog/selection.md
+ 
+--- a/src/process/agent_process.js
++++ b/src/process/agent_process.js
+@@ -2,14 +2,18 @@
+ import { benchLog } from '../bench/bench_log.js';
+ import { fileURLToPath } from 'url';
+ import { logoutAgent } from '../mindcraft/mindserver.js';
++import { buildAgentCommand, DEFAULT_CODE_SANDBOX } from './sandbox.js';
+ 
+ const init_agent_path = fileURLToPath(new URL('./init_agent.js', import.meta.url));
+ 
+ export class AgentProcess {
+-    constructor(name, port, process_token) {
++    // sandbox: settings.code_sandbox (see sandbox.js); ports: loopback ports the agent may connect to
++    constructor(name, port, process_token, sandbox = null, ports = []) {
+         this.name = name;
+         this.port = port;
+         this.process_token = process_token;
++        this.sandbox = { ...DEFAULT_CODE_SANDBOX, ...(sandbox || {}) };
++        this.ports = [...new Set([port, ...ports])];
+     }
+ 
+     start(load_memory=false, init_message=null, count_id=0) {
+@@ -27,14 +31,19 @@
+ 
+         const agentEnv = { ...process.env, MINDCRAFT_AGENT_TOKEN: this.process_token };
+         delete agentEnv.MINDCRAFT_CONTROL_TOKEN;
+-        const agentProcess = spawn(process.execPath, args, {
+-            stdio: 'inherit',
+-            stderr: 'inherit',
++        const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
++        const cmd = buildAgentCommand(process.execPath, args, this.name, this.sandbox, { repoRoot, ports: this.ports });
++        if (cmd.profilePath) benchLog('agent_sandbox', { agent: this.name, command: cmd.command, args: cmd.args.slice(0, -args.length), profile: cmd.profilePath });
++        // 'ipc' carries the child's heartbeat (init_agent.js); stdout/stderr stay inherited
++        const agentProcess = spawn(cmd.command, cmd.args, {
++            stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+             env: agentEnv,
+         });
++        this._startWatchdog(agentProcess);
+ 
+         let last_restart = Date.now();
+         agentProcess.on('exit', (code, signal) => {
++            this._stopWatchdog();
+             console.log(`Agent process exited with code ${code} and signal ${signal}`);
+             benchLog('agent_process_exit', { agent: this.name, code, signal });
+             this.running = false;
+@@ -65,6 +74,30 @@
+         this.process = agentProcess;
+     }
+ 
++    // Kills the agent process when its heartbeat stops (event loop blocked, e.g. a synchronous infinite loop in
++    // agent-written code, which no in-process timer can interrupt). The normal exit handler then restarts it.
++    _startWatchdog(child) {
++        this._stopWatchdog();
++        const limitMs = (this.sandbox.heartbeat_timeout_s || 0) * 1000;
++        this.lastHeartbeat = Date.now();
++        child.on('message', (m) => { if (m && m.hb) this.lastHeartbeat = Date.now(); });
++        if (!this.sandbox.enabled || limitMs <= 0) return;
++        this.watchdog = setInterval(() => {
++            const silent = Date.now() - this.lastHeartbeat;
++            if (silent > limitMs && !child.killed) {
++                console.warn(`Agent ${this.name}: no heartbeat for ${(silent / 1000).toFixed(0)} s, killing process.`);
++                benchLog('watchdog_kill', { agent: this.name, silent_s: silent / 1000 });
++                child.kill('SIGKILL');
++            }
++        }, 1000);
++        this.watchdog.unref();
++    }
++
++    _stopWatchdog() {
++        if (this.watchdog) clearInterval(this.watchdog);
++        this.watchdog = null;
++    }
++
+     stop() {
+         if (!this.running) return;
+         this.process.kill('SIGINT');
+--- a/src/process/init_agent.js
++++ b/src/process/init_agent.js
+@@ -36,6 +36,9 @@
+     })
+     .argv;
+ 
++// Heartbeat for the parent's watchdog (agent_process.js). Stops when the event loop is blocked.
++if (process.send) setInterval(() => { try { process.send({ hb: Date.now() }); } catch { /* parent gone */ } }, 1000).unref();
++
+ await (async () => {
+     try {
+         console.log('Connecting to MindServer');
+--- a/src/mindcraft/mindcraft.js
++++ b/src/mindcraft/mindcraft.js
+@@ -88,7 +88,10 @@
+             console.warn(`Attempting to connect anyway...`);
+         }
+ 
+-        const agentProcess = new AgentProcess(agent_name, mindserver_port, process_token);
++        const modelPorts = [settings.profile?.model, settings.profile?.embedding, settings.profile?.code_model]
++            .map(m => { try { return m && m.url ? Number(new URL(m.url).port) || null : null; } catch { return null; } });
++        const agentProcess = new AgentProcess(agent_name, mindserver_port, process_token, settings.code_sandbox,
++            [settings.port, ...modelPorts]);
+         agentProcess.start(load_memory, init_message, agentIndex);
+         agent_processes[settings.profile.name] = agentProcess;
+     } catch (error) {
+--- a/src/process/sandbox.js
++++ b/src/process/sandbox.js
+@@ -0,0 +1,86 @@
++// Process-level containment for an agent process when agent-written code may run (settings.code_sandbox).
++// Draft for the coding condition (QUESTIONS.md 18/19); off unless code_sandbox.enabled is true.
++//
++// Layers (each optional, all verified on macOS 27 / Node 22.16 in research/optimization/question_evidence/experiment-design.md):
++// - macOS sandbox-exec profile: outbound network only to the listed loopback ports, file writes only inside the
++//   agent's folder (+ bench log folder, temp), no exec of other programs. The JS compartment cannot stop network
++//   use (bot._client.socket.constructor is net.Socket), so this is the layer that does.
++// - Node permission model (--permission): fs read limited to the repo (+ real node_modules path), fs write as above,
++//   no child_process / worker / addons. Not inherited by children, so it is passed here explicitly. No network
++//   control in Node 22.
++// - --max-old-space-size: a runaway allocation ends this agent process only (the parent restarts it).
++// The heartbeat watchdog lives in agent_process.js.
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++import { execFileSync } from 'child_process';
++
++export const DEFAULT_CODE_SANDBOX = Object.freeze({
++    enabled: false,
++    macos_sandbox_exec: true,
++    node_permission: true,
++    node_allow_addons: true,    // the agent imports the 'canvas' native addon at startup (vision/viewer code), so
++                                // --permission without --allow-addons fails at start; agent code itself cannot load addons
++    max_old_space_mb: 768,
++    heartbeat_timeout_s: 30,
++    allow_loopback_ports: [],   // [] = derive: Minecraft port, MindServer port, model ports from settings
++    allow_any_network: false,   // true for hosted models (sandbox-exec cannot allow a host name, only ports/IPs)
++});
++
++function realDir(p) {
++    try { return fs.realpathSync(p); } catch { return path.resolve(p); }
++}
++
++function sbplString(s) {
++    return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
++}
++
++export function sandboxProfileText({ writeDirs, ports, allowAnyNetwork, nodePath }) {
++    const lines = ['(version 1)', '(allow default)'];
++    if (!allowAnyNetwork) {
++        lines.push('(deny network-outbound)');
++        lines.push('(allow network-outbound (remote unix-socket))');
++        for (const p of ports) lines.push(`(allow network-outbound (remote ip ${sbplString('localhost:' + p)}))`);
++    }
++    lines.push('(deny file-write*)');
++    const allow = writeDirs.map(d => `(subpath ${sbplString(d)})`);
++    allow.push('(subpath "/private/var/folders")', '(literal "/dev/null")', '(literal "/dev/stdout")',
++        '(literal "/dev/stderr")', '(literal "/dev/tty")', '(regex #"^/dev/fd/")');
++    lines.push(`(allow file-write* ${allow.join(' ')})`);
++    lines.push('(deny process-exec)', `(allow process-exec (literal ${sbplString(nodePath)}))`);
++    return lines.join('\n') + '\n';
++}
++
++/**
++ * @param {string} nodePath process.execPath
++ * @param {string[]} nodeArgs [init_agent.js, ...]
++ * @param {string} agentName
++ * @param {object} cfg settings.code_sandbox merged with DEFAULT_CODE_SANDBOX
++ * @param {object} ctx { repoRoot, ports: number[] }
++ * @returns {{ command: string, args: string[], profilePath: string|null }}
++ */
++export function buildAgentCommand(nodePath, nodeArgs, agentName, cfg, ctx) {
++    if (!cfg?.enabled) return { command: nodePath, args: nodeArgs, profilePath: null };
++    const repo = realDir(ctx.repoRoot);
++    const agentDir = path.join(repo, 'bots', agentName);
++    fs.mkdirSync(agentDir, { recursive: true });
++    const writeDirs = [agentDir];
++    if (process.env.BENCH_LOG_DIR) writeDirs.push(realDir(process.env.BENCH_LOG_DIR));
++    const flags = [];
++    if (cfg.max_old_space_mb > 0) flags.push(`--max-old-space-size=${cfg.max_old_space_mb}`);
++    if (cfg.node_permission) {
++        flags.push('--permission', `--allow-fs-read=${repo}/`, `--allow-fs-read=${realDir(path.join(repo, 'node_modules'))}/`,
++            `--allow-fs-read=${os.tmpdir()}/`);
++        if (cfg.node_allow_addons) flags.push('--allow-addons');
++        for (const d of writeDirs) flags.push(`--allow-fs-write=${d}/`);
++    }
++    const args = [...flags, ...nodeArgs];
++    if (!(cfg.macos_sandbox_exec && process.platform === 'darwin' && fs.existsSync('/usr/bin/sandbox-exec')))
++        return { command: nodePath, args, profilePath: null };
++    const ports = (cfg.allow_loopback_ports?.length ? cfg.allow_loopback_ports : ctx.ports).filter(Boolean);
++    const profilePath = path.join(agentDir, 'sandbox.sb');
++    fs.writeFileSync(profilePath, sandboxProfileText({ writeDirs, ports, allowAnyNetwork: !!cfg.allow_any_network, nodePath }));
++    // fail early and loudly if the profile does not compile on this macOS
++    execFileSync('/usr/bin/sandbox-exec', ['-f', profilePath, nodePath, '-e', '0']);
++    return { command: '/usr/bin/sandbox-exec', args: ['-f', profilePath, nodePath, ...args], profilePath };
++}

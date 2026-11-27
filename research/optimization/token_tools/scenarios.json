@@ -1,0 +1,573 @@
+{
+ "scenarios": [
+  {
+   "id": "qwen36:median:typical",
+   "for_model": "qwen36",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 19.50, y: 64.00, z: 89.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES\n- entities: 2 cow(s)\n- entities: 1 sheep(s)\n- entities: 1 pig(s)\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- leaf_litter\n- grass_block\n- dirt\n- oak_log\n- short_grass\n- stone\n- oak_leaves\n- diorite\n- copper_ore\n- Block Below: grass_block\n- Block at Legs: leaf_litter\n- Block at Head: air\n- First Solid Block Above Head: oak_leaves (7 blocks up)\n\n",
+    "inventory": "INVENTORY\n- oak_log: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "\n\nagent_01: Goal is autonomous Minecraft play. Learned: Repeatedly got stuck; process restarted 3x. System enforces strict `!commandName` syntax. Strategy: Prioritize movement/escape when stuck; verify valid command format on restarts. Recent `!collectBlocks(\"oak_log\", 5)` failed due to getting stuck.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI'll attempt to collect wood resources again, as the system notes that collecting blocks can help clear stuck states. !collectBlocks(\"oak_log\", 4)"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nI'm stuck!\nI'm free."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI am free after the restart. I will attempt to gather wood resources again to start crafting tools. !collectBlocks(\"oak_log\", 4)"
+    },
+    {
+     "role": "system",
+     "content": "Got stuck and couldn't get unstuck"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "qwen36:full_median:typical",
+   "for_model": "qwen36",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 19.50, y: 64.00, z: 89.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES\n- entities: 2 cow(s)\n- entities: 1 sheep(s)\n- entities: 1 pig(s)\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- leaf_litter\n- grass_block\n- dirt\n- oak_log\n- short_grass\n- stone\n- oak_leaves\n- diorite\n- copper_ore\n- Block Below: grass_block\n- Block at Legs: leaf_litter\n- Block at Head: air\n- First Solid Block Above Head: oak_leaves (7 blocks up)\n\n",
+    "inventory": "INVENTORY\n- oak_log: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "\n\nagent_01: Goal is autonomous Minecraft play. Learned: Repeatedly got stuck; process restarted 3x. System enforces strict `!commandName` syntax. Strategy: Prioritize movement/escape when stuck; verify valid command format on restarts. Recent `!collectBlocks(\"oak_log\", 5)` failed due to getting stuck.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI'll start by gathering some wood to craft basic tools. !collectBlock(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Command !collectBlock does not exist."
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI apologize for the typo. I will use the correct command to gather wood. !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nI'm stuck!\nI'm free."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have 4 oak logs in my inventory. I need to turn them into planks first before crafting a table. !craftRecipe(\"oak_plank\", 4)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nSuccessfully crafted oak_planks, you now have 7 oak_planks.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nGreat, I have 7 oak planks. Now I will craft a crafting table to unlock more recipes. !craftRecipe(\"crafting_table\", 1)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nSuccessfully crafted crafting_table, you now have 1 crafting_table.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have a crafting table. Now I'll craft a wooden pickaxe to start mining. !craftRecipe(\"wooden_pickaxe\", 1)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nYou do not have the resources to craft a wooden_pickaxe. It requires: oak_planks: 3, stick: 2.\n"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "qwen36:full_p90:typical",
+   "for_model": "qwen36",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 19.50, y: 64.00, z: 89.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES\n- entities: 2 cow(s)\n- entities: 1 sheep(s)\n- entities: 1 pig(s)\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- leaf_litter\n- grass_block\n- dirt\n- oak_log\n- short_grass\n- stone\n- oak_leaves\n- diorite\n- copper_ore\n- Block Below: grass_block\n- Block at Legs: leaf_litter\n- Block at Head: air\n- First Solid Block Above Head: oak_leaves (7 blocks up)\n\n",
+    "inventory": "INVENTORY\n- oak_log: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "\n\nagent_01: Goal is autonomous Minecraft play. Learned: Repeatedly got stuck; process restarted 3x. System enforces strict `!commandName` syntax. Strategy: Prioritize movement/escape when stuck; verify valid command format on restarts. Recent `!collectBlocks(\"oak_log\", 5)` failed due to getting stuck.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "Action output:\nYou do not have the resources to craft a stick. It requires: oak_planks: 2.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have 11 oak planks, which is enough to craft sticks. I'll craft 4 sticks now. !craftRecipe(\"stick\", 4)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nYou do not have the resources to craft a stick. It requires: oak_planks: 2.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have 11 oak planks according to the last message, but the system says I can't craft sticks. Let me check my inventory to be sure. !inventory"
+    },
+    {
+     "role": "system",
+     "content": "\nINVENTORY\n- oak_button: 2\n- oak_log: 4\nWEARING: Nothing\n"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nI'm dying!\nI'm dying!"
+    },
+    {
+     "role": "system",
+     "content": "You died at position x: -0.70, y: 64.00, z: 89.85 in the overworld dimension with the final message: 'agent_08 was slain by Zombie'. Your place of death is saved as 'last_death_position' if you want to return. Previous actions were stopped and you have respawned."
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have 4 oak logs in my inventory. I need to turn them into planks first before making sticks or tools. !craftRecipe(\"oak_plank\", 4)"
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Got stuck and couldn't get unstuck"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "qwen36:full_p90:rich",
+   "for_model": "qwen36",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 19.50, y: 64.00, z: 89.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES\n- Bot player: agent_02\n- Bot player: agent_03\n- Bot player: agent_04\n- Bot player: agent_05\n- Bot player: agent_06\n- Bot player: agent_07\n- Bot player: agent_09",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- grass_block\n- dirt\n- stone\n- coal_ore\n- iron_ore\n- leaf_litter\n- diorite\n- gravel\n- short_grass\n- oak_log\n- oak_leaves\n- bush\n- andesite\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: oak_leaves (5 blocks up)",
+    "inventory": "INVENTORY\n- oak_button: 1\n- stick: 4\n- crafting_table: 1\n- rotten_flesh: 2\nWEARING: Nothing"
+   },
+   "memory": "\n\nPathfinding: smaller batches/closer targets. Crafting: strict syntax, verify exact counts before crafting (planks/sticks work). Combat: zombies/skeletons lethal; prep gear first. Death loc: (24.69, 63, 60.5); use !returnTo last_death_position. Fix: !collectBlocks (plural). Avoid stuck/restarts; check surroundings first. Goal: autonomous play, self-prompting active. Use !nearbyBlocks to scan before acting. Crafted planks/sticks, failed pickaxe (low resources); check !inventory before crafting.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "Action output:\nYou do not have the resources to craft a stick. It requires: oak_planks: 2.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have 11 oak planks, which is enough to craft sticks. I'll craft 4 sticks now. !craftRecipe(\"stick\", 4)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nYou do not have the resources to craft a stick. It requires: oak_planks: 2.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have 11 oak planks according to the last message, but the system says I can't craft sticks. Let me check my inventory to be sure. !inventory"
+    },
+    {
+     "role": "system",
+     "content": "\nINVENTORY\n- oak_button: 2\n- oak_log: 4\nWEARING: Nothing\n"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nI'm dying!\nI'm dying!"
+    },
+    {
+     "role": "system",
+     "content": "You died at position x: -0.70, y: 64.00, z: 89.85 in the overworld dimension with the final message: 'agent_08 was slain by Zombie'. Your place of death is saved as 'last_death_position' if you want to return. Previous actions were stopped and you have respawned."
+    },
+    {
+     "role": "assistant",
+     "content": "\n\nI have 4 oak logs in my inventory. I need to turn them into planks first before making sticks or tools. !craftRecipe(\"oak_plank\", 4)"
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Got stuck and couldn't get unstuck"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "qwen36:empty:typical",
+   "for_model": "qwen36",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 19.50, y: 64.00, z: 89.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES\n- entities: 2 cow(s)\n- entities: 1 sheep(s)\n- entities: 1 pig(s)\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- leaf_litter\n- grass_block\n- dirt\n- oak_log\n- short_grass\n- stone\n- oak_leaves\n- diorite\n- copper_ore\n- Block Below: grass_block\n- Block at Legs: leaf_litter\n- Block at Head: air\n- First Solid Block Above Head: oak_leaves (7 blocks up)\n\n",
+    "inventory": "INVENTORY\n- oak_log: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "",
+   "turns": [
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "andy42:median:typical",
+   "for_model": "andy42",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 10.69, y: 63.00, z: 74.36\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES: none\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- grass_block\n- short_grass\n- dirt\n- leaf_litter\n- stone\n- oak_leaves\n- oak_log\n- coal_ore\n- gravel\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: none\n\n",
+    "inventory": "INVENTORY\n- oak_button: 1\n- oak_planks: 1\n- oak_log: 1\n- stick: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "\n\nagent_01: Goal is autonomous Minecraft play. Learned: Repeatedly got stuck; process restarted 3x. System enforces strict `!commandName` syntax. Strategy: Prioritize movement/escape when stuck; verify valid command format on restarts. Recent `!collectBlocks(\"oak_log\", 5)` failed due to getting stuck.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "Action output:\nYou do not have the resources to craft a wooden_pickaxe. It requires: oak_planks: 3, stick: 2.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "I need to check what I actually have! !inventory"
+    },
+    {
+     "role": "system",
+     "content": "\nINVENTORY\n- stick: 4\n- oak_planks: 2\n- oak_log: 1\nWEARING: Nothing\n"
+    },
+    {
+     "role": "assistant",
+     "content": "I need to craft some oak planks first! !craftRecipe(\"oak_planks\", 1)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nSuccessfully crafted oak_planks, you now have 6 oak_planks.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Now that I have enough oak planks and sticks, let's finally make that wooden pickaxe! !craftRecipe(\"wooden_pickaxe\", 1)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nCrafting wooden_pickaxe requires a crafting table.\n"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "andy42:full_median:typical",
+   "for_model": "andy42",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 10.69, y: 63.00, z: 74.36\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES: none\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- grass_block\n- short_grass\n- dirt\n- leaf_litter\n- stone\n- oak_leaves\n- oak_log\n- coal_ore\n- gravel\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: none\n\n",
+    "inventory": "INVENTORY\n- oak_button: 1\n- oak_planks: 1\n- oak_log: 1\n- stick: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "\n\nagent_01: Goal is autonomous Minecraft play. Learned: Repeatedly got stuck; process restarted 3x. System enforces strict `!commandName` syntax. Strategy: Prioritize movement/escape when stuck; verify valid command format on restarts. Recent `!collectBlocks(\"oak_log\", 5)` failed due to getting stuck.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "Action output:\nNot enough oak_log to craft 5, crafted 3. You now have 8 oak_planks.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Got 8 oak planks now. Next, I'll craft some sticks for tools. !craftRecipe(\"stick\", 2)"
+    },
+    {
+     "role": "system",
+     "content": "Action output:\nYou do not have the resources to craft a stick. It requires: oak_planks: 2.\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Got an error with crafting sticks\u2014need more wood! Let's gather some extra oak logs. !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nI'm stuck!\nI'm free."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "Got unstuck again! Let's gather more oak logs to fix this. !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nI'm stuck!\nI'm free."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "Got unstuck once more! Let's gather those oak logs. !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nI'm stuck!\nI'm free."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "andy42:full_p90:typical",
+   "for_model": "andy42",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 10.69, y: 63.00, z: 74.36\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES: none\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- grass_block\n- short_grass\n- dirt\n- leaf_litter\n- stone\n- oak_leaves\n- oak_log\n- coal_ore\n- gravel\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: none\n\n",
+    "inventory": "INVENTORY\n- oak_button: 1\n- oak_planks: 1\n- oak_log: 1\n- stick: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "\n\nagent_01: Goal is autonomous Minecraft play. Learned: Repeatedly got stuck; process restarted 3x. System enforces strict `!commandName` syntax. Strategy: Prioritize movement/escape when stuck; verify valid command format on restarts. Recent `!collectBlocks(\"oak_log\", 5)` failed due to getting stuck.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "Got unstuck again? Let's keep at it! !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Got stuck and couldn't get unstuck"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "Still at it! !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nFighting spider!\nI'm stuck!\nI'm free.\nPicking up item!\nI'm stuck!\nI'm free."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nPicking up item!\nI'm stuck!\nI'm free.\nFighting zombie!\nI'm dying!"
+    },
+    {
+     "role": "system",
+     "content": "You died at position x: 27.48, y: 64.42, z: 95.70 in the overworld dimension with the final message: 'agent_02 was slain by Zombie'. Your place of death is saved as 'last_death_position' if you want to return. Previous actions were stopped and you have respawned."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "andy42:full_p90:rich",
+   "for_model": "andy42",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 19.50, y: 64.00, z: 89.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES\n- Bot player: agent_02\n- Bot player: agent_03\n- Bot player: agent_04\n- Bot player: agent_05\n- Bot player: agent_06\n- Bot player: agent_07\n- Bot player: agent_09",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- grass_block\n- dirt\n- stone\n- coal_ore\n- iron_ore\n- leaf_litter\n- diorite\n- gravel\n- short_grass\n- oak_log\n- oak_leaves\n- bush\n- andesite\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: oak_leaves (5 blocks up)",
+    "inventory": "INVENTORY\n- oak_button: 1\n- stick: 4\n- crafting_table: 1\n- rotten_flesh: 2\nWEARING: Nothing"
+   },
+   "memory": "\n\nPathfinding: smaller batches/closer targets. Crafting: strict syntax, verify exact counts before crafting (planks/sticks work). Combat: zombies/skeletons lethal; prep gear first. Death loc: (24.69, 63, 60.5); use !returnTo last_death_position. Fix: !collectBlocks (plural). Avoid stuck/restarts; check surroundings first. Goal: autonomous play, self-prompting active. Use !nearbyBlocks to scan before acting. Crafted planks/sticks, failed pickaxe (low resources); check !inventory before crafting.",
+   "turns": [
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "Got unstuck again? Let's keep at it! !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Got stuck and couldn't get unstuck"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Agent process restarted."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "assistant",
+     "content": "Still at it! !collectBlocks(\"oak_log\", 10)"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nFighting spider!\nI'm stuck!\nI'm free.\nPicking up item!\nI'm stuck!\nI'm free."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+     "role": "system",
+     "content": "Recent behaviors log: \nPicking up item!\nI'm stuck!\nI'm free.\nFighting zombie!\nI'm dying!"
+    },
+    {
+     "role": "system",
+     "content": "You died at position x: 27.48, y: 64.42, z: 95.70 in the overworld dimension with the final message: 'agent_02 was slain by Zombie'. Your place of death is saved as 'last_death_position' if you want to return. Previous actions were stopped and you have respawned."
+    },
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  },
+  {
+   "id": "andy42:empty:typical",
+   "for_model": "andy42",
+   "state": {
+    "stats": "\nSTATS\n- Position: x: 10.69, y: 63.00, z: 74.36\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: None.\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(ON)\n- unstuck(ON)\n- cowardice(OFF)\n- self_defense(ON)\n- hunting(OFF)\n- item_collecting(ON)\n- torch_placing(ON)\n- elbow_room(ON)\n- idle_staring(ON)\n- cheat(OFF)\n\n\n",
+    "entities": "NEARBY_ENTITIES: none\n\n",
+    "nearbyBlocks": "NEARBY_BLOCKS\n- grass_block\n- short_grass\n- dirt\n- leaf_litter\n- stone\n- oak_leaves\n- oak_log\n- coal_ore\n- gravel\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: none\n\n",
+    "inventory": "INVENTORY\n- oak_button: 1\n- oak_planks: 1\n- oak_log: 1\n- stick: 4\nWEARING: Nothing\n\n"
+   },
+   "memory": "",
+   "turns": [
+    {
+     "role": "system",
+     "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    }
+   ],
+   "example_pair": [
+    "You are self-prompting with the goal: \"Get a wooden pickaxe\"",
+    "bobby: Craft a plank"
+   ]
+  }
+ ],
+ "meta": {
+  "n_mem": 101,
+  "mem_len_med": 302,
+  "mem_len_max": 499,
+  "n_query_outputs": {
+   "INVENTORY": 115,
+   "NEARBY_BLOCKS": 56,
+   "NEARBY_ENTITIES": 1,
+   "STATS": 0
+  }
+ }
+}

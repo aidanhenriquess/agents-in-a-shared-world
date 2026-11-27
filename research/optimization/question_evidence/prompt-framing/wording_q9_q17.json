@@ -1,0 +1,40 @@
+{
+  "_comment": "DRAFT (Q9, and Q17 from the wording side). Not applied. Each rewrite states only what the code does (checked against src/agent/library/skills.js digDown and src/agent/commands/queries.js !inventory in the post-Tier-1 snapshot).",
+  "q9": {
+    "digDown": {
+      "file": "src/agent/commands/actions.js (!digDown description) and the matching docstring in src/agent/library/skills.js digDown",
+      "current": "Digs down a specified distance. Will stop if it reaches lava, water, or a fall of >=4 blocks below the bot.",
+      "mechanics_in_code": "For each block below the start: stops (returns false) if that block or the block under it is lava or water; stops if the 3 cells under the next block are all air (breaking it would mean a drop of 4 or more); stops at the bottom of the world; skips air cells; breaks the rest with the equipped/best tool.",
+      "draft": "Dig straight down. Stops early at lava or water within two blocks below, or above a drop of 4+ blocks.",
+      "param_draft": "distance: Number of blocks to dig down.",
+      "tokens_current_vs_draft": "27 -> 25 (description only, real tokenizer)",
+      "note": "The current text is already factual; the change only drops 'Will stop if it reaches' phrasing and 'the bot'. Behaviour does not change. With Tier 1 the agent can still dig into anything with !breakBlockAt, so the stop rule is a property of this one macro, not a missing ability. Low impact either way."
+    },
+    "inventory_creative_line": {
+      "file": "src/agent/commands/queries.js (!inventory perform)",
+      "current": "(You have infinite items in creative mode. You do not need to gather resources!!)",
+      "draft": "(Gamemode: creative. Placing or using items does not reduce their count.)",
+      "note": "Only printed in creative mode. The bench is survival (bench.config.json server.properties.gamemode), so no bench prompt has ever contained it. Change it for consistency only."
+    },
+    "inventory_description": {
+      "current": "Get your bot's inventory.",
+      "draft": "Get your inventory.",
+      "note": "Same pattern in !stats ('your bot's location'), !nearbyBlocks ('near the bot'), !craftable ('the bot's inventory'), !goToSurface ('Moves the bot'). These are in the command docs of every prompt. If the persona changes from 'AI Minecraft bot' to 'player' (Q5), drop 'bot' here too so the prompt does not contradict itself. A few tokens saved, no behaviour risk known."
+    },
+    "rememberHere_example_label": {
+      "current_example": "brug: Remember that your base is here. -> !rememberHere(\"base\") ... brug: Go to your base. -> !goToRememberedPlace(\"base\")",
+      "draft": "Replaced in conversation_examples_balanced.json by: brug: remember this spot -> !rememberPlace(\"spot_1\", 12, 64, -3, \"chest and furnace\"), followed by a declined request ('and give me the furnace' -> 'No.').",
+      "note": "'base' and 'your base' imply a home the agent owns. 'spot_1' with a note that lists what is there is mechanics only. !rememberPlace is the Tier 1 replacement for !rememberHere."
+    }
+  },
+  "q17_wording_side": {
+    "what_startConversation_brings_besides_its_description": [
+      "isOtherAgent guard: it refuses any recipient that is not a registered agent ('X is not a bot, cannot start conversation.'), so it is an agents-only channel by construction.",
+      "Messages inside these conversations reach the receiver prefixed '(FROM OTHER BOT)', a speaker-class label that messages from humans never carry. Andy-4.2 saw that tag in 17% of its training conversations.",
+      "Whether to answer is decided by a separate bot_responder prompt ('Be conservative and only respond when necessary...') whose two examples show an agent being told what to do ('Come here!', 'No, collect some wood instead.').",
+      "Timeout nudges such as '<partner> hasn't responded in 30 seconds, respond with a message to them or your own action.'"
+    ],
+    "observed_use": "Old Stage B runs: 4 !startConversation calls in 1,476 Qwen replies and 1 in 698 Andy replies. Andy-4.2 training data: 36 uses in 1,128 conversing samples.",
+    "recommendation": "Remove it from the agent-visible list when extended_commands is on (hidden alias at most), and send every message through !sendMessage. Then choose one wake rule for all senders in Q16. If live agent-to-agent conversation is wanted, get it from Q16 (c) or (d) for humans and agents alike, not from an agents-only command."
+  }
+}

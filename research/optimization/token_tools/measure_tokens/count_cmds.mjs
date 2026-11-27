@@ -1,0 +1,11 @@
+import path from 'path'; import { pathToFileURL } from 'url';
+globalThis.fetch = async () => { throw new Error('blocked'); };
+const [root, flag] = process.argv.slice(2); const u = p => pathToFileURL(path.join(root, p)).href;
+const rs = (await import(u('settings.js'))).default; const s = { ...rs, base_profile: 'assistant', allow_insecure_coding: false };
+if (flag === 'on') s.extended_commands = true;
+(await import(u('src/agent/settings.js'))).setSettings(s);
+const cmd = await import(u('src/agent/commands/index.js'));
+const docs = cmd.getCommandDocs({ blocked_actions: rs.blocked_actions || [] });
+const all = [...(docs.match(/!\w+/g) || [])].filter(n => cmd.commandExists ? cmd.commandExists(n) : !!cmd.getCommand(n)); const inDocs = new Set((docs.match(/!\w+/g) || []).filter(n => all.includes(n)));
+console.log(path.basename(root), 'named in docs', inDocs.size, 'chars', docs.length);
+process.exit(0);

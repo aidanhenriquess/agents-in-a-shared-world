@@ -1,0 +1,54 @@
+
+===== agent_01: 14 command results, 0 without text, agent_start=1, pids=[77392]
+  !stats                    / STATS / - Position: x: 0.50, y: -60.00, z: 0.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_pl
+  !smeltItem               Action output: / Placed furnace at (0, -60, 0). / Using coal as fuel. / Added 1 coal to furnace fuel. / Don't have right tools to harvest furnace. / Successfully smelted raw_iron, got 3 iron_ingot. / 
+  !inventory                / INVENTORY / - iron_ingot: 3 / - coal: 1 / WEARING: Nothing / 
+  !putInContainerAt        Action output: / Put 2 iron_ingot into chest at 2, -60, 4 (2 moved). / 
+  !inspectContainerAt      Action output: / chest at (2, -60, 4): 1/27 slots used. / - slot 0: 2 iron_ingot / (26 empty slots not listed) / 
+  !takeFromContainerAt     Action output: / Took 1 iron_ingot from chest at 2, -60, 4 (1 moved). / 
+  !getEventLog             Events, newest first (last 2m, kinds=items,containers; 10 of 21 lines): / 3s chestLidMove chest closed at 2,-60,4; players near: self 2.1m / 3s chestLidMove chest open viewers=1 at 2,-60,4; players near: self 2.1m / 3s windowClose chest at 2,-60,4 / 3s inventory slot 9 iron_ingot 1->2 (window) / 3s 
+  !collectBlocks           !collectBlocks was interrupted by mode unstuck after 30 s. / Output before the interruption: / Collected 2 iron_ore blocks. Inventory change: raw_iron x2.
+  !inventory                / INVENTORY / - iron_ingot: 2 / - coal: 1 / - stone_pickaxe: 1 / - raw_iron: 2 / WEARING: Nothing / 
+  !collectBlocks           !collectBlocks was interrupted by mode unstuck after 27 s. / Output before the interruption: / Failed to collect iron_ore: Error: Digging aborted. / Collected 1 iron_ore block. Inventory change: raw_iron x1.
+  !inventory                / INVENTORY / - iron_ingot: 2 / - coal: 1 / - stone_pickaxe: 2 / - raw_iron: 3 / WEARING: Nothing / 
+  !stats                    / STATS / - Position: x: 21.54, y: -60.00, z: 13.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  !readMessageLog          Last 5 message(s), newest first: / 5s ago [chat] agent_02: [a2-11] !stats / 17s ago [chat] agent_02: [a2-10] !readMessageLog(5, "*") / 29s ago [chat] agent_02: [a2-09] !stats / 41s ago [chat] agent_02: [a2-08] !readMessageLog(5, "*") / 53s ago [chat] agent_02: [a2-07] !stats
+  !stats                    / STATS / - Position: x: 21.54, y: -60.00, z: 13.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  mode activations: [('elbow_room', None), ('unstuck', 'action:collectBlocks'), ('unstuck', 'action:collectBlocks')]
+  events: {'agent_start': 1, 'embedding_cache': 1, 'self_prompt_start': 1, 'self_prompt_kept': 1, 'mode_activation': 3, 'action_start': 9, 'action_end': 9, 'llm_call': 18, 'decision': 14, 'command_result': 14, 'docs_retrieved': 11, 'memory_summary_done': 4}
+
+===== agent_02: 12 command results, 0 without text, agent_start=1, pids=[77393]
+  !stats                    / STATS / - Position: x: -5.50, y: -60.00, z: -5.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  !inventory                / INVENTORY: Nothing / WEARING: Nothing / 
+  !readMessageLog          Last 4 message(s), newest first: / 3s ago [system] server: agent_01 has made the advancement [Acquire Hardware] / 15s ago [chat] agent_01: [a1-01] !smeltItem("raw_iron", 3) / 17s ago [chat] agent_01: [a1-00] !stats / 18s ago [chat] agent_01: Hello world! I am agent_01 
+  !stats                    / STATS / - Position: x: -5.50, y: -60.00, z: -5.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  !readMessageLog          Last 5 message(s), newest first: / 1s ago [chat] agent_01: [a1-04] !inspectContainerAt(2, -60, 4) / 3s ago [chat] agent_01: [a1-03] !putInContainerAt(2, -60, 4, "iron_ingot", "2") / 7s ago [chat] agent_01: [a1-02] !inventory / 27s ago [system] server: agent_01 has made the advancement [Acquire Hardw
+  !stats                    / STATS / - Position: x: -5.50, y: -60.00, z: -5.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  !readMessageLog          Last 5 message(s), newest first: / 13s ago [chat] agent_01: [a1-07] !collectBlocks("iron_ore", 3) / 16s ago [system] server: agent_01 has made the advancement [Getting an Upgrade] / 19s ago [chat] agent_01: [a1-06] !getEventLog("items,containers", 120, 0, 10) / 22s ago [chat] agent_01: [a1-05] !take
+  !stats                    / STATS / - Position: x: -5.50, y: -60.00, z: -5.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  !readMessageLog          Last 5 message(s), newest first: / 4s ago [chat] agent_01: [a1-08] !inventory / 7s ago [chat] agent_01: I'm free.  / 8s ago [chat] agent_01: I'm stuck!  / 37s ago [chat] agent_01: [a1-07] !collectBlocks("iron_ore", 3) / 40s ago [system] server: agent_01 has made the advancement [Getting an Upgrade]
+  !stats                    / STATS / - Position: x: -5.50, y: -60.00, z: -5.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  !readMessageLog          Last 5 message(s), newest first: / 23s ago [chat] agent_01: [a1-09] !collectBlocks("iron_ore", 3) / 28s ago [chat] agent_01: [a1-08] !inventory / 31s ago [chat] agent_01: I'm free.  / 32s ago [chat] agent_01: I'm stuck!  / 62s ago [chat] agent_01: [a1-07] !collectBlocks("iron_ore", 3)
+  !stats                    / STATS / - Position: x: -5.50, y: -60.00, z: -5.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  mode activations: []
+  events: {'agent_start': 1, 'embedding_cache': 1, 'self_prompt_start': 1, 'llm_call': 14, 'decision': 12, 'command_result': 12, 'docs_retrieved': 10, 'memory_summary_done': 2}
+
+process exits: 0 restarts: 0
+
+event schema vs <BENCH>/results/raw/stageB/qwen36_K10
+  action_end                 same fields        missing=[] new=[]
+  action_start               same fields        missing=[] new=[]
+  agent_process_exit         same fields        missing=None new=[]
+  agent_process_restart      same fields        missing=None new=[]
+  agent_start                same fields        missing=[] new=[]
+  clean_kill                 same fields        missing=None new=[]
+  command_result             same fields        missing=[] new=[]
+  decision                   same fields        missing=[] new=[]
+  docs_retrieved             fields differ      missing=[] new=['agent', 'event', 'names', 'pid', 'seq', 't_wall']
+  embedding_cache            fields differ      missing=[] new=['agent', 'disk_hits', 'event', 'file', 'loaded', 'misses', 'pid', 'saved', 'seq', 'sha256', 'sha256_at_load', 't_wall']
+  llm_call                   fields differ      missing=['aborted'] new=[]
+  memory_summary_done        fields differ      missing=[] new=['agent', 'event', 'gate_wait_s', 'latency_s', 'pid', 'seq', 't_wall', 'turns']
+  mode_activation            same fields        missing=[] new=[]
+  response_discarded         same fields        missing=None new=[]
+  self_prompt_kept           fields differ      missing=[] new=['action', 'agent', 'event', 'pid', 'reason', 'seq', 't_wall']
+  self_prompt_start          same fields        missing=[] new=[]

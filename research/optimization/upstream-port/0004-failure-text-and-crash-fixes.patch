@@ -1,0 +1,565 @@
+Subject: mindcraft-ce 0e07205, 1b92b5e, 61059c1, 5bc7b2b, 1854b04, 89cc2dd, df71a8a, 8c5481d, 1c401a3, dea5488, e883f76, c2932b6 (gated)
+Patch 4 of 5 (upstream-port). Apply in order from the REPO root with git apply.
+
+diff --git a/src/agent/action_manager.js b/src/agent/action_manager.js
+--- a/src/agent/action_manager.js
++++ b/src/agent/action_manager.js
+@@ -145,10 +145,16 @@
+             await this.stop();
+             err = err.toString();
+ 
+-            let message = this.getBotOutputSummary() +
+-                '!!Code threw exception!!\n' +
+-                'Error: ' + err + '\n' +
+-                'Stack trace:\n' + err.stack+'\n';
++            // upstream_fixes (mindcraft-ce 0e07205): err is a string by now, so the stack line always read
++            // "Stack trace:\nundefined". The stack is still logged to the console above.
++            let message = upstreamFixesEnabled()
++                ? this.getBotOutputSummary() +
++                    '!!Code threw exception!!\n' +
++                    'Error: ' + err + '\n'
++                : this.getBotOutputSummary() +
++                    '!!Code threw exception!!\n' +
++                    'Error: ' + err + '\n' +
++                    'Stack trace:\n' + err.stack+'\n';
+ 
+             let interrupted = this.agent.bot.interrupt_code;
+             benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
+diff --git a/src/agent/agent.js b/src/agent/agent.js
+--- a/src/agent/agent.js
++++ b/src/agent/agent.js
+@@ -106,10 +106,10 @@
+             serverProxy.login();
+             
+             // Set skin for profile, requires Fabric Tailor. (https://modrinth.com/mod/fabrictailor)
+-            if (this.prompter.profile.skin)
+-                this.bot.chat(`/skin set URL ${this.prompter.profile.skin.model} ${this.prompter.profile.skin.path}`);
+-            else
+-                this.bot.chat(`/skin clear`);
++            // upstream_fixes (mindcraft-ce c2932b6): with no skin configured, nothing is sent.
++            const skin = loginSkinCommand(this.prompter.profile);
++            if (skin)
++                this.bot.chat(skin);
+         });
+ 		const spawnTimeoutDuration = settings.spawn_timeout;
+         const spawnTimeout = setTimeout(() => {
+diff --git a/src/agent/commands/queries.js b/src/agent/commands/queries.js
+--- a/src/agent/commands/queries.js
++++ b/src/agent/commands/queries.js
+@@ -199,7 +199,8 @@
+                 entityCounts[entity.name]++;
+                 
+                 if (entity.name === 'villager') {
+-                    if (entity.metadata && entity.metadata[16] === 1) {
++                    // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++                    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+                         babyVillagerIds.push(entity.id);
+                     } else {
+                         const profession = world.getVillagerProfession(entity);
+diff --git a/src/agent/library/skills.js b/src/agent/library/skills.js
+--- a/src/agent/library/skills.js
++++ b/src/agent/library/skills.js
+@@ -44,8 +44,11 @@
+      * await skills.craftRecipe(bot, "stick");
+      **/
+     let placedTable = false;
+-
+-    if (mc.getItemCraftingRecipes(itemName).length == 0) {
++    const upstream = upstreamFixesEnabled();
++
++    // upstream_fixes (mindcraft-ce 89cc2dd): an item with no crafting recipe, or a name that is no item,
++    // gets null from the lookup, not an empty list, so reading its length threw a TypeError.
++    if (upstream ? !mc.getItemCraftingRecipes(itemName)?.length : mc.getItemCraftingRecipes(itemName).length == 0) {
+         log(bot, `${itemName} is either not an item, or it does not have a crafting recipe!`);
+         return false;
+     }
+@@ -64,7 +67,28 @@
+ 
+             // Try to place crafting table
+             let hasTable = world.getInventoryCounts(bot)['crafting_table'] > 0;
+-            if (hasTable) {
++            if (hasTable && upstream) {
++                // upstream_fixes (mindcraft-ce df71a8a): without a free spot, or with a table that didn't go
++                // down, a table recipe can't be crafted. Before, no spot threw a TypeError and a failed
++                // placement went on to craft with no table.
++                let pos = world.getNearestFreeSpace(bot, 1, 6);
++                if (!pos) {
++                    log(bot, `Could not find a free space to place a crafting table for ${itemName}.`);
++                    return false;
++                }
++                if (!await placeBlock(bot, 'crafting_table', pos.x, pos.y, pos.z)) {
++                    log(bot, `Could not place a crafting table for ${itemName}.`);
++                    return false;
++                }
++                craftingTable = world.getNearestBlock(bot, 'crafting_table', craftingTableRange);
++                if (!craftingTable) {
++                    log(bot, `Could not find the crafting table placed for ${itemName}.`);
++                    return false;
++                }
++                recipes = bot.recipesFor(mc.getItemId(itemName), null, 1, craftingTable);
++                placedTable = true;
++            }
++            else if (hasTable) {
+                 let pos = world.getNearestFreeSpace(bot, 1, 6);
+                 await placeBlock(bot, 'crafting_table', pos.x, pos.y, pos.z);
+                 craftingTable = world.getNearestBlock(bot, 'crafting_table', craftingTableRange);
+@@ -784,7 +808,11 @@
+             return true;
+         }
+     } catch (err) {
+-        log(bot, `Failed to place ${blockType} at ${target_dest}.`);
++        // upstream_fixes (mindcraft-ce 1b92b5e): say why, so the next try can differ.
++        if (upstreamFixesEnabled())
++            log(bot, `Failed to place ${blockType} at ${target_dest}: ${err?.message ?? err}`);
++        else
++            log(bot, `Failed to place ${blockType} at ${target_dest}.`);
+         return false;
+     }
+ }
+@@ -1011,14 +1039,17 @@
+         log(bot, `You cannot give items to yourself.`);
+         return false;
+     }
+-    let player = bot.players[username].entity
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server gets "Could not find", not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
+     if (!player) {
+         log(bot, `Could not find ${username}.`);
+         return false;
+     }
+     await goToPlayer(bot, username, 3);
+     // if we are 2 below the player
+-    log(bot, bot.entity.position.y, player.position.y);
++    // upstream_fixes (mindcraft-ce 61059c1): this leftover debug line wrote the bot's height as a bare number.
++    if (!upstreamFixesEnabled())
++        log(bot, bot.entity.position.y, player.position.y);
+     if (bot.entity.position.y < player.position.y - 1) {
+         await goToPlayer(bot, username, 1);
+     }
+@@ -1336,7 +1367,8 @@
+ 
+     bot.modes.pause('self_defense');
+     bot.modes.pause('cowardice');
+-    let player = bot.players[username].entity
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server gets "Could not find", not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
+     if (!player) {
+         log(bot, `Could not find ${username}.`);
+         return false;
+@@ -1360,7 +1392,8 @@
+      * @example
+      * await skills.followPlayer(bot, "player");
+      **/
+-    let player = bot.players[username].entity
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server returns false, not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
+     if (!player)
+         return false;
+ 
+@@ -1573,7 +1606,8 @@
+      **/
+     const beds = bot.findBlocks({
+         matching: (block) => {
+-            return block.name.includes('bed');
++            // upstream_fixes (mindcraft-ce 1854b04): includes('bed') also matches bedrock.
++            return upstreamFixesEnabled() ? block.name.endsWith('_bed') : block.name.includes('bed');
+         },
+         maxDistance: 32,
+         count: 1
+@@ -1712,7 +1746,8 @@
+         let villager_list = "Available villagers:\n";
+         for (let entity of entities) {
+             if (entity.name === 'villager') {
+-                if (entity.metadata && entity.metadata[16] === 1) {
++                // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++                if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+                     villager_list += `${entity.id}: baby villager\n`;
+                 } else {
+                     const profession = world.getVillagerProfession(entity);
+@@ -1733,7 +1768,7 @@
+         return null;
+     }
+     
+-    if (entity.metadata && entity.metadata[16] === 1) {
++    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+         log(bot, 'This is either a baby villager or a villager with no job - neither can trade');
+         return null;
+     }
+@@ -2010,7 +2045,12 @@
+      * @param {string} targetName - entity type, block type, or "nothing" for no target
+      * @returns {Promise<boolean>} true if action succeeded
+      */
+-    if (!bot.inventory.slots.find(slot => slot && slot.name === toolName) && !bot.game.gameMode === 'creative') {
++    // upstream_fixes (mindcraft-ce 8c5481d): `!bot.game.gameMode === 'creative'` is always false, so the check
++    // never fired and the bot went on to use a tool it didn't have. "hand" needs no tool.
++    const missingTool = upstreamFixesEnabled()
++        ? toolName !== 'hand' && bot.game.gameMode !== 'creative' && !bot.inventory.slots.some(slot => slot?.name === toolName)
++        : !bot.inventory.slots.find(slot => slot && slot.name === toolName) && !bot.game.gameMode === 'creative';
++    if (missingTool) {
+         log(bot, `You do not have any ${toolName} to use.`);
+         return false;
+     }
+diff --git a/src/agent/library/world.js b/src/agent/library/world.js
+--- a/src/agent/library/world.js
++++ b/src/agent/library/world.js
+@@ -53,7 +53,8 @@
+      * let blockAbove = world.getBlockAtPosition(bot, 0, 2, 0); since minecraft position is at the feet
+      **/
+     let block = bot.blockAt(bot.entity.position.offset(x, y, z));
+-    if (!block) block = {name: 'air'};
++    // upstream_fixes (mindcraft-ce dea5488): no block means the chunk isn't loaded; "air" would say open space.
++    if (!block) block = {name: upstreamFixesEnabled() ? 'unknown' : 'air'};
+        
+     return block;
+ }
+@@ -101,6 +102,8 @@
+     let height = 0
+     for (let i = 0; i < distance; i++) {
+         let block = bot.blockAt(bot.entity.position.offset(0, i+2, 0));
++        // upstream_fixes (mindcraft-ce dea5488): an unloaded cell ends the scan instead of counting as air.
++        if (!block && upstreamFixesEnabled()) return 'unknown (incomplete scan)';
+         if (!block) block = {name: 'air'};
+         // Ignore and continue
+         if (ignore_blocks.includes(block.name)) continue;
+@@ -252,7 +255,8 @@
+     }
+     
+     // If we can't determine profession but it's an adult villager
+-    if (entity.metadata && entity.metadata[16] !== 1) { // Not a baby
++    // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] !== true : entity.metadata[16] !== 1)) { // Not a baby
+         return 'Adult';
+     }
+     
+@@ -428,5 +432,9 @@
+      * let biome = world.getBiomeName(bot);
+      **/
+     const biomeId = bot.world.getBiome(bot.entity.position);
++    // upstream_fixes (mindcraft-ce 1c401a3): game data with no entry for this biome threw here, and the
++    // status built from it on every prompt then failed.
++    if (upstreamFixesEnabled())
++        return mc.getAllBiomes()[biomeId]?.name ?? 'unknown';
+     return mc.getAllBiomes()[biomeId].name;
+ }
+diff --git a/tests/upstream_text_and_crash_fixes.test.js b/tests/upstream_text_and_crash_fixes.test.js
+new file mode 100644
+--- /dev/null
++++ b/tests/upstream_text_and_crash_fixes.test.js
+@@ -0,0 +1,317 @@
++// Ported mindcraft-ce develop fixes for failure text and crashes (research/optimization/upstream-port.md).
++// Each runs only when upstream_fixes is on (default: follows extended_commands). Every test checks the
++// new behaviour with the flag on and the old behaviour, unchanged, with the flag off.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { Vec3 } from 'vec3';
++import rootSettings from '../settings.js';
++import { setSettings } from '../src/agent/settings.js';
++import { initBot } from '../src/utils/mcdata.js';
++import * as mc from '../src/utils/mcdata.js';
++import * as skills from '../src/agent/library/skills.js';
++import * as world from '../src/agent/library/world.js';
++import '../src/agent/commands/index.js'; // first: queries.js and index.js import each other
++import { queryList } from '../src/agent/commands/queries.js';
++import { ActionManager } from '../src/agent/action_manager.js';
++import { uninstallDiagonalCornerFix, loginSkinCommand } from '../src/utils/upstream_fixes.js';
++
++const VERSION = '1.21.11';
++function flag(on) {
++    setSettings({ ...rootSettings, minecraft_version: VERSION, host: '127.0.0.1', port: 1, auth: 'offline', extended_commands: on });
++}
++
++// mcdata.js loads its game data when a bot logs in. A bot pointed at a closed port never connects;
++// telling it that it logged in loads the data all the same.
++let loaded = false;
++function loadGameData() {
++    if (loaded) return;
++    flag(false);
++    const bot = initBot('GameData');
++    bot.on('error', () => {});
++    bot.emit('login');
++    bot.end();
++    uninstallDiagonalCornerFix();
++    loaded = true;
++}
++
++const both = [true, false];
++
++// ---------------------------------------------------------------------------
++// 5bc7b2b: a player who is not on the server
++// ---------------------------------------------------------------------------
++function loneBot() {
++    const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0, 64, 0) };
++    return { username: 'Andy', players: {}, entities: { 1: me }, entity: me, output: '',
++        modes: { isOn: () => false, pause: () => {}, unpause: () => {} } };
++}
++
++test('5bc7b2b flag on: giveToPlayer, goToPlayer and followPlayer report a missing player', async () => {
++    flag(true);
++    const bot = loneBot();
++    assert.equal(await skills.giveToPlayer(bot, 'oak_log', 'Nobody'), false);
++    assert.match(bot.output, /Could not find Nobody\./);
++    assert.equal(await skills.goToPlayer(bot, 'Nobody'), false);
++    assert.equal(await skills.followPlayer(bot, 'Nobody'), false);
++});
++
++test('5bc7b2b flag off: the same calls throw a TypeError, as before', async () => {
++    flag(false);
++    for (const call of [
++        b => skills.giveToPlayer(b, 'oak_log', 'Nobody'),
++        b => skills.goToPlayer(b, 'Nobody'),
++        b => skills.followPlayer(b, 'Nobody'),
++    ]) await assert.rejects(call(loneBot()), TypeError);
++});
++
++// ---------------------------------------------------------------------------
++// 61059c1: leftover debug line in giveToPlayer
++// ---------------------------------------------------------------------------
++test('61059c1: the bare height line is gone with the flag on and still there with it off', async () => {
++    for (const on of both) {
++        flag(on);
++        const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0, 70, 0) };
++        const other = { id: 2, type: 'player', username: 'Bea', position: new Vec3(0, 64, 3) };
++        const bot = { username: 'Andy', players: { Bea: { entity: other } }, entities: { 1: me, 2: other }, entity: me,
++            output: '', modes: { isOn: (m) => m === 'cheat', pause: () => {}, unpause: () => {} },
++            chat: () => {}, inventory: { items: () => [] }, lookAt: async () => {} };
++        await skills.giveToPlayer(bot, 'oak_log', 'Bea').catch(() => {});
++        const lines = bot.output.split('\n');
++        assert.equal(lines.includes('70'), !on, `flag ${on}: ${JSON.stringify(lines)}`);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 1854b04: bedrock is not a bed
++// ---------------------------------------------------------------------------
++test('1854b04: goToBed matches beds only with the flag on, bedrock too with it off', async () => {
++    for (const on of both) {
++        flag(on);
++        let matching = null;
++        const bot = { output: '', findBlocks: (o) => { matching = o.matching; return []; } };
++        assert.equal(await skills.goToBed(bot), false);
++        assert.equal(matching({ name: 'red_bed' }), true);
++        assert.equal(matching({ name: 'bedrock' }), !on);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 89cc2dd + df71a8a: craftRecipe
++// ---------------------------------------------------------------------------
++test('89cc2dd flag on: craftRecipe says an item has no crafting recipe', async () => {
++    loadGameData();
++    flag(true);
++    for (const name of ['raw_porkchop', 'not_an_item']) {
++        const bot = { output: '', entity: { position: new Vec3(0, 64, 0) } };
++        assert.equal(await skills.craftRecipe(bot, name, 1), false, name);
++        assert.match(bot.output, new RegExp(`${name} is either not an item, or it does not have a crafting recipe!`));
++    }
++});
++
++test('89cc2dd flag off: the same names still throw a TypeError', async () => {
++    loadGameData();
++    flag(false);
++    for (const name of ['raw_porkchop', 'not_an_item']) {
++        const bot = { output: '', entity: { position: new Vec3(0, 64, 0) } };
++        await assert.rejects(skills.craftRecipe(bot, name, 1), TypeError, name);
++    }
++});
++
++// A bot carrying planks and a crafting table, with no table nearby. The chest recipe needs a table.
++function tableCrafter({ freeSpot }) {
++    const slots = [{ name: 'oak_planks', count: 8, type: mc.getItemId('oak_planks') },
++        { name: 'crafting_table', count: 1, type: mc.getItemId('crafting_table') }];
++    const crafted = [];
++    const air = position => ({ name: 'air', position, drops: [], diggable: false });
++    const ground = position => ({ name: 'stone', position, drops: [1], diggable: true });
++    const bot = {
++        output: '', interrupt_code: false,
++        entity: { position: new Vec3(0, 64, 0) },
++        inventory: { slots, items: () => slots, findInventoryItem: () => null },
++        modes: { isOn: () => false },
++        game: { gameMode: 'survival' },
++        recipesFor: (_id, _meta, _count, table) => (table ? [{ id: mc.getItemId('chest'), inShape: [] }] : []),
++        craft: (...args) => { crafted.push(args); return Promise.resolve(); },
++        findBlocks: ({ matching }) => (typeof matching === 'function' && freeSpot ? [freeSpot] : []),
++        blockAt: position => (freeSpot && position.y < freeSpot.y ? ground(position) : air(position)),
++    };
++    return { bot, crafted };
++}
++
++test('df71a8a flag on: no free spot for the crafting table means nothing is crafted', async () => {
++    loadGameData();
++    flag(true);
++    const { bot, crafted } = tableCrafter({ freeSpot: null });
++    assert.equal(await skills.craftRecipe(bot, 'chest', 1), false);
++    assert.match(bot.output, /Could not find a free space to place a crafting table for chest\./);
++    assert.deepEqual(crafted, []);
++});
++
++test('df71a8a flag on: a crafting table that can\'t be placed means nothing is crafted', async () => {
++    loadGameData();
++    flag(true);
++    const { bot, crafted } = tableCrafter({ freeSpot: new Vec3(2, 64, 0) });
++    assert.equal(await skills.craftRecipe(bot, 'chest', 1), false);
++    assert.match(bot.output, /Could not place a crafting table for chest\./);
++    assert.deepEqual(crafted, []);
++});
++
++test('df71a8a flag off: no free spot still throws a TypeError', async () => {
++    loadGameData();
++    flag(false);
++    const { bot } = tableCrafter({ freeSpot: null });
++    await assert.rejects(skills.craftRecipe(bot, 'chest', 1), TypeError);
++});
++
++// ---------------------------------------------------------------------------
++// 1b92b5e: placement failure says why
++// ---------------------------------------------------------------------------
++test('1b92b5e: a failed placement gives its reason with the flag on, not with it off', async () => {
++    for (const on of both) {
++        flag(on);
++        const dest = new Vec3(1, 64, 2);
++        const bot = {
++            output: '', modes: { isOn: () => false }, game: { gameMode: 'survival' },
++            entity: { position: dest.offset(0.5, 0, 0.5) },
++            blockAt: position => ({ name: position.equals(dest) ? 'air' : 'stone', position }),
++            inventory: { findInventoryItem: () => ({ name: 'torch', type: 1 }) },
++            equip: () => Promise.resolve(), lookAt: () => Promise.resolve(),
++            placeBlock: () => Promise.reject(new Error('No block has been placed: the block is still air')),
++        };
++        assert.equal(await skills.placeBlock(bot, 'torch', dest.x, dest.y, dest.z), false);
++        if (on) assert.match(bot.output, /Failed to place torch at \(1, 64, 2\): No block has been placed: the block is still air\n/);
++        else assert.match(bot.output, /Failed to place torch at \(1, 64, 2\)\.\n$/);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 8c5481d: useToolOn notices a missing tool
++// ---------------------------------------------------------------------------
++test('8c5481d: useToolOn stops on a missing tool with the flag on; with it off it carries on', async () => {
++    for (const on of both) {
++        flag(on);
++        let equipped = 0;
++        const bot = { output: '', game: { gameMode: 'survival' }, inventory: { slots: [null, { name: 'dirt' }], items: () => [] },
++            equip: () => { equipped++; return Promise.resolve(); }, activateItem: () => Promise.resolve() };
++        const res = await skills.useToolOn(bot, 'shears', 'nothing').catch(err => err);
++        if (on) {
++            assert.equal(res, false);
++            assert.match(bot.output, /You do not have any shears to use\./);
++        } else {
++            assert.doesNotMatch(bot.output, /You do not have any shears to use\./);
++        }
++    }
++    // Hand needs no tool, and creative mode needs none either.
++    flag(true);
++    for (const [tool, mode] of [['hand', 'survival'], ['shears', 'creative']]) {
++        const bot = { output: '', game: { gameMode: mode }, inventory: { slots: [], items: () => [] } };
++        await skills.useToolOn(bot, tool, 'nothing').catch(() => {});
++        assert.doesNotMatch(bot.output, /You do not have any/, `${tool} in ${mode}`);
++    }
++});
++
++// ---------------------------------------------------------------------------
++// 1c401a3: unknown biome. (ad9015c, the !stats "Current Action" line break, is already in REPO from the
++// main run's prompt work, gated on extended_commands, so it is not part of this port.)
++// ---------------------------------------------------------------------------
++function statsAgent({ biome = 1, timeOfDay = 13000 } = {}) {
++    const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0.5, 64, 0.5) };
++    const bot = {
++        username: 'Andy', entity: me, entities: { 1: me }, players: {},
++        game: { gameMode: 'survival' }, health: 20, food: 20, rainState: 0, thunderState: 0,
++        time: { timeOfDay }, world: { getBiome: () => biome },
++        modes: { getMiniDocs: () => 'Agent Modes:' },
++    };
++    return { name: 'Andy', bot, actions: { currentActionLabel: '' }, isIdle: () => true };
++}
++const stats = queryList.find(q => q.name === '!stats');
++
++test('1c401a3: a biome missing from the game data reads "unknown" with the flag on; throws with it off', () => {
++    loadGameData();
++    flag(true);
++    assert.equal(world.getBiomeName(statsAgent({ biome: 99999 }).bot), 'unknown');
++    assert.match(stats.perform(statsAgent({ biome: 99999 })), /\n- Biome: unknown\n/);
++    assert.notEqual(world.getBiomeName(statsAgent({ biome: 1 }).bot), 'unknown');
++    flag(false);
++    assert.throws(() => world.getBiomeName(statsAgent({ biome: 99999 }).bot), TypeError);
++});
++
++// ---------------------------------------------------------------------------
++// dea5488: a block the bot has no data for is "unknown", not "air"
++// ---------------------------------------------------------------------------
++test('dea5488: unloaded cells read "unknown" with the flag on and "air" with it off', () => {
++    const bot = { entity: { position: new Vec3(0, 64, 0) }, blockAt: () => null };
++    flag(true);
++    assert.equal(world.getBlockAtPosition(bot, 0, -1, 0).name, 'unknown');
++    assert.deepEqual(world.getSurroundingBlocks(bot), ['Block Below: unknown', 'Block at Legs: unknown', 'Block at Head: unknown']);
++    assert.equal(world.getFirstBlockAboveHead(bot, null, 32), 'unknown (incomplete scan)');
++    flag(false);
++    assert.equal(world.getBlockAtPosition(bot, 0, -1, 0).name, 'air');
++    assert.equal(world.getFirstBlockAboveHead(bot, null, 32), 'none');
++    // Loaded cells read the same either way.
++    const stone = { entity: { position: new Vec3(0, 64, 0) }, blockAt: (p) => ({ name: p.y >= 70 ? 'stone' : 'air' }) };
++    for (const on of both) {
++        flag(on);
++        assert.equal(world.getFirstBlockAboveHead(stone, null, 32), 'stone (4 blocks up)');
++    }
++});
++
++// ---------------------------------------------------------------------------
++// e883f76: baby villagers
++// ---------------------------------------------------------------------------
++test('e883f76: !entities lists a baby villager as a baby with the flag on, as an adult with it off', () => {
++    const entities = queryList.find(q => q.name === '!entities');
++    const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0, 64, 0) };
++    const baby = { id: 7, type: 'mob', name: 'villager', position: new Vec3(2, 64, 0), metadata: { 16: true } };
++    const bot = { username: 'Andy', entity: me, entities: { 1: me, 7: baby }, players: {} };
++    const agent = { name: 'Andy', bot };
++    flag(true);
++    assert.match(entities.perform(agent), /Baby IDs: 7 \(babies cannot trade\)/);
++    assert.equal(world.getVillagerProfession(baby), 'Unknown');
++    flag(false);
++    assert.match(entities.perform(agent), /Adults: \(7:Adult\)/);
++    assert.equal(world.getVillagerProfession(baby), 'Adult');
++});
++
++// ---------------------------------------------------------------------------
++// 0e07205: no "Stack trace: undefined" in a failed action's result
++// ---------------------------------------------------------------------------
++function fakeAgent() {
++    const bot = { output: '', interrupt_code: false, emit: () => {} };
++    const agent = {
++        bot, history: { add: () => {} }, self_prompter: { isActive: () => false },
++        clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
++        requestInterrupt() { bot.interrupt_code = true; },
++        cleanKill() { throw new Error('cleanKill should not be called'); },
++    };
++    agent.actions = new ActionManager(agent);
++    return agent;
++}
++
++test('0e07205: a failed action\'s result has no stack line with the flag on; flag off keeps it', async () => {
++    const quiet = console.error;
++    console.error = () => {};
++    try {
++        for (const on of both) {
++            flag(on);
++            const agent = fakeAgent();
++            const res = await agent.actions.runAction('action:test', () => { agent.bot.output += 'did a thing\n'; return Promise.reject(new Error('boom')); });
++            assert.equal(res.success, false);
++            assert.match(res.message, /!!Code threw exception!!\nError: Error: boom\n/);
++            if (on) assert.doesNotMatch(res.message, /Stack trace/);
++            else assert.match(res.message, /Stack trace:\nundefined\n$/);
++        }
++    } finally { console.error = quiet; }
++});
++
++// ---------------------------------------------------------------------------
++// c2932b6: no "/skin clear" at login when the profile has no skin
++// ---------------------------------------------------------------------------
++test('c2932b6: with no skin nothing is sent with the flag on; "/skin clear" with it off', () => {
++    const skinned = { skin: { model: 'classic', path: 'https://example.invalid/s.png' } };
++    for (const on of both) {
++        const s = { extended_commands: on };
++        assert.equal(loginSkinCommand({}, s), on ? null : '/skin clear');
++        assert.equal(loginSkinCommand(undefined, s), on ? null : '/skin clear');
++        assert.equal(loginSkinCommand(skinned, s), '/skin set URL classic https://example.invalid/s.png');
++    }
++});

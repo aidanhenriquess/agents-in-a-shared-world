@@ -1,0 +1,145 @@
+{
+ "qwen36_source": "profile",
+ "qwen36": {
+  "replaced": 2,
+  "eq_static_first": true,
+  "eq_default": false,
+  "eq_fact_static": false,
+  "eq_fact_default": false
+ },
+ "andy42_source": "_default.json",
+ "andy42": {
+  "replaced": 2,
+  "eq_static_first": false,
+  "eq_default": true,
+  "eq_fact_static": false,
+  "eq_fact_default": false
+ },
+ "examples": {
+  "built": 29,
+  "draft": 29,
+  "diff_turns": 17,
+  "non_system_diffs": 0
+ },
+ "example_diffs": [
+  {
+   "i": 0,
+   "j": 2,
+   "role": "system",
+   "built": "Action output:\nCollected 3 oak_log blocks. Inventory change: oak_log x3.",
+   "draft": "Collected 3 oak_log."
+  },
+  {
+   "i": 0,
+   "j": 4,
+   "role": "system",
+   "built": "Action output:\nSuccessfully crafted oak_planks, you now have 12 oak_planks.",
+   "draft": "Successfully crafted oak_planks, you now have 12 oak_planks."
+  },
+  {
+   "i": 1,
+   "j": 2,
+   "role": "system",
+   "built": "1 block(s) within 48 blocks, nearest first:\n- iron_ore at 31, 52, -14 (23.4m)",
+   "draft": "1 block(s) within 48 blocks, nearest first:\n- iron_ore at 31, 52, -14 (23m)"
+  },
+  {
+   "i": 2,
+   "j": 2,
+   "role": "system",
+   "built": "Action output:\nfillRegion walls with cobblestone: 0 to break, 64 to place.\nfillRegion walls cobblestone: placed 64 of 64, broke 0 of 0.",
+   "draft": "fillRegion walls cobblestone: placed 64 of 64, broke 0 of 0."
+  },
+  {
+   "i": 3,
+   "j": 2,
+   "role": "system",
+   "built": "1 entity within 16 blocks:\n- [412] zombie at 5.5, 64, -1.5 (4.3m)",
+   "draft": "1 entity within 16 blocks:\n- [412] zombie at 5, 64, -2 (4m)"
+  },
+  {
+   "i": 4,
+   "j": 2,
+   "role": "system",
+   "built": "2 entities within 12 blocks:\n- [215] item at 4.3, 64, 7.6 (3.2m) {item=bread x3}\n- [87] player \"agent_04\" at 2.5, 64, 9.5 (5.1m)",
+   "draft": "2 entities within 12 blocks:\n- [87] player \"agent_04\" at 2, 64, 9 (5m)\n- [215] item at 4, 64, 7 (3m) {item=bread x3}"
+  },
+  {
+   "i": 5,
+   "j": 2,
+   "role": "system",
+   "built": "1 entity within 16 blocks:\n- [87] player \"agent_04\" at 2.5, 64, 9.5 (5.1m)",
+   "draft": "1 entity within 16 blocks:\n- [87] player \"agent_04\" at 2, 64, 9 (5m)"
+  },
+  {
+   "i": 6,
+   "j": 2,
+   "role": "system",
+   "built": "1 entity within 16 blocks:\n- [93] player \"joe\" at -2.5, 64, 12.5 (7.2m)",
+   "draft": "1 entity within 16 blocks:\n- [93] player \"joe\" at -3, 64, 12 (7m)"
+  },
+  {
+   "i": 7,
+   "j": 2,
+   "role": "system",
+   "built": "Action output:\nchest at (5, 64, 0): 1/27 slots used.\n- slot 1: 12 iron_ingot\n(26 empty slots not listed)",
+   "draft": "chest at (5, 64, 0): 1/27 slots used.\n- slot 1: 12 iron_ingot\n(26 empty slots not listed)"
+  },
+  {
+   "i": 8,
+   "j": 2,
+   "role": "system",
+   "built": "Action output:\nPut 32 cobblestone into chest at 5, 64, 0 (32 moved).",
+   "draft": "Put 32 cobblestone into chest at 5, 64, 0."
+  },
+  {
+   "i": 10,
+   "j": 2,
+   "role": "system",
+   "built": "Action output:\nYou do not have the resources to craft a stone_pickaxe. It requires: cobblestone: 3, stick: 2. You have: cobblestone: 0, stick: 2.",
+   "draft": "You do not have the resources to craft a stone_pickaxe. It requires: cobblestone: 3, stick: 2."
+  },
+  {
+   "i": 11,
+   "j": 2,
+   "role": "system",
+   "built": "Action output:\ntravelTo: success. Reached 200, 70, -40 (distance 2.1).",
+   "draft": "travelTo: success. Reached 200, 70, -40 (distance 2.1)."
+  },
+  {
+   "i": 16,
+   "j": 2,
+   "role": "system",
+   "built": "Agent stopped. Self-prompting still active.",
+   "draft": "Agent action stopped."
+  },
+  {
+   "i": 26,
+   "j": 0,
+   "role": "system",
+   "built": "Command !collectBlock does not exist. Closest command: !collectBlocks.",
+   "draft": "Command !collectBlock does not exist."
+  },
+  {
+   "i": 27,
+   "j": 0,
+   "role": "system",
+   "built": "Action output:\nNo oak_log nearby to collect.\nCollected 0 oak_log blocks. Inventory change: none.",
+   "draft": "No oak_log nearby to collect."
+  },
+  {
+   "i": 27,
+   "j": 2,
+   "role": "system",
+   "built": "1 block(s) within 96 blocks, nearest first:\n- oak_log[axis=y] at -61, 70, 22 (64.3m)",
+   "draft": "1 block(s) within 96 blocks, nearest first:\n- oak_log at -61, 70, 22 (64m)"
+  },
+  {
+   "i": 28,
+   "j": 0,
+   "role": "system",
+   "built": "Action output:\ntravelTo: partial. Stopped at 12.5, 64.0, 40.5, 17.5 blocks from target (was 60.2). stuck at 12.5, 64.0, 40.5",
+   "draft": "travelTo: partial. Stopped at 12, 64, 40, 18 blocks from target (was 60)."
+  }
+ ]
+}

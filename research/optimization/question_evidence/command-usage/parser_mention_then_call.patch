@@ -1,0 +1,47 @@
+--- a/src/agent/commands/index.js	2026-11-23 21:12:03
++++ b/src/agent/commands/index.js	2026-11-23 21:12:03
+@@ -67,8 +67,25 @@
+ const commandRegex = /!(\w+)(?:\(((?:-?\d+(?:\.\d+)?|true|false|"[^"]*")(?:\s*,\s*(?:-?\d+(?:\.\d+)?|true|false|"[^"]*"))*)\))?/
+ const argRegex = /-?\d+(?:\.\d+)?|true|false|"[^"]*"/g;
+ 
++/**
++ * The command match used for a message: the first `!name` occurrence, except when that occurrence has no
++ * argument list and the same name appears again later with an argument list (for example a reply that
++ * mentions `!collectBlocks` in prose before calling !collectBlocks("oak_log", 5)); then the later call is used.
++ * @param {string} message
++ * @returns {RegExpMatchArray | null}
++ */
++function findCommandMatch(message) {
++    const first = message.match(commandRegex);
++    if (!first || first[2] !== undefined) return first;
++    const globalRegex = new RegExp(commandRegex.source, 'g');
++    for (const m of message.matchAll(globalRegex)) {
++        if (m.index > first.index && m[1] === first[1] && m[2] !== undefined) return m;
++    }
++    return first;
++}
++
+ export function containsCommand(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = findCommandMatch(message);
+     if (commandMatch)
+         return "!" + commandMatch[1];
+     return null;
+@@ -133,7 +150,7 @@
+  * @returns {string | Object}
+  */
+ export function parseCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = findCommandMatch(message);
+     if (!commandMatch) return `Command is incorrectly formatted`;
+ 
+     const commandName = "!"+commandMatch[1];
+@@ -226,7 +243,7 @@
+ }
+ 
+ export function truncCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = findCommandMatch(message);
+     if (commandMatch) {
+         return message.substring(0, commandMatch.index + commandMatch[0].length);
+     }

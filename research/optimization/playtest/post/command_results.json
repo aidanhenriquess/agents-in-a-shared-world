@@ -1,0 +1,908 @@
+[
+ {
+  "t_s": 88,
+  "cmd": "!collectBlocks",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nFailed to collect oak_log: Timeout: Took to long to decide path to goal!.\nCollected 4 oak_log.\n"
+ },
+ {
+  "t_s": 102,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted oak_planks, you now have 16 oak_planks.\n"
+ },
+ {
+  "t_s": 106,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted stick, you now have 8 stick.\n"
+ },
+ {
+  "t_s": 110,
+  "cmd": "!craftRecipe",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nCrafting wooden_pickaxe requires a crafting table.\n"
+ },
+ {
+  "t_s": 115,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted crafting_table, you now have 1 crafting_table.\n"
+ },
+ {
+  "t_s": 124,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (22, 64, 68).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 152,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nCollected 8 stone.\n"
+ },
+ {
+  "t_s": 164,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (21, 56, 68).\nSuccessfully crafted stone_pickaxe, you now have 1 stone_pickaxe.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 168,
+  "cmd": "!findBlocks",
+  "cat": "ok",
+  "result": "8 block(s) within 16 blocks, nearest first:\n- copper_ore at 21, 51, 69 (4.6m)\n- copper_ore at 21, 50, 68 (5.5m)\n- copper_ore at 20, 50, 68 (5.6m)\n- copper_ore at 21, 50, 69 (5.6m)\n- copper_ore at 20, 50, 69 (5.7m)\n- copper_ore at 22, 50, 69 (5.7m)\n- copper_ore at 19, 50, 68 (5.9m)\n- copper_ore at 26, 56, 64 (6.4m)"
+ },
+ {
+  "t_s": 172,
+  "cmd": "!findBlocks",
+  "cat": "ok",
+  "result": "5 block(s) within 16 blocks, nearest first:\n- iron_ore at 19, 54, 62 (6.6m)\n- iron_ore at 19, 53, 62 (7m)\n- iron_ore at 19, 50, 72 (7.7m)\n- iron_ore at 20, 49, 71 (8.1m)\n- iron_ore at 19, 49, 71 (8.1m)"
+ },
+ {
+  "t_s": 222,
+  "cmd": "!collectBlocks",
+  "cat": "interrupted_with_text",
+  "result": "!collectBlocks was interrupted by mode unstuck after 46 s.\nOutput before the interruption:\nFailed to collect iron_ore: Error: Digging aborted.\nCollected 2 iron_ore."
+ },
+ {
+  "t_s": 270,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nCollected 3 iron_ore.\n"
+ },
+ {
+  "t_s": 294,
+  "cmd": "!sendMessage",
+  "cat": "ok",
+  "result": "Sent message to OtherBot."
+ },
+ {
+  "t_s": 305,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nCollected 4 coal_ore.\n"
+ },
+ {
+  "t_s": 321,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (22, 50, 79).\nSuccessfully crafted furnace, you now have 1 furnace.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 378,
+  "cmd": "!smeltItem",
+  "cat": "ok",
+  "result": "Action output:\nPlaced furnace at (22, 50, 79).\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nCollected 1 furnace.\nSuccessfully smelted raw_iron, got 5 iron_ingot.\n"
+ },
+ {
+  "t_s": 407,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (22, 50, 79).\nSuccessfully crafted iron_pickaxe, you now have 1 iron_pickaxe.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 431,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (23, 51, 79).\nSuccessfully crafted iron_sword, you now have 1 iron_sword.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 437,
+  "cmd": "!equipToSlot",
+  "cat": "ok",
+  "result": "Action output:\nMoved iron_sword to hand.\n"
+ },
+ {
+  "t_s": 447,
+  "cmd": "!rememberPlace",
+  "cat": "ok",
+  "result": "Stored place \"iron_mine\" at (22, 50, 79). Note: cave with iron, coal and copper ore, water nearby"
+ },
+ {
+  "t_s": 525,
+  "cmd": "!goToSurface",
+  "cat": "ok",
+  "result": "Action output:\nFound non-destructive path.\nYou have reached at 24, 64, 79.\nGoing to the surface at y=64.\n"
+ },
+ {
+  "t_s": 537,
+  "cmd": "!fillRegion",
+  "cat": "ok",
+  "result": "Action output:\nHave 34 cobblestone for 36 cells.\nfillRegion walls with cobblestone: 0 to break, 36 to place.\nfillRegion walls cobblestone: placed 34 of 36, broke 0 of 0. Failures (2): (26, 66, 80) cobblestone: no cobblestone in inventory; (26, 66, 81) cobblestone: no cobblestone in inventory.\n"
+ },
+ {
+  "t_s": 542,
+  "cmd": "!fillRegion",
+  "cat": "ok",
+  "result": "Action output:\nfillRegion keep with granite: 0 to break, 14 to place.\nfillRegion keep granite: placed 14 of 14, broke 0 of 0.\n"
+ },
+ {
+  "t_s": 550,
+  "cmd": "!scanRegion",
+  "cat": "ok",
+  "result": "Region 23,64,78 to 26,66,81: 48 cells scanned.\nCounts: cobblestone 34, air 6, granite 6, leaf_litter 2\nUnloaded cells: 0"
+ },
+ {
+  "t_s": 555,
+  "cmd": "!stats",
+  "cat": "ok",
+  "result": "\nSTATS\n- Position: x: 24.50, y: 64.00, z: 79.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: forest\n- Weather: Clear\n- Time: Night\n- Current Action: Idle\n- Nearby Human Players: OtherBot\n- Nearby Bot Players: None.\nAgent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_placing, elbow_room, idle_staring; off: cowardice, hunting, cheat\n\n"
+ },
+ {
+  "t_s": 561,
+  "cmd": "!writeNote",
+  "cat": "ok",
+  "result": "Stored note \"plan\" (156 chars)."
+ },
+ {
+  "t_s": 584,
+  "cmd": "!givePlayer",
+  "cat": "ok",
+  "result": "Action output:\nFound destructive path.\nYou have reached OtherBot.\nDiscarded 2 oak_log.\nOtherBot received oak_log.\n"
+ },
+ {
+  "t_s": 599,
+  "cmd": "!travelTo",
+  "cat": "ok",
+  "result": "Action output:\ntravelTo: success. Reached 24, 64, 79 (distance 0.6).\n"
+ },
+ {
+  "t_s": 604,
+  "cmd": "!scanRegion",
+  "cat": "ok",
+  "result": "Region 23,64,78 to 26,66,81: 48 cells scanned.\nCounts: cobblestone 32, air 8, granite 6, leaf_litter 2\nUnloaded cells: 0\nair (8): 24,64,78; 24,64,79; 25,64,79; 24,65,78; 24,65,79; 24,65,80; 25,65,79; 25,65,80"
+ },
+ {
+  "t_s": 611,
+  "cmd": "!fillRegion",
+  "cat": "ok",
+  "result": "Action output:\nfillRegion keep with cobblestone: 0 to break, 2 to place.\nfillRegion keep cobblestone: placed 2 of 2, broke 0 of 0.\n"
+ },
+ {
+  "t_s": 615,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted stick, you now have 5 stick.\n"
+ },
+ {
+  "t_s": 619,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted torch, you now have 12 torch.\n"
+ },
+ {
+  "t_s": 624,
+  "cmd": "!placeBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nPlaced torch at (25, 64, 80).\n"
+ },
+ {
+  "t_s": 630,
+  "cmd": "!getEventLog",
+  "cat": "ok",
+  "result": "Events, newest first (last 5m; 15 of 560 lines):\n4s blockUpdate grass_block->dirt at 25,63,81\n6s inventory slot 42 torch 11->10\n6s blockUpdate leaf_litter->torch at 25,64,80\n6s chat self: !placeBlockAt(\"torch\", 25, 64, 80)\n10s inventory slot 42 torch 12->11\n10s blockUpdate air->torch at 24,64,79\n10s inventory slot 42 torch 8->12\n10s inventory slot 3 stick->empty\n10s inventory slot 1 coal->empty\n10"
+ },
+ {
+  "t_s": 647,
+  "cmd": "!readMessageLog",
+  "cat": "ok",
+  "result": "Last 2 message(s), newest first:\n86s ago [whisper] OtherBot: can you give me some wood? I ran out\n245s ago [system] server: agent_01 has made the advancement [Isn't It Iron Pick]"
+ },
+ {
+  "t_s": 652,
+  "cmd": "!listPlaces",
+  "cat": "ok",
+  "result": "1 stored place(s)/region(s):\niron_mine: (22, 50, 79), 14.2m away, saved 3m ago - cave with iron, coal and copper ore, water nearby"
+ },
+ {
+  "t_s": 657,
+  "cmd": "!rememberPlace",
+  "cat": "ok",
+  "result": "Stored place \"shelter\" at (24, 64, 79). Note: enclosed cobblestone hut, walls 23-26 x 78-81, no door"
+ },
+ {
+  "t_s": 667,
+  "cmd": "!digDown",
+  "cat": "ok",
+  "result": "Action output:\nBroke grass_block at x:24.0, y:63.0, z:79.0.\nBroke dirt at x:24.0, y:62.0, z:79.0.\nBroke dirt at x:24.0, y:61.0, z:79.0.\nBroke stone at x:24.0, y:60.0, z:79.0.\nBroke stone at x:24.0, y:59.0, z:79.0.\nDug down 5 blocks, but reached a drop below the next block.\n"
+ },
+ {
+  "t_s": 673,
+  "cmd": "!scanRegion",
+  "cat": "ok",
+  "result": "Region 24,50,79 to 24,59,79: 10 cells scanned.\nCounts: air 4, cobblestone 3, coal_ore 1, stone 1, torch 1\nUnloaded cells: 0\ncoal_ore (1): 24,50,79\ncobblestone (3): 24,51,79; 24,52,79; 24,53,79\nstone (1): 24,58,79\ntorch (1): 24,59,79"
+ },
+ {
+  "t_s": 686,
+  "cmd": "!goToRememberedPlace",
+  "cat": "ok",
+  "result": "Action output:\nFound non-destructive path.\nYou have reached at 22, 50, 79.\n"
+ },
+ {
+  "t_s": 744,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nPlaced torch at (16, 50, 80).\nPlaced torch at (16, 53, 91).\nCollected 4 iron_ore.\n"
+ },
+ {
+  "t_s": 763,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nCollected 3 coal_ore.\n"
+ },
+ {
+  "t_s": 811,
+  "cmd": "!smeltItem",
+  "cat": "ok",
+  "result": "Action output:\nPlaced furnace at (22, 50, 82).\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nCollected 1 furnace.\nSuccessfully smelted raw_iron, got 4 iron_ingot.\n"
+ },
+ {
+  "t_s": 821,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted oak_planks, you now have 11 oak_planks.\n"
+ },
+ {
+  "t_s": 832,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (22, 50, 82).\nSuccessfully crafted shield, you now have 1 shield.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 838,
+  "cmd": "!equipToSlot",
+  "cat": "ok",
+  "result": "Action output:\nshield is already in off-hand.\n"
+ },
+ {
+  "t_s": 864,
+  "cmd": "!inspectContainerAt",
+  "cat": "ok",
+  "result": "Action output:\nchest at (36, 65, 81): 3/27 slots used.\n- slot 0: 6 bread\n- slot 1: 3 iron_ingot\n- slot 2: 4 coal\n(24 empty slots not listed)\n"
+ },
+ {
+  "t_s": 870,
+  "cmd": "!takeFromContainerAt",
+  "cat": "ok",
+  "result": "Action output:\nTook 6 bread, 3 iron_ingot, 4 coal from chest at 36, 65, 81 (13 moved).\n"
+ },
+ {
+  "t_s": 877,
+  "cmd": "!putInContainerAt",
+  "cat": "ok",
+  "result": "Action output:\nPut 30 cobblestone into chest at 36, 65, 81 (30 moved).\n"
+ },
+ {
+  "t_s": 883,
+  "cmd": "!rememberPlace",
+  "cat": "ok",
+  "result": "Stored place \"chest\" at (36, 65, 81). Note: chest OtherBot placed; I stored 30 cobblestone"
+ },
+ {
+  "t_s": 900,
+  "cmd": "!attackEntity",
+  "cat": "ok",
+  "result": "Action output:\nStopped attacking zombie (id 2203): target gone. Hits registered: 9. Time: 12.7s. Own health: 20. Target: zombie (id 2203) is gone.\n"
+ },
+ {
+  "t_s": 911,
+  "cmd": "!collectBlocks",
+  "cat": "interrupted_with_text",
+  "result": "!collectBlocks was interrupted by mode self_defense after 3 s.\nOutput before the interruption:\nFailed to collect oak_log: Error: Digging aborted.\nCollected 0 oak_log."
+ },
+ {
+  "t_s": 978,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nCollected 6 oak_log.\n"
+ },
+ {
+  "t_s": 992,
+  "cmd": "!attackEntity",
+  "cat": "ok",
+  "result": "Action output:\nStopped attacking sheep (id 35): target gone. Hits registered: 2. Time: 8.9s. Own health: 18. Target: sheep (id 35) is gone.\n"
+ },
+ {
+  "t_s": 998,
+  "cmd": "!findEntities",
+  "cat": "ok",
+  "result": "17 entities within 64 blocks:\n- [11] cow at 25.2, 64, 76.2 (12.3m)\n- [33] sheep at 52.3, 64, 59.5 (22.6m)\n- [42] sheep at 35.3, 75, 114.5 (39.4m)\n- [34] sheep at 30.4, 75, 116.2 (41.6m)\n- [45] sheep at 31.4, 76, 116.3 (41.8m)\n- [44] sheep at 32.5, 76, 116.6 (41.9m)\n- [28] cow at 24.5, 74, 116.2 (42.8m)\n- [43] sheep at 42.5, 78, 118.3 (44.1m)\n- [36] sheep at 57, 75, 116.6 (45.7m)\n- [30] cow at 49.2"
+ },
+ {
+  "t_s": 1002,
+  "cmd": "!entityInfo",
+  "cat": "ok",
+  "result": "[33] sheep\n- Position: 52.3, 64, 59.5 (22.6m away)\n- Velocity: 0, 0, 0\n- Look: yaw 270, pitch 0 (mineflayer angles, degrees)\n- Health: 8\n- Flags: none\n- Equipment: mainhand=empty; offhand=empty; feet=empty; legs=empty; chest=empty; head=empty\n- Effects: none"
+ },
+ {
+  "t_s": 1011,
+  "cmd": "!attackEntity",
+  "cat": "ok",
+  "result": "Action output:\nStopped attacking cow (id 11): target gone. Hits registered: 2. Time: 3.8s. Own health: 18. Target: cow (id 11) is gone.\n"
+ },
+ {
+  "t_s": 1017,
+  "cmd": "!consume",
+  "cat": "ok",
+  "result": "Action output:\nConsumed bread.\n"
+ },
+ {
+  "t_s": 1031,
+  "cmd": "!inventory",
+  "cat": "ok",
+  "result": "\nINVENTORY\n- crafting_table: 1\n- apple: 4\n- oak_planks: 5\n- cobblestone: 17\n- stick: 3\n- stone_pickaxe: 1\n- iron_ingot: 6\n- coal: 8\n- furnace: 1\n- rotten_flesh: 2\n- oak_sapling: 1\n- gray_wool: 1\n- mutton: 1\n- leather: 2\n- beef: 1\n- iron_sword: 1\n- dirt: 7\n- granite: 20\n- wooden_pickaxe: 1\n- leaf_litter: 25\n- iron_pickaxe: 1\n- oak_log: 7\n- torch: 5\n- bread: 11\n- shield: 1\nWEARING: Nothing\n"
+ },
+ {
+  "t_s": 1037,
+  "cmd": "!tossItem",
+  "cat": "ok",
+  "result": "Action output:\nDropped 25 leaf_litter (25 items).\n"
+ },
+ {
+  "t_s": 1043,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted oak_planks, you now have 13 oak_planks.\n"
+ },
+ {
+  "t_s": 1053,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (26, 64, 79).\nSuccessfully crafted chest, you now have 1 chest.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 1061,
+  "cmd": "!placeBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nPlaced chest[waterlogged=false,type=single,facing=east] at (25, 64, 79).\n"
+ },
+ {
+  "t_s": 1074,
+  "cmd": "!putInContainerAt",
+  "cat": "ok",
+  "result": "Action output:\nPut 25 leaf_litter into chest at 25, 64, 79 (25 moved).\n"
+ },
+ {
+  "t_s": 1079,
+  "cmd": "!putInContainerAt",
+  "cat": "ok",
+  "result": "Action output:\nPut 20 granite into chest at 25, 64, 79 (20 moved).\n"
+ },
+ {
+  "t_s": 1096,
+  "cmd": "!smeltItem",
+  "cat": "ok",
+  "result": "Action output:\nPlaced furnace at (26, 64, 79).\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nCollected 1 furnace.\nSuccessfully smelted beef, got 1 cooked_beef.\n"
+ },
+ {
+  "t_s": 1117,
+  "cmd": "!sendMessage",
+  "cat": "ok",
+  "result": "Sent message to OtherBot."
+ },
+ {
+  "t_s": 1119,
+  "cmd": "!smeltItem",
+  "cat": "ok",
+  "result": "Action output:\nPlaced furnace at (26, 64, 79).\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nCollected 1 furnace.\nSuccessfully smelted mutton, got 1 cooked_mutton.\n"
+ },
+ {
+  "t_s": 1128,
+  "cmd": "!collectDroppedItems",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nCollected 0 items within 16 blocks (0 item entities approached).\n"
+ },
+ {
+  "t_s": 1132,
+  "cmd": "!findEntities",
+  "cat": "ok",
+  "result": "3 entities within 64 blocks:\n- [575] player \"OtherBot\" at 35.5, 64, 86.5 (11.4m) {holding=dirt}\n- [2524] item at 50.8, 66, 86.1 (25.2m) {item=oak_sapling x3}\n- [2617] item at -28.7, 64, 64.6 (57.2m) {item=rotten_flesh x2}"
+ },
+ {
+  "t_s": 1152,
+  "cmd": "!givePlayer",
+  "cat": "ok",
+  "result": "Action output:\nFound non-destructive path.\nYou have reached OtherBot.\nDiscarded 2 bread.\nOtherBot received bread.\n"
+ },
+ {
+  "t_s": 1157,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted shears, you now have 1 shears.\n"
+ },
+ {
+  "t_s": 1170,
+  "cmd": "!goToEntity",
+  "cat": "ok",
+  "result": "Action output:\ngoToEntity: success. Reached sheep (id 34) (distance 3.5).\n"
+ },
+ {
+  "t_s": 1175,
+  "cmd": "!useItemOnEntity",
+  "cat": "ok",
+  "result": "Action output:\nUsed shears on sheep (id 34) 1 time(s). State: sheep (id 34) at 17,73,121.5; hand: shears x1\n"
+ },
+ {
+  "t_s": 1180,
+  "cmd": "!findEntities",
+  "cat": "ok",
+  "result": "1 entity within 12 blocks:\n- [34] sheep at 16.5, 72, 121.1 (0.7m)"
+ },
+ {
+  "t_s": 1192,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (16, 72, 121).\nSuccessfully crafted white_bed, you now have 1 white_bed.\nPlaced torch at (16, 72, 121).\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 1197,
+  "cmd": "!rememberPlace",
+  "cat": "ok",
+  "result": "Stored place \"sheep_hill\" at (17, 72, 120). Note: many sheep and cows, coal ore nearby"
+ },
+ {
+  "t_s": 1214,
+  "cmd": "!goToRememberedPlace",
+  "cat": "ok",
+  "result": "Action output:\nFound destructive path.\nYou have reached at 24, 64, 79.\n"
+ },
+ {
+  "t_s": 1220,
+  "cmd": "!scanRegion",
+  "cat": "ok",
+  "result": "Region 23,63,78 to 26,66,81: 64 cells scanned.\nCounts: cobblestone 30, dirt 12, air 10, granite 6, grass_block 3, leaf_litter 1, chest 1, torch 1\nUnloaded cells: 0\nair (10): 24,63,79; 24,64,79; 24,64,81; 26,64,79; 24,65,79; 24,65,80; 24,65,81; 25,65,79; 25,65,80; 26,65,79\nchest (1): 25,64,79[waterlogged=false,type=single,facing=east]\ntorch (1): 25,64,80"
+ },
+ {
+  "t_s": 1227,
+  "cmd": "!travelTo",
+  "cat": "ok",
+  "result": "Action output:\ntravelTo: success. Reached 24, 64, 80 (distance 0.7).\n"
+ },
+ {
+  "t_s": 1232,
+  "cmd": "!fillRegion",
+  "cat": "ok",
+  "result": "Action output:\nfillRegion walls with cobblestone: 0 to break, 4 to place.\nfillRegion walls cobblestone: placed 4 of 4, broke 0 of 0.\n"
+ },
+ {
+  "t_s": 1237,
+  "cmd": "!placeBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nPlaced dirt at (24, 63, 79).\n"
+ },
+ {
+  "t_s": 1243,
+  "cmd": "!placeBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nPlaced white_bed[part=foot,occupied=false,facing=south] at (24, 64, 79).\n"
+ },
+ {
+  "t_s": 1252,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted oak_planks, you now have 10 oak_planks.\n"
+ },
+ {
+  "t_s": 1282,
+  "cmd": "!craftRecipe",
+  "cat": "interrupted_with_text",
+  "result": "!craftRecipe was interrupted by mode unstuck after 25 s.\nOutput before the interruption:\nPlaced crafting_table at (25, 65, 80).\nSuccessfully crafted oak_door, you now have 3 oak_door.\nCollected 1 crafting_table."
+ },
+ {
+  "t_s": 1318,
+  "cmd": "!breakBlocksInRegion",
+  "cat": "ok",
+  "result": "Action output:\nBreaking 2 blocks in (26, 64, 80)-(26, 65, 80).\nBroke 2 of 2 matching blocks. Inventory change: cobblestone x1.\n"
+ },
+ {
+  "t_s": 1329,
+  "cmd": "!placeBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nPlaced oak_door[powered=false,open=false,hinge=left,half=lower,facing=east] at (26, 64, 80).\n"
+ },
+ {
+  "t_s": 1355,
+  "cmd": "!travelTo",
+  "cat": "interrupted_with_text",
+  "result": "!travelTo was interrupted by mode unstuck after 20 s.\nOutput before the interruption:\ntravelTo: interrupted at 24.7, 63.4, 80.5, 4.4 blocks from target."
+ },
+ {
+  "t_s": 1402,
+  "cmd": "!travelTo",
+  "cat": "interrupted_with_text",
+  "result": "!travelTo was interrupted by mode unstuck after 20 s.\nOutput before the interruption:\ntravelTo: interrupted at 24.7, 63.4, 80.5, 4.4 blocks from target."
+ },
+ {
+  "t_s": 1429,
+  "cmd": "!scanRegion",
+  "cat": "ok",
+  "result": "Region 23,62,79 to 26,65,81: 48 cells scanned.\nCounts: dirt 19, cobblestone 15, air 5, grass_block 3, white_bed 2, oak_door 2, chest 1, torch 1\nUnloaded cells: 0\ndirt (19): 23,62,79; 23,62,80; 23,62,81; 24,62,81; 25,62,79; 25,62,80; 25,62,81; 26,62,79; 26,62,80; 26,62,81; 23,63,79; 23,63,80; 23,63,81; 24,63,79; 24,63,81; 25,63,81; 26,63,79; 26,63,80; 26,63,81\ncobblestone (15): 24,62,79; 23,64,79; "
+ },
+ {
+  "t_s": 1441,
+  "cmd": "!breakBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nBroke grass_block at (25, 63, 80).\n"
+ },
+ {
+  "t_s": 1451,
+  "cmd": "!travelTo",
+  "cat": "ok",
+  "result": "Action output:\ntravelTo: success. Reached 29, 64, 80 (distance 0.7).\n"
+ },
+ {
+  "t_s": 1458,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted oak_planks, you now have 8 oak_planks.\n"
+ },
+ {
+  "t_s": 1469,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (28, 64, 80).\nSuccessfully crafted oak_sign, you now have 3 oak_sign.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 1475,
+  "cmd": "!writeSign",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nBlock at (27, 64, 79) is leaf_litter, not a sign.\n"
+ },
+ {
+  "t_s": 1481,
+  "cmd": "!writeSign",
+  "cat": "ok",
+  "result": "Action output:\nPlaced oak_sign at (27, 65, 79).\nWrote \"agent_01 shelter | door to the east\" on the front of the sign at (27, 65, 79).\n"
+ },
+ {
+  "t_s": 1486,
+  "cmd": "!readSigns",
+  "cat": "ok",
+  "result": "1 sign(s) within 16 of (27, 65, 79):\n(27, 65, 79) oak_wall_sign facing east: front \"agent_01 shelter | door to the east\""
+ },
+ {
+  "t_s": 1502,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output is very long (717 chars) and has been shortened.\n\n          First outputs:\nFound non-destructive path.\nYou have reached at 31, 64, 74.\nPicked up 0 items.\nPlaced torch at (30, 64, 75).\nFound non-destructive path.\nYou have reached at 23, 64, 73.\nPicked up 0 items.\nFound non-destructive path.\nYou have reached at 22, 64, 70.\nPi\n...skipping many lines.\nFinal outputs:\n structive path.\nYou "
+ },
+ {
+  "t_s": 1517,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (34, 64, 77).\nSuccessfully crafted stone_hoe, you now have 1 stone_hoe.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 1522,
+  "cmd": "!useItemOnBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nUsed stone_hoe on 33,63,78 1 time(s). Block: grass_block[snowy=false] at 33,63,78; up neighbour: leaf_litter[segment_amount=1,facing=north] at 33,64,78; held: stone_hoe x1\n"
+ },
+ {
+  "t_s": 1528,
+  "cmd": "!breakBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nBroke leaf_litter at (33, 64, 78).\n"
+ },
+ {
+  "t_s": 1532,
+  "cmd": "!useItemOnBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nUsed stone_hoe on 33,63,78 1 time(s). Block: farmland[moisture=0] at 33,63,78; up neighbour: air at 33,64,78; held: stone_hoe x1\n"
+ },
+ {
+  "t_s": 1537,
+  "cmd": "!useItemOnBlockAt",
+  "cat": "ok",
+  "result": "Action output:\nUsed wheat_seeds on 33,63,78 1 time(s). Block: farmland[moisture=0] at 33,63,78; up neighbour: wheat[age=0] at 33,64,78; held: empty\n"
+ },
+ {
+  "t_s": 1567,
+  "cmd": "!travelTo",
+  "cat": "interrupted_with_text",
+  "result": "!travelTo was interrupted by mode self_defense after 21 s.\nOutput before the interruption:\ntravelTo: interrupted at 20.5, 41.9, 79.5, 29.9 blocks from target."
+ },
+ {
+  "t_s": 1606,
+  "cmd": "!goToRememberedPlace",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nPath not found, but attempting to navigate anyway using destructive movements.\nPathfinding stopped: Cannot break andesite with current tools.\nPathfinding stopped: Path was stopped before it could be completed! Thus, the desired goal was not reached..\n"
+ },
+ {
+  "t_s": 1611,
+  "cmd": "!travelTo",
+  "cat": "fail_or_partial",
+  "result": "Action output:\ntravelTo: noPath. No path to 25, 33, 79 found; 16.2 blocks away. No path to the goal!\n"
+ },
+ {
+  "t_s": 1620,
+  "cmd": "!goToSurface",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nPath not found, but attempting to navigate anyway using destructive movements.\nPathfinding stopped: Cannot break coal_ore with current tools.\nPathfinding stopped: Path was stopped before it could be completed! Thus, the desired goal was not reached..\nGoing to the surface at y=65.\n"
+ },
+ {
+  "t_s": 1657,
+  "cmd": "!travelTo",
+  "cat": "ok",
+  "result": "Action output:\ntravelTo: success. Reached 20, 64, 70 (distance 2.0).\n"
+ },
+ {
+  "t_s": 1732,
+  "cmd": "!collectBlocks",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nFailed to collect oak_log: Timeout: Took to long to decide path to goal!.\nCollected 3 oak_log.\n"
+ },
+ {
+  "t_s": 1739,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted oak_planks, you now have 16 oak_planks.\n"
+ },
+ {
+  "t_s": 1745,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted crafting_table, you now have 1 crafting_table.\n"
+ },
+ {
+  "t_s": 1749,
+  "cmd": "!craftRecipe",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nYou do not have the resources to craft a wooden_pickaxe. It requires: oak_planks: 3, stick: 2. You have: oak_planks: 12, stick: 0.\n"
+ },
+ {
+  "t_s": 1754,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nSuccessfully crafted stick, you now have 8 stick.\n"
+ },
+ {
+  "t_s": 1765,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (20, 64, 70).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 1772,
+  "cmd": "!getEventLog",
+  "cat": "ok",
+  "result": "Events, newest first (all recorded, kinds=damage,self; 12 of 273 lines):\n7s inventory slot 37 empty->crafting_table (collect)\n11s windowClose crafting_table at 20,64,70\n11s inventory slot 44 empty->wooden_pickaxe (window)\n11s inventory slot 43 stick x9->empty (window)\n11s inventory slot 11 empty->stick x7 (window)\n11s inventory slot 10 oak_planks 8->5 (window)\n11s windowOpen crafting_table \"crafti"
+ },
+ {
+  "t_s": 1777,
+  "cmd": "!getEventLog",
+  "cat": "ok",
+  "result": "Events, newest first (all recorded, kinds=death,!inventory; 1 of 1 lines):\n3m death self at 25,32,79; last damage from creeper#3541"
+ },
+ {
+  "t_s": 1804,
+  "cmd": "!travelTo",
+  "cat": "ok",
+  "result": "Action output:\ntravelTo: success. Reached 25, 33, 79 (distance 1.3).\n"
+ },
+ {
+  "t_s": 1814,
+  "cmd": "!collectDroppedItems",
+  "cat": "interrupted_with_text",
+  "result": "!collectDroppedItems was interrupted after 0 s.\nOutput before the interruption:\nCollected 0 items within 16 blocks (1 item entities approached, 1 not picked up). Stopped: interrupted."
+ },
+ {
+  "t_s": 1821,
+  "cmd": "!equipToSlot",
+  "cat": "ok",
+  "result": "Action output:\nshield is already in off-hand.\n"
+ },
+ {
+  "t_s": 1827,
+  "cmd": "!findBlocks",
+  "cat": "ok",
+  "result": "6 block(s) within 64 blocks, nearest first:\n- gold_ore at 23, 15, 93 (23m)\n- gold_ore at 24, 15, 93 (23.1m)\n- gold_ore at 23, 15, 94 (23.7m)\n- gold_ore at 24, 15, 94 (23.7m)\n- gold_ore at 23, 14, 93 (23.8m)\n- gold_ore at 24, 14, 93 (23.8m)"
+ },
+ {
+  "t_s": 1913,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nPlaced torch at (23, 15, 93).\nPlaced torch at (23, 14, 93).\nCollected 6 gold_ore.\n"
+ },
+ {
+  "t_s": 1925,
+  "cmd": "!craftRecipe",
+  "cat": "ok",
+  "result": "Action output:\nPlaced crafting_table at (23, 14, 94).\nSuccessfully crafted iron_boots, you now have 1 iron_boots.\nCollected 1 crafting_table.\n"
+ },
+ {
+  "t_s": 1929,
+  "cmd": "!equipToSlot",
+  "cat": "ok",
+  "result": "Action output:\niron_boots is already in feet.\n"
+ },
+ {
+  "t_s": 1935,
+  "cmd": "!rememberPlace",
+  "cat": "ok",
+  "result": "Stored place \"deep_mine\" at (23, 14, 94). Note: gold, lapis, iron and copper ore around y14"
+ },
+ {
+  "t_s": 1982,
+  "cmd": "!collectBlocks",
+  "cat": "ok",
+  "result": "Action output:\nCollected 4 iron_ore.\n"
+ },
+ {
+  "t_s": 1997,
+  "cmd": "!keepDistanceFromEntity",
+  "cat": "ok",
+  "result": "Action output:\nkeepDistanceFromEntity: keeping 8-16 blocks from creeper (id 4110) for 10s.\nkeepDistanceFromEntity: success. 10.0s elapsed, inside 8-16 100% of the time, final distance 15.3.\n"
+ },
+ {
+  "t_s": 2038,
+  "cmd": "!goToRememberedPlace",
+  "cat": "interrupted_with_text",
+  "result": "!goToRememberedPlace was interrupted by mode self_defense after 35 s.\nOutput before the interruption:\nPath not found, but attempting to navigate anyway using destructive movements.\nPathfinding stopped: Path was stopped before it could be completed! Thus, the desired goal was not reached.."
+ },
+ {
+  "t_s": 2057,
+  "cmd": "!travelTo",
+  "cat": "fail_or_partial",
+  "result": "Action output:\ntravelTo: partial. Stopped at 20.5, 45.2, 79.5, 19.1 blocks from target (was 25.9). Took to long to decide path to goal!\n"
+ },
+ {
+  "t_s": 2067,
+  "cmd": "!sendMessage",
+  "cat": "ok",
+  "result": "Sent message to public chat."
+ },
+ {
+  "t_s": 2071,
+  "cmd": "!travelTo",
+  "cat": "fail_or_partial",
+  "result": "Action output:\ntravelTo: noPath. No path to 24, 64, 79 found; 18.5 blocks away. Took to long to decide path to goal!\n"
+ },
+ {
+  "t_s": 2094,
+  "cmd": "!goToSurface",
+  "cat": "ok",
+  "result": "Action output:\nFound non-destructive path.\nYou have reached at 20, 64, 79.\nGoing to the surface at y=64.\n"
+ },
+ {
+  "t_s": 2143,
+  "cmd": "!smeltItem",
+  "cat": "ok",
+  "result": "Action output:\nPlaced furnace at (20, 64, 79).\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nCollected 1 furnace.\nSuccessfully smelted raw_iron, got 4 iron_ingot.\n"
+ },
+ {
+  "t_s": 2238,
+  "cmd": "!smeltItem",
+  "cat": "ok",
+  "result": "Action output:\nPlaced furnace at (20, 64, 79).\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nCollected 1 furnace.\nSuccessfully smelted raw_gold, got 8 gold_ingot.\n"
+ },
+ {
+  "t_s": 2250,
+  "cmd": "!putInContainerAt",
+  "cat": "ok",
+  "result": "Action output:\nPut 8 gold_ingot into chest at 25, 64, 79 (8 moved).\n"
+ },
+ {
+  "t_s": 2256,
+  "cmd": "!readNotes",
+  "cat": "ok",
+  "result": "plan (28m ago): Night 1 in cobblestone shelter at 23-26,64,78-81. Tomorrow: get more wood, check OtherBot chest at 36,65,81, find food animals, mine more iron at iron_mine."
+ },
+ {
+  "t_s": 2260,
+  "cmd": "!getCraftingPlan",
+  "cat": "ok",
+  "result": "\nYou are missing the following items:\n- 4 iron_ingot\n\nOnce you have these items, here's your crafting plan:\n\nCraft 8 iron_ingot -> 1 iron_chestplate\n"
+ },
+ {
+  "t_s": 2265,
+  "cmd": "!inspectContainerAt",
+  "cat": "ok",
+  "result": "Action output:\nchest at (25, 64, 79): 3/27 slots used.\n- slot 0: 25 leaf_litter\n- slot 1: 20 granite\n- slot 2: 8 gold_ingot\n(24 empty slots not listed)\n"
+ },
+ {
+  "t_s": 2270,
+  "cmd": "!startConversation",
+  "cat": "fail_or_partial",
+  "result": "OtherBot is not a bot, cannot start conversation."
+ },
+ {
+  "t_s": 2279,
+  "cmd": "!goToEntity",
+  "cat": "ok",
+  "result": "Action output:\ngoToEntity: success. Reached OtherBot (id 575) (distance 3.9).\n"
+ },
+ {
+  "t_s": 2284,
+  "cmd": "!tossItem",
+  "cat": "ok",
+  "result": "Action output:\nDropped 3 bread toward OtherBot (3 items).\n"
+ },
+ {
+  "t_s": 2295,
+  "cmd": "!getEventLog",
+  "cat": "ok",
+  "result": "Events, newest first (last 60s, kinds=items,chat; 10 of 16 lines):\n11s chat self: Here is some bread for you. !tossItem(\"bread\", \"3\", \"OtherBot\")\n11s inventory slot 14 empty->bread x6\n11s inventory slot 14 bread x9->empty\n18s inventory slot 27 leaf_litter 1->3 (collect)\n18s playerCollect self picked up leaf_litter x2 at 19,65,72\n18s inventory slot 41 cobblestone 53->52\n18s inventory slot 9 empty->"
+ },
+ {
+  "t_s": 2300,
+  "cmd": "!findEntities",
+  "cat": "ok",
+  "result": "3 entities within 12 blocks:\n- [575] player \"OtherBot\" at 18, 67, 70.5 (0.5m) {holding=oak_log}\n- [5076] item at 17.6, 68.4, 71.5 (1.7m) {item=birch_leaves x1}\n- [5055] item at 14.4, 67, 70.6 (3.1m) {item=bread x3}"
+ },
+ {
+  "t_s": 2318,
+  "cmd": "!collectDroppedItems",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nCollected 0 iron_ingot within 8 blocks (0 item entities approached).\n"
+ },
+ {
+  "t_s": 2329,
+  "cmd": "!sendMessage",
+  "cat": "ok",
+  "result": "Sent message to OtherBot."
+ },
+ {
+  "t_s": 2333,
+  "cmd": "!readMessageLog",
+  "cat": "ok",
+  "result": "Last 1 message(s), newest first:\n23s ago [whisper] OtherBot: dropped 2 iron next to you"
+ },
+ {
+  "t_s": 2340,
+  "cmd": "!goToBed",
+  "cat": "fail_or_partial",
+  "result": "Action output:\nFound non-destructive path.\nYou have reached at 24, 64, 79.\n!!Code threw exception!!\nError: Error: it's not night and it's not a thunderstorm\n"
+ },
+ {
+  "t_s": 2346,
+  "cmd": "!searchDocs",
+  "cat": "ok",
+  "result": "Commands matching \"time of day\":\n!stats: Get your bot's location, health, hunger, and time of day."
+ },
+ {
+  "t_s": 2351,
+  "cmd": "!findBlocks",
+  "cat": "ok",
+  "result": "4 block(s) within 16 blocks, nearest first:\n- oak_log at 25, 64, 82 (5.4m)\n- oak_log at 25, 65, 82 (5.5m)\n- oak_log at 25, 66, 82 (5.9m)\n- oak_log at 18, 64, 76 (5.9m)"
+ },
+ {
+  "t_s": 2407,
+  "cmd": "!breakBlocksInRegion",
+  "cat": "ok",
+  "result": "Action output:\nBreaking 6 blocks in (25, 64, 82)-(25, 70, 82).\nBroke 6 of 6 matching blocks. Inventory change: stick x2, oak_log x6, oak_leaves x2.\n"
+ },
+ {
+  "t_s": 2413,
+  "cmd": "!writeNote",
+  "cat": "ok",
+  "result": "Stored note \"status\" (144 chars)."
+ },
+ {
+  "t_s": 2418,
+  "cmd": "!modes",
+  "cat": "ok",
+  "result": "Agent Modes:\n- self_preservation(ON): Respond to drowning, burning, and damage at low health. Interrupts all actions.\n- unstuck(ON): Attempt to get unstuck when in the same place for a while. Interrupts some actions.\n- cowardice(OFF): Run away from enemies. Interrupts all actions.\n- self_defense(ON): Attack nearby enemies. Interrupts all actions.\n- hunting(OFF): Hunt nearby animals when idle.\n- it"
+ }
+]

@@ -1,0 +1,314 @@
+diff -ruN --exclude node_modules --exclude bots --exclude .git <SCRATCH>/opt/integrate-part1/pre/tree/settings.js ./settings.js
+--- <SCRATCH>/opt/integrate-part1/pre/tree/settings.js	2026-11-24 07:16:30
++++ ./settings.js	2026-11-25 02:53:53
+@@ -40,12 +40,12 @@
+     "language": "en", // translate to/from this language. Supports these language names: https://cloud.google.com/translate/docs/languages
+     "render_bot_view": false, // show bot's view in browser at localhost:3000, 3001...
+ 
+-    "allow_insecure_coding": false, // allows newAction command and model can write/run code on your computer. enable at own risk
++    "allow_insecure_coding": false, // allows newAction command and model can write/run code on your computer. enable at own risk. With extended_commands, !newAction is listed and parsed only when this is true (QUESTIONS.md Q18)
+     "allow_vision": false, // allows vision model to interpret screenshots as inputs
+     "blocked_actions" : ["!checkBlueprint", "!checkBlueprintLevel", "!getBlueprint", "!getBlueprintLevel"] , // commands to disable and remove from docs. Ex: ["!setMode"]
+     "code_timeout_mins": -1, // minutes code is allowed to run. -1 for no timeout
+     "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
+-    "extended_commands": false, // adds the Tier 1 extended command set, event/message logs and memory store; see research/function_catalog/selection.md
++    "extended_commands": false, // adds the Tier 1 extended command set, event/message logs and memory store, and turns on every switch below that follows it (the new setup, QUESTIONS.md Part 1); see research/function_catalog/selection.md
+     "command_docs_layout": "compact", // only with extended_commands: "compact" = one-line docs of the core commands + a signature list of the rest + docs of commands named in recent messages; "full" = every command in full. A profile key of the same name overrides it. Without extended_commands the docs are always the original full list
+     "command_docs_retrieved": 3, // only with extended_commands and the compact layout: max docs of non-core commands named in the last 6 messages, added per call after the static prompt prefix; 0 = none
+     "background_summaries": true, // only with extended_commands: memory summaries run in the background, one at a time per agent (turns that arrive meanwhile are summarized together), so a decision never waits for one; false = summaries as before
+@@ -58,17 +58,53 @@
+     //   "flow_fixes":       interrupted actions return text, item pickup limits, elbow_room back-off, unknown-command hint,
+     //                       parser and example-call fixes (error-fixes.md)
+     //   "unstuck_progress": progress-based unstuck mode with no process kill (upstream-port.md, patch 5)
+-    //   "upstream_fixes":   ported mindcraft-ce fixes: full path search, diagonal corner check, failure texts (upstream-port.md)
++    //   "upstream_fixes":   ported mindcraft-ce fixes: full path search, diagonal corner check, failure texts, worn armor
++    //                       not counted as carried in inventory counts (upstream-port.md; QUESTIONS.md Q45)
+     //   "craft_fix":        crafting one click per server snapshot, counts read after the craft (crafting-bug.md)
+     //   "fast_torch_check": torch_placing checks the inventory and the block at the feet before its block searches; same
+     //                       result, less CPU (merge-followups.md)
++    // Part 1 switches (research/function_catalog/QUESTIONS.md Part 1, accepted 2026-11-25; build and review reports in
++    // research/optimization/part1/), also deliberately not set here. The boolean ones follow extended_commands unless
++    // set to true or false; chat_routing and run_player_chat_commands are described on their own lines.
++    //   "neutral_persona":        the conversing prompt gets the persona texts of profiles/defaults/extended/
++    //                             neutral_persona.json inside the profile's own template, so its prompt order is kept
++    //                             (Q5). An explicit true also works with extended_commands off
++    //   "balanced_examples":      the conversation examples of profiles/defaults/extended/
++    //                             conversation_examples_balanced.json replace the profile's (Q7). Only with
++    //                             extended_commands (they call extended commands); false = the profile's examples
++    //   "item_collecting_off":    item_collecting starts off whatever the profile's modes say; !setMode can turn it on (Q10)
++    //   "elbow_room_off":         elbow_room starts off whatever the profile's modes say; !setMode can turn it on (Q11)
++    //   "scripted_chat_off":      mode lines ('Picking up item!', 'Fighting zombie!') go to the agent's own behaviour log
++    //                             and the operators' log, never to public chat (Q13)
++    //   "scripted_lines_to_log":  lines the agent code writes instead of the model ("Hello world! I am ...",
++    //                             cleanKill's "Exiting."/"Restarting.", the self-prompter's "Agent did not use command
++    //                             ...", !stfu's "Shutting up.", and with chat_routing "queue" the replies to a !command
++    //                             typed in the web UI) go to the operators' log, never to public chat (Q13).
++    //                             scripted_chat_off covers the mode lines, this one the rest; both follow the flag.
++    //                             "The operators' log" = the agent console, the bench JSONL (event scripted_line) and
++    //                             the MindServer web UI output panel; no agent sees it
++    //   "goto_default_movements": the old movement (skills.goToGoal: !goToCoordinates, !goToPlayer, modes, ...) walks with
++    //                             the library-default movements (digging and placing allowed), with no first search
++    //                             that avoids digging (Q8). !travelTo's dig=false still gives a route that breaks nothing
++    //   "chat_routing":           "queue" (default with extended_commands): public chat and whispers from players and
++    //                             agents alike are queued and shown before the agent's next model call (newest 8, 160
++    //                             chars each, the rest counted with a pointer to !readMessageLog; 50 queued per agent);
++    //                             none starts a model call or stops an action, and the MindServer agent-to-agent
++    //                             conversation path is not used (Q16 b, Q17). "players": the routing as first built.
++    //                             "stock" (default without extended_commands): the original routing. The web UI always
++    //                             reaches the agent directly. With extended_commands, !startConversation and
++    //                             !endConversation are removed whatever this says (Q17)
++    //   "run_player_chat_commands": default false, chat_routing "queue" only; true = a player's chat or whisper with a
++    //                             !command runs it at once and its replies are chatted, as before (Q50, open)
++    // Bench events added with these (src/bench JSONL, only with the switch on): modes_init, chat_in, chat_queue_shown,
++    // scripted_line, shut_up_ended.
+ 
+     "max_messages": 15, // max number of messages to keep in context
+     "summary_chunk_size": 5, // messages folded into the memory summary each time max_messages is reached (fewer summary calls when larger)
+     "num_examples": 2, // number of examples to give to the model
+     "max_commands": -1, // max number of commands that can be used in consecutive responses. -1 for no limit
+     "show_command_syntax": "full", // "full", "shortened", or "none"
+-    "narrate_behavior": true, // chat simple automatic actions ('Picking up item!')
++    "narrate_behavior": true, // chat simple automatic actions ('Picking up item!'). With scripted_chat_off (follows extended_commands) they go to the log instead
+     "chat_bot_messages": true, // publicly chat messages to other bots
+ 
+     "spawn_timeout": 30, // num seconds allowed for the bot to spawn before throwing error. Increase when spawning takes a while.
+diff -ruN --exclude node_modules --exclude bots --exclude .git <SCRATCH>/opt/integrate-part1/pre/tree/src/agent/library/index.js ./src/agent/library/index.js
+--- <SCRATCH>/opt/integrate-part1/pre/tree/src/agent/library/index.js	2026-11-24 00:11:37
++++ ./src/agent/library/index.js	2026-11-25 02:54:05
+@@ -73,9 +73,22 @@
+     return entries;
+ }
+ 
++// Part 1 Q8 (goto_default_movements; a boolean wins, else it follows extended_commands): skills.goToGoal no longer
++// tries a route that avoids digging first, so its doc must not say it does. The docstring in skills.js stays as it is,
++// so the flag-off skill docs (and their embedding texts) are unchanged. Skill docs reach the model only in coding
++// prompts and !searchDocs with code writing on.
++const GOTO_GOAL_DOC_FROM = 'Navigate to the given goal. Use doors and attempt minimally destructive movements.';
++const GOTO_GOAL_DOC_TO = 'Navigate to the given goal. Use doors. The route breaks or places blocks when that costs less than walking around.';
++function gotoGoalDocNeedsQ8(s = settings) {
++    if (typeof s?.goto_default_movements === 'boolean') return s.goto_default_movements;
++    return s?.extended_commands === true;
++}
++
+ export function getSkillDocs() {
+     let docArray = [];
+     docArray = docArray.concat(docHelper(Object.values(skills), 'skills'));
++    if (gotoGoalDocNeedsQ8())
++        docArray = docArray.map(doc => doc.startsWith('skills.goToGoal\n') ? doc.replace(GOTO_GOAL_DOC_FROM, GOTO_GOAL_DOC_TO) : doc);
+     docArray = docArray.concat(docHelper(Object.values(world), 'world'));
+     if (settings.extended_commands === true)
+         docArray = docArray.concat(extLibraryEntries().map(e => e.doc));
+diff -ruN --exclude node_modules --exclude bots --exclude .git <SCRATCH>/opt/integrate-part1/pre/tree/src/agent/npc/item_goal.js ./src/agent/npc/item_goal.js
+--- <SCRATCH>/opt/integrate-part1/pre/tree/src/agent/npc/item_goal.js	2026-11-08 02:32:06
++++ ./src/agent/npc/item_goal.js	2026-11-25 02:54:23
+@@ -2,6 +2,9 @@
+ import * as world from '../library/world.js';
+ import * as mc from '../../utils/mcdata.js';
+ import { itemSatisfied } from './utils.js';
++// upstream_fixes (QUESTIONS.md Q45, mindcraft-ce 00b7276): getInventoryCounts leaves worn armor out, so a goal counts
++// it back in (crafting puts armor on at once). With the fix off, ownedCounts returns the counts unchanged.
++import { ownedCounts } from '../../utils/upstream_fixes.js';
+ 
+ 
+ const blacklist = [
+@@ -150,7 +153,7 @@
+             this.fails += 1;
+             return;
+         }
+-        let inventory = world.getInventoryCounts(this.manager.agent.bot);
++        let inventory = ownedCounts(this.manager.agent.bot, world.getInventoryCounts(this.manager.agent.bot));
+         let init_quantity = inventory[this.name] || 0;
+         if (this.type === 'block') {
+             await skills.collectBlock(this.manager.agent.bot, this.source, quantity, this.manager.agent.npc.getBuiltPositions());
+@@ -167,7 +170,7 @@
+         } else if (this.type === 'craft') {
+             await skills.craftRecipe(this.manager.agent.bot, this.name, quantity);
+         }
+-        let final_quantity = world.getInventoryCounts(this.manager.agent.bot)[this.name] || 0;
++        let final_quantity = ownedCounts(this.manager.agent.bot, world.getInventoryCounts(this.manager.agent.bot))[this.name] || 0;
+         if (final_quantity <= init_quantity) {
+             this.fails += 1;
+         }
+@@ -338,11 +341,11 @@
+             return false;
+ 
+         // Execute the next goal
+-        let init_quantity = world.getInventoryCounts(this.agent.bot)[next.name] || 0;
++        let init_quantity = ownedCounts(this.agent.bot, world.getInventoryCounts(this.agent.bot))[next.name] || 0;
+         await this.agent.actions.runAction('itemGoal:next', async () => {
+             await next.execute(quantity);
+         });
+-        let final_quantity = world.getInventoryCounts(this.agent.bot)[next.name] || 0;
++        let final_quantity = ownedCounts(this.agent.bot, world.getInventoryCounts(this.agent.bot))[next.name] || 0;
+ 
+         // Log the result of the goal attempt
+         if (final_quantity > init_quantity) {
+diff -ruN --exclude node_modules --exclude bots --exclude .git <SCRATCH>/opt/integrate-part1/pre/tree/src/agent/npc/utils.js ./src/agent/npc/utils.js
+--- <SCRATCH>/opt/integrate-part1/pre/tree/src/agent/npc/utils.js	2026-11-08 02:32:06
++++ ./src/agent/npc/utils.js	2026-11-25 02:54:23
+@@ -1,5 +1,8 @@
+ import * as world from '../library/world.js';
+ import * as mc from '../../utils/mcdata.js';
++// upstream_fixes (QUESTIONS.md Q45, mindcraft-ce 00b7276): itemSatisfied counts worn armor as owned. With the fix off,
++// ownedCounts returns the counts unchanged.
++import { ownedCounts } from '../../utils/upstream_fixes.js';
+ 
+ 
+ export function getTypeOfGeneric(bot, block_name) {
+@@ -110,7 +113,7 @@
+         }
+     }
+     for (let item of qualifying) {
+-        if (world.getInventoryCounts(bot)[item] >= quantity) {
++        if (ownedCounts(bot, world.getInventoryCounts(bot))[item] >= quantity) {
+             return true;
+         }
+     }
+diff -ruN --exclude node_modules --exclude bots --exclude .git <SCRATCH>/opt/integrate-part1/pre/tree/src/mindcraft/public/settings_spec.json ./src/mindcraft/public/settings_spec.json
+--- <SCRATCH>/opt/integrate-part1/pre/tree/src/mindcraft/public/settings_spec.json	2026-11-25 02:33:06
++++ ./src/mindcraft/public/settings_spec.json	2026-11-25 02:53:53
+@@ -119,7 +119,7 @@
+     },
+     "allow_insecure_coding": {
+         "type": "boolean",
+-        "description": "Whether to allow newAction command that let's LLM write/run code on host computer. Despite sandboxxing, it is potentially insecure.",
++        "description": "Whether to allow newAction command that let's LLM write/run code on host computer. Despite sandboxxing, it is potentially insecure. With extended_commands, !newAction is listed only when this is on (QUESTIONS.md Q18).",
+         "default": false
+     },
+     "code_timeout_mins": {
+@@ -225,7 +225,7 @@
+     },
+     "scripted_lines_to_log": {
+         "type": "object",
+-        "description": "Lines the agent code writes (the spawn line, 'Exiting.'/'Restarting.', the self-prompter's stop line, and with chat_routing queue the replies to a command typed in the web UI) go to the agent's log, not to public chat (QUESTIONS.md Q13). null (default) = follow extended_commands; true or false = always on or off.",
++        "description": "Lines the agent code writes (the spawn line, 'Exiting.'/'Restarting.', the self-prompter's stop line, !stfu's 'Shutting up.', and with chat_routing queue the replies to a command typed in the web UI) go to the operators' log (console, bench log, web UI), not to public chat (QUESTIONS.md Q13). null (default) = follow extended_commands; true or false = always on or off.",
+         "default": null
+     },
+     "goto_default_movements": {
+@@ -235,7 +235,7 @@
+     },
+     "chat_routing": {
+         "type": "object",
+-        "description": "\"queue\": public chat and whispers from players and agents alike are queued and shown before the next model call, none starts a call (QUESTIONS.md Q16 b, Q17). \"players\": the routing as first built. \"stock\": the original routing. null (default) = \"queue\" with extended_commands, \"stock\" without.",
++        "description": "\"queue\": public chat and whispers from players and agents alike are queued and shown before the next model call, none starts a call (QUESTIONS.md Q16 b, Q17). \"players\": the routing as first built. \"stock\": the original routing. null (default) = \"queue\" with extended_commands, \"stock\" without. With extended_commands, !startConversation and !endConversation are removed whatever this says.",
+         "default": null
+     },
+     "run_player_chat_commands": {
+diff -ruN --exclude node_modules --exclude bots --exclude .git <SCRATCH>/opt/integrate-part1/pre/tree/tests/part1_integrate.test.js ./tests/part1_integrate.test.js
+--- <SCRATCH>/opt/integrate-part1/pre/tree/tests/part1_integrate.test.js	1969-12-31 16:00:00
++++ ./tests/part1_integrate.test.js	2026-11-25 02:55:55
+@@ -0,0 +1,114 @@
++// Part 1 integration (research/optimization/part1/integrate-part1.md):
++// - settings.js documents every Part 1 key in its comment block (not set there, so each follows extended_commands),
++//   and each documented key is in the web UI spec as a follow-setting (or with its own default);
++// - Q8 handoff: with goto_default_movements on, skills.goToGoal's skill doc no longer says it prefers routes that avoid
++//   digging; with the flag off (and the key unset) the doc is the original text;
++// - Q45 handoff (rest of mindcraft-ce 00b7276): NPC goals count worn armor as owned with upstream_fixes on; with the fix
++//   off the counts are the old ones.
++// Run: node --test tests/part1_integrate.test.js
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'fs';
++
++import settings from '../src/agent/settings.js';
++import rootSettings from '../settings.js';
++
++Object.assign(settings, rootSettings, { extended_commands: true });
++const lib = await import('../src/agent/library/index.js');
++const world = await import('../src/agent/library/world.js');
++const npcUtils = await import('../src/agent/npc/utils.js');
++
++const SPEC = JSON.parse(readFileSync(new URL('../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
++const SETTINGS_TEXT = readFileSync(new URL('../settings.js', import.meta.url), 'utf8');
++const FOLLOW_KEYS = ['neutral_persona', 'balanced_examples', 'item_collecting_off', 'elbow_room_off', 'scripted_chat_off',
++    'scripted_lines_to_log', 'goto_default_movements', 'chat_routing'];
++
++function withSettings(patch, fn) {
++    const saved = { ...settings };
++    try {
++        for (const k of Object.keys(settings)) delete settings[k];
++        Object.assign(settings, rootSettings, patch);
++        return fn();
++    } finally {
++        for (const k of Object.keys(settings)) delete settings[k];
++        Object.assign(settings, saved);
++    }
++}
++
++test('settings.js documents every Part 1 key; none is set there; each is in the web UI spec', () => {
++    const documented = [...SETTINGS_TEXT.matchAll(/^\s*\/\/\s+"([a-z_]+)":/gm)].map(m => m[1]);
++    for (const k of [...FOLLOW_KEYS, 'run_player_chat_commands']) {
++        assert.ok(documented.includes(k), `settings.js documents ${k}`);
++        assert.ok(!(k in rootSettings), `${k} must stay unset in settings.js (it follows extended_commands)`);
++        assert.ok(k in SPEC, `settings_spec.json has ${k}`);
++    }
++    for (const k of FOLLOW_KEYS) assert.deepEqual([SPEC[k].type, SPEC[k].default], ['object', null], k);
++    assert.deepEqual([SPEC.run_player_chat_commands.type, SPEC.run_player_chat_commands.default], ['boolean', false]);
++    // the descriptions name the decision they implement
++    for (const [k, q] of [['neutral_persona', 'Q5'], ['balanced_examples', 'Q7'], ['item_collecting_off', 'Q10'],
++        ['elbow_room_off', 'Q11'], ['scripted_chat_off', 'Q13'], ['scripted_lines_to_log', 'Q13'], ['goto_default_movements', 'Q8'],
++        ['chat_routing', 'Q16 b'], ['run_player_chat_commands', 'Q50']]) {
++        const line = SETTINGS_TEXT.split('\n').findIndex(l => l.includes(`"${k}":`));
++        const block = SETTINGS_TEXT.split('\n').slice(line, line + 12).join('\n');
++        assert.ok(block.includes(q), `${k} comment names ${q}`);
++    }
++    assert.match(SETTINGS_TEXT, /"allow_insecure_coding": false, \/\/.*!newAction is listed and parsed only when this is true/);
++});
++
++const GOTO_ORIGINAL = 'Navigate to the given goal. Use doors and attempt minimally destructive movements.';
++const gotoDoc = () => lib.getSkillDocs().find(d => d.startsWith('skills.goToGoal\n'));
++
++test('Q8: skills.goToGoal doc follows goto_default_movements; flag off it is the original text', () => {
++    withSettings({ extended_commands: true }, () => {
++        const doc = gotoDoc();
++        assert.ok(!doc.includes('minimally destructive'), doc);
++        assert.match(doc, /Use doors\. The route breaks or places blocks when that costs less than walking around\./);
++        assert.match(doc, /@param \{pf\.goals\.Goal\} goal/); // the rest of the docstring is kept
++    });
++    withSettings({ extended_commands: true, goto_default_movements: false }, () => assert.ok(gotoDoc().includes(GOTO_ORIGINAL)));
++    withSettings({ extended_commands: false }, () => assert.ok(gotoDoc().includes(GOTO_ORIGINAL)));
++    withSettings({}, () => {
++        assert.ok(gotoDoc().includes(GOTO_ORIGINAL));
++        // only that doc changes: every other doc is the same with the key on or off (extended docs aside)
++        const off = lib.getSkillDocs();
++        settings.goto_default_movements = true;
++        const on = lib.getSkillDocs();
++        assert.equal(on.length, off.length);
++        assert.deepEqual(on.filter((d, i) => d !== off[i]).map(d => d.split('\n')[0]), ['skills.goToGoal']);
++    });
++});
++
++function item(name, count = 1) { return { name, count }; }
++function armoredBot() {
++    const slots = new Array(46).fill(null);
++    slots[5] = item('iron_helmet');
++    slots[6] = item('iron_chestplate');
++    slots[36] = item('oak_log', 2);
++    return { inventory: { slots } };
++}
++
++test('Q45: NPC itemSatisfied counts worn armor as owned with upstream_fixes; flag off as before', () => {
++    withSettings({ extended_commands: true }, () => {
++        assert.deepEqual(world.getInventoryCounts(armoredBot()), { oak_log: 2 }); // carried only
++        assert.equal(npcUtils.itemSatisfied(armoredBot(), 'iron_chestplate'), true); // worn = owned
++        assert.equal(npcUtils.itemSatisfied(armoredBot(), 'iron_helmet', 2), false);
++        assert.equal(npcUtils.itemSatisfied(armoredBot(), 'oak_log', 2), true);
++    });
++    withSettings({ extended_commands: false }, () => {
++        // the old counts include the worn slots, so the answer is the same and nothing is counted twice
++        assert.deepEqual(world.getInventoryCounts(armoredBot()), { iron_helmet: 1, iron_chestplate: 1, oak_log: 2 });
++        assert.equal(npcUtils.itemSatisfied(armoredBot(), 'iron_chestplate'), true);
++        assert.equal(npcUtils.itemSatisfied(armoredBot(), 'iron_helmet', 2), false);
++    });
++});
++
++test('Q45: every count an NPC item goal reads goes through ownedCounts', () => {
++    const src = readFileSync(new URL('../src/agent/npc/item_goal.js', import.meta.url), 'utf8');
++    const reads = [...src.matchAll(/world\.getInventoryCounts\(([^)]*)\)/g)];
++    assert.equal(reads.length, 4);
++    for (const m of reads) {
++        const before = src.slice(Math.max(0, m.index - 40), m.index);
++        assert.match(before, /ownedCounts\([\w.]+, $/, `not wrapped: ${src.slice(m.index - 40, m.index + 50)}`);
++    }
++    assert.match(src, /import \{ ownedCounts \} from '\.\.\/\.\.\/utils\/upstream_fixes\.js';/);
++});

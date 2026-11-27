@@ -1,0 +1,45 @@
+[0.3] stub listening 18697
+[9.8] Paper ready on 25675
+[11.1] mindcraft started pid 48629
+[12.6] == step agents_in_game
+[34.1] == step commands_a
+[34.1] queue agent_01 ["!startConversation(\"agent_02\", \"hi\")","!endConversation(\"agent_02\")","!newAction(\"build a house\")","!searchDocs(\"digDown\", 1)","!searchDocs(\"findEntities\", 1)","!getCraftingPlan(\"stick\")"]
+[46.5] == step creative_inventory
+[48.3] queue agent_02 ["!inventory"]
+[48.9] == step armor
+[51.1] queue agent_01 ["!inventory","!getCraftingPlan(\"iron_helmet\")"]
+[52.7] == step blocks
+[54.3] queue agent_01 ["!breakBlocksInRegion(2, -60, 2, 4, -60, 2, \"dirt\")"]
+[60.2] queue agent_01 ["!breakBlocksInRegion(2, -60, 3, 4, -60, 3, \"dirt\", \"pickup=true\")"]
+[65.4] queue agent_01 ["!placeBlockAt(\"oak_planks\", 1, -60, -3)"]
+[65.7] queue agent_01 ["!placeBlockAt(\"oak_planks\", 1, -60, -3, \"auto\", \"replace=true\")"]
+[75.2] == step chest
+[76.7] queue agent_01 ["!inspectContainerAt(-4, -60, 0)"]
+[88.0] queue agent_01 ["!getEventLog(\"containers\")"]
+[88.5] == step find_entities
+[90.3] queue agent_02 ["!findEntities(\"cow\")"]
+[90.7] == step items
+[111.4] queue agent_02 ["!setMode(\"item_collecting\", true)"]
+[123.9] queue agent_02 ["!setMode(\"item_collecting\", false)","!inventory"]
+[125.7] == step elbow_room
+[148.0] == step zombie
+[173.7] == step wall
+[176.5] queue agent_01 ["!goToCoordinates(0.5, -60, 10.5, 1)"]
+[180.7] == step craft
+[182.5] queue agent_02 ["!craftRecipe(\"oak_planks\", 1)"]
+[183.1] == step chat
+[199.1] queue agent_02 ["!sendMessage(\"agent_01\", \"note from agent_02 #b1\")"]
+[199.1] queue agent_01 ["!sendMessage(\"all\", \"public from agent_01 #a1\")"]
+[221.1] == step chat_end
+[221.1] == step ui_command
+[227.2] == step stfu
+[227.2] queue agent_02 ["!stfu"]
+[250.5] == step no_command
+[250.5] queue agent_02 ["just looking around","still looking","nothing to do here","standing here"]
+[275.5] == step restart
+[275.5] queue agent_01 ["!restart"]
+[340.6] == step end
+[360.7] mindcraft did not exit on SIGINT; SIGKILL group
+[361.7] mindcraft exit null SIGINT
+[362.7] server exit code 0
+[362.7] done {"chat":160,"memory":50,"embeddings":483,"other":0,"aborted":2}

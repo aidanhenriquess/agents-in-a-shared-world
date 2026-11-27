@@ -1,0 +1,6 @@
+now_qwen36_false.json requests 24 (non-convo 12 ) IDENTICAL bytes 145477 max_tokens [12750, 12855, 12874] msgs per convo [2, 3, 4, 6, 8, 10, 12, 9, 10, 9, 9, 11]
+now_qwen36_absent.json requests 24 (non-convo 12 ) IDENTICAL bytes 145477 max_tokens [12750, 12855, 12874] msgs per convo [2, 3, 4, 6, 8, 10, 12, 9, 10, 9, 9, 11]
+now_andy42_false.json requests 24 (non-convo 12 ) IDENTICAL bytes 145369 max_tokens [12752, 12858, 12876] msgs per convo [2, 3, 4, 6, 8, 10, 12, 9, 10, 9, 9, 11]
+now_andy42_absent.json requests 24 (non-convo 12 ) IDENTICAL bytes 145369 max_tokens [12752, 12858, 12876] msgs per convo [2, 3, 4, 6, 8, 10, 12, 9, 10, 9, 9, 11]
+
+[exited with code 0]

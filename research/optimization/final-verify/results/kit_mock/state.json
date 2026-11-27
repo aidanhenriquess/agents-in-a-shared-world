@@ -1,0 +1,89 @@
+{
+  "steps": {
+    "B-qwen36-K3-on": {
+      "status": "done",
+      "attempt": 1,
+      "started": 1795537195.930638,
+      "ended": 1795537340.037487,
+      "took_s": 139.48927402496338,
+      "note": "ok (84 ok requests in the measured window, none without a model)"
+    },
+    "B-qwen36-K3-off": {
+      "status": "done",
+      "attempt": 1,
+      "started": 1795537340.038561,
+      "ended": 1795537479.715363,
+      "took_s": 135.06933784484863,
+      "note": "ok (54 ok requests in the measured window, none without a model)"
+    },
+    "B-andy42-K3-off": {
+      "status": "done",
+      "attempt": 1,
+      "started": 1795537479.716106,
+      "ended": 1795537623.695976,
+      "took_s": 139.36613607406616,
+      "note": "ok (31 ok requests in the measured window, none without a model)"
+    },
+    "B-andy42-K3-on": {
+      "status": "done",
+      "attempt": 1,
+      "started": 1795537623.696727,
+      "ended": 1795537763.4334269,
+      "took_s": 135.11995601654053,
+      "note": "ok (95 ok requests in the measured window, none without a model)"
+    }
+  },
+  "started": 1795537129.529562,
+  "args": {
+    "plan": "core",
+    "models": "qwen36,andy42",
+    "ks": "3",
+    "arms": "on,off",
+    "measure_min": 1.5,
+    "warmup_min": 0.5,
+    "sim_min": 12,
+    "sim_warmup_min": 3,
+    "latency_ks": "1 10",
+    "latency_configs": "A B C",
+    "latency_a_root": null,
+    "probe_rounds": 3,
+    "cooldown_s": 5,
+    "deadline": null,
+    "variants": "",
+    "draft_model": null,
+    "only": null,
+    "settings_json": null,
+    "tree": null,
+    "out": "<SCRATCH>/opt/final-verify/kit_mock",
+    "resume": null,
+    "label": null,
+    "mc_port": 25643,
+    "mindserver_port": 8643,
+    "server_src": "<SCRATCH>/paper_test",
+    "clean_world": null,
+    "retries": 1,
+    "skip_lms_check": false,
+    "run_tests": true,
+    "lms_bin": null,
+    "mock": "http://127.0.0.1:18622/v1",
+    "allow_battery": false,
+    "force": false,
+    "fail_step": null,
+    "dry_run": false,
+    "list_variants": false,
+    "verbose": false
+  },
+  "mock": true,
+  "plan": [
+    "B-qwen36-K3-on",
+    "B-qwen36-K3-off",
+    "B-andy42-K3-off",
+    "B-andy42-K3-on",
+    "analysis"
+  ],
+  "tree_source": "<BENCH>/mindcraft-ce",
+  "flag_off_docs_identical": true,
+  "ended": 1795537763.687973,
+  "failed_steps": [],
+  "skipped_steps": []
+}

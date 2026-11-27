@@ -1,0 +1,202 @@
+{
+ "ext": "true",
+ "repo": "<BENCH>/mindcraft-ce",
+ "settings": {
+  "minecraft_version": "1.21.11",
+  "host": "127.0.0.1",
+  "port": 25643,
+  "auth": "offline",
+  "base_profile": "assistant",
+  "load_memory": false,
+  "init_message": "",
+  "only_chat_with": [],
+  "allow_insecure_coding": false,
+  "allow_vision": false,
+  "speak": false,
+  "render_bot_view": false,
+  "auto_open_ui": false,
+  "log_all_prompts": false,
+  "mindserver_port": 18652,
+  "extended_commands": true
+ },
+ "stub_stats": {
+  "chat": 34,
+  "embeddings": 272,
+  "other": 0
+ },
+ "confirmed": {
+  "agent_01": 16,
+  "agent_02": 8
+ },
+ "served": [
+  {
+   "t": 1795536579496,
+   "agent": "agent_02",
+   "step": 0,
+   "cmd": "[a2-00] !stats"
+  },
+  {
+   "t": 1795536580409,
+   "agent": "agent_01",
+   "step": 0,
+   "cmd": "[a1-00] !stats"
+  },
+  {
+   "t": 1795536582193,
+   "agent": "agent_01",
+   "step": 1,
+   "cmd": "[a1-01] !collectBlocks(\"iron_ore\", 3)"
+  },
+  {
+   "t": 1795536582194,
+   "agent": "agent_02",
+   "step": 1,
+   "cmd": "[a2-01] !inventory"
+  },
+  {
+   "t": 1795536600200,
+   "agent": "agent_02",
+   "step": 2,
+   "cmd": "[a2-02] !readMessageLog(5, \"agent_01\")"
+  },
+  {
+   "t": 1795536600251,
+   "agent": "agent_02",
+   "step": 3,
+   "cmd": "[a2-03] !sendMessage(\"agent_01\", \"agent_02: got it, thanks for the ingots\")"
+  },
+  {
+   "t": 1795536613012,
+   "agent": "agent_01",
+   "step": 2,
+   "cmd": "[a1-02] !smeltItem(\"raw_iron\", 3)"
+  },
+  {
+   "t": 1795536615255,
+   "agent": "agent_02",
+   "step": 4,
+   "cmd": "[a2-04] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536616003,
+   "agent": "agent_01",
+   "step": 3,
+   "cmd": "[a1-03] !inventory"
+  },
+  {
+   "t": 1795536619022,
+   "agent": "agent_01",
+   "step": 4,
+   "cmd": "[a1-04] !getEventLog(\"items,self\", 120, 0, 10)"
+  },
+  {
+   "t": 1795536622160,
+   "agent": "agent_01",
+   "step": 5,
+   "cmd": "[a1-05] !putInContainerAt(2, -60, 4, \"iron_ingot\", \"2\")"
+  },
+  {
+   "t": 1795536625023,
+   "agent": "agent_01",
+   "step": 6,
+   "cmd": "[a1-06] !inspectContainerAt(2, -60, 4)"
+  },
+  {
+   "t": 1795536627303,
+   "agent": "agent_02",
+   "step": 5,
+   "cmd": "[a2-05] !stats"
+  },
+  {
+   "t": 1795536628024,
+   "agent": "agent_01",
+   "step": 7,
+   "cmd": "[a1-07] !takeFromContainerAt(2, -60, 4, \"iron_ingot\", \"1\")"
+  },
+  {
+   "t": 1795536631019,
+   "agent": "agent_01",
+   "step": 8,
+   "cmd": "[a1-08] !sendMessage(\"agent_02\", \"agent_01: two iron ingots are in the chest at 2 -60 4\")"
+  },
+  {
+   "t": 1795536639355,
+   "agent": "agent_02",
+   "step": 6,
+   "cmd": "[a2-06] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536642011,
+   "agent": "agent_01",
+   "step": 9,
+   "cmd": "[a1-09] !readMessageLog(5, \"agent_02\")"
+  },
+  {
+   "t": 1795536642070,
+   "agent": "agent_01",
+   "step": 10,
+   "cmd": "[a1-10] !equipToSlot(\"iron_sword\", \"hand\")"
+  },
+  {
+   "t": 1795536645064,
+   "agent": "agent_01",
+   "step": 11,
+   "cmd": "[a1-11] !travelTo(0, -60, 40, 1)"
+  },
+  {
+   "t": 1795536651400,
+   "agent": "agent_02",
+   "step": 7,
+   "cmd": "[a2-07] !stats"
+  },
+  {
+   "t": 1795536654357,
+   "agent": "agent_01",
+   "step": 12,
+   "cmd": "[a1-12] !getEventLog(\"damage,entities\", 120, 0, 10)"
+  },
+  {
+   "t": 1795536657356,
+   "agent": "agent_01",
+   "step": 13,
+   "cmd": "[a1-13] !stats"
+  },
+  {
+   "t": 1795536663362,
+   "agent": "agent_01",
+   "step": 14,
+   "cmd": "[a1-14] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536663443,
+   "agent": "agent_02",
+   "step": 8,
+   "cmd": "[a2-08] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536666410,
+   "agent": "agent_01",
+   "step": 15,
+   "cmd": "[a1-15] !stats"
+  },
+  {
+   "t": 1795536669465,
+   "agent": "agent_01",
+   "step": 16,
+   "cmd": "[a1-16] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536672521,
+   "agent": "agent_01",
+   "step": 17,
+   "cmd": "[a1-17] !stats"
+  },
+  {
+   "t": 1795536675474,
+   "agent": "agent_02",
+   "step": 9,
+   "cmd": "[a2-09] !stats"
+  }
+ ],
+ "wall_s": 125.439
+}

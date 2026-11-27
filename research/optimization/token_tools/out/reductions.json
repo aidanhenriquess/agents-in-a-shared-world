@@ -1,0 +1,117 @@
+{
+ "off": {
+  "docs_tokens": 1972,
+  "n": 51,
+  "desc_over_220": 1,
+  "cap220_saves": 12,
+  "compact_params_saves": 180,
+  "sig_plus_desc_saves": 837,
+  "layout": {
+   "core_found": 9,
+   "core_missing": [
+    "!findEntities",
+    "!findBlocks",
+    "!blockInfo",
+    "!searchDocs",
+    "!travelTo",
+    "!goToEntity",
+    "!keepDistanceFromEntity",
+    "!breakBlockAt",
+    "!breakBlocksInRegion",
+    "!placeBlockAt",
+    "!fillRegion",
+    "!useItemOnBlockAt",
+    "!useItemOnEntity",
+    "!attackEntity",
+    "!useItem",
+    "!equipToSlot",
+    "!tossItem",
+    "!collectDroppedItems",
+    "!inspectContainerAt",
+    "!putInContainerAt",
+    "!takeFromContainerAt",
+    "!sendMessage",
+    "!rememberPlace"
+   ],
+   "n_rest": 42,
+   "A_core_tokens": 419,
+   "B_index_tokens": 286,
+   "mean_rest_doc": 37,
+   "A_compact_core_tokens": 390,
+   "total_k3": 816,
+   "total_k6": 927,
+   "total_compact_k3": 787,
+   "saves_k3": 1156,
+   "saves_compact_k3": 1185
+  },
+  "unusable_docs_tokens": {
+   "!newAction": 45,
+   "!restart": 9,
+   "!clearChat": 10,
+   "!help": 12,
+   "!searchWiki": 29
+  }
+ },
+ "on": {
+  "docs_tokens": 6247,
+  "n": 81,
+  "desc_over_220": 12,
+  "cap220_saves": 329,
+  "compact_params_saves": 389,
+  "sig_plus_desc_saves": 3011,
+  "layout": {
+   "core_found": 32,
+   "core_missing": [],
+   "n_rest": 49,
+   "A_core_tokens": 3672,
+   "B_index_tokens": 390,
+   "mean_rest_doc": 53,
+   "A_compact_core_tokens": 3477,
+   "total_k3": 4221,
+   "total_k6": 4380,
+   "total_compact_k3": 4026,
+   "saves_k3": 2026,
+   "saves_compact_k3": 2221
+  },
+  "unusable_docs_tokens": {
+   "!newAction": 45,
+   "!restart": 9,
+   "!clearChat": 10,
+   "!help": 12,
+   "!searchWiki": 29
+  }
+ },
+ "state": {
+  "stats_core": 99,
+  "stats_core_dash_removed": 93,
+  "modes": 77,
+  "modes_compact": 29,
+  "nearbyBlocks": 83,
+  "nearbyBlocks_compact": 69,
+  "inventory": 15
+ },
+ "examples": {
+  "two_examples": 386,
+  "example1_pickaxe": 111,
+  "example2": 275,
+  "per_example_tokens": {
+   "mean": 72,
+   "min": 33,
+   "max": 269
+  }
+ },
+ "history": {
+  "self_prompt_msg_tokens": 43,
+  "occurrences_in_window": 2,
+  "history_tokens_text_only": 338,
+  "n_messages": 11
+ },
+ "persona_tokens": 137,
+ "docs_header_off": 85,
+ "docs_header_on": 107,
+ "peer_block_tokens_K10": {
+  "p50": 193,
+  "max": 308,
+  "n_sampled": 33
+ }
+}

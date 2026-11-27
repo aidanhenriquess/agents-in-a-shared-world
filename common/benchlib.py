@@ -146,6 +146,17 @@ def lms_ps() -> str | None:
         return None
 
 
+def lms_run(args: list[str]) -> str | None:
+    """stdout of a read-only `lms` command (e.g. ["version"], ["runtime", "ls"]) for run records, or None."""
+    b = lms_bin()
+    if not b:
+        return None
+    try:
+        return subprocess.run([b, *args], capture_output=True, text=True, timeout=30).stdout
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def lms_ps_json(ident: str) -> dict | None:
     """The loaded instance's row from `lms ps --json` (path, contextLength, parallel, …), or None."""
     b = lms_bin()

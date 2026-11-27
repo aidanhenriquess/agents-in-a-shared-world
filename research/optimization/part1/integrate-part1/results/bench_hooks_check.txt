@@ -1,0 +1,6 @@
+bench_hooks reverse-check: PASS
+0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da
+       0
+       0
+src/bench identical to pre-Part-1 snapshot
+2b5b44b70ea251b78ca558d4c53b1223966a2561f8ec183455c339a8eb3f2ccc  src/bench/bench_log.js

@@ -1,0 +1,41 @@
+--- opt_a/src/agent/agent.js	2026-11-23 21:08:19
++++ opt_b/src/agent/agent.js	2026-11-23 21:08:19
+@@ -362,6 +362,7 @@
+             max_responses = 1; // force only respond to this message, then let self-prompting take over
+         for (let i=0; i<max_responses; i++) {
+             if (checkInterrupt()) break;
++            if (i > 0) await this._flushLogsToHistory();
+             let history = this.history.getHistory();
+             let res = await this.prompter.promptConvo(history);
+ 
+@@ -412,6 +413,11 @@
+                         this.routeResponse(source, pre_message);
+                 }
+ 
++                // a mode action that started while this reply was being generated finishes first (max 60 s)
++                const _t_wait = Date.now();
++                while (this.actions.executing && String(this.actions.currentActionLabel).startsWith('mode:') && Date.now() - _t_wait < 60000)
++                    await new Promise(r => setTimeout(r, 200));
++                if (checkInterrupt()) break;
+                 let execute_res = await executeCommand(this, res);
+ 
+                 console.log('Agent executed:', command_name, 'and got:', execute_res);
+@@ -433,6 +439,18 @@
+         }
+ 
+         return used_command;
++    }
++
++    async _flushLogsToHistory() {
++        let behavior_log = this.bot.modes.flushBehaviorLog().trim();
++        if (behavior_log.length > 0) {
++            if (behavior_log.length > 500) behavior_log = '...' + behavior_log.substring(behavior_log.length - 500);
++            await this.history.add('system', 'Recent behaviors log: \n' + behavior_log);
++        }
++        if (settings.extended_commands === true) {
++            const peer_log = this._flushPeerMessages();
++            if (peer_log.length > 0) await this.history.add('system', peer_log);
++        }
+     }
+ 
+     async routeResponse(to_player, message) {

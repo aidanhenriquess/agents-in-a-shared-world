@@ -1,0 +1,3264 @@
+diff --git a/settings.js b/settings.js
+index 1f838ce..4097d49 100644
+--- a/settings.js
++++ b/settings.js
+@@ -45,8 +45,26 @@ const settings = {
+     "blocked_actions" : ["!checkBlueprint", "!checkBlueprintLevel", "!getBlueprint", "!getBlueprintLevel"] , // commands to disable and remove from docs. Ex: ["!setMode"]
+     "code_timeout_mins": -1, // minutes code is allowed to run. -1 for no timeout
+     "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
++    "extended_commands": false, // adds the Tier 1 extended command set, event/message logs and memory store; see research/function_catalog/selection.md
++    "command_docs_layout": "compact", // only with extended_commands: "compact" = one-line docs of the core commands + a signature list of the rest + docs of commands named in recent messages; "full" = every command in full. A profile key of the same name overrides it. Without extended_commands the docs are always the original full list
++    "command_docs_retrieved": 3, // only with extended_commands and the compact layout: max docs of non-core commands named in the last 6 messages, added per call after the static prompt prefix; 0 = none
++    "background_summaries": true, // only with extended_commands: memory summaries run in the background, one at a time per agent (turns that arrive meanwhile are summarized together), so a decision never waits for one; false = summaries as before
++    "summary_max_in_flight": 2, // only with extended_commands and background_summaries: memory summaries in flight at once across all agent processes on this machine (per LLM server URL), so conversation requests get the server first; 0 = no limit
++    "llm_request_timeout_s": 1800, // only with extended_commands, LM Studio chat requests: seconds before a request is given up. No 300 s header timeout underneath and no automatic resend of a timed-out request
++    "embedding_cache": true, // only with extended_commands: embeddings of the example and skill-doc texts are saved in bots/_embedding_cache/ (one file per embedding model and server, shared by all agents, kept across runs; its sha256 is in the embedding_cache bench event) and reused by every later start; false = embed them on every start as before
++    // Optional fix switches, deliberately not set here: each one follows extended_commands unless it is set to true or false
++    // (for example in SETTINGS_JSON). Reports in research/optimization/.
++    //   "movement_fixes":   collision width, per-window click state ids, inventory re-sync, pathfinder step-up (movement.md)
++    //   "flow_fixes":       interrupted actions return text, item pickup limits, elbow_room back-off, unknown-command hint,
++    //                       parser and example-call fixes (error-fixes.md)
++    //   "unstuck_progress": progress-based unstuck mode with no process kill (upstream-port.md, patch 5)
++    //   "upstream_fixes":   ported mindcraft-ce fixes: full path search, diagonal corner check, failure texts (upstream-port.md)
++    //   "craft_fix":        crafting one click per server snapshot, counts read after the craft (crafting-bug.md)
++    //   "fast_torch_check": torch_placing checks the inventory and the block at the feet before its block searches; same
++    //                       result, less CPU (merge-followups.md)
+ 
+     "max_messages": 15, // max number of messages to keep in context
++    "summary_chunk_size": 5, // messages folded into the memory summary each time max_messages is reached (fewer summary calls when larger)
+     "num_examples": 2, // number of examples to give to the model
+     "max_commands": -1, // max number of commands that can be used in consecutive responses. -1 for no limit
+     "show_command_syntax": "full", // "full", "shortened", or "none"
+diff --git a/src/agent/action_manager.js b/src/agent/action_manager.js
+index 3cf19e2..d27fed4 100644
+--- a/src/agent/action_manager.js
++++ b/src/agent/action_manager.js
+@@ -1,3 +1,4 @@
++import { benchLog } from '../bench/bench_log.js';
+ export class ActionManager {
+     constructor(agent) {
+         this.agent = agent;
+@@ -23,8 +24,10 @@ export class ActionManager {
+         }
+     }
+ 
+-    async stop() {
++    // `by`: label of the action (or command) that asks for the stop; flow fixes name it in the stopped action's result
++    async stop(by = null) {
+         if (!this.executing) return;
++        if (_flowFixesEnabled()) return this._stopFlow(by);
+         const stuckActionLabel = this.currentActionLabel;
+         const timeout = setTimeout(() => {
+             this.agent.cleanKill(`Code execution refused stop after 10 seconds (stuck action: "${stuckActionLabel}"). Killing process.`);
+@@ -37,6 +40,43 @@ export class ActionManager {
+         clearTimeout(timeout);
+     } 
+ 
++    async _stopFlow(by = null) {
++        // flow fixes (extended_commands): an action that has not stopped after STOP_RELEASE_MS gets its pathfinder
++        // goal, movement keys and dig cleared (a goto waiting to land, or a dig, then ends at once), and the process
++        // is killed only after STOP_KILL_MS, which is longer than mineflayer's own 20 s waits for a window to open
++        // (Stage B: 13 of 17 "refused stop" kills followed a crafting-table craft). Before: killed after 10 s.
++        const stuckActionLabel = this.currentActionLabel;
++        const t0 = Date.now();
++        const timeout = setTimeout(() => {
++            this.agent.cleanKill(`Code execution refused stop after ${Math.round(STOP_KILL_MS / 1000)} seconds (stuck action: "${stuckActionLabel}"). Killing process.`);
++        }, STOP_KILL_MS);
++        let released = false;
++        try {
++            while (this.executing) {
++                // flow fixes: an action that started while this caller waited (two actions queued behind one running
++                // action) is stopped here too; the caller is named in its result (playtest-post #177: "was interrupted
++                // after 0 s" with no name)
++                if (by && !this._interrupted_by && this.currentActionLabel !== by) this._interrupted_by = by;
++                this.agent.requestInterrupt();
++                if (!released && Date.now() - t0 >= STOP_RELEASE_MS) {
++                    released = true;
++                    this._releaseControls();
++                }
++                console.log('waiting for code to finish executing...');
++                await new Promise(resolve => setTimeout(resolve, 300));
++            }
++        } finally {
++            clearTimeout(timeout);
++        }
++    }
++
++    _releaseControls() {
++        const bot = this.agent.bot;
++        try { bot.pathfinder?.setGoal(null); } catch (_) { /* ignore */ }
++        try { bot.clearControlStates?.(); } catch (_) { /* ignore */ }
++        try { bot.stopDigging?.(); } catch (_) { /* ignore */ }
++    }
++
+     cancelResume() {
+         this.resume_func = null;
+         this.resume_name = null;
+@@ -87,8 +127,9 @@ export class ActionManager {
+             // also tell agent.bot to stop various actions
+             if (this.executing) {
+                 console.log(`action "${actionLabel}" trying to interrupt current action "${this.currentActionLabel}"`);
++                this._interrupted_by = actionLabel; // flow fixes: named in the interrupted action's result
+             }
+-            await this.stop();
++            await this.stop(actionLabel);
+ 
+             // clear bot logs and reset interrupt code
+             this.agent.clearBotLogs();
+@@ -96,6 +137,8 @@ export class ActionManager {
+             this.executing = true;
+             this.currentActionLabel = actionLabel;
+             this.currentActionFn = actionFn;
++            this._interrupted_by = null;
++            const flow_t0 = Date.now();
+ 
+             // timeout in minutes
+             if (timeout > 0) {
+@@ -103,9 +146,14 @@ export class ActionManager {
+             }
+ 
+             // start the action
++            const _bench_t0 = Date.now();
++            const _bench_src = String(actionLabel).startsWith('mode:') ? 'mode' : 'command';
++            this._bench_t0 = _bench_t0;
++            benchLog('action_start', { label: actionLabel, source: _bench_src });
+             await actionFn();
+ 
+             // mark action as finished + cleanup
++            const flow_output = this.agent.bot.output; // flow fixes: kept for an interrupted action's result
+             this.executing = false;
+             this.currentActionLabel = '';
+             this.currentActionFn = null;
+@@ -117,11 +165,28 @@ export class ActionManager {
+             let timedout = this.timedout;
+             this.agent.clearBotLogs();
+ 
++            if (interrupted && !timedout && _flowFixesEnabled()) {
++                // flow fixes: an interrupted action used to return no text at all, so the model never learned that
++                // (or why) it stopped (Stage B: 28-39 % of actions). The bench action_end record is the same one the
++                // bench hook below writes (output '' for an interrupted action); 'idle' is not emitted, as below.
++                // This branch sits here so the lines around the bench hooks stay as they are.
++                benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
++                    success: true, interrupted: !!interrupted, timedout: !!timedout, duration_s: (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                    output: String(output || '').slice(0, 1500) });
++                const message = interruptedActionMessage(actionLabel, (Date.now() - flow_t0) / 1000,
++                    this._interrupted_by, flow_output);
++                this._interrupted_by = null;
++                return { success: true, message, interrupted, timedout };
++            }
++
+             // if not interrupted and not generating, emit idle event
+             if (!interrupted) {
+                 this.agent.bot.emit('idle');
+             }
+ 
++            benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
++                success: true, interrupted: !!interrupted, timedout: !!timedout, duration_s: (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                output: String(output || '').slice(0, 1500) });
+             // return action status report
+             return { success: true, message: output, interrupted, timedout };
+         } catch (err) {
+@@ -135,17 +200,33 @@ export class ActionManager {
+             console.error(err.stack);
+             await this.stop();
+             err = err.toString();
++            // flow fixes: bot.output as it is once `message` below is built (getBotOutputSummary clears it unless the
++            // action was interrupted and did not time out); quoted by the interrupted-action text further down
++            const flow_output = (this.agent.bot.interrupt_code && !this.timedout) ? this.agent.bot.output : '';
+ 
+-            let message = this.getBotOutputSummary() +
++            // upstream_fixes (mindcraft-ce 0e07205): err is a string by now, so the stack line always read
++            // "Stack trace:\nundefined". The stack is still logged to the console above.
++            // (The flag-off branch keeps its original line breaks: its last line is context of a bench hook.)
++            let message = upstreamFixesEnabled() ? this.getBotOutputSummary() + '!!Code threw exception!!\n' + 'Error: ' + err + '\n' :
++                this.getBotOutputSummary() +
+                 '!!Code threw exception!!\n' +
+                 'Error: ' + err + '\n' +
+                 'Stack trace:\n' + err.stack+'\n';
+ 
+             let interrupted = this.agent.bot.interrupt_code;
++            benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
++                success: false, interrupted: !!interrupted, timedout: false, duration_s: (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                output: String(message || '').slice(0, 1500) });
+             this.agent.clearBotLogs();
+             if (!interrupted) {
+                 this.agent.bot.emit('idle');
+             }
++            if (interrupted && _flowFixesEnabled()) {
++                // flow fixes: same result text as an interrupted action that returned (see above), plus the error
++                message = interruptedActionMessage(actionLabel, (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                    this._interrupted_by, flow_output, err);
++                this._interrupted_by = null;
++            }
+             return { success: false, message, interrupted, timedout: false };
+         }
+     }
+@@ -175,4 +256,12 @@ export class ActionManager {
+         }, TIMEOUT_MINS * 60 * 1000);
+     }
+ 
+-}
+\ No newline at end of file
++}
++
++// flow fixes (extended_commands; src/agent/ext/flow_fixes.js) and upstream fixes. Imported at the end of the file so
++// the lines around the bench hooks (BENCH mindcraft_patch/bench_hooks.patch) stay as they are: the bench installer
++// checks that patch with `git apply --reverse --check`. ES module imports are hoisted.
++import { flowFixesEnabled as _flowFixesEnabled, interruptedActionMessage } from './ext/flow_fixes.js';
++import { upstreamFixesEnabled } from '../utils/upstream_fixes.js';
++export const STOP_RELEASE_MS = 3000;
++export const STOP_KILL_MS = 25000;
+diff --git a/src/agent/agent.js b/src/agent/agent.js
+index 08064d5..533aee1 100644
+--- a/src/agent/agent.js
++++ b/src/agent/agent.js
+@@ -1,13 +1,18 @@
+ import { History } from './history.js';
++import { benchLog, setBenchAgent, benchSelfPrompt } from '../bench/bench_log.js';
+ import { Coder } from './coder.js';
+ import { VisionInterpreter } from './vision/vision_interpreter.js';
+ import { Prompter } from '../models/prompter.js';
+ import { initModes } from './modes.js';
+ import { initBot } from '../utils/mcdata.js';
+-import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands } from './commands/index.js';
++import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands, getCommandNames } from './commands/index.js';
++import { flowFixesEnabled, closestCommandHint } from './ext/flow_fixes.js';
+ import { ActionManager } from './action_manager.js';
+ import { NPCContoller } from './npc/controller.js';
+ import { MemoryBank } from './memory_bank.js';
++import { MemoryStore } from './ext/memory_store.js';
++import { MessageLog } from './ext/message_log.js';
++import { EventLog } from './ext/event_log.js';
+ import { SelfPrompter } from './self_prompter.js';
+ import convoManager from './conversation.js';
+ import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
+@@ -17,6 +22,7 @@ import settings from './settings.js';
+ import { Task } from './tasks/tasks.js';
+ import { speak } from './speak.js';
+ import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
++import { loginSkinCommand } from '../utils/upstream_fixes.js';
+ 
+ export class Agent {
+     async start(load_mem=false, init_message=null, count_id=0) {
+@@ -28,6 +34,8 @@ export class Agent {
+         this.actions = new ActionManager(this);
+         this.prompter = new Prompter(this, settings.profile);
+         this.name = (this.prompter.getName() || '').trim();
++        setBenchAgent(this.name);
++        benchLog('agent_start', { load_mem: !!load_mem, count_id });
+         console.log(`Initializing agent ${this.name}...`);
+         
+         // Validate Name Format
+@@ -58,6 +66,9 @@ export class Agent {
+         } else {
+             taskStart = Date.now();
+         }
++        if (settings.extended_commands === true) {
++            this._initExtMemory(save_data);
++        }
+         this.task = new Task(this, settings.task, taskStart);
+         this.blocked_actions = settings.blocked_actions.concat(this.task.blocked_actions || []);
+         blacklistCommands(this.blocked_actions);
+@@ -73,6 +84,7 @@ export class Agent {
+             // Log and Analyze
+             // handleDisconnection handles logging to console and server
+             const { type } = handleDisconnection(this.name, reason);
++            this._detachExt();
+      
+             process.exit(1);
+         };
+@@ -95,10 +107,10 @@ export class Agent {
+             serverProxy.login();
+             
+             // Set skin for profile, requires Fabric Tailor. (https://modrinth.com/mod/fabrictailor)
+-            if (this.prompter.profile.skin)
+-                this.bot.chat(`/skin set URL ${this.prompter.profile.skin.model} ${this.prompter.profile.skin.path}`);
+-            else
+-                this.bot.chat(`/skin clear`);
++            // upstream_fixes (mindcraft-ce c2932b6): with no skin configured, nothing is sent.
++            const skin = loginSkinCommand(this.prompter.profile);
++            if (skin)
++                this.bot.chat(skin);
+         });
+ 		const spawnTimeoutDuration = settings.spawn_timeout;
+         const spawnTimeout = setTimeout(() => {
+@@ -118,6 +130,9 @@ export class Agent {
+                 
+                 console.log(`${this.name} spawned.`);
+                 this.clearBotLogs();
++                if (settings.extended_commands === true) {
++                    this._attachExtLogs();
++                }
+               
+                 this._setupEventHandlers(save_data, init_message);
+                 this.startEvents();
+@@ -154,7 +169,7 @@ export class Agent {
+             "Gamerule "
+         ];
+         
+-        const respondFunc = async (username, message) => {
++        const respondFunc = async (username, message, channel = null) => {
+             if (message === "") return;
+             if (username === this.name) return;
+             if (settings.only_chat_with.length > 0 && !settings.only_chat_with.includes(username)) return;
+@@ -170,7 +185,9 @@ export class Agent {
+                 }
+                 else {
+                     let translation = await handleEnglishTranslation(message);
+-                    this.handleMessage(username, translation);
++                    // extended_commands: a whisper is marked in the history line ("name: [whisper] text"), as in the
++                    // peer block and !readMessageLog; before, it read the same as public chat (playtest-post #20, #101)
++                    this.handleMessage(username, channel === 'whisper' ? '[whisper] ' + translation : translation);
+                 }
+             } catch (error) {
+                 console.error('Error handling message:', error);
+@@ -179,14 +196,35 @@ export class Agent {
+ 
+ 		this.respondFunc = respondFunc;
+ 
+-        this.bot.on('whisper', respondFunc);
++        this.bot.on('whisper', settings.extended_commands === true ? (username, message) => respondFunc(username, message, 'whisper') : respondFunc);
+         
+         this.bot.on('chat', (username, message) => {
+-            if (serverProxy.getNumOtherAgents() > 0) return;
++            if (serverProxy.getNumOtherAgents() > 0) {
++                if (settings.extended_commands !== true) return;
++                // extended_commands: public chat is no longer dropped when other agents are connected.
++                // Chat from other agents is queued and shown at this agent's next turn (no reply is
++                // triggered, so agents do not answer each other in a loop); chat from players is
++                // answered as it is when this is the only agent.
++                if (convoManager.isOtherAgent(username)) {
++                    // messages of an ongoing conversation already arrive through the MindServer
++                    if (!convoManager.inConversation(username) && !ignore_messages.some((m) => String(message).startsWith(m)))
++                        this._queuePeerMessage('chat', username, message);
++                    return;
++                }
++            }
+             // only respond to open chat messages when there are no other agents
+             respondFunc(username, message);
+         });
+ 
++        if (settings.extended_commands === true) {
++            // Whispers from other agents (e.g. !sendMessage("name", ...)) are queued the same way.
++            // respondFunc above still handles (and ignores) them as before.
++            this.bot.on('whisper', (username, message) => {
++                if (convoManager.isOtherAgent(username) && !ignore_messages.some((m) => String(message).startsWith(m)))
++                    this._queuePeerMessage('whisper', username, message);
++            });
++        }
++
+         // Set up auto-eat
+         this.bot.autoEat.setOpts({
+             priority: 'foodPoints',
+@@ -195,11 +233,13 @@ export class Agent {
+         });
+         this.bot.autoEat.enableAuto();
+ 
++        let resumed_self_prompt = false;
+         if (save_data?.self_prompt) {
+             if (init_message) {
+                 this.history.add('system', init_message);
+             }
+             await this.self_prompter.handleLoad(save_data.self_prompt, save_data.self_prompting_state);
++            resumed_self_prompt = this.self_prompter.isActive();
+         }
+         if (save_data?.last_sender) {
+             this.last_sender = save_data.last_sender;
+@@ -211,12 +251,23 @@ export class Agent {
+                 convoManager.receiveFromBot(this.last_sender, msg_package);
+             }
+         }
++        else if (init_message && settings.extended_commands === true && resumed_self_prompt) {
++            // extended_commands: the resumed self-prompt loop is already prompting and init_message is in the
++            // history (above). A second handleMessage here raced it: two requests, the first one aborted (Stage B:
++            // 54 of 82 discarded replies at qwen36 K10 came right after a restart).
++            benchLog('init_message_skipped', { reason: 'self_prompt_resumed' });
++        }
+         else if (init_message) {
+             await this.handleMessage('system', init_message, 2);
+         }
+         else {
+             this.openChat("Hello world! I am "+this.name);
+         }
++
++        if (benchSelfPrompt() && !save_data?.self_prompt) {
++            benchLog('self_prompt_start', { reason: 'bench_init', prompt: benchSelfPrompt() });
++            this.self_prompter.start(benchSelfPrompt());
++        }
+     }
+ 
+     checkAllPlayersPresent() {
+@@ -309,6 +360,17 @@ export class Agent {
+             await this.history.add('system', behavior_log);
+         }
+ 
++        if (settings.extended_commands === true) {
++            const peer_log = this._flushPeerMessages();
++            // The block goes into the same history entry as the system message that follows it (normally the
++            // self-prompt message): one entry instead of two, so the block does not make memory summaries come
++            // sooner than without extended_commands. Before any other message it stays its own entry.
++            if (peer_log.length > 0 && source === 'system')
++                message = peer_log + '\n\n' + message;
++            else if (peer_log.length > 0)
++                await this.history.add('system', peer_log);
++        }
++
+         // Handle other user messages
+         await this.history.add(source, message);
+         this.history.save();
+@@ -321,6 +383,13 @@ export class Agent {
+             let res = await this.prompter.promptConvo(history);
+ 
+             console.log(`${this.name} full response to ${source}: ""${res}""`);
++            {
++                const _empty = res.trim().length === 0;
++                const _cmd = _empty ? null : containsCommand(res);
++                const _exists = _cmd ? commandExists(_cmd) : null;
++                benchLog('decision', { source: self_prompt ? 'self' : (from_other_bot ? 'bot' : 'user'), empty: _empty,
++                    command: _cmd, command_exists: _exists, is_action: _exists ? isAction(_cmd) : null, response_chars: res.length });
++            }
+ 
+             if (res.trim().length === 0) {
+                 console.warn('no response')
+@@ -334,12 +403,21 @@ export class Agent {
+                 this.history.add(this.name, res);
+                 
+                 if (!commandExists(command_name)) {
+-                    this.history.add('system', `Command ${command_name} does not exist.`);
++                    // flow fixes (extended_commands): " Closest command: !x." when a known name is close
++                    const hint = flowFixesEnabled() ? closestCommandHint(command_name, getCommandNames().filter(n => commandExists(n) && !this.blocked_actions.includes(n))) : '';
++                    this.history.add('system', `Command ${command_name} does not exist.${hint}`);
+                     console.warn('Agent hallucinated command:', command_name)
+                     continue;
+                 }
+ 
+                 if (checkInterrupt()) break;
++                if (settings.extended_commands === true && isAction(command_name)) {
++                    // A mode that started while this reply was being generated no longer stops the self-prompt loop
++                    // (self_prompter.stopLoop), so the reply is used instead of thrown away. Let that mode's action
++                    // finish first (escaping lava, fighting back, ...), for at most 20 s, then run the command.
++                    await this._waitForModeAction(checkInterrupt);
++                    if (checkInterrupt()) break;
++                }
+                 this.self_prompter.handleUserPromptedCmd(self_prompt, isAction(command_name));
+ 
+                 if (settings.show_command_syntax === "full") {
+@@ -363,10 +441,11 @@ export class Agent {
+                 let execute_res = await executeCommand(this, res);
+ 
+                 console.log('Agent executed:', command_name, 'and got:', execute_res);
++                benchLog('command_result', { command: command_name, result: execute_res == null ? null : String(execute_res).slice(0, 1500) });
+                 used_command = true;
+ 
+                 if (execute_res)
+-                    this.history.add('system', execute_res);
++                    this.history.add('system', settings.extended_commands === true ? this._commandResultEntry(execute_res) : execute_res);
+                 else
+                     break;
+             }
+@@ -458,6 +537,7 @@ export class Agent {
+         });
+         // Use connection handler for runtime disconnects
+         this.bot.on('end', (reason) => {
++            this._detachExt();
+             if (!this._disconnectHandled) {
+                 const { msg } = handleDisconnection(this.name, reason);
+                 this.cleanKill(msg);
+@@ -530,12 +610,123 @@ export class Agent {
+     
+ 
+     cleanKill(msg='Killing agent process...', code=1) {
++        benchLog('clean_kill', { msg: String(msg).slice(0, 500), code });
+         console.error(`[cleanKill] ${this.name}: ${msg} (exit code ${code})`);
+         this.history.add('system', msg);
+         this.bot.chat(code > 1 ? 'Restarting.': 'Exiting.');
+         this.history.save();
++        this._detachExt();
+         process.exit(code);
+     }
++
++    // ---- extended_commands (Tier 1) state: agent.ext = { memory, messages, events } ----
++
++    _initExtMemory(save_data) {
++        // Saved MemoryStore data, else saved MemoryBank data (legacy { name: [x, y, z] } format).
++        const saved = save_data?.memory_store ?? save_data?.memory_bank ?? this.memory_bank.getJson();
++        let memory;
++        try {
++            memory = MemoryStore.fromJSON(saved);
++        } catch (err) {
++            console.warn('extended_commands: could not load saved memory store, starting empty:', err?.message ?? err);
++            memory = new MemoryStore();
++        }
++        // The MemoryStore has the MemoryBank method surface, so the old commands
++        // (!rememberHere, !goToRememberedPlace, !savedPlaces) and the new ones share one store.
++        this.memory_bank = memory;
++        this.ext = { memory, messages: null, events: null };
++        this._peerMessages = [];
++        // the message log of the previous process (history.save keeps the newest entries), restored at spawn
++        this._savedMessageLog = Array.isArray(save_data?.message_log) ? save_data.message_log : null;
++    }
++
++    _attachExtLogs() {
++        if (!this.ext) this._initExtMemory(null);
++        // skill functions (library/ext/G6) reach the stores through the bot
++        this.bot.ext = this.ext;
++        try {
++            this.ext.messages = new MessageLog(this.bot, { max: 500 }).attach();
++            if (this._savedMessageLog) {
++                this.ext.messages.restore(this._savedMessageLog);
++                this._savedMessageLog = null;
++            }
++        } catch (err) {
++            console.warn('extended_commands: message log not attached:', err?.message ?? err);
++        }
++        try {
++            this.ext.events = new EventLog(this.bot).attach();
++        } catch (err) {
++            console.warn('extended_commands: event log not attached:', err?.message ?? err);
++        }
++    }
++
++    _detachExt() {
++        if (!this.ext) return;
++        try { this.ext.messages?.detach(); } catch (err) { /* shutting down */ }
++        try { this.ext.events?.detach(); } catch (err) { /* shutting down */ }
++    }
++
++    // extended_commands: the history entry for a command result. Modes that ran during this turn no longer end the loop
++    // (self_prompter.stopLoop) and interrupted actions return text, so the loop runs much longer between two
++    // handleMessage calls. The turn's behaviour log and the peer messages that arrived meanwhile therefore ride along
++    // with the result (same history entry) instead of waiting for the next handleMessage, which keeps the peer block's
++    // "since your last turn" true. Adds no history entries.
++    _commandResultEntry(execute_res) {
++        let entry = execute_res;
++        const behavior = this._flushBehaviorLogForTurn();
++        if (behavior.length > 0)
++            entry = String(entry).trimEnd() + '\n\n' + behavior;
++        const peers = this._flushPeerMessages();
++        if (peers.length > 0)
++            entry = String(entry).trimEnd() + '\n\n' + peers;
++        return entry;
++    }
++
++    _flushBehaviorLogForTurn() {
++        let behavior_log = this.bot.modes.flushBehaviorLog().trim();
++        if (behavior_log.length === 0) return '';
++        const MAX_LOG = 500;
++        if (behavior_log.length > MAX_LOG)
++            behavior_log = '...' + behavior_log.substring(behavior_log.length - MAX_LOG);
++        return 'Recent behaviors log: \n' + behavior_log;
++    }
++
++    async _waitForModeAction(checkInterrupt, max_ms = 20000) {
++        const isModeAction = () => this.actions.executing && String(this.actions.currentActionLabel || '').startsWith('mode:');
++        if (!isModeAction()) return;
++        const label = this.actions.currentActionLabel;
++        const t0 = Date.now();
++        while (isModeAction() && Date.now() - t0 < max_ms && !checkInterrupt())
++            await new Promise(resolve => setTimeout(resolve, 200));
++        benchLog('decision_waited_for_mode', { mode: label, waited_s: (Date.now() - t0) / 1000, still_running: isModeAction() });
++    }
++
++    _queuePeerMessage(channel, username, message) {
++        if (!message || username === this.name) return;
++        if (settings.only_chat_with.length > 0 && !settings.only_chat_with.includes(username)) return;
++        if (!this._peerMessages) this._peerMessages = [];
++        this._peerMessages.push({ channel, username, message: String(message) });
++        const MAX_QUEUED = 50;
++        if (this._peerMessages.length > MAX_QUEUED)
++            this._peerMessages.splice(0, this._peerMessages.length - MAX_QUEUED);
++    }
++
++    _flushPeerMessages() {
++        if (!this._peerMessages || this._peerMessages.length === 0) return '';
++        const queued = this._peerMessages;
++        this._peerMessages = [];
++        const MAX_SHOWN = 8;
++        const MAX_LINE = 160;
++        const shown = queued.slice(-MAX_SHOWN).map(m => {
++            const text = m.message.length > MAX_LINE ? m.message.slice(0, MAX_LINE) + '...' : m.message;
++            return `[${m.channel}] ${m.username}: ${text}`;
++        });
++        const skipped = queued.length - shown.length;
++        let out = 'Messages from other agents since your last turn:\n' + shown.join('\n');
++        if (skipped > 0)
++            out += `\n(${skipped} earlier message${skipped === 1 ? '' : 's'} not shown; use !readMessageLog for all.)`;
++        return out;
++    }
+     async checkTaskDone() {
+         if (this.task.data) {
+             let res = this.task.isDone();
+diff --git a/src/agent/coder.js b/src/agent/coder.js
+index ed7c579..8fd0990 100644
+--- a/src/agent/coder.js
++++ b/src/agent/coder.js
+@@ -5,11 +5,20 @@ import { fileURLToPath } from 'url';
+ import { makeCompartment, lockdown } from './library/lockdown.js';
+ import * as skills from './library/skills.js';
+ import * as world from './library/world.js';
++import { getSkillNamespaces } from './library/index.js';
+ import { Vec3 } from 'vec3';
+-import {ESLint} from "eslint";
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+ 
++// ESLint is needed only to lint generated code (!newAction); it is imported on first use instead of at agent start
++// (about 15 MB per agent process; runtime-footprint.md, patch 01). _ensureReady() loads it, and generateCode() awaits
++// that before lockdown(), so ESLint is evaluated before SES freezes the intrinsics, as it was when imported at the top.
++let eslintClass = null;
++function loadESLint() {
++    if (!eslintClass) eslintClass = import('eslint').then(m => m.ESLint);
++    return eslintClass;
++}
++
+ export class Coder {
+     constructor(agent) {
+         this.agent = agent;
+@@ -30,7 +39,7 @@ export class Coder {
+ 
+     async _ensureReady() {
+         if (!this.ready)
+-            this.ready = this._loadTemplates();
++            this.ready = Promise.all([this._loadTemplates(), loadESLint()]);
+         await this.ready;
+     }
+ 
+@@ -132,6 +141,7 @@ export class Coder {
+             return result;
+         }
+ 
++        const ESLint = await loadESLint();
+         const eslint = new ESLint();
+         const results = await eslint.lintText(code);
+         const codeLines = code.split('\n');
+@@ -175,10 +185,12 @@ export class Coder {
+         this.file_counter++;
+         
+         let write_result = await this._writeFilePromise('.' + this.fp + filename, src);
++        // With extended_commands off these are the skills.js / world.js namespaces, as before.
++        const namespaces = getSkillNamespaces();
+         const compartment = makeCompartment({
+-            skills,
++            skills: namespaces.skills,
+             log: skills.log,
+-            world,
++            world: namespaces.world,
+             Vec3,
+         });
+         const mainFn = compartment.evaluate(src);
+diff --git a/src/agent/commands/actions.js b/src/agent/commands/actions.js
+index 07a0c5d..6918af3 100644
+--- a/src/agent/commands/actions.js
++++ b/src/agent/commands/actions.js
+@@ -1,6 +1,14 @@
+ import * as skills from '../library/skills.js';
+ import settings from '../settings.js';
+ import convoManager from '../conversation.js';
++import { flowFixesEnabled } from '../ext/flow_fixes.js';
++import { movementFixesEnabled, awaitInventorySync } from '../../utils/movement_fixes.js';
++
++// !smeltItem's process restart after a successful smelt is skipped when the movement fixes re-sync the inventory
++// after a container window closes (exported for tests).
++export function smeltRestartSkipped() {
++    return movementFixesEnabled();
++}
+ 
+ 
+ function runAsAction (actionFn, resume = false, timeout = -1) {
+@@ -18,7 +26,8 @@ function runAsAction (actionFn, resume = false, timeout = -1) {
+         };
+         const code_return = await agent.actions.runAction(`action:${actionLabel}`, actionFnWithAgent, { timeout, resume });
+         if (code_return.interrupted && !code_return.timedout)
+-            return;
++            // flow fixes (extended_commands): ActionManager's "!X was interrupted by ... after N s." text
++            return flowFixesEnabled() ? (code_return.message || undefined) : undefined;
+         return code_return.message;
+     }
+ 
+@@ -54,7 +63,7 @@ export const actionsList = [
+         name: '!stop',
+         description: 'Force stop all actions and commands that are currently executing.',
+         perform: async function (agent) {
+-            await agent.actions.stop();
++            await agent.actions.stop('action:stop'); // the label is used only by flow fixes (the stopped action's result)
+             agent.clearBotLogs();
+             agent.actions.cancelResume();
+             agent.bot.emit('idle');
+@@ -283,6 +292,14 @@ export const actionsList = [
+         },
+         perform: runAsAction(async (agent, item_name, num) => {
+             let success = await skills.smeltItem(agent.bot, item_name, num);
++            // movement fixes (extended_commands): the restart worked around a stale client inventory after the furnace
++            // window closed; movement_fixes.js fix 3 now asks the server for the full inventory whenever a container
++            // window closes. The command waits (at most 2 s) for that snapshot and returns without a restart
++            // (playtest-post: 6 of 6 smelts restarted the process, lost the next reply and cleared the message log).
++            if (smeltRestartSkipped()) {
++                await awaitInventorySync(agent.bot, 2000);
++                return;
++            }
+             if (success) {
+                 setTimeout(() => {
+                     agent.cleanKill('Safely restarting to update inventory.');
+diff --git a/src/agent/commands/index.js b/src/agent/commands/index.js
+index 7ada040..9b4b6bb 100644
+--- a/src/agent/commands/index.js
++++ b/src/agent/commands/index.js
+@@ -1,6 +1,17 @@
+ import { getBlockId, getItemId } from "../../utils/mcdata.js";
+ import { actionsList } from './actions.js';
+ import { queryList } from './queries.js';
++import settings from '../settings.js';
++import * as extG1 from './ext/G1-movement.js';
++import * as extG2 from './ext/G2-blocks-building.js';
++import * as extG3 from './ext/G3-use-combat-equip.js';
++import * as extG4 from './ext/G4-items-containers.js';
++import * as extG5 from './ext/G5-perception.js';
++import * as extG6 from './ext/G6-memory-comm-meta.js';
++import * as extG7 from './ext/G7-events.js';
++import { REMOVED_COMMANDS, applyLegacyOverrides } from './legacy_overrides.js';
++import { renderCompactDocs, formatCompactDoc, formatIndexEntry, findMentionedCommands, resolveDocsOptions, RETRIEVED_HEADER } from './docs_layout.js';
++import { flowFixesEnabled, findCommandMatch, unreadableArgsText } from '../ext/flow_fixes.js';
+ 
+ let suppressNoDomainWarning = true;
+ 
+@@ -10,6 +21,43 @@ for (let command of commandList) {
+     commandMap[command.name] = command;
+ }
+ 
++// Extended (Tier 1) command set, only when settings.extended_commands is true.
++// With the flag off, commandList/commandMap/isAction are exactly as before.
++// Groups G1-G4 are actions, G5 and G7 are queries, G6 lists its own split.
++// Compact docs layout (docs_layout.js): only the 32 commands of DEFAULT_CORE_COMMANDS get a full line; every other
++// command, including G7's !getEventLog, is a signature in the index (block B), with its full one-line doc added per
++// call when it is named in a recent message (block C) or read with !searchDocs.
++const extCommandGroups = [
++    { file: 'G1-movement', commands: extG1.commands, isAction: () => true },
++    { file: 'G2-blocks-building', commands: extG2.commands, isAction: () => true },
++    { file: 'G3-use-combat-equip', commands: extG3.commands, isAction: () => true },
++    { file: 'G4-items-containers', commands: extG4.commands, isAction: () => true },
++    { file: 'G5-perception', commands: extG5.commands, isAction: () => false },
++    { file: 'G6-memory-comm-meta', commands: extG6.commands, isAction: (name) => extG6.actionCommandNames.includes(name) },
++    { file: 'G7-events', commands: extG7.commands, isAction: (name) => extG7.actionCommandNames.includes(name) },
++];
++const extActionNames = new Set();
++export const extendedCommandsEnabled = settings.extended_commands === true;
++if (extendedCommandsEnabled) {
++    // Old commands removed or re-described with the flag on (see legacy_overrides.js). actions.js is not modified.
++    applyLegacyOverrides(commandList, commandMap);
++    for (const group of extCommandGroups) {
++        for (const command of group.commands || []) {
++            if (commandMap[command.name] !== undefined) {
++                console.warn(`extended_commands: ${command.name} from ext/${group.file}.js has the same name as an existing command; keeping the existing one.`);
++                continue;
++            }
++            const problems = validateCommandParams(command);
++            if (problems.length > 0)
++                console.warn(`extended_commands: ${problems.join(' ')}`);
++            commandList.push(command);
++            commandMap[command.name] = command;
++            if (group.isAction(command.name))
++                extActionNames.add(command.name);
++        }
++    }
++}
++
+ export function getCommand(name) {
+     return commandMap[name];
+ }
+@@ -28,9 +76,17 @@ export function blacklistCommands(commands) {
+ 
+ const commandRegex = /!(\w+)(?:\(((?:-?\d+(?:\.\d+)?|true|false|"[^"]*")(?:\s*,\s*(?:-?\d+(?:\.\d+)?|true|false|"[^"]*"))*)\))?/
+ const argRegex = /-?\d+(?:\.\d+)?|true|false|"[^"]*"/g;
++// flow fixes (extended_commands): skip a backticked `!name` when a plain call follows, and prefer the call of the same
++// command that has arguments. With the flag off this is exactly message.match(commandRegex). containsCommand,
++// parseCommandMessage and truncCommandMessage all use it, so truncation keeps the call that is parsed.
++const matchCommand = (message) => flowFixesEnabled() ? findCommandMatch(message, commandRegex) : message.match(commandRegex);
++
++/** Names in the command list (removed ones excluded). blacklistCommands only takes a name out of the map, so callers
++ * that need usable names also check commandExists and agent.blocked_actions (agent.js unknown-command hint). */
++export function getCommandNames() { return commandList.map(c => c.name); }
+ 
+ export function containsCommand(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (commandMatch)
+         return "!" + commandMatch[1];
+     return null;
+@@ -95,8 +151,9 @@ function checkInInterval(number, lowerBound, upperBound, endpointType) {
+  * @returns {string | Object}
+  */
+ export function parseCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (!commandMatch) return `Command is incorrectly formatted`;
++    if (flowFixesEnabled()) { const e = unreadableArgsText(message, commandMatch, usageOf(getCommand('!' + commandMatch[1]))); if (e) return e; }
+ 
+     const commandName = "!"+commandMatch[1];
+ 
+@@ -109,18 +166,34 @@ export function parseCommandMessage(message) {
+ 
+     const params = commandParams(command);
+     const paramNames = commandParamNames(command);
+-    
+-    if (args.length !== params.length)
+-        return `Command ${command.name} was given ${args.length} args, but requires ${params.length} args.`;
++    const requiredCount = numRequiredParams(command);
++    const optionalCount = params.length - requiredCount;
+ 
+-    
+-    for (let i = 0; i < args.length; i++) {
++    // flow fixes (extended_commands): argument-count and type errors end with the expected form
++    const usage = flowFixesEnabled() ? ` Usage: ${usageOf(command)}` : '';
++    if (optionalCount === 0) {
++        if (args.length !== params.length)
++            return `Command ${command.name} was given ${args.length} args, but requires ${params.length} args.${usage}`;
++    } else if (args.length < requiredCount || args.length > params.length) {
++        return `Command ${command.name} was given ${args.length} args, but requires ${requiredCount} args and accepts up to ${optionalCount} optional args (${requiredCount}-${params.length} total).${usage}`;
++    }
++
++    const givenCount = args.length;
++    for (let i = 0; i < params.length; i++) {
+         const param = params[i];
++        if (i >= givenCount) { // missing optional trailing param: use its default
++            args[i] = cloneDefault(param.default);
++            continue;
++        }
+         //Remove any extra characters
+         let arg = args[i].trim();
+         if ((arg.startsWith('"') && arg.endsWith('"')) || (arg.startsWith("'") && arg.endsWith("'"))) {
+             arg = arg.substring(1, arg.length-1);
+         }
++        if (i >= requiredCount && arg === '' && args[i].trim().startsWith('"')) { // "" for an optional param means its default
++            args[i] = cloneDefault(param.default);
++            continue;
++        }
+         
+         //Convert to the correct type
+         switch(param.type) {
+@@ -141,7 +214,7 @@ export function parseCommandMessage(message) {
+                 throw new Error(`Command '${commandName}' parameter '${paramNames[i]}' has an unknown type: ${param.type}`);
+         }
+         if(arg === null || Number.isNaN(arg))
+-            return `Error: Param '${paramNames[i]}' must be of type ${param.type}.`
++            return `Error: Param '${paramNames[i]}' must be of type ${param.type}.${usage}`
+ 
+         if(typeof arg === 'number') { //Check the domain of numbers
+             const domain = param.domain;
+@@ -173,16 +246,36 @@ export function parseCommandMessage(message) {
+     return { commandName, args };
+ }
+ 
++// `!name(signature)` in the notation of the compact docs (docs_layout.js), for parse errors with flow fixes on
++function usageOf(command) {
++    return command ? formatIndexEntry(command, numRequiredParams(command)) : null;
++}
++
+ export function truncCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (commandMatch) {
+-        return message.substring(0, commandMatch.index + commandMatch[0].length);
++        let end = commandMatch.index + commandMatch[0].length;
++        // flow fixes (extended_commands): an argument list the regex could not read ('single quotes', name=value, bare
++        // words) is kept, so the parse of the kept text reports "could not read the arguments" instead of "was given
++        // 0 args" (agent.js truncates before it executes; overnight-kit validation: 26 of 26 such calls)
++        if (flowFixesEnabled() && !commandMatch[2]) end += unreadableArgListLength(message.substring(end));
++        return message.substring(0, end);
+     }
+     return message;
+ }
+ 
++// Length of a "(...)" argument list at the start of `after` that has something in it: up to and including the first
++// ")" on the same line, or to the end of the line when it is not closed. 0 for no list or an empty "()".
++function unreadableArgListLength(after) {
++    if (!/^\(\s*[^)\s]/.test(after)) return 0;
++    const m = after.match(/^\([^)\n]*\)?/);
++    return m ? m[0].length : 0;
++}
++
+ export function isAction(name) {
+-    return actionsList.find(action => action.name === name) !== undefined;
++    if (extendedCommandsEnabled && REMOVED_COMMANDS.includes(name))
++        return false;
++    return actionsList.find(action => action.name === name) !== undefined || extActionNames.has(name);
+ }
+ 
+ /**
+@@ -209,6 +302,80 @@ function numParams(command) {
+     return commandParams(command).length;
+ }
+ 
++/**
++ * Number of required (leading) params. Params marked `optional: true` only count as
++ * optional when every param after them is optional too (optional params must be trailing).
++ * @param {Object} command
++ * @returns {number}
++ */
++function numRequiredParams(command) {
++    // With extended_commands off every param is required (exact arity, as before P-1), so existing
++    // commands such as !getCraftingPlan parse and are documented exactly as before.
++    if (!extendedCommandsEnabled) return commandParams(command).length;
++    return declaredRequiredParams(command);
++}
++
++/** Required (leading) params as declared, regardless of the extended_commands flag. */
++function declaredRequiredParams(command) {
++    const params = commandParams(command);
++    let required = params.length;
++    while (required > 0 && params[required - 1].optional === true)
++        required--;
++    return required;
++}
++
++function cloneDefault(value) {
++    if (value !== null && typeof value === 'object')
++        return structuredClone(value);
++    return value;
++}
++
++/**
++ * Describes a command's params for callers that need the required/optional split.
++ * @param {Object} command
++ * @returns {{required: string[], optional: {name: string, default: any}[]}}
++ */
++export function getCommandParamInfo(command) {
++    const params = commandParams(command);
++    const names = commandParamNames(command);
++    const requiredCount = numRequiredParams(command);
++    return {
++        required: names.slice(0, requiredCount),
++        optional: names.slice(requiredCount).map((name, i) => ({ name, default: params[requiredCount + i].default })),
++    };
++}
++
++/**
++ * Checks a command definition against the argument contract. Returns a list of problems (empty if valid).
++ * @param {Object} command
++ * @returns {string[]}
++ */
++export function validateCommandParams(command) {
++    const problems = [];
++    const params = commandParams(command);
++    const names = commandParamNames(command);
++    const requiredCount = declaredRequiredParams(command);
++    for (let i = 0; i < requiredCount; i++) {
++        if (params[i].optional === true)
++            problems.push(`${command.name}: optional param '${names[i]}' is followed by a required param, so it is treated as required. Optional params must be trailing.`);
++    }
++    for (let i = requiredCount; i < params.length; i++) {
++        if (!('default' in params[i]))
++            problems.push(`${command.name}: optional param '${names[i]}' has no default (undefined will be passed).`);
++    }
++    return problems;
++}
++
++function formatDefault(value) {
++    if (typeof value === 'string')
++        return `"${value}"`;
++    if (value === undefined)
++        return 'none';
++    if (typeof value === 'object' && value !== null)
++        return JSON.stringify(value);
++    return String(value);
++}
++
+ export async function executeCommand(agent, message) {
+     let parsed = parseCommandMessage(message);
+     if (typeof parsed === 'string')
+@@ -230,6 +397,46 @@ export async function executeCommand(agent, message) {
+ }
+ 
+ export function getCommandDocs(agent) {
++    // extended_commands only: settings.command_docs_layout 'compact' (default) or 'full' (docs_layout.js).
++    // With the flag off this is always the original full listing below.
++    if (extendedCommandsEnabled) {
++        const options = resolveDocsOptions(agent, settings);
++        if (options.layout === 'compact')
++            return renderCompactDocs(visibleCommands(agent), numRequiredParams, options.core);
++    }
++    return getFullCommandDocs(agent);
++}
++
++function visibleCommands(agent) {
++    const blocked = agent?.blocked_actions ?? [];
++    return commandList.filter(command => !blocked.includes(command.name));
++}
++
++/**
++ * extended_commands, compact layout only: one-line docs of up to settings.command_docs_retrieved non-core commands
++ * named in the most recent messages (docs_layout.js block C). Changes per call, so the caller puts it after the
++ * static prompt prefix. Returns { text, names }; text is '' when nothing is retrieved or the layout is 'full'.
++ * @param {Object} agent
++ * @param {Array<{role: string, content: string}>} messages
++ */
++export function getRetrievedCommandDocs(agent, messages) {
++    const none = { text: '', names: [] };
++    if (!extendedCommandsEnabled) return none;
++    const options = resolveDocsOptions(agent, settings);
++    if (options.layout !== 'compact' || options.retrievedMax <= 0) return none;
++    const blocked = agent?.blocked_actions ?? [];
++    const names = findMentionedCommands(messages, {
++        isKnown: (name) => commandMap[name] !== undefined && !blocked.includes(name),
++        exclude: new Set(options.core),
++        max: options.retrievedMax,
++    }).sort();
++    if (names.length === 0) return none;
++    const lines = names.map(name => formatCompactDoc(commandMap[name], numRequiredParams(commandMap[name])));
++    return { text: RETRIEVED_HEADER + lines.join('\n') + '\n', names };
++}
++
++/** The original full listing (every visible command with its Params: lines), whatever the layout setting. */
++export function getFullCommandDocs(agent) {
+     const typeTranslations = {
+         //This was added to keep the prompt the same as before type checks were implemented.
+         //If the language model is giving invalid inputs changing this might help.
+@@ -243,6 +450,10 @@ export function getCommandDocs(agent) {
+     let docs = `\n*COMMAND DOCS\n You can use the following commands to perform actions and get information about the world. 
+     Use the commands with the syntax: !commandName or !commandName("arg1", 1.2, ...) if the command takes arguments.\n
+     Do not use codeblocks. Use double quotes for strings. Only use one command in each response, trailing commands and comments will be ignored.\n`;
++    const hasOptionalParams = commandList.some(command =>
++        !agent.blocked_actions.includes(command.name) && numRequiredParams(command) < numParams(command));
++    if (hasOptionalParams)
++        docs += `    Params marked optional can be left out from the end of the argument list; their default is used.\n`;
+     for (let command of commandList) {
+         if (agent.blocked_actions.includes(command.name)) {
+             continue;
+@@ -250,8 +461,14 @@ export function getCommandDocs(agent) {
+         docs += command.name + ': ' + command.description + '\n';
+         if (command.params) {
+             docs += 'Params:\n';
++            const requiredCount = numRequiredParams(command);
++            let index = 0;
+             for (let param in command.params) {
+-                docs += `${param}: (${typeTranslations[command.params[param].type]??command.params[param].type}) ${command.params[param].description}\n`;
++                const optionalNote = index >= requiredCount
++                    ? ` (optional, default ${formatDefault(command.params[param].default)})`
++                    : '';
++                docs += `${param}: (${typeTranslations[command.params[param].type]??command.params[param].type}) ${command.params[param].description}${optionalNote}\n`;
++                index++;
+             }
+         }
+     }
+diff --git a/src/agent/commands/queries.js b/src/agent/commands/queries.js
+index ad5b701..8ad1896 100644
+--- a/src/agent/commands/queries.js
++++ b/src/agent/commands/queries.js
+@@ -4,6 +4,38 @@ import { getCommandDocs } from './index.js';
+ import convoManager from '../conversation.js';
+ import { checkLevelBlueprint, checkBlueprint } from '../tasks/construction_tasks.js';
+ import { load } from 'cheerio';
++import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
++import settings from '../settings.js';
++
++// extended_commands only: the same state text in fewer tokens ($STATS is in every prompt). With the flag off the
++// output of !stats and !nearbyBlocks is unchanged.
++const compactState = () => settings.extended_commands === true;
++
++// extended_commands only: !help no longer repeats the command docs that are already in the prompt (about 2.8k tokens
++// into the history per call); it says where they are.
++export const HELP_POINTER = 'Every command is listed in the command docs of your instructions (*COMMAND DOCS). ' +
++    'Full doc of one command: !searchDocs("name", 1).';
++
++/** "Agent Modes:\n- a(ON)\n- b(OFF)\n- c(ON)" -> "Agent Modes on: a, c; off: b" (same names, same order). */
++export function oneLineModes(miniDocs) {
++    const [head, ...modes] = String(miniDocs).split('\n- ');
++    const on = [], off = [];
++    for (const mode of modes) {
++        const m = mode.match(/^(.+)\((ON|OFF)\)$/);
++        if (!m) return modes.length > 0 ? `${head} ${modes.join(', ')}` : head; // unknown format: one line, as is
++        (m[2] === 'ON' ? on : off).push(m[1]);
++    }
++    if (modes.length === 0) return head;
++    return `${head.replace(/:$/, '')} on: ${on.join(', ') || 'none'}; off: ${off.join(', ') || 'none'}`;
++}
++
++// "tick 7400 of 24000": the game's time of day (0 = sunrise, 12000 = sunset). Beds work from SLEEP_TIME.from to
++// SLEEP_TIME.to; !goToBed says so when it refuses.
++export function timeOfDayText(timeOfDay) {
++    const t = Number(timeOfDay);
++    if (!Number.isFinite(t)) return 'tick unknown';
++    return `tick ${Math.floor(t)} of 24000`;
++}
+ 
+ const pad = (str) => {
+     return '\n' + str + '\n';
+@@ -44,22 +76,30 @@ export const queryList = [
+             } else {
+                 res += '\n- Time: Night';
+             }
++            // extended_commands: the time of day as a number too (playtest-post: only Morning/Afternoon/Night, so the
++            // time to dusk or until a bed can be used was unknown)
++            if (compactState())
++                res += ` (${timeOfDayText(bot.time.timeOfDay)})`;
+ 
+             // get the bot's current action
+             let action = agent.actions.currentActionLabel;
+             if (agent.isIdle())
+                 action = 'Idle';
+-            res += `\- Current Action: ${action}`;
++            res += compactState() ? `\n- Current Action: ${action}` : `\- Current Action: ${action}`;
+ 
+ 
+-            let players = world.getNearbyPlayerNames(bot);
+-            let bots = convoManager.getInGameAgents().filter(b => b !== agent.name);
+-            players = players.filter(p => !bots.includes(p));
++            // extended_commands: players are listed once, by !entities ($STATS shows both), within the same radius
++            if (!compactState()) {
++                let players = world.getNearbyPlayerNames(bot);
++                let bots = convoManager.getInGameAgents().filter(b => b !== agent.name);
++                players = players.filter(p => !bots.includes(p));
+ 
+-            res += '\n- Nearby Human Players: ' + (players.length > 0 ? players.join(', ') : 'None.');
+-            res += '\n- Nearby Bot Players: ' + (bots.length > 0 ? bots.join(', ') : 'None.');
++                res += '\n- Nearby Human Players: ' + (players.length > 0 ? players.join(', ') : 'None.');
++                res += '\n- Nearby Bot Players: ' + (bots.length > 0 ? bots.join(', ') : 'None.');
++            }
+ 
+-            res += '\n' + agent.bot.modes.getMiniDocs() + '\n';
++            const modesText = agent.bot.modes.getMiniDocs();
++            res += '\n' + (compactState() ? oneLineModes(modesText) : modesText) + '\n';
+             return pad(res);
+         }
+     },
+@@ -116,7 +156,9 @@ export const queryList = [
+                 }
+                 block_details.add(details);
+             }
+-            for (let details of block_details) {
++            if (compactState() && block_details.size > 0)
++                res += ': ' + [...block_details].join(', ');
++            else for (let details of block_details) {
+                 res += `\n- ${details}`;
+             }
+             if (block_details.size === 0) {
+@@ -152,6 +194,10 @@ export const queryList = [
+             let res = 'NEARBY_ENTITIES';
+             let players = world.getNearbyPlayerNames(bot);
+             let bots = convoManager.getInGameAgents().filter(b => b !== agent.name);
++            // extended_commands: other agents are listed only within the radius used for every other player (64
++            // blocks, world.getNearbyPlayerNames); before, every agent in the game was listed at any distance
++            if (compactState())
++                bots = bots.filter(b => players.includes(b));
+             players = players.filter(p => !bots.includes(p));
+ 
+             for (const player of players) {
+@@ -177,7 +223,8 @@ export const queryList = [
+                 entityCounts[entity.name]++;
+                 
+                 if (entity.name === 'villager') {
+-                    if (entity.metadata && entity.metadata[16] === 1) {
++                    // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++                    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+                         babyVillagerIds.push(entity.id);
+                     } else {
+                         const profession = world.getVillagerProfession(entity);
+@@ -341,6 +388,8 @@ export const queryList = [
+         name: '!help',
+         description: 'Lists all available commands and their descriptions.',
+         perform: async function (agent) {
++            if (settings.extended_commands === true)
++                return HELP_POINTER;
+             return getCommandDocs(agent);
+         }
+     },
+diff --git a/src/agent/history.js b/src/agent/history.js
+index 04a72f7..4ac3e33 100644
+--- a/src/agent/history.js
++++ b/src/agent/history.js
+@@ -21,7 +21,9 @@ export class History {
+         this.max_messages = settings.max_messages;
+ 
+         // Number of messages to remove from current history and save into memory
+-        this.summary_chunk_size = 5; 
++        // settings.summary_chunk_size (default 5, the original fixed value)
++        const chunk = Number(settings.summary_chunk_size);
++        this.summary_chunk_size = Number.isInteger(chunk) && chunk >= 1 ? chunk : 5;
+         // chunking reduces expensive calls to promptMemSaving and appendFullHistory
+         // and improves the quality of the memory summary
+     }
+@@ -89,6 +91,10 @@ export class History {
+                 taskStart: this.agent.task.taskStartTime,
+                 last_sender: this.agent.last_sender
+             };
++            if (this.agent.ext?.memory) // extended_commands: places, regions and notes
++                data.memory_store = this.agent.ext.memory.toJSON();
++            if (this.agent.ext?.messages) // extended_commands: newest messages, so !readMessageLog survives a restart
++                data.message_log = this.agent.ext.messages.toJSON();
+             writeFileSync(this.memory_fp, JSON.stringify(data, null, 2));
+             console.log('Saved memory to:', this.memory_fp);
+         } catch (error) {
+diff --git a/src/agent/library/index.js b/src/agent/library/index.js
+index ae864b0..957ac37 100644
+--- a/src/agent/library/index.js
++++ b/src/agent/library/index.js
+@@ -1,5 +1,13 @@
+ import * as skills from './skills.js';
+ import * as world from './world.js';
++import settings from '../settings.js';
++import * as extG1 from './ext/G1-movement.js';
++import * as extG2 from './ext/G2-blocks-building.js';
++import * as extG3 from './ext/G3-use-combat-equip.js';
++import * as extG4 from './ext/G4-items-containers.js';
++import * as extG5 from './ext/G5-perception.js';
++import * as extG6 from './ext/G6-memory-comm-meta.js';
++import * as extG7 from './ext/G7-events.js';
+ 
+ 
+ export function docHelper(functions, module_name) {
+@@ -15,9 +23,74 @@ export function docHelper(functions, module_name) {
+     return docArray;
+ }
+ 
++// Extended (Tier 1) library functions, used only when settings.extended_commands is true.
++// Each entry: module, the namespace each documented function goes into, and renames for
++// names that already exist in skills.js / world.js (the existing function always keeps its name).
++const EXT_LIBRARIES = [
++    { file: 'G1-movement', module: extG1, namespace: 'skills' },
++    { file: 'G2-blocks-building', module: extG2, namespace: 'skills', namespaces: { computeShapePositions: 'world' } },
++    // skills.attackEntity(bot, entity, kill) already exists; the spec's library name for T1-C12 is attackEntityUntil.
++    { file: 'G3-use-combat-equip', module: extG3, namespace: 'skills', renames: { attackEntity: 'attackEntityUntil' } },
++    { file: 'G4-items-containers', module: extG4, namespace: 'skills' },
++    { file: 'G5-perception', module: extG5, namespace: 'world' },
++    { file: 'G6-memory-comm-meta', module: extG6, namespace: 'skills' },
++    // world.getEventLog: the recorder's entries as data (the !getEventLog command formats them as text)
++    { file: 'G7-events', module: extG7, namespace: 'world' },
++];
++
++function isDocumented(fn) {
++    return typeof fn === 'function' && fn.toString().includes('/**');
++}
++
++let extEntriesCache = null;
++/**
++ * Documented ext functions as [{ namespace, name, fn, doc }]. Names that would shadow an existing
++ * skills.* / world.* function are renamed (EXT_LIBRARIES.renames) or skipped with a warning.
++ */
++function extLibraryEntries() {
++    if (extEntriesCache) return extEntriesCache;
++    const existing = { skills: new Set(Object.keys(skills)), world: new Set(Object.keys(world)) };
++    const taken = { skills: new Set(), world: new Set() };
++    const entries = [];
++    for (const lib of EXT_LIBRARIES) {
++        for (const [exportName, fn] of Object.entries(lib.module)) {
++            if (!isDocumented(fn)) continue;
++            const namespace = lib.namespaces?.[exportName] ?? lib.namespace;
++            const name = lib.renames?.[exportName] ?? exportName;
++            if (existing[namespace].has(name) || taken[namespace].has(name)) {
++                console.warn(`extended_commands: ${namespace}.${name} from library/ext/${lib.file}.js has the same name as an existing function; keeping the existing one.`);
++                continue;
++            }
++            taken[namespace].add(name);
++            const str = fn.toString();
++            let body = str.substring(str.indexOf('/**') + 3, str.indexOf('**/')).trim();
++            // Point the docstring's own examples at the namespace/name the function is exposed under.
++            body = body.replace(new RegExp(`\\b(?:skills|world)\\.${exportName}\\(`, 'g'), `${namespace}.${name}(`);
++            entries.push({ namespace, name, fn, doc: `${namespace}.${name}\n${body}` });
++        }
++    }
++    extEntriesCache = entries;
++    return entries;
++}
++
+ export function getSkillDocs() {
+     let docArray = [];
+     docArray = docArray.concat(docHelper(Object.values(skills), 'skills'));
+     docArray = docArray.concat(docHelper(Object.values(world), 'world'));
++    if (settings.extended_commands === true)
++        docArray = docArray.concat(extLibraryEntries().map(e => e.doc));
+     return docArray;
+ }
++
++/**
++ * The `skills` and `world` objects given to generated code. With extended_commands off these are the
++ * skills.js / world.js module namespaces themselves; with it on, copies with the ext functions added.
++ */
++export function getSkillNamespaces() {
++    if (settings.extended_commands !== true)
++        return { skills, world };
++    const merged = { skills: { ...skills }, world: { ...world } };
++    for (const e of extLibraryEntries())
++        merged[e.namespace][e.name] = e.fn;
++    return merged;
++}
+diff --git a/src/agent/library/skills.js b/src/agent/library/skills.js
+index a875ce7..5f29673 100644
+--- a/src/agent/library/skills.js
++++ b/src/agent/library/skills.js
+@@ -1,8 +1,11 @@
+ import * as mc from "../../utils/mcdata.js";
+ import * as world from "./world.js";
++import { flowFixesEnabled, ignoreItem, isItemIgnored, ITEM_IGNORE, inventoryCounts, inventoryGainText, dropCollectStepLines, markModeLines } from '../ext/flow_fixes.js';
+ import pf from 'mineflayer-pathfinder';
+ import Vec3 from 'vec3';
+ import settings from "../../../settings.js";
++import { craftFixEnabled, craftAndReport, tableSpotOnFloor, botOverlapsCell } from '../../utils/craft_fix.js';
++import { upstreamFixesEnabled, searchPath } from "../../utils/upstream_fixes.js";
+ 
+ const blockPlaceDelay = settings.block_place_delay == null ? 0 : settings.block_place_delay;
+ const useDelay = blockPlaceDelay > 0;
+@@ -15,12 +18,22 @@ async function autoLight(bot) {
+     if (world.shouldPlaceTorch(bot)) {
+         try {
+             const pos = world.getPosition(bot);
++            if (flowFixesEnabled()) {
++                // flow fixes: the torch_placing mode places this torch during collectBlock; its lines are marked so
++                // the command's result does not read as if the command itself placed it (playtest-post #61, #114, #181)
++                const start = String(bot.output ?? '').length;
++                const placed = await placeBlock(bot, 'torch', pos.x, pos.y, pos.z, 'bottom', true);
++                const out = String(bot.output ?? '');
++                if (out.length > start) bot.output = out.substring(0, start) + markModeLines(out.substring(start), 'torch_placing');
++                return placed;
++            }
+             return await placeBlock(bot, 'torch', pos.x, pos.y, pos.z, 'bottom', true);
+         } catch (err) {return false;}
+     }
+     return false;
+ }
+ 
++
+ async function equipHighestAttack(bot) {
+     let weapons = bot.inventory.items().filter(item => item.name.includes('sword') || (item.name.includes('axe') && !item.name.includes('pickaxe')));
+     if (weapons.length === 0)
+@@ -43,8 +56,11 @@ export async function craftRecipe(bot, itemName, num=1) {
+      * await skills.craftRecipe(bot, "stick");
+      **/
+     let placedTable = false;
++    const upstream = upstreamFixesEnabled();
+ 
+-    if (mc.getItemCraftingRecipes(itemName).length == 0) {
++    // upstream_fixes (mindcraft-ce 89cc2dd): an item with no crafting recipe, or a name that is no item,
++    // gets null from the lookup, not an empty list, so reading its length threw a TypeError.
++    if (upstream ? !mc.getItemCraftingRecipes(itemName)?.length : mc.getItemCraftingRecipes(itemName).length == 0) {
+         log(bot, `${itemName} is either not an item, or it does not have a crafting recipe!`);
+         return false;
+     }
+@@ -63,7 +79,30 @@ export async function craftRecipe(bot, itemName, num=1) {
+ 
+             // Try to place crafting table
+             let hasTable = world.getInventoryCounts(bot)['crafting_table'] > 0;
+-            if (hasTable) {
++            if (hasTable && upstream) {
++                // upstream_fixes (mindcraft-ce df71a8a): without a free spot, or with a table that didn't go
++                // down, a table recipe can't be crafted. Before, no spot threw a TypeError and a failed
++                // placement went on to craft with no table.
++                // craft_fix: a cell on the bot's own floor first (playtest-post #127: a table at head height in a
++                // 2x2 room, and its pickup dug the floor out under the bot)
++                let pos = (craftFixEnabled() && tableSpotOnFloor(bot, 6)) || world.getNearestFreeSpace(bot, 1, 6);
++                if (!pos) {
++                    log(bot, `Could not find a free space to place a crafting table for ${itemName}.`);
++                    return false;
++                }
++                if (!await placeBlock(bot, 'crafting_table', pos.x, pos.y, pos.z, 'bottom', false, craftFixEnabled())) {
++                    log(bot, `Could not place a crafting table for ${itemName}.`);
++                    return false;
++                }
++                craftingTable = world.getNearestBlock(bot, 'crafting_table', craftingTableRange);
++                if (!craftingTable) {
++                    log(bot, `Could not find the crafting table placed for ${itemName}.`);
++                    return false;
++                }
++                recipes = bot.recipesFor(mc.getItemId(itemName), null, 1, craftingTable);
++                placedTable = true;
++            }
++            else if (hasTable) {
+                 let pos = world.getNearestFreeSpace(bot, 1, 6);
+                 await placeBlock(bot, 'crafting_table', pos.x, pos.y, pos.z);
+                 craftingTable = world.getNearestBlock(bot, 'crafting_table', craftingTableRange);
+@@ -82,7 +121,13 @@ export async function craftRecipe(bot, itemName, num=1) {
+         }
+     }
+     if (!recipes || recipes.length === 0) {
+-        log(bot, `You do not have the resources to craft a ${itemName}. It requires: ${Object.entries(mc.getItemCraftingRecipes(itemName)[0][0]).map(([key, value]) => `${key}: ${value}`).join(', ')}.`);
++        if (flowFixesEnabled()) {
++            // flow fixes: the recipe variant closest to the inventory, and how many of each ingredient there are
++            // (Stage B: "do not have the resources" was the top command failure, half of them repeats)
++            log(bot, missingResourcesText(bot, itemName));
++        } else {
++            log(bot, `You do not have the resources to craft a ${itemName}. It requires: ${Object.entries(mc.getItemCraftingRecipes(itemName)[0][0]).map(([key, value]) => `${key}: ${value}`).join(', ')}.`);
++        }
+         if (placedTable) {
+             await collectBlock(bot, 'crafting_table', 1);
+         }
+@@ -99,6 +144,21 @@ export async function craftRecipe(bot, itemName, num=1) {
+     const inventory = world.getInventoryCounts(bot); //Items in the agents inventory
+     const requiredIngredients = mc.ingredientsFromPrismarineRecipe(recipe); //Items required to use the recipe once.
+     const craftLimit = mc.calculateLimitingResource(inventory, requiredIngredients);
++
++    if (craftFixEnabled()) {
++        // craft_fix.js: one click per server snapshot, and counts read after the craft (extended_commands).
++        const crafted = await craftAndReport(bot, { recipe, itemName, num, craftLimit, craftingTable,
++            ingredients: requiredIngredients, log: (msg) => log(bot, msg) });
++        if (placedTable) {
++            const tablePos = craftingTable?.position;
++            await collectBlock(bot, 'crafting_table', 1);
++            // the craft is done; say where the table is when picking it back up was stopped (playtest-post #127)
++            if (bot.interrupt_code && tablePos && bot.blockAt(tablePos)?.name === 'crafting_table')
++                log(bot, `The crafting table placed for this craft is still at (${tablePos.x}, ${tablePos.y}, ${tablePos.z}).`);
++        }
++        if (crafted) bot.armorManager.equipAll();
++        return crafted;
++    }
+     
+     await bot.craft(recipe, Math.min(craftLimit.num, num), craftingTable);
+     if(craftLimit.num<num) log(bot, `Not enough ${craftLimit.limitingResource} to craft ${num}, crafted ${craftLimit.num}. You now have ${world.getInventoryCounts(bot)[itemName]} ${itemName}.`);
+@@ -114,6 +174,23 @@ export async function craftRecipe(bot, itemName, num=1) {
+     return true;
+ }
+ 
++// flow fixes: the failure text of craftRecipe. Picks the recipe variant that needs the fewest more items
++// (e.g. birch_planks when the inventory has birch planks) and lists the inventory count of each ingredient.
++export function missingResourcesText(bot, itemName) {
++    const variants = mc.getItemCraftingRecipes(itemName) || [];
++    const have = world.getInventoryCounts(bot);
++    let best = null, bestShort = Infinity;
++    for (const [ingredients] of variants) {
++        let short = 0;
++        for (const [name, n] of Object.entries(ingredients)) short += Math.max(0, n - (have[name] || 0));
++        if (short < bestShort) { best = ingredients; bestShort = short; }
++    }
++    if (!best) return `You do not have the resources to craft a ${itemName}.`;
++    const req = Object.entries(best).map(([key, value]) => `${key}: ${value}`).join(', ');
++    const own = Object.keys(best).map(key => `${key}: ${have[key] || 0}`).join(', ');
++    return `You do not have the resources to craft a ${itemName}. It requires: ${req}. You have: ${own}.`;
++}
++
+ export async function wait(bot, milliseconds) {
+     /**
+      * Waits for the given number of milliseconds.
+@@ -449,7 +526,11 @@ export async function collectBlock(bot, blockType, num=1, exclude=null) {
+     // Blocks to ignore safety for, usually next to lava/water
+     const unsafeBlocks = ['obsidian'];
+ 
++    const flow = flowFixesEnabled();
++    const flow_inv0 = flow ? inventoryCounts(bot) : null; // flow fixes: the result names what reached the inventory
++    const flow_out0 = flow ? String(bot.output ?? '').length : 0;
+     for (let i=0; i<num; i++) {
++        if (flow && bot.interrupt_code) break; // flow fixes: a failed collect `continue`s past the check below
+         let blocks = world.getNearestBlocksWhere(bot, block => {
+             if (!blocktypes.includes(block.name)) {
+                 return false;
+@@ -524,6 +605,15 @@ export async function collectBlock(bot, blockType, num=1, exclude=null) {
+         if (bot.interrupt_code)
+             break;  
+     }
++    if (flow) {
++        // the block count names the block broken; the inventory change names what was gained. The walk and pickup
++        // lines repeated for every block are left out.
++        const out = String(bot.output ?? '');
++        if (out.length >= flow_out0)
++            bot.output = out.substring(0, flow_out0) + dropCollectStepLines(out.substring(flow_out0));
++        log(bot, `Collected ${collected} ${blockType} block${collected === 1 ? '' : 's'}. Inventory change: ${inventoryGainText(flow_inv0, inventoryCounts(bot))}.`);
++        return collected > 0;
++    }
+     log(bot, `Collected ${collected} ${blockType}.`);
+     return collected > 0;
+ }
+@@ -536,6 +626,7 @@ export async function pickupNearbyItems(bot) {
+      * @example
+      * await skills.pickupNearbyItems(bot);
+      **/
++    if (flowFixesEnabled()) return pickupNearbyItemsTimed(bot);
+     const distance = 8;
+     const getNearestItem = bot => bot.nearestEntity(entity => entity.name === 'item' && bot.entity.position.distanceTo(entity.position) < distance);
+     let nearestItem = getNearestItem(bot);
+@@ -557,6 +648,51 @@ export async function pickupNearbyItems(bot) {
+     return true;
+ }
+ 
++// flow fixes: pickupNearbyItems with a time limit per item. An item not picked up in time (out of reach in
++// leaves, behind a wall, ...) is skipped by this function and by item_collecting for ITEM_IGNORE.unreachableMs.
++// Before, the walk had no limit, so the unstuck mode ended it, and the mode then chose the same item again
++// (Stage B: item_collecting was the action running before 308 of qwen's 590 process kills).
++export const PICKUP_LIMITS = { perItemMs: 8000, settleMs: 200, reachedWaitMs: 1500 };
++async function pickupNearbyItemsTimed(bot) {
++    const distance = 8;
++    const getNearestItem = () => bot.nearestEntity(entity => entity.name === 'item' && !isItemIgnored(bot, entity) &&
++        bot.entity.position.distanceTo(entity.position) < distance);
++    const tried = new Set();
++    let pickedUp = 0, notReached = 0;
++    let nearestItem = getNearestItem();
++    while (nearestItem && !bot.interrupt_code && !tried.has(nearestItem.id)) {
++        tried.add(nearestItem.id);
++        const movements = new pf.Movements(bot);
++        movements.canDig = false;
++        bot.pathfinder.setMovements(movements);
++        let timer = null;
++        const limit = new Promise(resolve => { timer = setTimeout(() => resolve('limit'), PICKUP_LIMITS.perItemMs); });
++        const outcome = await Promise.race([
++            goToGoal(bot, new pf.goals.GoalFollow(nearestItem, 1)).then(() => 'reached', () => 'failed'),
++            limit,
++        ]);
++        clearTimeout(timer);
++        if (outcome !== 'reached') {
++            try { bot.pathfinder.setGoal(null); } catch (_) { /* ignore */ }
++        }
++        await new Promise(resolve => setTimeout(resolve, PICKUP_LIMITS.settleMs));
++        // next to the item: give the server's pickup delay a moment before counting it as not reached
++        const settle_until = Date.now() + (outcome === 'reached' ? PICKUP_LIMITS.reachedWaitMs : 0);
++        while (bot.entities[nearestItem.id] && Date.now() < settle_until && !bot.interrupt_code)
++            await new Promise(resolve => setTimeout(resolve, 100));
++        if (bot.entities[nearestItem.id]) {
++            if (bot.interrupt_code) break;
++            ignoreItem(bot, nearestItem, ITEM_IGNORE.unreachableMs);
++            notReached++;
++        } else {
++            pickedUp++;
++        }
++        nearestItem = getNearestItem();
++    }
++    log(bot, notReached > 0 ? `Picked up ${pickedUp} items. Could not reach ${notReached}.` : `Picked up ${pickedUp} items.`);
++    return true;
++}
++
+ 
+ export async function breakBlockAt(bot, x, y, z) {
+     /**
+@@ -608,7 +744,7 @@ export async function breakBlockAt(bot, x, y, z) {
+ }
+ 
+ 
+-export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dontCheat=false) {
++export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dontCheat=false, stepAwayOnlyIfInside=false) {
+     /**
+      * Place the given block type at the given position. It will build off from any adjacent blocks. Will fail if there is a block in the way or nothing to build off of.
+      * @param {MinecraftBot} bot, reference to the minecraft bot.
+@@ -754,7 +890,11 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
+     const pos_above = pos.plus(Vec3(0,1,0));
+     const dont_move_for = ['torch', 'redstone_torch', 'redstone', 'lever', 'button', 'rail', 'detector_rail', 
+         'powered_rail', 'activator_rail', 'tripwire_hook', 'tripwire', 'water_bucket', 'string'];
+-    if (!dont_move_for.includes(item_name) && (pos.distanceTo(targetBlock.position) < 1.1 || pos_above.distanceTo(targetBlock.position) < 1.1)) {
++    // stepAwayOnlyIfInside (craft_fix, craftRecipe's table): step away only when the bot's own box is in the cell. The
++    // distance test alone sent the bot 2 blocks away from a cell next to it, and in a 2x2 room it dug down to get there
++    // (live check of playtest-post #127).
++    if (!dont_move_for.includes(item_name) && (pos.distanceTo(targetBlock.position) < 1.1 || pos_above.distanceTo(targetBlock.position) < 1.1)
++        && !(stepAwayOnlyIfInside && !botOverlapsCell(bot, targetBlock.position))) {
+         // too close
+         let goal = new pf.goals.GoalNear(targetBlock.position.x, targetBlock.position.y, targetBlock.position.z, 2);
+         let inverted_goal = new pf.goals.GoalInvert(goal);
+@@ -783,7 +923,11 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
+             return true;
+         }
+     } catch (err) {
+-        log(bot, `Failed to place ${blockType} at ${target_dest}.`);
++        // upstream_fixes (mindcraft-ce 1b92b5e): say why, so the next try can differ.
++        if (upstreamFixesEnabled())
++            log(bot, `Failed to place ${blockType} at ${target_dest}: ${err?.message ?? err}`);
++        else
++            log(bot, `Failed to place ${blockType} at ${target_dest}.`);
+         return false;
+     }
+ }
+@@ -866,6 +1010,26 @@ export async function discard(bot, itemName, num=-1) {
+     return true;
+ }
+ 
++// flow fixes: giveToPlayer's drop, which discard reported as "Discarded N item." (playtest-post: givePlayer said
++// "Discarded 2 bread."). Same tossing as discard; the line says where the items went.
++async function tossToward(bot, itemName, num, username) {
++    let tossed = 0;
++    while (true) {
++        let item = bot.inventory.findInventoryItem(itemName);
++        if (!item) break;
++        let n = num === -1 ? item.count : Math.min(num - tossed, item.count);
++        await bot.toss(item.type, null, n);
++        tossed += n;
++        if (num !== -1 && tossed >= num) break;
++    }
++    if (tossed === 0) {
++        log(bot, `You do not have any ${itemName} to give.`);
++        return false;
++    }
++    log(bot, `Tossed ${tossed} ${itemName} toward ${username}.`);
++    return true;
++}
++
+ export async function putInChest(bot, itemName, num=-1) {
+     /**
+      * Put the given item in the nearest chest.
+@@ -989,6 +1153,17 @@ export async function consume(bot, itemName="") {
+         return false;
+     }
+     await bot.equip(item, 'hand');
++    if (flowFixesEnabled()) {
++        // flow fixes: wait (at most 1.5 s) for the server's slot update, so the next prompt's inventory already has one
++        // fewer (playtest-post #87: bread 12 in the prompt, 11 on the server)
++        const before = inventoryCounts(bot)[item.name] ?? 0;
++        await bot.consume();
++        const t0 = Date.now();
++        while ((inventoryCounts(bot)[item.name] ?? 0) >= before && Date.now() - t0 < 1500 && !bot.interrupt_code)
++            await new Promise(resolve => setTimeout(resolve, 50));
++        log(bot, `Consumed ${item.name}.`);
++        return true;
++    }
+     await bot.consume();
+     log(bot, `Consumed ${item.name}.`);
+     return true;
+@@ -1010,14 +1185,17 @@ export async function giveToPlayer(bot, itemType, username, num=1) {
+         log(bot, `You cannot give items to yourself.`);
+         return false;
+     }
+-    let player = bot.players[username].entity
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server gets "Could not find", not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
+     if (!player) {
+         log(bot, `Could not find ${username}.`);
+         return false;
+     }
+     await goToPlayer(bot, username, 3);
+     // if we are 2 below the player
+-    log(bot, bot.entity.position.y, player.position.y);
++    // upstream_fixes (mindcraft-ce 61059c1): this leftover debug line wrote the bot's height as a bare number.
++    if (!upstreamFixesEnabled())
++        log(bot, bot.entity.position.y, player.position.y);
+     if (bot.entity.position.y < player.position.y - 1) {
+         await goToPlayer(bot, username, 1);
+     }
+@@ -1043,7 +1221,7 @@ export async function giveToPlayer(bot, itemType, username, num=1) {
+     }
+ 
+     await bot.lookAt(player.position);
+-    if (await discard(bot, itemType, num)) {
++    if (await (flowFixesEnabled() ? tossToward(bot, itemType, num, username) : discard(bot, itemType, num))) {
+         let given = false;
+         bot.once('playerCollect', (collector, collected) => {
+             console.log(collected.name);
+@@ -1074,6 +1252,9 @@ export async function goToGoal(bot, goal) {
+      * @param {pf.goals.Goal} goal, the goal to navigate to.
+      **/
+ 
++    const upstream = upstreamFixesEnabled();
++    if (upstream && bot.interrupt_code) return false;
++
+     const nonDestructiveMovements = new pf.Movements(bot);
+     const dontBreakBlocks = ['glass', 'glass_pane'];
+     for (let block of dontBreakBlocks) {
+@@ -1087,7 +1268,26 @@ export async function goToGoal(bot, goal) {
+     let final_movements = destructiveMovements;
+ 
+     const pathfind_timeout = 1000;
+-    if (await bot.pathfinder.getPathTo(nonDestructiveMovements, goal, pathfind_timeout).status === 'success') {
++    if (upstream) {
++        // upstream_fixes (mindcraft-ce b3888b7): getPathTo runs only the first 40 ms slice of the search, so
++        // any route that took longer to find counted as none and the bot dug and towered where it could walk.
++        // searchPath runs the search slice by slice for the whole second, and stops if the action is stopped.
++        const nonDestructivePath = await searchPath(bot, nonDestructiveMovements, goal, pathfind_timeout);
++        if (bot.interrupt_code) return false;
++        if (nonDestructivePath?.status === 'success') {
++            final_movements = nonDestructiveMovements;
++            log(bot, `Found non-destructive path.`);
++        } else {
++            const destructivePath = await searchPath(bot, destructiveMovements, goal, pathfind_timeout);
++            if (bot.interrupt_code) return false;
++            if (destructivePath?.status === 'success') {
++                log(bot, `Found destructive path.`);
++            } else {
++                log(bot, `Path not found, but attempting to navigate anyway using destructive movements.`);
++            }
++        }
++    }
++    else if (await bot.pathfinder.getPathTo(nonDestructiveMovements, goal, pathfind_timeout).status === 'success') {
+         final_movements = nonDestructiveMovements;
+         log(bot, `Found non-destructive path.`);
+     }
+@@ -1313,7 +1513,8 @@ export async function goToPlayer(bot, username, distance=3) {
+ 
+     bot.modes.pause('self_defense');
+     bot.modes.pause('cowardice');
+-    let player = bot.players[username].entity
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server gets "Could not find", not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
+     if (!player) {
+         log(bot, `Could not find ${username}.`);
+         return false;
+@@ -1337,9 +1538,14 @@ export async function followPlayer(bot, username, distance=4) {
+      * @example
+      * await skills.followPlayer(bot, "player");
+      **/
+-    let player = bot.players[username].entity
+-    if (!player)
++    // upstream_fixes (mindcraft-ce 5bc7b2b): a name that isn't on the server returns false, not a TypeError.
++    let player = upstreamFixesEnabled() ? bot.players[username]?.entity : bot.players[username].entity
++    if (!player) {
++        // integrate: the same text goToPlayer and giveToPlayer give, so the command result is not empty
++        if (upstreamFixesEnabled())
++            log(bot, `Could not find ${username}.`);
+         return false;
++    }
+ 
+     const move = new pf.Movements(bot);
+     move.digCost = 10;
+@@ -1540,6 +1746,14 @@ export async function useDoor(bot, door_pos=null) {
+     return true;
+ }
+ 
++// Times of day (0-23999 ticks) at which mineflayer's bot.sleep accepts a bed outside a thunderstorm.
++export const SLEEP_TIME = Object.freeze({ from: 12541, to: 23458 });
++export function canSleepNow(bot) {
++    const t = bot?.time?.timeOfDay;
++    const thunderstorm = bot?.isRaining && bot?.thunderState > 0;
++    return Boolean(thunderstorm) || (Number.isFinite(t) && t >= SLEEP_TIME.from && t <= SLEEP_TIME.to);
++}
++
+ export async function goToBed(bot) {
+     /**
+      * Sleep in the nearest bed.
+@@ -1550,7 +1764,8 @@ export async function goToBed(bot) {
+      **/
+     const beds = bot.findBlocks({
+         matching: (block) => {
+-            return block.name.includes('bed');
++            // upstream_fixes (mindcraft-ce 1854b04): includes('bed') also matches bedrock.
++            return upstreamFixesEnabled() ? block.name.endsWith('_bed') : block.name.includes('bed');
+         },
+         maxDistance: 32,
+         count: 1
+@@ -1560,9 +1775,24 @@ export async function goToBed(bot) {
+         return false;
+     }
+     let loc = beds[0];
++    // flow fixes: a bed can be used only at night or in a thunderstorm (mineflayer's own check). Say so before walking
++    // there; any other refusal (occupied, monsters near, too far) is a plain line, not "!!Code threw exception!!".
++    const flow = flowFixesEnabled();
++    if (flow && !canSleepNow(bot)) {
++        log(bot, `Cannot sleep now: time of day is ${bot.time?.timeOfDay}; beds work from ${SLEEP_TIME.from} to ${SLEEP_TIME.to} or in a thunderstorm.`);
++        return false;
++    }
+     await goToPosition(bot, loc.x, loc.y, loc.z);
+     const bed = bot.blockAt(loc);
+-    await bot.sleep(bed);
++    if (flow) {
++        try {
++            await bot.sleep(bed);
++        } catch (err) {
++            log(bot, `Could not sleep in the bed at (${loc.x}, ${loc.y}, ${loc.z}): ${String(err?.message ?? err)}.`);
++            return false;
++        }
++    }
++    else await bot.sleep(bed);
+     log(bot, `You are in bed.`);
+     bot.modes.pause('unstuck');
+     while (bot.isSleeping) {
+@@ -1689,7 +1919,8 @@ async function findAndGoToVillager(bot, id) {
+         let villager_list = "Available villagers:\n";
+         for (let entity of entities) {
+             if (entity.name === 'villager') {
+-                if (entity.metadata && entity.metadata[16] === 1) {
++                // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++                if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+                     villager_list += `${entity.id}: baby villager\n`;
+                 } else {
+                     const profession = world.getVillagerProfession(entity);
+@@ -1710,7 +1941,7 @@ async function findAndGoToVillager(bot, id) {
+         return null;
+     }
+     
+-    if (entity.metadata && entity.metadata[16] === 1) {
++    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] === true : entity.metadata[16] === 1)) {
+         log(bot, 'This is either a baby villager or a villager with no job - neither can trade');
+         return null;
+     }
+@@ -1973,6 +2204,16 @@ export async function goToSurface(bot) {
+             continue;
+         }
+         await goToPosition(bot, block.position.x, block.position.y + 1, block.position.z, 0); // this will probably work most of the time but a custom mining and towering up implementation could be added if needed
++        if (flowFixesEnabled()) {
++            // flow fixes: the line said "Going to the surface" also when the walk had failed (playtest-post #162)
++            const here = bot.entity.position;
++            if (here.y >= y + 1 - 1) {
++                log(bot, `Reached the surface at y=${y+1}.`);
++                return true;
++            }
++            log(bot, `Did not reach the surface at y=${y+1}; stopped at (${Math.floor(here.x)}, ${Math.floor(here.y)}, ${Math.floor(here.z)}).`);
++            return false;
++        }
+         log(bot, `Going to the surface at y=${y+1}.`);``
+         return true;
+     }
+@@ -1987,7 +2228,12 @@ export async function useToolOn(bot, toolName, targetName) {
+      * @param {string} targetName - entity type, block type, or "nothing" for no target
+      * @returns {Promise<boolean>} true if action succeeded
+      */
+-    if (!bot.inventory.slots.find(slot => slot && slot.name === toolName) && !bot.game.gameMode === 'creative') {
++    // upstream_fixes (mindcraft-ce 8c5481d): `!bot.game.gameMode === 'creative'` is always false, so the check
++    // never fired and the bot went on to use a tool it didn't have. "hand" needs no tool.
++    const missingTool = upstreamFixesEnabled()
++        ? toolName !== 'hand' && bot.game.gameMode !== 'creative' && !bot.inventory.slots.some(slot => slot?.name === toolName)
++        : !bot.inventory.slots.find(slot => slot && slot.name === toolName) && !bot.game.gameMode === 'creative';
++    if (missingTool) {
+         log(bot, `You do not have any ${toolName} to use.`);
+         return false;
+     }
+diff --git a/src/agent/library/world.js b/src/agent/library/world.js
+index 132ff5b..e19ece8 100644
+--- a/src/agent/library/world.js
++++ b/src/agent/library/world.js
+@@ -1,5 +1,7 @@
+ import pf from 'mineflayer-pathfinder';
+ import * as mc from '../../utils/mcdata.js';
++import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
++import { fastTorchCheckEnabled } from '../../utils/runtime_speedups.js';
+ 
+ 
+ export function getNearestFreeSpace(bot, size=1, distance=8) {
+@@ -52,7 +54,8 @@ export function getBlockAtPosition(bot, x=0, y=0, z=0) {
+      * let blockAbove = world.getBlockAtPosition(bot, 0, 2, 0); since minecraft position is at the feet
+      **/
+     let block = bot.blockAt(bot.entity.position.offset(x, y, z));
+-    if (!block) block = {name: 'air'};
++    // upstream_fixes (mindcraft-ce dea5488): no block means the chunk isn't loaded; "air" would say open space.
++    if (!block) block = {name: upstreamFixesEnabled() ? 'unknown' : 'air'};
+        
+     return block;
+ }
+@@ -100,6 +103,8 @@ export function getFirstBlockAboveHead(bot, ignore_types=null, distance=32) {
+     let height = 0
+     for (let i = 0; i < distance; i++) {
+         let block = bot.blockAt(bot.entity.position.offset(0, i+2, 0));
++        // upstream_fixes (mindcraft-ce dea5488): an unloaded cell ends the scan instead of counting as air.
++        if (!block && upstreamFixesEnabled()) return 'unknown (incomplete scan)';
+         if (!block) block = {name: 'air'};
+         // Ignore and continue
+         if (ignore_blocks.includes(block.name)) continue;
+@@ -251,7 +256,8 @@ export function getVillagerProfession(entity) {
+     }
+     
+     // If we can't determine profession but it's an adult villager
+-    if (entity.metadata && entity.metadata[16] !== 1) { // Not a baby
++    // upstream_fixes (mindcraft-ce e883f76): entry 16 (baby) is a boolean, which never equals 1.
++    if (entity.metadata && (upstreamFixesEnabled() ? entity.metadata[16] !== true : entity.metadata[16] !== 1)) { // Not a baby
+         return 'Adult';
+     }
+     
+@@ -405,6 +411,13 @@ export async function isClearPath(bot, target) {
+ 
+ export function shouldPlaceTorch(bot) {
+     if (!bot.modes.isOn('torch_placing') || bot.interrupt_code) return false;
++    if (fastTorchCheckEnabled()) {
++        // runtime_speedups.js: the same answer, with the cheap checks (a torch in the inventory, air at the bot's
++        // feet) before the two block searches, which ran every modes tick even with no torch to place
++        if (!bot.inventory.findInventoryItem('torch')) return false;
++        if (bot.blockAt(getPosition(bot))?.name !== 'air') return false;
++        return !getNearestBlock(bot, 'torch', 6) && !getNearestBlock(bot, 'wall_torch', 6);
++    }
+     const pos = getPosition(bot);
+     // TODO: check light level instead of nearby torches, block.light is broken
+     let nearest_torch = getNearestBlock(bot, 'torch', 6);
+@@ -427,5 +440,9 @@ export function getBiomeName(bot) {
+      * let biome = world.getBiomeName(bot);
+      **/
+     const biomeId = bot.world.getBiome(bot.entity.position);
++    // upstream_fixes (mindcraft-ce 1c401a3): game data with no entry for this biome threw here, and the
++    // status built from it on every prompt then failed.
++    if (upstreamFixesEnabled())
++        return mc.getAllBiomes()[biomeId]?.name ?? 'unknown';
+     return mc.getAllBiomes()[biomeId].name;
+ }
+diff --git a/src/agent/modes.js b/src/agent/modes.js
+index fd7993e..498dedc 100644
+--- a/src/agent/modes.js
++++ b/src/agent/modes.js
+@@ -1,8 +1,11 @@
+ import * as skills from './library/skills.js';
++import { benchLog } from '../bench/bench_log.js';
+ import * as world from './library/world.js';
+ import * as mc from '../utils/mcdata.js';
+ import settings from './settings.js'
+ import convoManager from './conversation.js';
++import { ProgressTracker, unstuckProgressEnabled, UNSTUCK_RECOVERY, describeSurroundings } from './progress.js';
++import { flowFixesEnabled, isItemIgnored, installOwnDropTracking } from './ext/flow_fixes.js';
+ 
+ async function say(agent, message) {
+     agent.bot.modes.behavior_log += message + '\n';
+@@ -100,6 +103,7 @@ const modes_list = [
+         max_stuck_time: 20,
+         prev_dig_block: null,
+         update: async function (agent) {
++            if (unstuckProgressEnabled()) return progressUnstuck(this, agent);
+             if (agent.isIdle()) { 
+                 this.prev_location = null;
+                 this.stuck_time = 0;
+@@ -135,6 +139,7 @@ const modes_list = [
+             this.prev_location = null;
+             this.stuck_time = 0;
+             this.prev_dig_block = null;
++            this.tracker = null; // unstuck_progress: time spent paused is not time without progress
+         }
+     },
+     {
+@@ -196,7 +201,10 @@ const modes_list = [
+         prev_item: null,
+         noticed_at: -1,
+         update: async function (agent) {
+-            let item = world.getNearestEntityWhere(agent.bot, entity => entity.name === 'item', 8);
++            // flow fixes: skip items the pickup could not reach recently and items this bot just dropped itself
++            // (Stage B: the mode chased one unreachable item over and over; the playtest saw tossed items return).
++            const skip_ignored = flowFixesEnabled();
++            let item = world.getNearestEntityWhere(agent.bot, entity => entity.name === 'item' && !(skip_ignored && isItemIgnored(agent.bot, entity)), 8);
+             let empty_inv_slots = agent.bot.inventory.emptySlotCount();
+             if (item && item !== this.prev_item && await world.isClearPath(agent.bot, item) && empty_inv_slots > 1) {
+                 if (this.noticed_at === -1) {
+@@ -242,7 +250,12 @@ const modes_list = [
+         on: true,
+         active: false,
+         distance: 0.5,
++        backoff_until: 0,
+         update: async function (agent) {
++            // flow fixes: after a failed step away, wait before trying again (Stage B: two agents on one block
++            // retried a step with no path every 300 ms, 3,549 times, and kept the decision loop waiting).
++            const flow = flowFixesEnabled();
++            if (flow && Date.now() < this.backoff_until) return;
+             const player = world.getNearestEntityWhere(agent.bot, entity => entity.type === 'player', this.distance);
+             if (player) {
+                 execute(this, agent, async () => {
+@@ -250,7 +263,8 @@ const modes_list = [
+                     const wait_time = Math.random() * 1000;
+                     await new Promise(resolve => setTimeout(resolve, wait_time));
+                     if (player.position.distanceTo(agent.bot.entity.position) < this.distance) {
+-                        await skills.moveAwayFromEntity(agent.bot, player, this.distance);
++                        if (flow) await elbowRoomStep(this, agent.bot, player);
++                        else await skills.moveAwayFromEntity(agent.bot, player, this.distance);
+                     }
+                 });
+             }
+@@ -303,10 +317,73 @@ const modes_list = [
+     }
+ ];
+ 
++// unstuck_progress (defaults to extended_commands): the unstuck mode of mindcraft-ce `agent-system`
++// (src/agent/modes.js and src/agent/progress.js, commit 6a1ce8b). "Stuck" means no progress, as the
++// ProgressTracker counts it, for max_stuck_time seconds. The bot then moves UNSTUCK_RECOVERY.distance (3)
++// blocks away for at most UNSTUCK_RECOVERY.limitMs (15 s) and the process keeps running. The flag-off mode
++// above instead kills the process when moveAway(5) takes more than 10 s, and the restart loses the conversation.
++
++function progressUnstuck(mode, agent) {
++    if (agent.isIdle()) {
++        mode.tracker = null;
++        mode.tracked_fn = null;
++        return;
++    }
++    const bot = agent.bot;
++    // A new action starts with a new tracker (agent-system resets it in runAction).
++    if (!mode.tracker || mode.tracked_fn !== agent.actions.currentActionFn) {
++        mode.tracker = new ProgressTracker();
++        mode.tracked_fn = agent.actions.currentActionFn;
++    }
++    mode.tracker.observe(bot);
++    if (mode.tracker.healthy(mode.max_stuck_time * 1000)) return;
++    mode.tracker = null;
++    say(agent, 'I\'m stuck!').catch(() => {});
++    const { distance, limitMs } = UNSTUCK_RECOVERY;
++    execute(mode, agent, async () => {
++        let timer = null;
++        const limit = new Promise(resolve => { timer = setTimeout(() => resolve('limit'), limitMs); });
++        const outcome = await Promise.race([
++            skills.moveAway(bot, distance).then(() => 'moved', () => 'failed'),
++            limit,
++        ]);
++        clearTimeout(timer);
++        if (outcome === 'moved') {
++            await say(agent, 'I\'m free.');
++            return;
++        }
++        try { bot.pathfinder.setGoal(null); bot.pathfinder.stop(); } catch (_) { /* ignore */ }
++        bot.clearControlStates();
++        await say(agent, outcome === 'limit'
++            ? `Could not move ${distance} blocks away within ${limitMs / 1000} s.`
++            : `Could not move ${distance} blocks away.`);
++        // the surrounding blocks go to the behaviour log only (not to chat): they say what holds the bot in place
++        const around = describeSurroundings(bot);
++        if (around) agent.bot.modes.behavior_log += around + '\n';
++    }).catch(err => console.warn('unstuck recovery failed:', err?.message ?? err));
++}
++
++// flow fixes: one step away for elbow_room, at most ELBOW_ROOM.limitMs; a failed or timed-out step starts a back-off.
++export const ELBOW_ROOM = { limitMs: 5000, backoffMs: 20000 };
++async function elbowRoomStep(mode, bot, entity) {
++    let timer = null;
++    const limit = new Promise(resolve => { timer = setTimeout(() => resolve('limit'), ELBOW_ROOM.limitMs); });
++    const outcome = await Promise.race([
++        skills.moveAwayFromEntity(bot, entity, mode.distance).then(() => 'moved', () => 'failed'),
++        limit,
++    ]);
++    clearTimeout(timer);
++    if (outcome === 'moved') return;
++    try { bot.pathfinder.setGoal(null); } catch (_) { /* ignore */ }
++    try { bot.clearControlStates(); } catch (_) { /* ignore */ }
++    mode.backoff_until = Date.now() + ELBOW_ROOM.backoffMs;
++}
++
+ async function execute(mode, agent, func, timeout=-1) {
+     if (agent.self_prompter.isActive())
+         agent.self_prompter.stopLoop();
+     let interrupted_action = agent.actions.currentActionLabel;
++    benchLog('mode_activation', { mode: mode.name, interrupted_action: interrupted_action || null });
+     mode.active = true;
+     let code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {
+         await func();
+@@ -436,6 +513,7 @@ export function initModes(agent) {
+     _agent = agent;
+     // the mode controller is added to the bot object so it is accessible from anywhere the bot is used
+     agent.bot.modes = new ModeController();
++    if (flowFixesEnabled()) installOwnDropTracking(agent.bot);
+     if (agent.task) {
+         agent.bot.restrict_to_inventory = agent.task.restrict_to_inventory;
+     }
+diff --git a/src/agent/self_prompter.js b/src/agent/self_prompter.js
+index 3251f0e..56722ab 100644
+--- a/src/agent/self_prompter.js
++++ b/src/agent/self_prompter.js
+@@ -1,3 +1,4 @@
++import { benchLog, benchKeepAlive } from '../bench/bench_log.js';
+ const STOPPED = 0
+ const ACTIVE = 1
+ const PAUSED = 2
+@@ -72,6 +73,7 @@ export class SelfPrompter {
+                     let out = `Agent did not use command in the last ${MAX_NO_COMMAND} auto-prompts. Stopping auto-prompting.`;
+                     this.agent.openChat(out);
+                     console.warn(out);
++                    benchLog('self_prompt_stopped', { reason: 'no_command_x3' });
+                     this.state = STOPPED;
+                     break;
+                 }
+@@ -87,6 +89,18 @@ export class SelfPrompter {
+     }
+ 
+     update(delta) {
++        // [bench] keep-alive: restart self-prompting if it was stopped and the agent sits idle for 10 s
++        if (benchKeepAlive() && this.state === STOPPED && this.prompt && !this.loop_active && this.agent.isIdle()) {
++            this._bench_idle = (this._bench_idle || 0) + delta;
++            if (this._bench_idle >= 10000) {
++                this._bench_idle = 0;
++                benchLog('self_prompt_restart', { reason: 'keep_alive', prompt: this.prompt });
++                this.start(this.prompt);
++                return;
++            }
++        } else {
++            this._bench_idle = 0;
++        }
+         // automatically restarts loop
+         if (this.state === ACTIVE && !this.loop_active && !this.interrupt) {
+             if (this.agent.isIdle())
+@@ -107,6 +121,27 @@ export class SelfPrompter {
+ 
+     async stopLoop() {
+         // you can call this without await if you don't need to wait for it to finish
++        if (this.interrupt)
++            return;
++        // extended_commands: modes (modes.js execute) call this on every activation. A mode that starts while no
++        // command action is running (the agent is waiting for its next reply, or a mode action is running) used to
++        // end the loop, and the reply that arrived next was thrown away (Stage B: 212 of 221 such decisions, 15 % of
++        // all decision LLM time). Now the loop keeps going; handleMessage lets the mode's action finish before it
++        // runs the reply's command. A mode that interrupts a command action still stops the loop, as before.
++        if (settings.extended_commands === true && this._noCommandActionRunning()) {
++            benchLog('self_prompt_kept', { reason: 'mode_during_wait', action: this.agent.actions?.currentActionLabel || null });
++            return;
++        }
++        return this._stopLoopNow();
++    }
++
++    _noCommandActionRunning() {
++        const actions = this.agent.actions;
++        if (!actions || !actions.executing) return true;
++        return String(actions.currentActionLabel || '').startsWith('mode:');
++    }
++
++    async _stopLoopNow() {
+         if (this.interrupt)
+             return;
+         console.log('stopping self-prompt loop')
+@@ -118,6 +153,7 @@ export class SelfPrompter {
+     }
+ 
+     async stop(stop_action=true) {
++        benchLog('self_prompt_stopped', { reason: 'stop_called' });
+         this.interrupt = true;
+         if (stop_action)
+             await this.agent.actions.stop();
+@@ -139,8 +175,12 @@ export class SelfPrompter {
+     handleUserPromptedCmd(is_self_prompt, is_action) {
+         // if a user messages and the bot responds with an action, stop the self-prompt loop
+         if (!is_self_prompt && is_action) {
+-            this.stopLoop();
++            this._stopLoopNow();
+             // this stops it from responding from the handlemessage loop and the self-prompt loop at the same time
+         }
+     }
+-}
+\ No newline at end of file
++}
++
++// Imported at the end of the file so the lines around the bench hooks (BENCH mindcraft_patch/bench_hooks.patch) stay as
++// they are: the bench installer checks that patch with `git apply --reverse --check`. ES module imports are hoisted.
++import settings from './settings.js';
+diff --git a/src/agent/vision/browser_viewer.js b/src/agent/vision/browser_viewer.js
+index 6cce3ed..bc677f8 100644
+--- a/src/agent/vision/browser_viewer.js
++++ b/src/agent/vision/browser_viewer.js
+@@ -1,8 +1,10 @@
+ import settings from '../settings.js';
+-import prismarineViewer from 'prismarine-viewer';
+-const mineflayerViewer = prismarineViewer.mineflayer;
+ 
++// prismarine-viewer is imported only when render_bot_view is on; it cost about 35 MB in every agent process
++// (research/optimization/question_evidence/runtime-footprint.md, patch 01).
+ export function addBrowserViewer(bot, count_id) {
+     if (settings.render_bot_view)
+-        mineflayerViewer(bot, { port: 3000+count_id, firstPerson: true, });
++        import('prismarine-viewer')
++            .then(({ default: prismarineViewer }) => prismarineViewer.mineflayer(bot, { port: 3000+count_id, firstPerson: true, }))
++            .catch(err => console.error('Browser viewer could not start:', err));
+ }
+\ No newline at end of file
+diff --git a/src/agent/vision/vision_interpreter.js b/src/agent/vision/vision_interpreter.js
+index a43acd2..4ca14e8 100644
+--- a/src/agent/vision/vision_interpreter.js
++++ b/src/agent/vision/vision_interpreter.js
+@@ -1,5 +1,4 @@
+ import { Vec3 } from 'vec3';
+-import { Camera } from "./camera.js";
+ import fs from 'fs';
+ 
+ export class VisionInterpreter {
+@@ -8,7 +7,12 @@ export class VisionInterpreter {
+         this.allow_vision = allow_vision;
+         this.fp = './bots/'+agent.name+'/screenshots/';
+         if (allow_vision) {
+-            this.camera = new Camera(agent.bot, this.fp);
++            // camera.js (three.js, node-canvas-webgl) is imported only when vision is on; it cost about 49 MB in every
++            // agent process (runtime-footprint.md, patch 01). The look commands wait for it.
++            this.camera_ready = import('./camera.js').then(({ Camera }) => {
++                this.camera = new Camera(agent.bot, this.fp);
++            });
++            this.camera_ready.catch(err => console.error('Vision camera could not start:', err));
+         }
+     }
+ 
+@@ -27,10 +31,12 @@ export class VisionInterpreter {
+         if (direction === 'with') {
+             await bot.look(player.yaw, player.pitch);
+             result = `Looking in the same direction as ${player_name}\n`;
++            await this.camera_ready;
+             filename = await this.camera.capture();
+         } else {
+             await bot.lookAt(new Vec3(player.position.x, player.position.y + player.height, player.position.z));
+             result = `Looking at player ${player_name}\n`;
++            await this.camera_ready;
+             filename = await this.camera.capture();
+ 
+         }
+@@ -47,6 +53,7 @@ export class VisionInterpreter {
+         await bot.lookAt(new Vec3(x, y + 2, z));
+         result = `Looking at coordinate ${x}, ${y}, ${z}\n`;
+ 
++        await this.camera_ready;
+         let filename = await this.camera.capture();
+ 
+         return result + `Image analysis: "${await this.analyzeImage(filename)}"`;
+diff --git a/src/models/claude.js b/src/models/claude.js
+index 51cffee..4269f2a 100644
+--- a/src/models/claude.js
++++ b/src/models/claude.js
+@@ -1,84 +1,416 @@
++import { AsyncLocalStorage } from 'async_hooks';
+ import Anthropic from '@anthropic-ai/sdk';
+ import { strictFormat } from '../utils/text.js';
+ import { getKey } from '../utils/keys.js';
++import { benchLog, benchCapturePrompt, currentPurpose } from '../bench/bench_log.js';
++
++// Claude Messages API wrapper (@anthropic-ai/sdk 0.112.x).
++//
++// Request rules (current API):
++// - Reasoning stays on. Claude 4.6+ models (Opus 4.6+, Sonnet 4.6+, Haiku 5+, Fable, Mythos) get
++//   thinking {type:'adaptive'}; a profile's {type:'enabled', budget_tokens} is converted, because
++//   budget_tokens returns HTTP 400 on Opus 4.7+, Sonnet 5+, Haiku 5.5, Fable and Mythos. Older models
++//   that only take budgets (Haiku 4.5, Sonnet/Opus 4.5 and earlier, Sonnet 3.7) get a budget.
++//   Depth on adaptive models is set with params.output_config.effort (profile), not here.
++// - temperature/top_p/top_k are dropped on models that reject them (400).
++// - Only text blocks go back to the agent; thinking blocks are never returned or replayed.
++// - stop_reason 'refusal' -> '' (the agent treats an empty reply as no response).
++// - Messages always end with a user turn (assistant prefill returns 400 on 4.6+ models).
++// - 429 / 529 / 5xx / connection errors are retried by the SDK with exponential backoff
++//   (honours retry-after); params.max_retries sets how many times.
++// - Prompt caching: a cache_control breakpoint on the static start of the system prompt.
++//   A string system prompt is split where it stops matching recent system prompts (at a line
++//   boundary); an array of text blocks is taken as [static..., dynamic] and the block before the
++//   last one is marked.
++//
++// Wrapper-only params (removed before the request): prompt_cache (true | false |
++// {ttl: '5m'|'1h', messages: bool}), max_retries, timeout_ms. Everything else in params is sent as is.
++
++const DEFAULT_MODEL = 'claude-sonnet-4-6';
++const ERROR_REPLY = 'My brain disconnected, try again.';
++const VISION_ERROR_REPLY = 'Vision is only supported by certain models.';
++const FILLER = '_'; // same filler user turn strictFormat uses
++const SAMPLING_KEYS = ['temperature', 'top_p', 'top_k'];
++const DEFAULT_MAX_TOKENS = { adaptive: 16000, budget_answer: 4096, none: 4096 };
++const DEFAULT_BUDGET_TOKENS = 4096;
++const DEFAULT_MAX_RETRIES = 5;
++const MAX_CACHE_BREAKPOINTS = 4;
++
++const attemptStore = new AsyncLocalStorage();
++const warned = new Set();
++function warnOnce(key, msg) {
++    if (warned.has(key)) return;
++    warned.add(key);
++    console.warn(msg);
++}
++
++// What the API accepts for a model id. Unknown ids are treated as current models.
++//   thinking: 'adaptive' | 'budget' | 'none'
++//   budgetRejected:   {type:'enabled', budget_tokens} returns 400
++//   disabledRejected: {type:'disabled'} returns 400 at every effort level
++//   samplingRejected: temperature / top_p / top_k return 400 (non-default values)
++export function claudeModelInfo(model_name) {
++    const id = String(model_name || DEFAULT_MODEL).toLowerCase().split('/').pop();
++    const current = { id, family: null, version: null, thinking: 'adaptive',
++        budgetRejected: true, disabledRejected: false, samplingRejected: true };
++
++    if (/claude-(fable|mythos)\b/.test(id)) {
++        return { ...current, family: id.includes('fable') ? 'fable' : 'mythos', disabledRejected: true };
++    }
++    let m = id.match(/claude-(opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/);
++    if (m) {
++        const family = m[1];
++        const version = Number(m[2]) + (m[3] ? Number(m[3]) / 10 : 0);
++        const info = { ...current, family, version };
++        const firstAdaptiveOnly = { opus: 4.7, sonnet: 5, haiku: 5 }[family];
++        if (version >= firstAdaptiveOnly) {
++            // Opus 5.5 and Sonnet 5.5 reject {type:'disabled'} at every effort level.
++            info.disabledRejected = (family === 'opus' || family === 'sonnet') && version >= 5.5;
++            return info;
++        }
++        if (version >= 4.6 && family !== 'haiku') {
++            // Opus 4.6 / Sonnet 4.6: adaptive recommended, budget_tokens deprecated but accepted.
++            return { ...info, budgetRejected: false, samplingRejected: false };
++        }
++        if (family === 'haiku' && version < 4.5) {
++            return { ...info, thinking: 'none', budgetRejected: false, samplingRejected: false };
++        }
++        return { ...info, thinking: 'budget', budgetRejected: false, samplingRejected: false };
++    }
++    m = id.match(/claude-(\d)(?:-(\d))?-(opus|sonnet|haiku)/);
++    if (m) {
++        const version = Number(m[1]) + (m[2] ? Number(m[2]) / 10 : 0);
++        return { ...current, family: m[3], version, thinking: version >= 3.7 ? 'budget' : 'none',
++            budgetRejected: false, samplingRejected: false };
++    }
++    return current;
++}
++
++function resolveThinking(info, cfg) {
++    if (info.thinking === 'none') {
++        if (cfg) warnOnce(`thinking-none:${info.id}`, `${info.id} has no extended thinking; params.thinking is not sent.`);
++        return undefined;
++    }
++    if (info.thinking === 'budget') {
++        if (cfg?.type === 'enabled' && cfg.budget_tokens) return cfg;
++        if (cfg?.type === 'disabled') return cfg;
++        return { type: 'enabled', budget_tokens: DEFAULT_BUDGET_TOKENS };
++    }
++    if (!cfg) return { type: 'adaptive' };
++    if (cfg.type === 'enabled') {
++        warnOnce(`thinking-budget:${info.id}`, `${info.id}: thinking.budget_tokens replaced by thinking {type:'adaptive'}; set params.output_config.effort to control depth.`);
++        return cfg.display ? { type: 'adaptive', display: cfg.display } : { type: 'adaptive' };
++    }
++    if (cfg.type === 'disabled' && info.disabledRejected) {
++        warnOnce(`thinking-disabled:${info.id}`, `${info.id} rejects thinking {type:'disabled'}; sending {type:'adaptive'}.`);
++        return { type: 'adaptive' };
++    }
++    return cfg;
++}
++
++// Length of the shared start of a and b, cut back to just after a newline, so a split never lands
++// mid-line. Returns a.length when all of a is shared.
++export function commonLineBoundary(a, b) {
++    const n = Math.min(a.length, b.length);
++    let i = 0;
++    while (i < n && a.charCodeAt(i) === b.charCodeAt(i)) i++;
++    if (i === a.length) return i;
++    if (i === 0) return 0;
++    return a.lastIndexOf('\n', i - 1) + 1;
++}
++
++// Finds the static start of string system prompts by comparing each prompt with recent ones, and
++// keeps the block layout of every prefix it has marked (an "anchor") so a later request renders that
++// prefix byte-identically and can read the cache entry the earlier request wrote.
++export class StaticPrefixTracker {
++    constructor({ minChars = 1024, maxAnchors = 16, maxHistory = 8 } = {}) {
++        this.minChars = minChars;
++        this.maxAnchors = maxAnchors;
++        this.maxHistory = maxHistory;
++        this.anchors = []; // { text, splits } most recently used first; splits = block ends inside text
++        this.history = []; // recent system prompts, most recent first
++    }
++
++    // Returns { splits, breakpoints } (ascending character offsets into text) or null for no caching.
++    plan(text) {
++        let anchor = null;
++        for (const a of this.anchors) {
++            if ((!anchor || a.text.length > anchor.text.length) && text.startsWith(a.text)) anchor = a;
++        }
++        let shared = 0;
++        for (const h of this.history) shared = Math.max(shared, commonLineBoundary(text, h));
++        this._remember(text);
++
++        const anchorLen = anchor ? anchor.text.length : 0;
++        let fresh = null;
++        if (shared >= this.minChars && shared > anchorLen) {
++            fresh = { text: text.slice(0, shared), splits: anchor ? [...anchor.splits, anchorLen] : [] };
++            this._use(fresh);
++        }
++        if (anchor) this._use(anchor);
++        if (!anchor && !fresh) return null;
++
++        const breakpoints = [];
++        if (anchor) breakpoints.push(anchorLen);
++        if (fresh) breakpoints.push(shared);
++        const splits = fresh ? [...fresh.splits, shared] : [...anchor.splits, anchorLen];
++        return { splits, breakpoints };
++    }
++
++    _remember(text) {
++        this.history = [text, ...this.history.filter(h => h !== text)].slice(0, this.maxHistory);
++    }
++
++    _use(anchor) {
++        this.anchors = [anchor, ...this.anchors.filter(a => a.text !== anchor.text)].slice(0, this.maxAnchors);
++    }
++}
++
++function cacheSettings(cfg) {
++    if (cfg === false) return { enabled: false };
++    const opts = (cfg && typeof cfg === 'object') ? cfg : {};
++    if (opts.enabled === false) return { enabled: false };
++    const ttl = opts.ttl === '1h' ? '1h' : null; // '5m' is the API default
++    return {
++        enabled: true,
++        messages: opts.messages === true,
++        control: ttl ? { type: 'ephemeral', ttl } : { type: 'ephemeral' },
++    };
++}
++
++// Text the agent sees: all text blocks, in order. Thinking / redacted_thinking blocks are skipped.
++export function responseText(resp) {
++    return (resp?.content || [])
++        .filter(block => block.type === 'text')
++        .map(block => block.text)
++        .join('');
++}
++
++function contentChars(content) {
++    if (typeof content === 'string') return content.length;
++    if (Array.isArray(content)) {
++        return content.reduce((n, b) => n + (typeof b?.text === 'string' ? b.text.length : 0), 0);
++    }
++    return 0;
++}
+ 
+ export class Claude {
+     static prefix = 'anthropic';
+     constructor(model_name, url, params) {
+         this.model_name = model_name;
+         this.params = params || {};
++        this.info = claudeModelInfo(model_name);
++        this.prefixTracker = new StaticPrefixTracker();
+ 
+-        let config = {};
+-        if (url)
+-            config.baseURL = url;
+-        
+-        config.apiKey = getKey('ANTHROPIC_API_KEY');
++        this.clientOptions = {
++            apiKey: getKey('ANTHROPIC_API_KEY'),
++            maxRetries: Number.isInteger(this.params.max_retries) ? this.params.max_retries : DEFAULT_MAX_RETRIES,
++        };
++        if (url) this.clientOptions.baseURL = url;
++        if (this.params.timeout_ms) this.clientOptions.timeout = this.params.timeout_ms;
++        this.anthropic = this._makeClient();
++    }
+ 
+-        this.anthropic = new Anthropic(config);
++    // Counts HTTP attempts per request (retries included) for the benchmark log.
++    _makeClient(fetchImpl = globalThis.fetch) {
++        const countingFetch = async (url, init) => {
++            const stats = attemptStore.getStore();
++            if (stats) stats.attempts++;
++            const res = await fetchImpl(url, init);
++            if (stats && !res.ok) stats.statuses.push(res.status);
++            return res;
++        };
++        return new Anthropic({ ...this.clientOptions, fetch: countingFetch });
+     }
+ 
+-    async sendRequest(turns, systemMessage) {
+-        const messages = strictFormat(turns);
+-        let res = null;
+-        try {
+-            console.log(`Awaiting anthropic response from ${this.model_name}...`)
+-            if (!this.params.max_tokens) {
+-                if (this.params.thinking?.budget_tokens) {
+-                    this.params.max_tokens = this.params.thinking.budget_tokens + 1000;
+-                    // max_tokens must be greater than thinking.budget_tokens
+-                } else {
+-                    this.params.max_tokens = 4096;
+-                }
++    _formatTurns(turns) {
++        const kept = (turns || []).filter(t => !(typeof t.content === 'string' && t.content.trim() === ''));
++        const messages = strictFormat(kept).map(({ role, content }) => ({ role, content }));
++        if (messages[messages.length - 1].role === 'assistant') {
++            messages.push({ role: 'user', content: FILLER });
++        }
++        return messages;
++    }
++
++    _buildSystem(systemMessage, cache) {
++        const none = { system: undefined, breakpoints: 0, cached_prefix_chars: 0 };
++        if (systemMessage == null || systemMessage === '') return none;
++
++        if (Array.isArray(systemMessage)) {
++            const blocks = systemMessage
++                .map(b => (typeof b === 'string' ? { type: 'text', text: b } : { ...b }))
++                .filter(b => b.type !== 'text' || b.text);
++            if (blocks.length === 0) return none;
++            if (cache.enabled && !blocks.some(b => b.cache_control)) {
++                const i = blocks.length >= 2 ? blocks.length - 2 : 0;
++                blocks[i] = { ...blocks[i], cache_control: cache.control };
+             }
+-            const resp = await this.anthropic.messages.create({
+-                model: this.model_name || "claude-sonnet-4-6",
+-                system: systemMessage,
+-                messages: messages,
+-                ...(this.params || {})
+-            });
+-
+-            console.log('Received.')
+-            // get first content of type text
+-            const textContent = resp.content.find(content => content.type === 'text');
+-            if (textContent) {
+-                res = textContent.text;
+-            } else {
+-                console.warn('No text content found in the response.');
+-                res = 'No response from Claude.';
++            const marked = blocks.map((b, i) => (b.cache_control ? i : -1)).filter(i => i >= 0);
++            const last = marked.length ? marked[marked.length - 1] : -1;
++            return {
++                system: blocks,
++                breakpoints: marked.length,
++                cached_prefix_chars: blocks.slice(0, last + 1).reduce((n, b) => n + (b.text?.length || 0), 0),
++            };
++        }
++
++        const text = String(systemMessage);
++        if (!cache.enabled) return { ...none, system: text };
++        const plan = this.prefixTracker.plan(text);
++        if (!plan) return { ...none, system: text };
++
++        const ends = [...new Set([...plan.splits, text.length])]
++            .filter(p => p > 0 && p <= text.length)
++            .sort((a, b) => a - b);
++        const blocks = [];
++        let start = 0;
++        for (const end of ends) {
++            const block = { type: 'text', text: text.slice(start, end) };
++            if (plan.breakpoints.includes(end)) block.cache_control = cache.control;
++            blocks.push(block);
++            start = end;
++        }
++        return {
++            system: blocks,
++            breakpoints: plan.breakpoints.length,
++            cached_prefix_chars: Math.max(...plan.breakpoints),
++        };
++    }
++
++    // Builds the Messages API body. messages must already be in API shape (see _formatTurns).
++    buildRequest(messages, systemMessage) {
++        const { prompt_cache, max_retries, timeout_ms, stream, ...apiParams } = this.params;
++        const info = this.info;
++        const body = { model: this.model_name || DEFAULT_MODEL, ...apiParams };
++
++        const thinking = resolveThinking(info, apiParams.thinking);
++        if (thinking) body.thinking = thinking;
++        else delete body.thinking;
++
++        if (thinking?.type === 'enabled') {
++            const budget = thinking.budget_tokens;
++            if (!body.max_tokens) {
++                body.max_tokens = budget + DEFAULT_MAX_TOKENS.budget_answer;
++            } else if (body.max_tokens <= budget) {
++                warnOnce(`max-tokens:${info.id}`, `max_tokens must be above thinking.budget_tokens; using ${budget + DEFAULT_MAX_TOKENS.budget_answer}.`);
++                body.max_tokens = budget + DEFAULT_MAX_TOKENS.budget_answer;
++            }
++        } else if (!body.max_tokens) {
++            body.max_tokens = info.thinking === 'adaptive' ? DEFAULT_MAX_TOKENS.adaptive : DEFAULT_MAX_TOKENS.none;
++        }
++
++        if (info.samplingRejected) {
++            for (const key of SAMPLING_KEYS) {
++                if (key in body) {
++                    warnOnce(`sampling:${info.id}:${key}`, `${info.id} rejects ${key}; not sent.`);
++                    delete body[key];
++                }
+             }
+         }
+-        catch (err) {
+-            if (err.message.includes("does not support image input")) {
+-                res = "Vision is only supported by certain models.";
+-            } else {
+-                res = "My brain disconnected, try again.";
++
++        const cache = cacheSettings(prompt_cache);
++        const sys = this._buildSystem(systemMessage, cache);
++        if (sys.system !== undefined) body.system = sys.system;
++        let breakpoints = sys.breakpoints;
++        if (cache.enabled && cache.messages && breakpoints < MAX_CACHE_BREAKPOINTS) {
++            body.cache_control = cache.control; // automatic breakpoint on the last cacheable block
++            breakpoints++;
++        }
++        body.messages = messages;
++        return { body, cache: { breakpoints, cached_prefix_chars: sys.cached_prefix_chars } };
++    }
++
++    // opts.signal: AbortSignal from Prompter.promptConvo; an aborted request returns ''.
++    async sendRequest(turns, systemMessage, stop_seq = '***', opts = {}) {
++        return this._send(this._formatTurns(turns), systemMessage, opts);
++    }
++
++    async _send(messages, systemMessage, opts = {}) {
++        const { body, cache } = this.buildRequest(messages, systemMessage);
++        const model = body.model;
++        const promptChars = contentChars(typeof body.system === 'string' ? body.system : body.system || '')
++            + messages.reduce((n, m) => n + contentChars(m.content), 0);
++        const stats = { attempts: 0, statuses: [] };
++        const base = () => ({
++            purpose: currentPurpose(), model, n_messages: messages.length, prompt_chars: promptChars,
++            max_tokens: body.max_tokens, thinking: body.thinking?.type ?? null,
++            effort: body.output_config?.effort ?? null, cache_breakpoints: cache.breakpoints,
++            cached_prefix_chars: cache.cached_prefix_chars, attempts: stats.attempts, http_errors: stats.statuses,
++        });
++        const t0 = Date.now();
++
++        console.log(`Awaiting anthropic response from ${model}...`);
++        let resp;
++        try {
++            resp = await attemptStore.run(stats, () =>
++                this.anthropic.messages.create(body, opts.signal ? { signal: opts.signal } : undefined));
++        } catch (err) {
++            const aborted = !!opts.signal?.aborted || err instanceof Anthropic.APIUserAbortError;
++            benchLog('llm_call', { ...base(), ok: false, aborted, latency_s: (Date.now() - t0) / 1000,
++                status: err?.status ?? null, error_type: err?.type ?? null, request_id: err?.requestID ?? null,
++                error: String(err?.message || err).slice(0, 500) });
++            if (aborted) return '';
++            console.error(`Anthropic request failed (${err?.status ?? 'no status'} ${err?.type ?? ''}):`, err?.message || err);
++            if (err instanceof Anthropic.BadRequestError && String(err.message).includes('does not support image input')) {
++                return VISION_ERROR_REPLY;
+             }
+-            console.log(err);
++            return ERROR_REPLY;
++        }
++
++        const text = responseText(resp);
++        const usage = resp.usage || {};
++        const thinkingChars = (resp.content || [])
++            .filter(b => b.type === 'thinking')
++            .reduce((n, b) => n + (b.thinking?.length || 0), 0);
++        benchLog('llm_call', { ...base(), ok: true, latency_s: (Date.now() - t0) / 1000,
++            prompt_tokens: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
++            input_tokens: usage.input_tokens ?? null,
++            cache_read_input_tokens: usage.cache_read_input_tokens ?? null,
++            cache_creation_input_tokens: usage.cache_creation_input_tokens ?? null,
++            completion_tokens: usage.output_tokens ?? null,
++            reasoning_tokens: usage.output_tokens_details?.thinking_tokens ?? null,
++            finish_reason: resp.stop_reason ?? null,
++            refusal_category: resp.stop_reason === 'refusal' ? (resp.stop_details?.category ?? null) : null,
++            response_chars: text.length, reasoning_chars: thinkingChars,
++            request_id: resp._request_id ?? null });
++        benchCapturePrompt({ model, request: body,
++            response_message: { content: resp.content, stop_reason: resp.stop_reason, stop_details: resp.stop_details ?? null },
++            usage });
++
++        if (resp.stop_reason === 'refusal') {
++            const d = resp.stop_details || {};
++            console.warn(`Claude declined the request (category: ${d.category ?? 'none'}): ${d.explanation ?? ''}`);
++            return '';
++        }
++        if (resp.stop_reason === 'max_tokens') {
++            console.warn(`Claude reply hit max_tokens (${body.max_tokens}); ${text ? 'returning the partial text' : 'no text was produced'}.`);
+         }
+-        return res;
++        if (!text) {
++            console.warn(`No text in Claude response (stop_reason: ${resp.stop_reason}).`);
++            return '';
++        }
++        console.log('Received.');
++        return text;
+     }
+ 
+     async sendVisionRequest(turns, systemMessage, imageBuffer) {
+-        const imageMessages = [...turns];
+-        imageMessages.push({
+-            role: "user",
+-            content: [
+-                {
+-                    type: "text",
+-                    text: systemMessage
+-                },
+-                {
+-                    type: "image",
+-                    source: {
+-                        type: "base64",
+-                        media_type: "image/jpeg",
+-                        data: imageBuffer.toString('base64')
+-                    }
+-                }
+-            ]
++        const messages = this._formatTurns(turns);
++        const blocks = [];
++        if (systemMessage) blocks.push({ type: 'text', text: systemMessage });
++        blocks.push({
++            type: 'image',
++            source: { type: 'base64', media_type: 'image/jpeg', data: imageBuffer.toString('base64') },
+         });
+-
+-        return this.sendRequest(imageMessages, systemMessage);
++        const last = messages[messages.length - 1];
++        if (last.role === 'user' && last.content !== FILLER) {
++            const prior = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
++            messages[messages.length - 1] = { role: 'user', content: [...prior, ...blocks] };
++        } else if (last.role === 'user') {
++            messages[messages.length - 1] = { role: 'user', content: blocks };
++        } else {
++            messages.push({ role: 'user', content: blocks });
++        }
++        return this._send(messages, systemMessage);
+     }
+ 
+     async embed(text) {
+diff --git a/src/models/lmstudio.js b/src/models/lmstudio.js
+index 587068a..3208173 100644
+--- a/src/models/lmstudio.js
++++ b/src/models/lmstudio.js
+@@ -1,5 +1,6 @@
+ import OpenAIApi from 'openai';
+ import { strictFormat } from '../utils/text.js';
++import { benchLog, benchCapturePrompt, benchMaxTokens, currentPurpose } from '../bench/bench_log.js';
+ 
+ export class LMStudio {
+     static prefix = 'lmstudio';
+@@ -12,10 +13,17 @@ export class LMStudio {
+         });
+     }
+ 
+-    async sendRequest(turns, systemMessage, stop_seq='***') {
++    // opts.signal (bench): AbortSignal from Prompter.promptConvo; aborting closes the request and LM Studio stops generating.
++    async sendRequest(turns, systemMessage, stop_seq='***', opts={}) {
+         let messages = [{ role: 'system', content: systemMessage }].concat(strictFormat(turns));
+         let model = this.model_name || 'andy-4.1';
+         let res = null;
++        if (extendedOn()) {
++            // extended_commands: a reply that stopped at max_tokens comes back here through the shorter-context retry
++            // below and is not sent again (see _extBeforeRequest)
++            const early = this._extBeforeRequest(messages, opts);
++            if (early !== undefined) return early;
++        }
+ 
+         try {
+             console.log('Awaiting LM Studio response from model', model);
+@@ -25,7 +33,38 @@ export class LMStudio {
+                 stop: stop_seq,
+                 ...(this.params || {})
+             };
+-            const completion = await this.openai.chat.completions.create(pack);
++            const _bench_t0 = Date.now();
++            const _bench_prompt_chars = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content).length), 0);
++            const _bench_max_tokens = benchMaxTokens(_bench_prompt_chars);
++            if (_bench_max_tokens && pack.max_tokens == null) pack.max_tokens = _bench_max_tokens;
++            let completion;
++            try {
++                completion = await this.openai.chat.completions.create(pack, opts.signal ? { signal: opts.signal } : undefined);
++            } catch (callErr) {
++                if (opts.signal?.aborted) {
++                    benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, aborted: true,
++                        latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                        max_tokens: pack.max_tokens ?? null });
++                    return '';
++                }
++                benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, error: String(callErr?.message || callErr).slice(0, 500),
++                    latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                    max_tokens: pack.max_tokens ?? null });
++                throw callErr;
++            }
++            {
++                const _m = completion.choices?.[0]?.message || {};
++                const _reasoning = _m.reasoning_content || _m.reasoning || '';
++                benchLog('llm_call', { purpose: currentPurpose(), model, ok: true, latency_s: (Date.now() - _bench_t0) / 1000,
++                    prompt_tokens: completion.usage?.prompt_tokens ?? null,
++                    completion_tokens: completion.usage?.completion_tokens ?? null,
++                    reasoning_tokens: completion.usage?.completion_tokens_details?.reasoning_tokens ?? null,
++                    finish_reason: completion.choices?.[0]?.finish_reason ?? null,
++                    n_messages: messages.length, prompt_chars: _bench_prompt_chars, max_tokens: pack.max_tokens ?? null,
++                    response_chars: (_m.content || '').length, reasoning_chars: _reasoning.length,
++                    has_think_tag: (_m.content || '').includes('</think>') });
++                benchCapturePrompt({ model, request: pack, response_message: _m, usage: completion.usage ?? null });
++            }
+             if (completion.choices[0].finish_reason === 'length')
+                 throw new Error('Context length exceeded');
+             console.log('Received.');
+@@ -37,15 +76,97 @@ export class LMStudio {
+         } catch (err) {
+             if ((err.message === 'Context length exceeded' || err.code === 'context_length_exceeded') && turns.length > 1) {
+                 console.log('Context length exceeded, trying again with shorter context.');
+-                return await this.sendRequest(turns.slice(1), systemMessage, stop_seq);
++                return await this.sendRequest(turns.slice(1), systemMessage, stop_seq, opts);
+             } else {
+                 console.log(err);
+                 res = 'My brain disconnected, try again.';
++                if (extendedOn()) return this._extFailure(err, opts);
+             }
+         }
+         return res;
+     }
+ 
++    // ---- extended_commands only. Kept out of the lines around the bench hooks (BENCH mindcraft_patch/bench_hooks.patch),
++    // which the bench installer checks with `git apply --reverse --check`. ----
++
++    // `openai` is the client sendRequest uses for chat requests. With extended_commands it is the tuned client from
++    // _chatClient(); embeddings always use the original client (_openai). Flag off: the original client, as before.
++    get openai() {
++        return extendedOn() ? this._chatClient() : this._openai;
++    }
++
++    set openai(client) {
++        this._openai = client;
++    }
++
++    // extended_commands: chat requests go through a client with no 300 s header timeout underneath (localFetch),
++    // a long client timeout (settings.llm_request_timeout_s) and no automatic resend of a whole request after a
++    // timeout or error (the Prompter decides whether to try again). Flag off: the original client.
++    _chatClient() {
++        if (!extendedOn()) return this._openai;
++        const timeout = requestTimeoutMs();
++        if (!this._tunedClient || this._tunedTimeout !== timeout) {
++            const client = new OpenAIApi({
++                baseURL: this._openai?.baseURL || 'http://localhost:1234/v1',
++                apiKey: 'lm-studio',
++                fetch: localFetch,
++                timeout,
++                maxRetries: 0,
++            });
++            // notes a reply that stopped at max_tokens for the sendRequest call that sent it (see _extBeforeRequest)
++            const completions = client.chat.completions;
++            const create = completions.create.bind(completions);
++            completions.create = async (body, options) => {
++                const completion = await create(body, options);
++                noteOutputCap(body, completion);
++                return completion;
++            };
++            this._tunedClient = client;
++            this._tunedTimeout = timeout;
++        }
++        return this._tunedClient;
++    }
++
++    // A reply that stops at the per-request max_tokens (a runaway reasoning loop, not the context window) reaches the
++    // 'Context length exceeded' throw in sendRequest, whose retry re-sends the request with one fewer history message.
++    // That only repeats the loop, so with extended_commands the retry ends here instead: the call counts as one failed
++    // attempt and the history is kept. A real context-limit 'length' (fewer than max_tokens generated) still retries.
++    _extBeforeRequest(messages, opts) {
++        const capped = takeOutputCap(opts);
++        if (capped) return this._outputCapFailure(capped, opts);
++        CALL_OPTS.set(messages, opts);
++        return undefined;
++    }
++
++    // Failure of a request with extended_commands: '' or a tagged error (see _fail) instead of the text
++    // 'My brain disconnected, try again.', which was used as the agent's own reply (or as its memory).
++    _extFailure(err, opts) {
++        const capped = takeOutputCap(opts);
++        if (capped) return this._outputCapFailure(capped, opts);
++        return this._fail(isTimeoutError(err) ? 'timeout' : 'request_error', opts, err);
++    }
++
++    _outputCapFailure(capped, opts) {
++        benchLog('llm_output_cap', { purpose: currentPurpose(), model: this.model_name || 'andy-4.1',
++            completion_tokens: capped.completion_tokens, max_tokens: capped.max_tokens });
++        console.warn(`LM Studio reply reached max_tokens (${capped.completion_tokens}/${capped.max_tokens}) without finishing.`);
++        return this._fail('output_cap', opts);
++    }
++
++    // Returns '' or, for a caller that tries again itself, throws an error tagged with llmFailure: 'output_cap',
++    // 'timeout' (the client's llm_request_timeout_s ran out) or 'request_error'. Such a caller passes
++    // opts.throwOnFailure, or an AbortSignal: Prompter.promptConvo is the only caller that passes one (opts.signal,
++    // bench hook) and its loop handles a failed attempt.
++    _fail(kind, opts, cause) {
++        if (opts?.throwOnFailure === true || (opts?.signal != null && opts?.throwOnFailure !== false)) {
++            const err = new Error(`LM Studio request failed (${kind})`);
++            err.llmFailure = kind;
++            err.cause = cause;
++            throw err;
++        }
++        return '';
++    }
++
+     async sendVisionRequest(messages, systemMessage, imageBuffer) {
+         const imageMessages = [...messages];
+         imageMessages.push({
+@@ -64,7 +185,7 @@ export class LMStudio {
+     async embed(text) {
+         if (text.length > 8191)
+             text = text.slice(0, 8191);
+-        const embedding = await this.openai.embeddings.create({
++        const embedding = await this._openai.embeddings.create({
+             model: this.model_name || 'text-embedding-nomic-embed-text-v1.5',
+             input: text,
+             encoding_format: 'float',
+@@ -72,3 +193,35 @@ export class LMStudio {
+         return embedding.data[0].embedding;
+     }
+ }
++
++// ---- extended_commands helpers (module level; imports at the end so the lines at the top of the file stay as they
++// are, see above; ES module imports are hoisted) ----
++
++// request messages array -> opts of the sendRequest call that built it (the tuned client sees only the request body)
++const CALL_OPTS = new WeakMap();
++// sendRequest opts -> { completion_tokens, max_tokens } of a reply that stopped at max_tokens, until the call handles it
++const OUTPUT_CAP = new WeakMap();
++
++function noteOutputCap(body, completion) {
++    const cap = body?.max_tokens;
++    const used = completion?.usage?.completion_tokens;
++    if (completion?.choices?.[0]?.finish_reason !== 'length' || cap == null || used == null || used < cap - 1) return;
++    const opts = CALL_OPTS.get(body.messages);
++    if (opts) OUTPUT_CAP.set(opts, { completion_tokens: used, max_tokens: cap });
++}
++
++function takeOutputCap(opts) {
++    if (!opts || typeof opts !== 'object') return null;
++    const capped = OUTPUT_CAP.get(opts);
++    if (capped) OUTPUT_CAP.delete(opts);
++    return capped || null;
++}
++
++// The OpenAI client's own timeout (llm_request_timeout_s). Not retried by Prompter: the same request under the same
++// load would wait as long again (Stage B K10: up to 3 x 30 min for one decision).
++function isTimeoutError(err) {
++    return err instanceof OpenAIApi.APIConnectionTimeoutError || err?.name === 'APIConnectionTimeoutError';
++}
++
++import { extendedOn, requestTimeoutMs } from './ext/request_options.js';
++import { localFetch } from './ext/local_fetch.js';
+diff --git a/src/models/mistral.js b/src/models/mistral.js
+index 536b386..b85df0f 100644
+--- a/src/models/mistral.js
++++ b/src/models/mistral.js
+@@ -1,4 +1,11 @@
+-import { Mistral as MistralClient } from '@mistralai/mistralai';
++// The SDK is imported when a Mistral model is created, not when _model_map.js loads every provider module at agent
++// start: importing it costs about 117 MB RSS and 0.7 s CPU in every agent process
++// (research/optimization/question_evidence/runtime-footprint.md, patch 01). Same client, same calls.
++let sdkClass = null;
++function loadMistralSDK() {
++    if (!sdkClass) sdkClass = import('@mistralai/mistralai').then(m => m.Mistral);
++    return sdkClass;
++}
+ import { getKey } from '../utils/keys.js';
+ import { strictFormat } from '../utils/text.js';
+ 
+@@ -19,11 +26,14 @@ export class Mistral {
+             throw new Error("Mistral API Key missing, make sure to set MISTRAL_API_KEY in settings.json")
+         }
+ 
+-        this.#client = new MistralClient(
++        // starts loading the SDK now, during agent start (before generated code can call lockdown()); a failure is
++        // reported by the first request instead of by the constructor
++        this.#client = loadMistralSDK().then(MistralClient => new MistralClient(
+             {
+                 apiKey: getKey("MISTRAL_API_KEY")
+             }
+-        );
++        ));
++        this.#client.catch(() => {});
+ 
+         
+         // Prevents the following code from running when model not specified
+@@ -49,7 +59,7 @@ export class Mistral {
+             messages.push(...strictFormat(turns));
+ 
+             console.log('Awaiting mistral api response...')
+-            const response  = await this.#client.chat.complete({
++            const response  = await (await this.#client).chat.complete({
+                 model,
+                 messages,
+                 ...(this.params || {})
+@@ -85,7 +95,7 @@ export class Mistral {
+     }
+ 
+     async embed(text) {
+-        const embedding = await this.#client.embeddings.create({
++        const embedding = await (await this.#client).embeddings.create({
+             model: "mistral-embed",
+             inputs: text
+         });
+diff --git a/src/models/prompter.js b/src/models/prompter.js
+index d24b88b..0cff1de 100644
+--- a/src/models/prompter.js
++++ b/src/models/prompter.js
+@@ -1,14 +1,22 @@
+ import { readFileSync, mkdirSync, writeFileSync} from 'fs';
++import { withPurpose, benchLog } from '../bench/bench_log.js';
+ import { Examples } from '../utils/examples.js';
+ import { getCommandDocs } from '../agent/commands/index.js';
+ import { SkillLibrary } from "../agent/library/skill_library.js";
+ import { stringifyTurns } from '../utils/text.js';
+ import { getCommand } from '../agent/commands/index.js';
++import { getRetrievedCommandDocs, parseCommandMessage } from '../agent/commands/index.js';
++import { mapRemovedCommandsInExamples } from '../agent/commands/legacy_overrides.js';
++import { fixExampleCommandCallsInExamples, dropUnparseableExamples } from '../agent/ext/flow_fixes.js';
+ import settings from '../agent/settings.js';
+ import { promises as fs } from 'fs';
+ import path from 'path';
+ import { fileURLToPath } from 'url';
+ import { selectAPI, createModel } from './_model_map.js';
++import { extendedOn, backgroundSummariesOn, summaryMaxInFlight, embeddingCacheOn, requestTimeoutMs, summaryChunkCaps } from './ext/request_options.js';
++import { SummaryScheduler } from './ext/summary_scheduler.js';
++import { FileSemaphore, gateDir } from './ext/llm_gate.js';
++import { installEmbeddingCache, embeddingCacheFile } from './ext/embedding_cache.js';
+ 
+ const __filename = fileURLToPath(import.meta.url);
+ const __dirname = path.dirname(__filename);
+@@ -58,6 +66,7 @@ export class Prompter {
+ 
+         let chat_model_profile = selectAPI(this.profile.model);
+         this.chat_model = createModel(chat_model_profile);
++        this._server_key = chat_model_profile.url || chat_model_profile.api || 'default'; // extended_commands: summary gate key
+ 
+         if (this.profile.code_model) {
+             let code_model_profile = selectAPI(this.profile.code_model);
+@@ -90,6 +99,13 @@ export class Prompter {
+         else {
+             this.embedding_model = createModel({api: chat_model_profile.api});
+         }
++        // extended_commands: embeddings of the static example / skill-doc texts are reused by every later start and
++        // restart (one file per embedding model and server under bots/_embedding_cache/, shared by all agents)
++        this._embedding_cache = null;
++        if (embeddingCacheOn() && name) {
++            this._embedding_cache = installEmbeddingCache(this.embedding_model, embeddingCacheFile(this.embedding_model),
++                { log: (event, fields) => benchLog(event, fields) });
++        }
+ 
+         this.skill_libary = new SkillLibrary(agent, this.embedding_model);
+         mkdirSync(`./bots/${name}`, { recursive: true });
+@@ -113,10 +129,16 @@ export class Prompter {
+         try {
+             this.convo_examples = new Examples(this.embedding_model, settings.num_examples);
+             this.coding_examples = new Examples(this.embedding_model, settings.num_examples);
+-            
++            // extended_commands: example calls to removed old commands use their replacements (legacy_overrides.js),
++            // calls to non-existent names (!collectBlock, !craftItem) or with single quotes get the working syntax, and
++            // an example whose call still does not parse is left out (flow_fixes.js; no-ops when flow fixes are off)
++            const conversation_examples = settings.extended_commands === true
++                ? dropUnparseableExamples(fixExampleCommandCallsInExamples(mapRemovedCommandsInExamples(this.profile.conversation_examples)), parseCommandMessage)
++                : this.profile.conversation_examples;
++
+             // Wait for both examples to load before proceeding
+             await Promise.all([
+-                this.convo_examples.load(this.profile.conversation_examples),
++                this.convo_examples.load(conversation_examples),
+                 this.coding_examples.load(this.profile.coding_examples),
+                 this.skill_libary.initSkillLibrary()
+             ]).catch(error => {
+@@ -131,10 +153,19 @@ export class Prompter {
+             console.error('Failed to initialize examples:', error);
+             console.error('Stack trace:', error.stack);
+             throw error; // Re-throw with preserved details
++        } finally {
++            if (this._embedding_cache) this._embedding_cache.persistPhaseDone();
+         }
+     }
+ 
+     async replaceStrings(prompt, messages, examples=null, to_summarize=[], last_goals=null) {
++        // extended_commands: the example selection (one embedding request) starts now and runs while the game state
++        // below is read, instead of after it. Same inputs, same result; only the waiting overlaps.
++        let early_examples = null;
++        if (extendedOn() && examples !== null && prompt.includes('$EXAMPLES')) {
++            early_examples = examples.createExampleMessage(messages);
++            early_examples.catch(() => {}); // awaited below; this only stops an unhandled-rejection warning meanwhile
++        }
+         prompt = prompt.replaceAll('$NAME', this.agent.name);
+ 
+         if (prompt.includes('$STATS')) {
+@@ -150,8 +181,18 @@ export class Prompter {
+         if (prompt.includes('$ACTION')) {
+             prompt = prompt.replaceAll('$ACTION', this.agent.actions.currentActionLabel);
+         }
+-        if (prompt.includes('$COMMAND_DOCS'))
++        if (prompt.includes('$COMMAND_DOCS')) {
++            // extended_commands, compact docs layout only: docs of commands named in the recent messages change per
++            // call, so they go in front of $EXAMPLES (after $STATS/$INVENTORY in the bench's static_first order, after
++            // $COMMAND_DOCS in the default order), never inside the reused prefix. Empty with the flag off.
++            if (settings.extended_commands === true && Array.isArray(messages) && prompt.includes('$EXAMPLES')) {
++                const retrieved = getRetrievedCommandDocs(this.agent, messages);
++                prompt = prompt.replace('$EXAMPLES', () => retrieved.text + '$EXAMPLES'); // a function: no $& / $' expansion in docs text
++                if (retrieved.names.length > 0)
++                    benchLog('docs_retrieved', { names: retrieved.names });
++            }
+             prompt = prompt.replaceAll('$COMMAND_DOCS', getCommandDocs(this.agent));
++        }
+         if (prompt.includes('$CODE_DOCS')) {
+             const code_task_content = messages.slice().reverse().find(msg =>
+                 msg.role !== 'system' && msg.content.includes('!newAction(')
+@@ -163,7 +204,7 @@ export class Prompter {
+             );
+         }
+         if (prompt.includes('$EXAMPLES') && examples !== null)
+-            prompt = prompt.replaceAll('$EXAMPLES', await examples.createExampleMessage(messages));
++            prompt = prompt.replaceAll('$EXAMPLES', await (early_examples ?? examples.createExampleMessage(messages)));
+         if (prompt.includes('$MEMORY'))
+             prompt = prompt.replaceAll('$MEMORY', this.agent.history.memory);
+         if (prompt.includes('$TO_SUMMARIZE'))
+@@ -214,10 +255,23 @@ export class Prompter {
+     async promptConvo(messages) {
+         this.most_recent_msg_time = Date.now();
+         let current_msg_time = this.most_recent_msg_time;
++        // bench: from here on, any older promptConvo still waiting on the model is certain to be discarded (both
++        // discard checks compare against most_recent_msg_time), so cancel its request now instead of letting the
++        // model finish thinking for nothing. LM Studio stops generating when the HTTP request is aborted.
++        if (this._convo_abort) this._convo_abort.abort();
++        const abort = this._convo_abort = new AbortController();
++        try {
++            return await this._promptConvo(messages, current_msg_time, abort.signal);
++        } finally {
++            if (this._convo_abort === abort) this._convo_abort = null;
++        }
++    }
+ 
++    async _promptConvo(messages, current_msg_time, signal) {
+         for (let i = 0; i < 3; i++) { // try 3 times to avoid hallucinations
+             await this.checkCooldown();
+             if (current_msg_time !== this.most_recent_msg_time) {
++                benchLog('response_discarded', { when: 'before_request', attempt: i });
+                 return '';
+             }
+ 
+@@ -226,7 +280,12 @@ export class Prompter {
+             let generation;
+ 
+             try {
+-                generation = await this.chat_model.sendRequest(messages, prompt);
++                generation = await withPurpose('conversation', () => this.chat_model.sendRequest(messages, prompt, undefined, { signal }));
++                if (signal.aborted) {
++                    benchLog('response_discarded', { when: 'aborted_in_flight', attempt: i });
++                    console.warn(`${this.agent.name} received new message while generating, cancelled old request.`);
++                    return '';
++                }
+                 if (typeof generation !== 'string') {
+                     console.error('Error: Generated response is not a string', generation);
+                     throw new Error('Generated response is not a string');
+@@ -236,16 +295,29 @@ export class Prompter {
+ 
+             } catch (error) {
+                 console.error('Error during message generation or file writing:', error);
++                // extended_commands: with an AbortSignal (above) a failed LM Studio request throws an error tagged
++                // llmFailure (lmstudio.js _fail). A request that ran into the client timeout (llm_request_timeout_s) is
++                // not sent again: under the same load it would wait as long again, up to 3 x the timeout per decision.
++                // A request that failed otherwise (server error, connection lost) is tried again after a short wait
++                // (2 s, then 4 s) instead of at once; a newer message ends the wait.
++                if (extendedOn() && error?.llmFailure === 'timeout') {
++                    benchLog('response_discarded', { when: 'request_timeout', attempt: i });
++                    return '';
++                }
++                if (extendedOn() && error?.llmFailure === 'request_error' && i < 2)
++                    await this._retryDelay(i, signal);
+                 continue;
+             }
+ 
+             // Check for hallucination or invalid output
+             if (generation?.includes('(FROM OTHER BOT)')) {
++                benchLog('response_retry', { reason: 'hallucinated_other_bot', attempt: i, response_chars: generation.length });
+                 console.warn('LLM hallucinated message as another bot. Trying again...');
+                 continue;
+             }
+ 
+             if (current_msg_time !== this.most_recent_msg_time) {
++                benchLog('response_discarded', { when: 'after_generation', attempt: i, response_chars: generation.length });
+                 console.warn(`${this.agent.name} received new message while generating, discarding old response.`);
+                 return '';
+             }
+@@ -258,6 +330,7 @@ export class Prompter {
+             return generation;
+         }
+ 
++        benchLog('response_discarded', { when: 'retries_exhausted', attempt: 3 });
+         return '';
+     }
+ 
+@@ -271,17 +344,57 @@ export class Prompter {
+         let prompt = this.profile.coding;
+         prompt = await this.replaceStrings(prompt, messages, this.coding_examples);
+ 
+-        let resp = await this.code_model.sendRequest(messages, prompt);
++        let resp = await withPurpose('coding', () => this.code_model.sendRequest(messages, prompt));
+         this.awaiting_coding = false;
+         await this._saveLog(prompt, messages, resp, 'coding');
+         return resp;
+     }
+ 
++    async _retryDelay(i, signal) {
++        const ms = 2000 * 2 ** i;
++        await new Promise(resolve => {
++            const t = setTimeout(resolve, ms);
++            signal?.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
++        });
++    }
++
+     async promptMemSaving(to_summarize) {
++        if (extendedOn())
++            return await this._promptMemSavingExt(to_summarize);
+         await this.checkCooldown();
+         let prompt = this.profile.saving_memory;
+         prompt = await this.replaceStrings(prompt, null, null, to_summarize);
+-        let resp = await this.chat_model.sendRequest([], prompt);
++        let resp = await withPurpose('memory_summary', () => this.chat_model.sendRequest([], prompt));
++        await this._saveLog(prompt, to_summarize, resp, 'memSaving');
++        if (resp?.includes('</think>')) {
++            const [_, afterThink] = resp.split('</think>')
++            resp = afterThink;
++        }
++        return resp;
++    }
++
++    // extended_commands: memory summaries neither wait for nor reset the conversation cooldown (a summary that started
++    // just before a decision used to delay that decision's request by up to `cooldown` ms). With background_summaries
++    // (default with the flag) the summary runs in the background: History gets the current memory back at once and
++    // the new memory replaces it when the summary is done. A failed or empty summary keeps the previous memory.
++    async _promptMemSavingExt(to_summarize) {
++        if (!backgroundSummariesOn()) {
++            try {
++                const resp = await this._summarizeNow(to_summarize);
++                if (typeof resp === 'string' && resp.trim().length > 0) return resp;
++            } catch (err) {
++                console.warn('Memory summary failed, keeping the previous memory:', err?.message ?? err);
++            }
++            return this.agent.history.memory;
++        }
++        this._getSummaryScheduler().enqueue(to_summarize);
++        return this.agent.history.memory;
++    }
++
++    async _summarizeNow(to_summarize) {
++        let prompt = this.profile.saving_memory;
++        prompt = await this.replaceStrings(prompt, null, null, to_summarize);
++        let resp = await withPurpose('memory_summary', () => this.chat_model.sendRequest([], prompt, undefined, { throwOnFailure: true }));
+         await this._saveLog(prompt, to_summarize, resp, 'memSaving');
+         if (resp?.includes('</think>')) {
+             const [_, afterThink] = resp.split('</think>')
+@@ -290,13 +403,36 @@ export class Prompter {
+         return resp;
+     }
+ 
++    _getSummaryScheduler() {
++        if (!this._summary_scheduler) {
++            const n = summaryMaxInFlight();
++            this._summary_scheduler = new SummaryScheduler({
++                run: (turns) => this._summarizeNow(turns),
++                apply: (memory) => {
++                    // same 500-character rule as History.summarizeMemories
++                    if (memory.length > 500) {
++                        memory = memory.slice(0, 500);
++                        memory += '...(Memory truncated to 500 chars. Compress it more next time)';
++                    }
++                    this.agent.history.memory = memory;
++                    console.log('Memory updated to: ', memory);
++                },
++                // a token held longer than any request can last belongs to a process that is gone
++                gate: n > 0 ? new FileSemaphore(gateDir('summary', this._server_key), n, { staleMs: requestTimeoutMs() + 15 * 60 * 1000 }) : null,
++                log: (event, fields) => benchLog(event, fields),
++                ...summaryChunkCaps(),
++            });
++        }
++        return this._summary_scheduler;
++    }
++
+     async promptShouldRespondToBot(new_message) {
+         await this.checkCooldown();
+         let prompt = this.profile.bot_responder;
+         let messages = this.agent.history.getHistory();
+         messages.push({role: 'user', content: new_message});
+         prompt = await this.replaceStrings(prompt, null, null, messages);
+-        let res = await this.chat_model.sendRequest([], prompt);
++        let res = await withPurpose('bot_responder', () => this.chat_model.sendRequest([], prompt));
+         return res.trim().toLowerCase() === 'respond';
+     }
+ 
+@@ -304,7 +440,7 @@ export class Prompter {
+         await this.checkCooldown();
+         let prompt = this.profile.image_analysis;
+         prompt = await this.replaceStrings(prompt, messages, null, null, null);
+-        return await this.vision_model.sendVisionRequest(messages, prompt, imageBuffer);
++        return await withPurpose('vision', () => this.vision_model.sendVisionRequest(messages, prompt, imageBuffer));
+     }
+ 
+     async promptGoalSetting(messages, last_goals) {
+diff --git a/src/process/agent_process.js b/src/process/agent_process.js
+index c2f6c1e..10d8eca 100644
+--- a/src/process/agent_process.js
++++ b/src/process/agent_process.js
+@@ -1,4 +1,5 @@
+ import { spawn } from 'child_process';
++import { benchLog } from '../bench/bench_log.js';
+ import { fileURLToPath } from 'url';
+ import { logoutAgent } from '../mindcraft/mindserver.js';
+ 
+@@ -35,6 +36,7 @@ export class AgentProcess {
+         let last_restart = Date.now();
+         agentProcess.on('exit', (code, signal) => {
+             console.log(`Agent process exited with code ${code} and signal ${signal}`);
++            benchLog('agent_process_exit', { agent: this.name, code, signal });
+             this.running = false;
+             logoutAgent(this.name);
+ 
+@@ -50,6 +52,7 @@ export class AgentProcess {
+                     return;
+                 }
+                 console.log('Restarting agent...');
++                benchLog('agent_process_restart', { agent: this.name });
+                 this.start(true, 'Agent process restarted.', count_id, this.port);
+                 last_restart = Date.now();
+             }
+diff --git a/src/utils/mcdata.js b/src/utils/mcdata.js
+index 6553fdd..3a18a22 100644
+--- a/src/utils/mcdata.js
++++ b/src/utils/mcdata.js
+@@ -1,5 +1,6 @@
+ import minecraftData from 'minecraft-data';
+ import settings from '../agent/settings.js';
++import { applyUpstreamBotFixes } from './upstream_fixes.js';
+ import { createBot } from 'mineflayer';
+ import prismarine_items from 'prismarine-item';
+ import { pathfinder } from 'mineflayer-pathfinder';
+@@ -7,6 +8,7 @@ import { plugin as pvp } from 'mineflayer-pvp';
+ import { plugin as collectblock } from 'mineflayer-collectblock';
+ import { loader as autoEat } from 'mineflayer-auto-eat';
+ import plugin from 'mineflayer-armor-manager';
++import { movementFixesEnabled, applyMovementFixes } from './movement_fixes.js';
+ const armorManager = plugin;
+ let mc_version = settings.minecraft_version;
+ let mcdata = null;
+@@ -154,11 +156,16 @@ export function initBot(username) {
+         return originalEmit(event, ...args);
+     };
+ 
++    // movement_fixes (defaults to extended_commands): collision width, window state ids, inventory resync.
++    if (movementFixesEnabled()) applyMovementFixes(bot);
++
+     bot.loadPlugin(pathfinder);
+     bot.loadPlugin(pvp);
+     bot.loadPlugin(collectblock);
+     bot.loadPlugin(autoEat);
+     bot.loadPlugin(armorManager); // auto equip armor
++    // upstream_fixes (defaults to extended_commands): pathfinder fixes ported from mindcraft-ce develop.
++    applyUpstreamBotFixes(bot);
+     bot.once('resourcePack', () => {
+         bot.acceptResourcePack();
+     });

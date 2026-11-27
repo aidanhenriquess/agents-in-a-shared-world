@@ -105,6 +105,48 @@ Run these with only Qwen loaded:
 
 Start the B runs before bed. Each run keeps its own folder and is never overwritten. The final world and the bots' memory get **moved** into the run folder. Nothing is deleted.
 
+## Phase 6: New setup on by default (2026-11-25, QUESTIONS.md Part 1)
+
+`bench.config.json` → `mindcraft.settings_overrides` now has:
+- `"extended_commands": true` (Q1). Every run uses the new setup: Tier 1 commands with the compact docs, neutral persona
+  and balanced examples, the chat queue for everyone, mode lines to the log, `item_collecting`/`elbow_room` starting
+  off, hidden `!newAction`, and the movement, flow, unstuck, upstream and craft fixes. Each of these has a sub-setting
+  that follows `extended_commands` unless it is set (list and meanings: `mindcraft-ce/settings.js`).
+- `"craft_fix": true` (Q41). With `extended_commands` true it changes nothing; it makes an old-setup run (below) craft
+  correctly.
+
+Before the next runs:
+1. **Check what a run will be:** `python stage_b/run_stage_b.py --model qwen36 --k 3 --dry-run` now also prints the
+   effective sub-settings and the gates that are on. It should show `"extended_commands": true`, `chat_routing: queue`.
+2. **Profiles:** no regeneration is needed for this change (the persona and examples are swapped at run time, and the
+   Qwen profiles keep their static_first order). The runner's preflight now refuses profiles that no longer match what
+   `setup/gen_profiles.py` would write (a stale static_first prompt copy, a `conversing` override on a default-order
+   model, or modes that differ from `mindcraft.modes`); then run `python setup/gen_profiles.py`.
+3. **Stage A templates are from the old setup.** `stage_a/templates/<model>/` were captured on 2026-11-08 with the old
+   prompt (about 3.3k tokens; the new setup's prompt was about 4.2k before the Part 1 wording changes, and it has
+   different docs, persona and examples). Before a Stage A run of the new setup, move the old templates to
+   `stage_a/templates_archive/<model>_old_setup/` (never delete them) and recapture: `python stage_b/run_stage_b.py --model <model> --k 1 --warmup 0 --measure 300
+   --capture-prompts 5 --label capture`. The runner refuses a capture while `stage_a/templates/<model>/` still holds
+   templates, so the two setups are never mixed. Stage A's `meta.json` records each template's sha256, prompt order and
+   capture time (`captured_at_utc`; before 2026-11-25 = old setup), and takes that record before its clock starts.
+4. **Old-setup runs:** set `"extended_commands": false` in `settings_overrides`. That is the old setup **with** the
+   crafting fix (Q41). For a pure baseline comparable with the v1 results (no fix at all), also set `"craft_fix":
+   false`, or use the overnight kit's OFF arm, which sets every sub-setting to the old behaviour explicitly and checks
+   it. Give such runs a `--label` (folder name) and a `--condition` (recorded label).
+5. **What each run records** (`common/conditions.py`; Q20): `run_meta.json` has `effective_settings` (settings.js
+   defaults + overrides as main.js merges them, `sub_settings` with the effective value of every switch, `gates`
+   from the code itself), `conditions` and a `condition_id` (same id = same condition; K, windows, ports and machine
+   state are not part of it), `code` with git state, a content hash of the Mindcraft tree at start and
+   `code_at_end` / `code_changed_during_run`, dependency versions, bench file hashes and a `code_id`,
+   `profiles_sha256` with copies in `profiles_used/`, `embedding_cache_at_start` / `_at_end`, `lmstudio_load` (the
+   load command from Phase 3, the `lms ps --json` rows, `lms version`, `lms runtime ls`) and `machine_at_start`.
+   `--condition "<text>"` adds a free-text label.
+6. **Embedding cache:** with the new setup the embeddings of the static example and skill-doc texts are kept in
+   `mindcraft-ce/bots/_embedding_cache/` and reused by later runs (Q49, whether that is OK across runs, is still
+   open). Each run records the cache's sha256 and entry count before and after; to start a run without it, move the
+   folder aside (never delete it).
+7. Metrics (`analysis/summarize.py`) are unchanged (Q57 is open).
+
 ---
 
 ## Where the spec and current reality differ

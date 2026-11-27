@@ -1,0 +1,196 @@
+[
+  {
+    "group": "off",
+    "message": "movement fixes not applied",
+    "pass": true,
+    "out": "playerHalfWidth=0.3"
+  },
+  {
+    "group": "off",
+    "message": "!getEventLog",
+    "ms": 302,
+    "pass": true,
+    "out": "!getEventLog is not a command.",
+    "err": null,
+    "check": true,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!travelTo(1, 2, 3, 1)",
+    "ms": 301,
+    "pass": true,
+    "out": "!travelTo is not a command.",
+    "err": null,
+    "check": true,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!craftRecipe(\"oak_planks\", 3)",
+    "ms": 17,
+    "pass": true,
+    "out": "Action output:\nSuccessfully crafted oak_planks, you now have 7 oak_planks.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!craftRecipe(\"stick\", 1)",
+    "ms": 3,
+    "pass": false,
+    "out": "Action output:\nSuccessfully crafted stick, you now have undefined stick.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!inventory",
+    "ms": 1,
+    "pass": true,
+    "out": "\nINVENTORY\n- oak_planks: 6\n- oak_log: 3\n- oak_button: 1\nWEARING: Nothing\n",
+    "err": null,
+    "check": null,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!stats",
+    "ms": 0,
+    "pass": true,
+    "out": "\nSTATS\n- Position: x: 200.50, y: -60.00, z: 200.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 19 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning- Current Action: Idle\n- Nearby Human Players: OtherBot\n- Nearby Bot Players: None.\nAgent Modes:\n- self_preservation(OFF)\n- unstuck(OFF)\n- cowardice(OFF)\n- self_defense(OFF)\n- hunting(OFF)\n- item_collecting(OFF)\n- torch_placing(OFF)\n- elbow_room(OFF)\n- idle_staring(OFF)\n- cheat(OFF)\n\n",
+    "err": null,
+    "check": null,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!entities",
+    "ms": 0,
+    "pass": true,
+    "out": "\nNEARBY_ENTITIES\n- Human player: OtherBot\n",
+    "err": null,
+    "check": null,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!nearbyBlocks",
+    "ms": 35,
+    "pass": true,
+    "out": "\nNEARBY_BLOCKS\n- grass_block\n- dirt\n- oak_log\n- bedrock\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: none\n",
+    "err": null,
+    "check": null,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(200, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!goToCoordinates(206, -60, 202, 1)",
+    "ms": 1126,
+    "pass": true,
+    "out": "Action output:\nFound non-destructive path.\nYou have reached at 206, -60, 202.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(200, -60, 200)",
+    "endPos": "(205, -60, 202)"
+  },
+  {
+    "group": "off",
+    "message": "!collectBlocks(\"oak_log\", 1)",
+    "ms": 5147,
+    "pass": true,
+    "out": "Action output:\nCollected 1 oak_log.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(205, -60, 202)",
+    "endPos": "(202, -60, 200)"
+  },
+  {
+    "group": "off",
+    "message": "!givePlayer(\"OtherBot\", \"stick\", 1)",
+    "ms": 1135,
+    "pass": true,
+    "out": "Action output:\nFound non-destructive path.\nYou have reached OtherBot.\n-60\nYou do not have any stick to discard.\nFailed to give stick to OtherBot, it was never received.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(202, -60, 200)",
+    "endPos": "(203, -60, 202)"
+  },
+  {
+    "group": "off",
+    "message": "!placeHere(\"dirt\")",
+    "ms": 2,
+    "pass": true,
+    "out": "Action output:\nDon't have any dirt to place.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(203, -60, 202)",
+    "endPos": "(203, -60, 202)"
+  },
+  {
+    "group": "off",
+    "message": "!goToPlayer(\"OtherBot\", 2)",
+    "ms": 256,
+    "pass": true,
+    "out": "Action output:\nFound non-destructive path.\nYou have reached OtherBot.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(203, -60, 202)",
+    "endPos": "(203, -60, 203)"
+  },
+  {
+    "group": "off",
+    "message": "!stop",
+    "ms": 0,
+    "pass": true,
+    "out": "Agent stopped.",
+    "err": null,
+    "check": null,
+    "startPos": "(203, -60, 203)",
+    "endPos": "(203, -60, 203)"
+  },
+  {
+    "group": "off",
+    "message": "!collectBlocks('oak_log', 1)",
+    "ms": 300,
+    "pass": true,
+    "out": "Command !collectBlocks was given 0 args, but requires 2 args.",
+    "err": null,
+    "check": true,
+    "startPos": "(203, -60, 203)",
+    "endPos": "(203, -60, 203)"
+  },
+  {
+    "group": "off",
+    "message": "truncCommandMessage stops at the first match",
+    "pass": true,
+    "out": "I meant `!collectBlocks"
+  },
+  {
+    "group": "off",
+    "message": "!craftRecipe(\"stick\", 1)",
+    "ms": 308,
+    "pass": false,
+    "out": "Action output:\nSuccessfully crafted stick, you now have undefined stick.\n",
+    "err": null,
+    "check": null,
+    "startPos": "(216, -60, 203)",
+    "endPos": "(217, -60, 203)"
+  },
+  {
+    "group": "off",
+    "message": "interrupted old command returns nothing (old result)",
+    "pass": true,
+    "out": "(undefined)"
+  }
+]

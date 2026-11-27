@@ -1,0 +1,27 @@
+[7.5] gamerule advance_time false
+[7.7] time set day
+[7.8] gamerule spawn_mobs false
+[8.0] gamerule spawn_monsters false
+[8.1] difficulty easy
+[8.3] gamerule fire_spread_radius_around_player 0
+[8.5] setworldspawn 0 -60 0
+[8.6] gamerule respawn_radius 0
+[11.6] clear agent_02
+[11.6] clear agent_01
+[11.8] tp agent_02 -6 -60 -6
+[11.8] tp agent_01 0 -60 0
+[11.9] give agent_01 furnace 1
+[12.1] give agent_01 raw_iron 3
+[12.2] give agent_01 coal 2
+[50.2] setblock 2 -60 4 minecraft:chest
+[62.2] give agent_01 stone_pickaxe 1
+[62.3] tp agent_01 16 -60 -10
+[62.5] setblock 20 -61 -10 iron_ore
+[62.6] setblock 21 -61 -10 iron_ore
+[62.8] setblock 22 -61 -10 iron_ore
+[101.2] give agent_01 stone_pickaxe 1
+[101.4] tp agent_01 16 -60 10
+[101.5] setblock 20 -61 10 iron_ore
+[101.7] setblock 21 -61 10 iron_ore
+[101.8] setblock 22 -61 10 iron_ore
+[170.0] stop

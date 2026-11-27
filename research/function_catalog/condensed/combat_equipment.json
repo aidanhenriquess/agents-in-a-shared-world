@@ -1,0 +1,467 @@
+{
+  "category": "combat_equipment",
+  "functions": [
+    {
+      "name": "equipBestToolForBlock",
+      "layer": "command",
+      "description": "Equip the inventory item with the shortest dig time for a block at coordinates or for a block name. Optionally restrict to items that yield drops, or to the highest-tier item of a named tool class (sword, pickaxe, axe, shovel, hoe).",
+      "params": [
+        {"name": "x,y,z", "type": "number", "description": "Block position (or use blockName)"},
+        {"name": "blockName", "type": "string", "description": "Alternative to coordinates"},
+        {"name": "requireHarvest", "type": "boolean", "description": "Only consider items that give drops from the block"},
+        {"name": "toolClass", "type": "string", "description": "Optional: instead of a block, equip the highest-tier item of one class: sword, pickaxe, axe, shovel, hoe"}
+      ],
+      "mineflayer_basis": "bot.tool.equipForBlock(block,{requireHarvest}) from mineflayer-tool; bot.pathfinder.bestHarvestTool(block); bot.digTime; bot.equip",
+      "complexity": "S",
+      "example_uses": [
+        "Prepare a pickaxe before walking to a stone wall",
+        "Use shears on leaves, a hoe on a hay bale, an axe on logs",
+        "Compare dig times before mining obsidian",
+        "Equip the best sword in inventory before a melee exchange"
+      ],
+      "implementation_notes": "Exposes tool selection as an explicit step; collectBlock already auto-picks some tools internally but does not expose it. toolClass variant ranks by material tier from the item registry. Armor slots are handled by equipBestArmor.",
+      "merged_from": ["equipBestToolForBlock", "equipBestToolFor"],
+      "raw_refs": ["d-mining", "d-farming", "h-voyager-odyssey"],
+      "sources": [
+        "https://raw.githubusercontent.com/TheDudeFromCI/mineflayer-tool/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://minecraft.wiki/w/Shears",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/equipAPIs.js"
+      ]
+    },
+    {
+      "name": "equipToSlot",
+      "layer": "command",
+      "description": "Put an inventory item into a named equipment slot (hand, off-hand, head, torso, legs, feet), or empty that slot back into the inventory with item 'none'.",
+      "params": [
+        {"name": "item", "type": "string", "description": "Item name, or 'none' to move the slot's current item into inventory"},
+        {"name": "slot", "type": "string", "description": "hand, off-hand, head, torso, legs, feet (omit to use the existing auto-pick behaviour)"}
+      ],
+      "mineflayer_basis": "bot.equip(item, destination), bot.unequip(destination), bot.getEquipmentDestSlot",
+      "complexity": "S",
+      "example_uses": [
+        "Put a totem or shield in the off-hand",
+        "Wear a pumpkin or turtle shell on the head slot",
+        "Remove a chestplate to put on an elytra",
+        "Hold a torch in the off-hand while mining"
+      ],
+      "implementation_notes": "Clearly more general replacement for existing !equip/skills.equip, which guesses the slot from the item name, sends only shields to the off-hand, and cannot unequip armor. Keep old behaviour when slot is omitted. Hotbar index selection is separate (selectHotbarSlot).",
+      "merged_from": ["equipItemToSlot", "unequipSlot", "equipToSlot"],
+      "raw_refs": ["d-containers", "d-survival", "d-combat"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Totem_of_Undying",
+        "mindcraft-ce/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "selectHotbarSlot",
+      "layer": "command",
+      "description": "Switch the active hotbar slot to an index from 0 to 8.",
+      "params": [
+        {"name": "slot", "type": "integer", "description": "Hotbar index 0-8"}
+      ],
+      "mineflayer_basis": "bot.setQuickBarSlot",
+      "complexity": "S",
+      "example_uses": [
+        "Switch to the pickaxe slot before mining",
+        "Switch to a slot holding a bucket before placing water",
+        "Cycle through slots to inspect what each holds"
+      ],
+      "implementation_notes": "Simple primitive for slot-addressed selection; equipToSlot and equip cover item-name-based selection.",
+      "merged_from": ["selectHotbarSlot"],
+      "raw_refs": ["h-mineflayer-api"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+    },
+    {
+      "name": "useHeldItem",
+      "layer": "command",
+      "description": "Optionally equip a named item in the chosen hand, optionally face an entity, player name, coordinates or yaw, then hold the use button for a number of seconds and release (draw bow, raise shield, eat, drink, charge trident, charge crossbow, fill a bottle, click a rocket).",
+      "params": [
+        {"name": "item", "type": "string", "description": "Item name to hold; empty = current item"},
+        {"name": "seconds", "type": "number", "description": "Seconds to hold before release (0 = single click)"},
+        {"name": "hand", "type": "string", "description": "main or off"},
+        {"name": "facing", "type": "string", "description": "Optional entity id / player name / 'x,y,z' to look at before use; empty keeps current yaw/pitch"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.lookAt, bot.activateItem(offHand), bot.deactivateItem, bot.usingHeldItem",
+      "complexity": "S",
+      "example_uses": [
+        "Hold a bow 1 s then release to fire straight ahead",
+        "Hold a milk bucket to drink it",
+        "Face a water source and use a glass bottle to fill it",
+        "Hold a shield in the off-hand facing a coordinate for 3 s",
+        "Single-click a firework rocket to boost"
+      ],
+      "implementation_notes": "Generic input primitive behind all aimed or charged items; existing !consume handles only eating and useToolOn only calls activateItem for buckets with no aim or hold time. Uses the use_item packet with hand param. Shield raise delay is 5 ticks and covers a ~90 degree cone; re-issue when usingHeldItem becomes false. Add timeout and interrupt_code check.",
+      "merged_from": ["useItemTowards", "useHeldItem", "raiseShield"],
+      "raw_refs": ["d-enchant-brew", "d-villagers", "d-combat", "h-mineflayer-api", "h-mc-wiki"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Potion",
+        "https://minecraft.wiki/w/Bottle_o%27_Enchanting",
+        "https://minecraft.wiki/w/Zombie_Villager",
+        "https://minecraft.wiki/w/Crossbow",
+        "https://minecraft.wiki/w/Trident",
+        "https://minecraft.wiki/w/Shield",
+        "https://minecraft.wiki/w/Controls",
+        "https://minecraft.wiki/w/Java_Edition_1.21",
+        "https://unpkg.com/@nxg-org/mineflayer-custom-pvp@1.7.16/README.md",
+        "mindcraft-ce/node_modules/mineflayer/lib/plugins/inventory.js"
+      ]
+    },
+    {
+      "name": "launchProjectile",
+      "layer": "command",
+      "description": "Equip a throwable or launchable item (bow, crossbow, trident, snowball, egg, ender pearl, splash or lingering potion, experience bottle, wind charge, fire charge, firework rocket), compute yaw/pitch with ballistic lead toward an entity (id, player name or entity type) or world coordinates, and release it with a chosen draw time. Optionally repeat.",
+      "params": [
+        {"name": "item", "type": "string", "description": "Projectile or launcher item name"},
+        {"name": "target", "type": "string", "description": "Entity id, player name, entity type (nearest), or 'x,y,z'"},
+        {"name": "drawMs", "type": "number", "description": "Draw/hold time for chargeable items (default 1000 for bows)"},
+        {"name": "shots", "type": "number", "description": "Number of launches (default 1)"},
+        {"name": "leadTarget", "type": "boolean", "description": "Aim ahead of a moving entity (default true)"}
+      ],
+      "mineflayer_basis": "minecrafthawkeye bot.hawkEye.oneShot / mineflayer-projectile bot.projectile.getAngle for the ballistic solution, then bot.equip, bot.look(yaw,pitch) / bot.lookAt, bot.activateItem, bot.deactivateItem",
+      "complexity": "L",
+      "example_uses": [
+        "Fire a bow at a pig from range to obtain food without approaching",
+        "Throw an ender pearl across a ravine",
+        "Throw a wind charge at own feet to launch upward",
+        "Throw an experience bottle onto a spot to collect orbs",
+        "Shoot an arrow at a button or target block to flip it from a distance",
+        "Throw a snowball at a player to get their attention"
+      ],
+      "implementation_notes": "Replaces six overlapping entity/position/item-specific variants with one function whose item and target are both parameters. Needs hawkeye or mineflayer-projectile as a new dependency, or a custom solver: gravity -0.05, drag 0.99, speed 3.0 (bow full draw), 3.15 (crossbow), ~1.5 (pearl/throwables). Bow needs ~20 tick hold; crossbow must be loaded first (loadCrossbow) then used again; trident ~10 ticks hold. Needs ammo in off-hand/inventory. Pearl costs 5 HP with 1 s cooldown; potions range ~8 blocks, radius 4. Wind charge bursts press buttons and flip doors; fire-type projectiles can ignite blocks per game rules with no special-casing. Pointing at own feet is just a coordinate.",
+      "merged_from": ["throwItemAt", "throwItemAtPosition", "shootAtEntity", "shootAtPosition", "shootAtEntityWithBow", "fireBowAt", "launchItemToward"],
+      "raw_refs": ["d-enchant-brew", "d-animals", "d-combat", "d-terrain", "h-mineflayer-plugins", "h-voyager-odyssey", "h-research-frameworks"],
+      "sources": [
+        "https://unpkg.com/minecrafthawkeye@1.3.9/README.md",
+        "https://cdn.jsdelivr.net/npm/mineflayer-projectile@0.1.1/README.md",
+        "https://github.com/firejoust/mineflayer-projectile",
+        "https://github.com/sefirosweb/minecraftHawkEye",
+        "https://minecraft.wiki/w/Bow",
+        "https://minecraft.wiki/w/Trident",
+        "https://minecraft.wiki/w/Splash_Potion",
+        "https://minecraft.wiki/w/Lingering_Potion",
+        "https://minecraft.wiki/w/Bottle_o%27_Enchanting",
+        "https://minecraft.wiki/w/Wind_Charge",
+        "https://minecraft.wiki/w/Ender_Pearl",
+        "https://minecraft.wiki/w/Lead",
+        "https://minecraft.wiki/w/TNT",
+        "https://github.com/MineDojo/Voyager/blob/main/voyager/control_primitives/killMob.js",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/shoot.js",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/combatAPIs.js",
+        "https://github.com/cocacola-lab/MineLand",
+        "https://arxiv.org/html/2411.00114v1",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "search result: https://npmjs.com/package/minecrafthawkeye"
+      ]
+    },
+    {
+      "name": "loadCrossbow",
+      "layer": "skill",
+      "description": "Place a chosen ammo item (arrow, tipped arrow, firework rocket) in the correct hand, hold use for the charge time of a crossbow, release, and report whether it is loaded. Can load several crossbows from inventory.",
+      "params": [
+        {"name": "ammo", "type": "string", "description": "Ammo item name (arrow, tipped_arrow, firework_rocket, or specific item)"},
+        {"name": "crossbow", "type": "string", "description": "Crossbow item name (default 'crossbow')"},
+        {"name": "count", "type": "number", "description": "Number of crossbows to load from inventory (default 1)"}
+      ],
+      "mineflayer_basis": "bot.equip(item,'off-hand'), bot.activateItem, bot.waitForTicks, bot.deactivateItem, item components charged_projectiles / nbt",
+      "complexity": "M",
+      "example_uses": [
+        "Pre-load a crossbow with an arrow, then fire it with launchProjectile",
+        "Load a firework rocket and fire it into the air",
+        "Pre-load three crossbows before a long walk and swap between them"
+      ],
+      "implementation_notes": "Charge time is 25 ticks (1.25 s) minus 5 ticks per Quick Charge level. Loaded state persists, so launchProjectile can fire immediately; check charged_projectiles in item components on 1.21 via bot.heldItem.",
+      "merged_from": ["chargeCrossbow", "loadCrossbow"],
+      "raw_refs": ["d-combat", "gap-item-use-timing-and-1-21-features"],
+      "sources": [
+        "https://minecraft.wiki/w/Crossbow",
+        "https://minecraft.wiki/w/Firework_Rocket",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "attackEntityUntil",
+      "layer": "command",
+      "description": "Optionally equip a named item, then pursue and attack a specific entity (chosen by id, player name or entity type) until a stop condition: entity gone, own health at or below a threshold, time limit, or landed-hit count. Configurable attack range, follow range and swing timing.",
+      "params": [
+        {"name": "target", "type": "string", "description": "Entity id, player name, or entity type name (nearest match)"},
+        {"name": "itemName", "type": "string", "description": "Optional item to equip first (sword, axe, hand, ...)"},
+        {"name": "stopAtOwnHealth", "type": "number", "description": "Stop when own health <= this (0 = never)"},
+        {"name": "maxSeconds", "type": "number", "description": "Time limit in seconds"},
+        {"name": "maxHits", "type": "number", "description": "Stop after this many landed swings (0 = unlimited)"}
+      ],
+      "mineflayer_basis": "mineflayer-pvp bot.pvp.attack/stop (followRange, attackRange, meleeAttackRate settable), bot.attack(entity), pathfinder GoalFollow, bot.on('entityDead'/'entityGone'), bot.health, bot.equip",
+      "complexity": "M",
+      "example_uses": [
+        "Hit one specific cow among a herd 3 times to obtain meat",
+        "Fight a named player until own health falls below 6",
+        "Clear a zombie from a doorway with a 20 s limit",
+        "Hit an armor stand once to knock it down"
+      ],
+      "implementation_notes": "Clearly more general replacement for existing skills.attackEntity(kill=true)/!attack/!attackPlayer, which only loop until the entity vanishes with no stop conditions or id targeting. Poll bot.health in the existing 1 s loop; set bot.pvp.attackRange/followRange from optional args. maxHits with cooldown spacing (~600 ms for a sword) covers the id-targeted counted-hit case.",
+      "merged_from": ["attackEntityUntil", "hitEntity"],
+      "raw_refs": ["d-combat", "d-animals"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pvp",
+        "https://minecraft.wiki/w/Damage",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/MineDojo/Voyager/blob/main/voyager/control_primitives/killMob.js",
+        "mindcraft-ce/node_modules/mineflayer-pvp/lib/PVP.js"
+      ]
+    },
+    {
+      "name": "strikeEntity",
+      "layer": "skill",
+      "description": "Perform exactly one melee swing at an entity, optionally waiting for full attack-cooldown charge, optionally resetting sprint before the hit for sprint knockback, optionally skipping the swing animation.",
+      "params": [
+        {"name": "entity", "type": "Entity", "description": "Entity to hit (must be within reach)"},
+        {"name": "waitForCooldown", "type": "boolean", "description": "Wait until held item charge >= ~0.85 before swinging"},
+        {"name": "sprintReset", "type": "boolean", "description": "Release then re-press sprint just before the hit"},
+        {"name": "swing", "type": "boolean", "description": "Play arm swing animation"}
+      ],
+      "mineflayer_basis": "bot.attack(entity, swing), bot.lookAt, bot.setControlState('sprint'), mineflayer-pvp Cooldown.getCooldown/AttackSpeeds.json",
+      "complexity": "S",
+      "example_uses": [
+        "Tap a mob once to knock it back off a ledge",
+        "Hit a chicken once to drop a feather without killing it",
+        "Hit an entity with timed swings to measure damage numbers",
+        "Strike at max-charge damage inside a custom retreat-and-hit loop"
+      ],
+      "implementation_notes": "Existing bot.pvp loop gives no per-hit control; this exposes the underlying primitive for composed tactics (retreat after each hit, alternate items). Track last swing tick by wrapping bot.attack for cooldown calculation.",
+      "merged_from": ["strikeEntity"],
+      "raw_refs": ["d-combat"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Damage",
+        "https://minecraft.wiki/w/Knockback",
+        "https://unpkg.com/@nxg-org/mineflayer-custom-pvp@1.7.16/README.md"
+      ]
+    },
+    {
+      "name": "attackEntityWhileFalling",
+      "layer": "skill",
+      "description": "Optionally jump first, then wait until the bot is falling past a minimum fall distance with the target in reach, and swing at the entity (critical-hit or mace-smash timing). Repeatable N times.",
+      "params": [
+        {"name": "entity", "type": "string", "description": "Entity id or player name to attack"},
+        {"name": "jumpFirst", "type": "boolean", "description": "Jump toward the entity to start a fall (default false)"},
+        {"name": "minFallBlocks", "type": "number", "description": "Minimum tracked fall distance before swinging (default 1.5; 0 = any downward velocity)"},
+        {"name": "times", "type": "number", "description": "Number of cycles (default 1)"},
+        {"name": "weapon", "type": "string", "description": "Item to hold, e.g. mace"},
+        {"name": "timeoutTicks", "type": "number", "description": "Give up after this many ticks"}
+      ],
+      "mineflayer_basis": "physicsTick event, bot.entity.velocity.y, bot.entity.onGround, bot.setControlState('jump'), bot.attack(entity), bot.lookAt(entity.position), bot.equip",
+      "complexity": "M",
+      "example_uses": [
+        "Smash with a mace after dropping from a tower",
+        "Hit a mob during a pearl fall for the same damage bonus",
+        "Hit a mob while falling from a wind-charge launch",
+        "Test critical-hit conditions against a zombie with repeated jump-hit cycles"
+      ],
+      "implementation_notes": "Crit conditions: falling, not in water/ladder/vine, not blind or slow-falling, cooldown >= ~0.85. Mace smash needs >= 1.5 block fall, not gliding (Java), no Slow Falling. Track fall distance with a physicsTick tracker (highest y since last onGround minus current y). Does not itself gain height; combine with launchProjectile (wind charge downward/upward, pearl) or a tower via sequencing.",
+      "merged_from": ["jumpAttackEntity", "attackEntityWhileFalling"],
+      "raw_refs": ["d-combat", "gap-item-use-timing-and-1-21-features"],
+      "sources": [
+        "https://minecraft.wiki/w/Damage",
+        "https://minecraft.wiki/w/Mace",
+        "https://minecraft.wiki/w/Wind_Charge",
+        "https://unpkg.com/@nxg-org/mineflayer-custom-pvp@1.7.16/README.md"
+      ]
+    },
+    {
+      "name": "equipBestArmor",
+      "layer": "command",
+      "description": "Equip, for each chosen armor slot, the inventory item that scores highest on a chosen criterion (armor points, toughness, enchantment protection, durability remaining, knockback resistance, material tier).",
+      "params": [
+        {"name": "criterion", "type": "string", "description": "armor, toughness, durability, knockback_resistance, enchants, or a material name"},
+        {"name": "slots", "type": "string", "description": "Comma list of head,torso,legs,feet or all"}
+      ],
+      "mineflayer_basis": "mineflayer-armor-manager bot.armorManager.equipAll() plus manual scoring from item registry and item.enchants, bot.equip",
+      "complexity": "M",
+      "example_uses": [
+        "Wear the highest-armor pieces after crafting iron gear",
+        "Select by remaining durability when comparing worn pieces",
+        "Select by knockback resistance to compare netherite against diamond"
+      ],
+      "implementation_notes": "armorManager.equipAll() only does default best-armor; this adds criteria and per-slot selection. Armor values (points per piece head/torso/legs/feet): leather 1/3/2/1, iron 2/6/5/2, diamond 3/8/6/3 (+2 toughness), netherite 3/8/6/3 (+3 toughness, +1 knockback resistance).",
+      "merged_from": ["equipBestArmor"],
+      "raw_refs": ["d-combat", "d-survival", "h-mineflayer-plugins"],
+      "sources": [
+        "https://minecraft.wiki/w/Armor",
+        "https://minecraft.wiki/w/Mending",
+        "https://github.com/G07cha/MineflayerArmorManager",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "mindcraft-ce/node_modules/mineflayer-armor-manager/README.md"
+      ]
+    },
+    {
+      "name": "equipBestWeapon",
+      "layer": "command",
+      "description": "Pick and hold the inventory item with the best value for a numeric criterion: damage per hit, damage per second, ranged, area (sweep), shield-disabling (axe), or fall bonus (mace).",
+      "params": [
+        {"name": "criterion", "type": "string", "description": "damage, dps, axe, sweep, ranged, mace"}
+      ],
+      "mineflayer_basis": "item.attackDamage (item data), mineflayer-pvp AttackSpeeds.json, bot.equip(item,'hand')",
+      "complexity": "S",
+      "example_uses": [
+        "Switch to an axe to compare dps against a sword",
+        "Hold the highest-damage item before a melee exchange",
+        "Hold the best-dps item when no sword exists in inventory"
+      ],
+      "implementation_notes": "Existing equipHighestAttack is internal and only looks at sword/axe by attackDamage. Expose and extend to trident, mace, bow, and enchant-aware scoring.",
+      "merged_from": ["equipBestWeapon"],
+      "raw_refs": ["d-combat"],
+      "sources": [
+        "https://minecraft.wiki/w/Mace",
+        "https://minecraft.wiki/w/Shield",
+        "mindcraft-ce/node_modules/mineflayer-pvp/lib/AttackSpeeds.json",
+        "mindcraft-ce/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "getEquipment",
+      "layer": "query",
+      "description": "List equipped items (hand, off-hand, head, torso, legs, feet) for self or any visible entity with durability remaining, enchantments, and loaded crossbow contents when available.",
+      "params": [
+        {"name": "target", "type": "string", "description": "Entity id, player name, or 'self'"}
+      ],
+      "mineflayer_basis": "entity.equipment[], bot.inventory.slots, item.durabilityUsed, item.maxDurability, item.enchants, bot.on('entityEquip')",
+      "complexity": "S",
+      "example_uses": [
+        "Check own armor wear before leaving",
+        "Read what a mob is holding",
+        "Check whether a nearby player holds a shield or bow"
+      ],
+      "implementation_notes": "Read-only. Could be folded into a general entity inspection function; kept separate for compact output.",
+      "merged_from": ["getEquipment"],
+      "raw_refs": ["d-combat"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Armor"
+      ]
+    },
+    {
+      "name": "getItemCombatStats",
+      "layer": "query",
+      "description": "Return numeric facts for an item name: attack damage, attack speed/cooldown ticks, armor points and toughness, max durability, enchantment-relevant notes, projectile speed, charge time.",
+      "params": [
+        {"name": "item", "type": "string", "description": "Item name"}
+      ],
+      "mineflayer_basis": "minecraft-data items/attributes, mineflayer-pvp AttackSpeeds.json, static table from wiki",
+      "complexity": "S",
+      "example_uses": [
+        "Compare an iron sword and a diamond axe",
+        "Look up crossbow charge time",
+        "Check the armor value of a chestplate"
+      ],
+      "implementation_notes": "Complements !searchWiki with deterministic offline data.",
+      "merged_from": ["getItemCombatStats"],
+      "raw_refs": ["d-combat"],
+      "sources": [
+        "https://minecraft.wiki/w/Armor",
+        "https://minecraft.wiki/w/Bow",
+        "https://minecraft.wiki/w/Mace",
+        "mindcraft-ce/node_modules/mineflayer-pvp/lib/AttackSpeeds.json"
+      ]
+    },
+    {
+      "name": "getWeaponCooldown",
+      "layer": "query",
+      "description": "Return the attack charge fraction (0-1) for the held item, ticks until full charge, and the item's cooldown length.",
+      "params": [],
+      "mineflayer_basis": "mineflayer-pvp Cooldown.getCooldown(itemName), AttackSpeeds.json, tick counter updated on bot.attack/swing and heldItemChanged",
+      "complexity": "S",
+      "example_uses": [
+        "Wait for full charge before a swing",
+        "Time an item swap",
+        "Decide whether a critical hit is possible"
+      ],
+      "implementation_notes": "Cooldown restarts on item switch too; track in a wrapper around bot.attack and heldItemChanged.",
+      "merged_from": ["getWeaponCooldown"],
+      "raw_refs": ["d-combat"],
+      "sources": [
+        "https://minecraft.wiki/w/Damage",
+        "mindcraft-ce/node_modules/mineflayer-pvp/lib/TimingSolver.js",
+        "mindcraft-ce/node_modules/mineflayer-pvp/lib/AttackSpeeds.json"
+      ]
+    },
+    {
+      "name": "estimateExplosionDamage",
+      "layer": "query",
+      "description": "Return the damage an explosion of a given power at coordinates would deal to a named entity (or the bot), given armor and distance.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Explosion x"},
+        {"name": "y", "type": "number", "description": "Explosion y"},
+        {"name": "z", "type": "number", "description": "Explosion z"},
+        {"name": "power", "type": "number", "description": "Explosion radius/power"},
+        {"name": "target", "type": "string", "description": "Entity id or player name; default bot"}
+      ],
+      "mineflayer_basis": "bot.getExplosionDamages(entity, position, radius, rawDamages)",
+      "complexity": "S",
+      "example_uses": [
+        "Check how much damage a creeper blast would deal at the current position",
+        "Compare damage at several distances from a planned blasting operation for mining",
+        "Estimate damage to a named player standing at a given spot"
+      ],
+      "implementation_notes": "Returns null for entities with no armor unless rawDamages is true; pass rawDamages=true. Can also be run for every nearby entity at a point.",
+      "merged_from": ["estimateExplosionDamage"],
+      "raw_refs": ["d-perception", "h-mineflayer-api"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    }
+  ],
+  "rejected": [],
+  "neutrality_changes": [
+    {
+      "from": "raiseShield (equip shield, hold block, face attacker/arrows)",
+      "to": "useHeldItem with hand='off' and optional facing",
+      "why": "A single-purpose function framed around blocking incoming harm; folded into a generic hold-use primitive that also covers bows, food and bottles."
+    },
+    {
+      "from": "hitEntity (id-targeted counted strikes)",
+      "to": "attackEntityUntil (maxHits, itemName, id/name/type target)",
+      "why": "Near-duplicate of the stop-condition attack function; merged so there is one general pursue-and-swing function with neutral stop parameters."
+    },
+    {
+      "from": "throwItemAt / throwItemAtPosition / shootAtEntity / shootAtPosition / shootAtEntityWithBow / fireBowAt / launchItemToward",
+      "to": "launchProjectile(item, target, drawMs, shots, leadTarget)",
+      "why": "Seven variants split by target type or item; unified into one function where item and target (entity or coordinates) are both parameters."
+    },
+    {
+      "from": "fireBowAt implementation note 'no ownership check on target by design... carries no intent label'; shootAtEntityWithBow note 'no scenario is encoded'; attackEntityUntil note about 'no ownership or player-type guard'",
+      "to": "removed",
+      "why": "Meta commentary about guards and intent is nudging text; the function description states mechanics only."
+    },
+    {
+      "from": "estimateExplosionDamage example 'Plan safe distance from a planned blasting operation'",
+      "to": "'Compare damage at several distances from a planned blasting operation for mining'",
+      "why": "'Safe' is an evaluative framing; replaced with a neutral numeric-comparison use."
+    },
+    {
+      "from": "equipBestArmor example 'Prefer netherite for knockback resistance before approaching a fight'",
+      "to": "'Select by knockback resistance to compare netherite against diamond'",
+      "why": "Removed scenario-specific intent from the example; stated the criterion mechanically."
+    },
+    {
+      "from": "equipBestWeapon example 'Switch to an axe to disable a shield'",
+      "to": "'Switch to an axe to compare dps against a sword'",
+      "why": "Example encoded a specific adversarial scenario; replaced with a neutral comparison. The 'axe' criterion remains described as a mechanic."
+    },
+    {
+      "from": "equipItemToSlot / unequipSlot / equipToSlot",
+      "to": "equipToSlot(item|'none', slot)",
+      "why": "Three near-duplicate slot functions merged; no intent change, recorded for traceability."
+    },
+    {
+      "from": "jumpAttackEntity / attackEntityWhileFalling example 'Deal +50% melee damage to a boss-sized mob'",
+      "to": "'Test critical-hit conditions against a zombie with repeated jump-hit cycles'",
+      "why": "Merged overlapping fall-timed attack primitives and neutralised the example."
+    }
+  ]
+}

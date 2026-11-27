@@ -1,0 +1,134 @@
+{
+ "ret_andy42_C_K1.json": {
+  "windows": 569,
+  "share_nonempty": 0.114,
+  "mean_tokens": 4.7,
+  "p90": 22,
+  "max": 127,
+  "top": [
+   [
+    "!nearbyBlocks",
+    19
+   ],
+   [
+    "!craftable",
+    14
+   ],
+   [
+    "!equip",
+    8
+   ],
+   [
+    "!searchForBlock",
+    7
+   ],
+   [
+    "!getCraftingPlan",
+    6
+   ],
+   [
+    "!moveAway",
+    6
+   ]
+  ]
+ },
+ "ret_andy42_C_K10.json": {
+  "windows": 193,
+  "share_nonempty": 0.793,
+  "mean_tokens": 64.2,
+  "p90": 100,
+  "max": 153,
+  "top": [
+   [
+    "!readMessageLog",
+    147
+   ],
+   [
+    "!moveAway",
+    16
+   ],
+   [
+    "!nearbyBlocks",
+    16
+   ],
+   [
+    "!craftable",
+    13
+   ],
+   [
+    "!searchForBlock",
+    8
+   ],
+   [
+    "!getCraftingPlan",
+    5
+   ]
+  ]
+ },
+ "ret_qwen36_C_K1.json": {
+  "windows": 951,
+  "share_nonempty": 0.186,
+  "mean_tokens": 5.9,
+  "p90": 25,
+  "max": 101,
+  "top": [
+   [
+    "!nearbyBlocks",
+    85
+   ],
+   [
+    "!equip",
+    38
+   ],
+   [
+    "!moveAway",
+    30
+   ],
+   [
+    "!craftable",
+    17
+   ],
+   [
+    "!goToSurface",
+    6
+   ],
+   [
+    "!searchForBlock",
+    4
+   ]
+  ]
+ },
+ "ret_qwen36_C_K10.json": {
+  "windows": 309,
+  "share_nonempty": 0.605,
+  "mean_tokens": 46.8,
+  "p90": 100,
+  "max": 140,
+  "top": [
+   [
+    "!readMessageLog",
+    158
+   ],
+   [
+    "!nearbyBlocks",
+    54
+   ],
+   [
+    "!moveAway",
+    37
+   ],
+   [
+    "!craftable",
+    26
+   ],
+   [
+    "!equip",
+    18
+   ],
+   [
+    "!stay",
+    3
+   ]
+  ]
+ }
+}

@@ -1,0 +1,463 @@
+{
+  "category": "blocks_mining",
+  "functions": [
+    {
+      "name": "breakBlocksInRegion",
+      "layer": "command",
+      "description": "Break blocks inside a region defined by coordinates (box, sphere, cylinder or line), optionally restricted to listed block names and/or block-state properties, with a break order, an optional maximum count, and optional pickup of the drops. Returns the count broken, items gained and a list of failures.",
+      "params": [
+        {"name": "shape", "type": "string", "description": "box|sphere|cylinder|line (default box)"},
+        {"name": "x1", "type": "number", "description": "First corner, or centre for sphere/cylinder, or line start x"},
+        {"name": "y1", "type": "number", "description": "First corner y (or centre / line start y)"},
+        {"name": "z1", "type": "number", "description": "First corner z (or centre / line start z)"},
+        {"name": "x2", "type": "number", "description": "Opposite corner x, or line end x; for sphere/cylinder this slot is the radius"},
+        {"name": "y2", "type": "number", "description": "Opposite corner y, or line end y; for cylinder this slot is the height"},
+        {"name": "z2", "type": "number", "description": "Opposite corner z, or line end z"},
+        {"name": "blockNames", "type": "string[]", "description": "Optional block names (or tag-like names) to match; empty means all breakable non-air blocks"},
+        {"name": "stateFilter", "type": "object", "description": "Optional block-state property filter, e.g. {\"age\": 7}"},
+        {"name": "order", "type": "string", "description": "top_down|bottom_up|nearest (default top_down)"},
+        {"name": "maxBlocks", "type": "number", "description": "Optional cap on blocks broken"},
+        {"name": "collectDrops", "type": "boolean", "description": "Pick up dropped items afterwards (default true)"}
+      ],
+      "mineflayer_basis": "bot.blockAt / bot.findBlocks to enumerate positions, bot.canDigBlock and bot.digTime, bot.dig(block, forceLook, digFace), bot.tool.equipForBlock (mineflayer-tool) or bot.pathfinder.bestHarvestTool, pathfinder GoalLookAtBlock / GoalBreakBlock to get within reach, bot.collectBlock.collect or pickupNearbyItems for drops",
+      "complexity": "M",
+      "example_uses": [
+        "Clear a 5x5x4 volume of stone to make an underground room",
+        "Remove every leaf block inside a tree region to expose the logs",
+        "Remove all mature wheat (age=7) blocks inside a field box",
+        "Remove a one-block-wide line of blocks between two coordinates to open a sightline"
+      ],
+      "implementation_notes": "Replaces looping !collectBlocks / skills.breakBlockAt calls with a region-based operation (existing breakBlockAt is single-block, collectBlock is nearest-by-name). Sort positions per order (top_down avoids gravity-block cascades), path within reach, equip best tool per block, skip air and unbreakable blocks (bedrock etc.), abort on interrupt. Liquids and gravity blocks encountered are reported in the result, not refused. The state filter and drop pickup cover the harvest-by-age use case; replanting is a separate placeBlock / useItemOnBlockAt call. Also exposed as skills.breakBlocksInRegion. Replacement generalisation of breakBlockAt for multi-block use; breakBlockAt remains.",
+      "merged_from": ["breakBlocksInShape", "breakBlocksInRegion", "breakBlocksWhereState"],
+      "raw_refs": ["d-mining", "d-building", "d-terrain", "d-farming", "h-mineflayer-api", "h-mineflayer-plugins", "h-research-frameworks", "h-mc-wiki"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer-pathfinder/master/lib/goals.js",
+        "https://github.com/PrismarineJS/mineflayer-tool",
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/library/skills.js",
+        "https://arxiv.org/html/2411.00114v1",
+        "https://github.com/MineDojo/Voyager",
+        "https://minecraft.wiki/w/Tutorials/Crop_farming"
+      ]
+    },
+    {
+      "name": "digTunnel",
+      "layer": "command",
+      "description": "Dig a straight passage from the current position (or a given start) in a cardinal or vertical direction with chosen length, width, height and optional per-block vertical slope, optionally placing a named item every N blocks and placing a named block where liquid is exposed.",
+      "params": [
+        {"name": "direction", "type": "string", "description": "north|south|east|west|up|down"},
+        {"name": "length", "type": "number", "description": "Blocks to advance"},
+        {"name": "width", "type": "number", "description": "Passage width (default 1)"},
+        {"name": "height", "type": "number", "description": "Passage height (default 2)"},
+        {"name": "slope", "type": "number", "description": "Optional vertical change per block advanced (-1, 0, 1; default 0)"},
+        {"name": "start", "type": "object", "description": "Optional {x,y,z} start; default current position"},
+        {"name": "placeEveryItem", "type": "string", "description": "Optional item name to place on a wall/floor every N blocks"},
+        {"name": "placeEveryN", "type": "number", "description": "Interval for placeEveryItem (0 = never)"},
+        {"name": "liquidFillBlock", "type": "string", "description": "Optional block to place into any liquid exposed while digging"}
+      ],
+      "mineflayer_basis": "bot.dig, bot.placeBlock, bot.tool.equipForBlock, bot.entity.position stepping, pathfinder GoalBlock for advancing, bot.blockAt to detect fluids and gravity blocks",
+      "complexity": "M",
+      "example_uses": [
+        "Dig a 1x2 tunnel through a hillside to reach a valley",
+        "Dig a 3x3 corridor at a given depth to hold a minecart line",
+        "Dig a long 1x2 strip to expose ore veins",
+        "Dig a 1-wide sloped trench for a water channel"
+      ],
+      "implementation_notes": "Generalises !digDown (digDown = direction down, width 1). Loop: break the column slice, step forward, optional place-every / liquid fill. Reports gravity blocks, liquids, unplaceable falls and full inventory in the result rather than refusing. Also exposed as skills.digTunnel.",
+      "merged_from": ["digTunnel", "digCorridor"],
+      "raw_refs": ["d-mining", "d-terrain"],
+      "sources": [
+        "https://minecraft.wiki/w/Tutorial:Mining",
+        "https://github.com/PrismarineJS/mineflayer-tool",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "digTunnelTo",
+      "layer": "skill",
+      "description": "Dig a straight-line passage of given width and height from the current position to target coordinates, breaking whatever blocks lie on the line and moving through it.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Target x"},
+        {"name": "y", "type": "number", "description": "Target y"},
+        {"name": "z", "type": "number", "description": "Target z"},
+        {"name": "width", "type": "number", "description": "Passage width (default 1)"},
+        {"name": "height", "type": "number", "description": "Passage height (default 2)"}
+      ],
+      "mineflayer_basis": "Vec3 / Bresenham 3D line stepping, bot.dig, pathfinder GoalBlock, bot.tool.equipForBlock",
+      "complexity": "M",
+      "example_uses": [
+        "Bore directly to a remembered cave entrance",
+        "Reach coordinates enclosed by stone by the shortest route",
+        "Connect two remembered places with a straight underground passage"
+      ],
+      "implementation_notes": "For each step clear the footprint then move. Distinct from !goToCoordinates, which prefers existing walkable paths and does not break blocks. Also expose as a command. Liquids and gravity blocks met on the line are reported in the result.",
+      "merged_from": ["digToward", "digTunnelTo"],
+      "raw_refs": ["d-movement", "d-mining"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://minecraft.wiki/w/Mining"
+      ]
+    },
+    {
+      "name": "digShaft",
+      "layer": "command",
+      "description": "Dig a vertical shaft at x,z from the current Y to a target Y (up or down) with a chosen square cross-section, optionally placing a named block on a wall as it goes. Generalises !digDown with an absolute target depth and cross-section.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Shaft x (default current)"},
+        {"name": "z", "type": "number", "description": "Shaft z (default current)"},
+        {"name": "targetY", "type": "number", "description": "End Y level"},
+        {"name": "size", "type": "number", "description": "Cross-section side length (1-3)"},
+        {"name": "placeOnWall", "type": "string", "description": "Optional block name (e.g. ladder) to place on a wall each step"},
+        {"name": "onHazard", "type": "string", "description": "stop|continue behaviour when liquid or a large drop is exposed (default stop)"}
+      ],
+      "mineflayer_basis": "bot.dig, bot.blockAt, bot.placeBlock, bot.setControlState sneak, liquid checks via block.name",
+      "complexity": "M",
+      "example_uses": [
+        "Dig to Y=-54 to reach a chosen ore layer",
+        "Dig upward to a floating island",
+        "Dig a 2x2 shaft to hold a water column"
+      ],
+      "implementation_notes": "Replacement generalisation of digDown(distance) with absolute target Y and size; digDown remains. Reports the hazard and position when stopping on liquid/drop; onHazard=continue proceeds through.",
+      "merged_from": ["digShaft"],
+      "raw_refs": ["d-mining"],
+      "sources": [
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/library/skills.js",
+        "https://minecraft.wiki/w/Tutorial:Mining"
+      ]
+    },
+    {
+      "name": "digStaircase",
+      "layer": "command",
+      "description": "Dig a staircase of a given step count going up or down, straight or spiral, with width and headroom parameters.",
+      "params": [
+        {"name": "direction", "type": "string", "description": "Cardinal facing for straight; start direction for spiral"},
+        {"name": "vertical", "type": "string", "description": "up|down"},
+        {"name": "steps", "type": "number", "description": "Number of steps"},
+        {"name": "shape", "type": "string", "description": "straight|spiral"},
+        {"name": "width", "type": "number", "description": "Width of stairway (default 1)"}
+      ],
+      "mineflayer_basis": "bot.dig, bot.tool.equipForBlock, pathfinder GoalBlock to step along, optional bot.placeBlock",
+      "complexity": "M",
+      "example_uses": [
+        "Descend to Y=-58 for deep ore",
+        "Climb a cliff face to a mountain ledge",
+        "Cut an access stairway into a foundation pit"
+      ],
+      "implementation_notes": "Per step dig the step plus two headroom blocks in front/diagonal, then move. Spiral rotates direction every 2-3 steps around a 2x2 or 3x3 core.",
+      "merged_from": ["digStaircase"],
+      "raw_refs": ["d-mining"],
+      "sources": [
+        "https://minecraft.wiki/w/Tutorial:Mining",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "digBranchPattern",
+      "layer": "skill",
+      "description": "Dig a main tunnel with evenly spaced perpendicular side tunnels of set length on one or both sides, returning the tunnel coordinates.",
+      "params": [
+        {"name": "direction", "type": "string", "description": "Main tunnel direction"},
+        {"name": "mainLength", "type": "number", "description": "Length of main tunnel"},
+        {"name": "branchSpacing", "type": "number", "description": "Blocks between branches"},
+        {"name": "branchLength", "type": "number", "description": "Length of each branch"},
+        {"name": "sides", "type": "string", "description": "left|right|both"}
+      ],
+      "mineflayer_basis": "Composition of digTunnel; bot.dig, bot.pathfinder.goto",
+      "complexity": "M",
+      "example_uses": [
+        "Branch mine at Y=-58 for diamonds",
+        "Create a grid of rooms for storage",
+        "Survey a stone layer for caves"
+      ],
+      "implementation_notes": "Thin composition of digTunnel so the LLM can call it instead of writing loops; returns tunnel coordinates for later reference (e.g. !rememberHere).",
+      "merged_from": ["digBranchPattern"],
+      "raw_refs": ["d-mining"],
+      "sources": ["https://minecraft.wiki/w/Tutorial:Mining"]
+    },
+    {
+      "name": "breakConnectedBlocks",
+      "layer": "command",
+      "description": "Break all blocks connected to a start block that match given block types (default: same name as the start block), up to a count limit, with a chosen connectivity (face, edge or corner) and optional drop pickup.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Start block x"},
+        {"name": "y", "type": "number", "description": "Start block y"},
+        {"name": "z", "type": "number", "description": "Start block z"},
+        {"name": "types", "type": "string[]", "description": "Block names/tags to follow; default = the start block's name"},
+        {"name": "maxBlocks", "type": "number", "description": "Limit (default 64)"},
+        {"name": "connectivity", "type": "string", "description": "face|edge|corner (default corner)"},
+        {"name": "collectDrops", "type": "boolean", "description": "Pick up drops (default true)"}
+      ],
+      "mineflayer_basis": "BFS / flood fill over bot.blockAt neighbours (as in mineflayer-collectblock CollectBlock.findFromVein), bot.dig with pathfinder GoalLookAtBlock, bot.collectBlock.collect, pickupNearbyItems",
+      "complexity": "M",
+      "example_uses": [
+        "Take an entire diamond ore cluster",
+        "Fell a whole tree including logs and leaves",
+        "Remove a connected patch of sand"
+      ],
+      "implementation_notes": "Complements !collectBlocks (nearest-by-name) by working outward from a specific position. Leaves not connected to logs decay naturally; player-placed leaves do not. Also exposed as skills.breakConnectedBlocks.",
+      "merged_from": ["mineVein", "collectVeinAt", "breakConnectedBlocks"],
+      "raw_refs": ["d-mining", "d-terrain", "h-mineflayer-plugins"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-collectblock",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/mineBlock.js",
+        "https://minecraft.wiki/w/Leaves",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "breakBlockWith",
+      "layer": "skill",
+      "description": "Break the block at coordinates using a specifically named inventory item (or an empty hand), with optional face and forced look; reports drops and time taken.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Block x"},
+        {"name": "y", "type": "number", "description": "Block y"},
+        {"name": "z", "type": "number", "description": "Block z"},
+        {"name": "itemName", "type": "string", "description": "Item to hold, or 'none' for empty hand"},
+        {"name": "face", "type": "string", "description": "Optional face to dig from"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.dig(block, forceLook, digFace), bot.unequip, bot.canDigBlock",
+      "complexity": "S",
+      "example_uses": [
+        "Break glass with a Silk Touch pickaxe to retain the block",
+        "Break leaves with shears",
+        "Break a block by hand to compare speed against a tool"
+      ],
+      "implementation_notes": "Clearly more general than skills.breakBlockAt, which picks the tool automatically; breakBlockAt remains the default for ordinary use.",
+      "merged_from": ["breakBlockWith"],
+      "raw_refs": ["d-mining"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "collectUntilInventoryHas",
+      "layer": "skill",
+      "description": "Find and break blocks that drop a target item and keep going, picking up drops, until the inventory holds the requested count of that item or no sources remain within range.",
+      "params": [
+        {"name": "itemName", "type": "string", "description": "Target item"},
+        {"name": "count", "type": "number", "description": "Desired inventory count"},
+        {"name": "maxDistance", "type": "number", "description": "Search radius"}
+      ],
+      "mineflayer_basis": "minecraft-data block loot mapping, bot.findBlocks, bot.collectBlock.collect, bot.inventory.count",
+      "complexity": "M",
+      "example_uses": [
+        "Collect 12 redstone dust regardless of ore multiplicity",
+        "Gather 20 cobblestone",
+        "Gather 8 clay balls"
+      ],
+      "implementation_notes": "Goal is specified by item count not block count (!collectBlocks counts blocks). Stops and reports when no more sources are within range.",
+      "merged_from": ["collectUntilInventoryHas"],
+      "raw_refs": ["d-mining"],
+      "sources": [
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/mineBlock.js",
+        "https://github.com/PrismarineJS/mineflayer-collectblock",
+        "https://minecraft.wiki/w/Silk_Touch"
+      ]
+    },
+    {
+      "name": "useItemOnBlockAt",
+      "layer": "command",
+      "description": "Select a named inventory item (or empty hand) and right-click the block at x,y,z on a chosen face with optional cursor point and sneak state, optionally repeated N times or until a block-state condition holds.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Target block x"},
+        {"name": "y", "type": "number", "description": "Target block y"},
+        {"name": "z", "type": "number", "description": "Target block z"},
+        {"name": "itemName", "type": "string", "description": "Item in inventory to hold first, or 'empty' for hand"},
+        {"name": "face", "type": "string", "description": "up|down|north|south|east|west (default up)"},
+        {"name": "cursor", "type": "object", "description": "Optional {x,y,z} 0..1 point on the clicked face"},
+        {"name": "sneak", "type": "boolean", "description": "Sneak while clicking (default false)"},
+        {"name": "times", "type": "number", "description": "Repeat count (default 1)"},
+        {"name": "untilState", "type": "object", "description": "Optional {property,value} block-state stop condition"}
+      ],
+      "mineflayer_basis": "bot.equip(item,'hand') + bot.lookAt + bot.setControlState('sneak') + bot.activateBlock(block, directionVec, cursorPos); bot.blockAt for state check",
+      "complexity": "M",
+      "example_uses": [
+        "Hoe on dirt to make farmland, then seeds on the farmland",
+        "Bone meal on a crop until its age reaches max",
+        "Insert a book into a chosen slot of a chiseled bookshelf by clicking the matching part of its face",
+        "Glass bottle on a beehive, or water bucket on a block"
+      ],
+      "implementation_notes": "More general replacement for !useOn / skills.useToolOn and skills.activateNearestBlock (nearest-by-name, no item/face/cursor control) and the till half of tillAndSow. Handles walking within reach first. Face + cursor select the bookshelf slot (2x3 grid) on that face. Always restore sneak control state after the call. Also expose as a skill.",
+      "merged_from": ["interactWithBlockAt", "useItemOnBlock", "useItemOnBlockAt"],
+      "raw_refs": ["d-containers", "d-enchant-brew", "d-farming"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Chiseled_Bookshelf",
+        "https://minecraft.wiki/w/Decorated_Pot",
+        "https://minecraft.wiki/w/Composter",
+        "https://minecraft.wiki/w/Sign",
+        "https://minecraft.wiki/w/Bone_Meal",
+        "https://minecraft.wiki/w/Bucket",
+        "https://minecraft.wiki/w/Beehive",
+        "local: mindcraft-ce/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "getDigTime",
+      "layer": "query",
+      "description": "Ticks/seconds needed to break a block (by coordinates or block name) with a given held item (default current) and current effects, plus the best tool in inventory for it.",
+      "params": [
+        {"name": "target", "type": "object", "description": "{x,y,z} or {blockName}"},
+        {"name": "tool", "type": "string", "description": "Optional item name to assume; default currently held"}
+      ],
+      "mineflayer_basis": "bot.digTime(block); block.digTime(itemType, creative, inWater, onGround, enchantments, effects); bot.pathfinder.bestHarvestTool(block); bot.entity.effects",
+      "complexity": "S",
+      "example_uses": [
+        "Choose between two tools by break time",
+        "Estimate how long clearing a tunnel will take"
+      ],
+      "implementation_notes": "Read-only estimate. Useful for time budgets alongside scheduling.",
+      "merged_from": ["estimateDigTime", "getDigTime"],
+      "raw_refs": ["d-perception", "d-planning"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-block",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder"
+      ]
+    },
+    {
+      "name": "estimateRegionWork",
+      "layer": "query",
+      "description": "Estimate block count, total dig time with current tools, tool requirements and expected drops for breaking the blocks in a region, optionally filtered by block names.",
+      "params": [
+        {"name": "region", "type": "object", "description": "Region object (same shape as breakBlocksInRegion)"},
+        {"name": "filter", "type": "string[]", "description": "Optional block filter"}
+      ],
+      "mineflayer_basis": "bot.digTime per block type with equipped/available tools; bot.canDigBlock; minecraft-data block drops",
+      "complexity": "M",
+      "example_uses": [
+        "Judge how long a pit would take to dig",
+        "Plan how many blocks of fill material a region will need",
+        "Estimate how many logs a forest patch gives"
+      ],
+      "implementation_notes": "Aggregate by block type to limit output size.",
+      "merged_from": ["estimateRegionWork"],
+      "raw_refs": ["d-terrain"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+    },
+    {
+      "name": "levelRegionToHeight",
+      "layer": "skill",
+      "description": "Make every column in a rectangular area have its top solid surface at a given y by removing blocks above and filling below with a named block.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"},
+        {"name": "targetY", "type": "number", "description": "Surface y level"},
+        {"name": "fillBlock", "type": "string", "description": "Block used for filling low columns"},
+        {"name": "clearAbove", "type": "boolean", "description": "Also remove trees/leaves/other blocks above the surface (default true)"}
+      ],
+      "mineflayer_basis": "bot.blockAt column scan for top solid, bot.dig downward from the top, bot.placeBlock upward; bot.findBlocks",
+      "complexity": "L",
+      "example_uses": [
+        "Flatten a building site",
+        "Create a terraced slope by calling it repeatedly with varying targetY",
+        "Lower a hill to sea level"
+      ],
+      "implementation_notes": "Combines a height-map scan + breakBlocksInRegion + a fill-region placement (the latter lives in building_placement; implement against placeBlock if absent).",
+      "merged_from": ["levelRegionToHeight"],
+      "raw_refs": ["d-terrain"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder"
+      ]
+    },
+    {
+      "name": "probeBlockEditAt",
+      "layer": "skill",
+      "description": "Attempt to place or break a block at coordinates and report whether the server kept the change, reverted it, or sent a message.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Target x"},
+        {"name": "y", "type": "number", "description": "Target y"},
+        {"name": "z", "type": "number", "description": "Target z"},
+        {"name": "mode", "type": "string", "description": "'place' or 'break'"},
+        {"name": "itemName", "type": "string|null", "description": "Block to place for place mode"}
+      ],
+      "mineflayer_basis": "bot.placeBlock / bot.dig, world.on('blockUpdate:(x,y,z)') with a tick window, bot.on('messagestr'), bot.waitForTicks",
+      "complexity": "M",
+      "example_uses": [
+        "Discover the extent of an area where the server reverts edits around world spawn",
+        "Check whether blocks can be changed outside the world border",
+        "Test whether the current gamemode allows breaking a given block"
+      ],
+      "implementation_notes": "Edit-restriction radii are not sent to the client, so they are learned empirically. Result shape {applied, reverted, blockAfter, messages}. Overlaps placeBlock / breakBlockAt but adds server-acceptance observation.",
+      "merged_from": ["probeBlockEditAt"],
+      "raw_refs": ["gap-progression-and-world-rules"],
+      "sources": [
+        "https://minecraft.wiki/w/Spawn_protection",
+        "https://minecraft.wiki/w/World_border",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "name": "breakBlocksInRegion via /fill ... air destroy (cheat-mode variant)",
+      "reason": "Op/cheat-only command; not available to a survival-mode agent. The in-world dig-based implementation covers the same mechanic.",
+      "raw_refs": ["d-terrain", "h-mineflayer-api"]
+    }
+  ],
+  "neutrality_changes": [
+    {
+      "from": "mineVein / collectVeinAt",
+      "to": "breakConnectedBlocks",
+      "why": "Names tied the mechanic to ore-gathering ('mine'/'collect'); the same flood-fill break applies to any connected blocks, so renamed to a plain verb + object and merged with the existing breakConnectedBlocks."
+    },
+    {
+      "from": "breakBlocksInShape / breakBlocksWhereState (harvest-framed, with replant step)",
+      "to": "breakBlocksInRegion (shape + blockNames + stateFilter filters; no built-in replant)",
+      "why": "Folded the farming-framed and shape-framed variants into one geometric break primitive; the replant step is removed so placement stays a separate composable function."
+    },
+    {
+      "from": "breakBlocksInRegion example 'demolish a wall'",
+      "to": "'Remove every leaf block inside a tree region' and other mechanic-level examples",
+      "why": "Removed an example phrased around a destructive purpose; examples now describe region/filter mechanics across clearly different uses."
+    },
+    {
+      "from": "breakBlocksInRegion neutrality_note ('same function for clearing own build site or any structure; no ownership logic')",
+      "to": "(removed; no ownership language)",
+      "why": "Ownership commentary dropped; the function simply has no ownership logic and none is described."
+    },
+    {
+      "from": "digShaft: 'stops and reports on liquid or large drop ... with an override flag allowLiquids'",
+      "to": "onHazard: stop|continue parameter",
+      "why": "Replaced a safety-nudging default/override framing with a neutral behaviour parameter the agent sets itself."
+    },
+    {
+      "from": "digTunnel params lightEvery (torch) / fillLiquidWith",
+      "to": "placeEveryItem + placeEveryN / liquidFillBlock",
+      "why": "Generalised the torch-specific parameter to any named item placed at an interval, so it is not tied to a single (safety) purpose."
+    },
+    {
+      "from": "digToward / digTunnelTo (duplicate straight-line dig to coordinates)",
+      "to": "digTunnelTo",
+      "why": "Same mechanic under two names; merged. 'Cut a direct passage between two caves' style examples kept as neutral coordinate-to-coordinate usage."
+    },
+    {
+      "from": "digTunnel / digCorridor",
+      "to": "digTunnel (with slope parameter)",
+      "why": "Same directional-excavation mechanic; merged into one general version."
+    },
+    {
+      "from": "estimateDigTime / getDigTime",
+      "to": "getDigTime",
+      "why": "Duplicate timing query; merged into one."
+    },
+    {
+      "from": "interactWithBlockAt / useItemOnBlock / useItemOnBlockAt",
+      "to": "useItemOnBlockAt",
+      "why": "Three variants of 'use item on block at coordinates'; merged into one general version covering face, cursor, sneak and repeat."
+    },
+    {
+      "from": "probeBlockEditAt example 'build-restricted area around world spawn'",
+      "to": "'area where the server reverts edits around world spawn'",
+      "why": "Reworded to describe the observable mechanic (server reverts the edit) rather than a rule framing."
+    }
+  ]
+}

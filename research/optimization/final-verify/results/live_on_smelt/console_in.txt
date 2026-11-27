@@ -1,0 +1,21 @@
+[8.0] gamerule advance_time false
+[8.2] time set day
+[8.3] gamerule spawn_mobs false
+[8.5] gamerule spawn_monsters false
+[8.7] difficulty easy
+[8.8] gamerule fire_spread_radius_around_player 0
+[9.0] setworldspawn 0 -60 0
+[9.1] gamerule respawn_radius 0
+[12.8] clear agent_02
+[12.8] clear agent_01
+[13.0] tp agent_02 3 -60 8
+[13.0] tp agent_01 0 -60 0
+[13.2] give agent_01 stone_pickaxe 1
+[13.3] give agent_01 coal 3
+[13.5] give agent_01 iron_sword 1
+[13.6] setblock 4 -61 0 iron_ore
+[13.8] setblock 5 -61 0 iron_ore
+[13.9] setblock 6 -61 0 iron_ore
+[55.7] setblock 2 -60 4 minecraft:chest
+[81.2] execute at agent_01 run summon zombie ^ ^ ^3 {PersistenceRequired:1b,equipment:{head:{id:"minecraft:iron_helmet",count:1}}}
+[124.4] stop

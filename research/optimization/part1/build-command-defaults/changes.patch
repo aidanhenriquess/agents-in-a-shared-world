@@ -1,0 +1,1225 @@
+--- a/src/agent/commands/ext/G2-blocks-building.js
++++ b/src/agent/commands/ext/G2-blocks-building.js
+@@ -61,11 +61,12 @@
+             'x1': corner('x', 1), 'y1': corner('y', 1), 'z1': corner('z', 1),
+             'x2': corner('x', 2), 'y2': corner('y', 2), 'z2': corner('z', 2),
+             'blockNames': { type: 'string', description: '"*" for any block, or comma-separated names ("stone,dirt").' },
+-            'opts': { type: 'string', optional: true, default: '', description: 'shape=box|sphere|cylinder, state=prop:value (e.g. age:7), order=top_down|bottom_up|nearest, max=N, pickup=true|false (default true: collect the drops).' },
++            // Q26 (QUESTIONS.md Part 1): drops are left where they fall unless pickup=true (!collectDroppedItems collects them)
++            'opts': { type: 'string', optional: true, default: '', description: 'shape=box|sphere|cylinder, state=prop:value (e.g. age:7), order=top_down|bottom_up|nearest, max=N, pickup=true|false (default false; true collects the drops).' },
+         },
+         perform: runAsAction(async (agent, x1, y1, z1, x2, y2, z2, blockNames, opts = '') => {
+             const names = parseList(blockNames ?? '*');
+-            const o = parseOpts(opts ?? '', { shape: 'box', state: '', order: 'top_down', max: 0, pickup: true });
++            const o = parseOpts(opts ?? '', { shape: 'box', state: '', order: 'top_down', max: 0, pickup: false });
+             await g2.breakBlocksInRegion(agent.bot, x1, y1, z1, x2, y2, z2, names.length ? names : ['*'], o);
+         }, false, 10),
+     },
+@@ -78,10 +79,11 @@
+             'y': coord('y'),
+             'z': coord('z'),
+             'facing': { type: 'string', optional: true, default: 'auto', description: 'auto, north, south, east, west, up or down.' },
+-            'opts': { type: 'string', optional: true, default: '', description: 'half=top|bottom, axis=x|y|z, against=face (neighbour to place against), face=floor|wall|ceiling, sneak=true|false.' },
++            // Q28 (QUESTIONS.md Part 1): replace=true is opt-in; without it an occupied cell fails with "occupied by X"
++            'opts': { type: 'string', optional: true, default: '', description: 'half=top|bottom, axis=x|y|z, against=face (neighbour to place against), face=floor|wall|ceiling, sneak=true|false, replace=true|false (default false; true breaks a block at x,y,z first, as !breakBlockAt).' },
+         },
+         perform: runAsAction(async (agent, block, x, y, z, facing = 'auto', opts = '') => {
+-            const o = parseOpts(opts ?? '', {});
++            const o = parseOpts(opts ?? '', { replace: false });
+             await g2.placeBlockAt(agent.bot, block, x, y, z, facing || 'auto', o);
+         }),
+     },
+--- a/src/agent/commands/ext/G3-use-combat-equip.js
++++ b/src/agent/commands/ext/G3-use-combat-equip.js
+@@ -101,10 +101,11 @@
+         description: 'Move to and attack the target with the held item until it is gone, your health is at or below stopAtOwnHealth, or maxSeconds pass. Drops are not picked up.',
+         params: {
+             'target': { type: 'string', description: 'Entity id, player name, or entity type (nearest one).' },
+-            'stopAtOwnHealth': { type: 'float', description: '0-20.', domain: [0, 20, '[]'] },
+-            'maxSeconds': { type: 'float', description: '1-600.', domain: [1, 600, '[]'] },
++            // Q23 (QUESTIONS.md Part 1): optional, with the library's defaults
++            'stopAtOwnHealth': { type: 'float', description: '0-20.', domain: [0, 20, '[]'], optional: true, default: 0 },
++            'maxSeconds': { type: 'float', description: '1-600.', domain: [1, 600, '[]'], optional: true, default: 30 },
+         },
+-        perform: runAsAction(async (agent, target, stopAtOwnHealth, maxSeconds) => {
++        perform: runAsAction(async (agent, target, stopAtOwnHealth = 0, maxSeconds = 30) => {
+             const bot = agent.bot;
+             const r = await resolveTargetArg(bot, target);
+             if (!isEntityTarget(r)) {
+--- a/src/agent/commands/ext/G4-items-containers.js
++++ b/src/agent/commands/ext/G4-items-containers.js
+@@ -74,9 +74,10 @@
+         params: {
+             'item': { type: 'string', description: 'Item name, or "*" for every item.' },
+             'count': { type: 'string', description: 'A number, or "*" for all.' },
+-            'toward': { type: 'string', description: '"here", a player name, an entity id or type, "x,y,z", or "dir:yaw,pitch".' },
++            // Q23 (QUESTIONS.md Part 1): optional; "here" drops along the current facing
++            'toward': { type: 'string', description: '"here", a player name, an entity id or type, "x,y,z", or "dir:yaw,pitch".', optional: true, default: 'here' },
+         },
+-        perform: runAsAction(async (agent, item, count, toward) => {
++        perform: runAsAction(async (agent, item, count, toward = 'here') => {
+             await G4.tossItem(agent.bot, item, count, toward);
+         }, false, 1)
+     },
+@@ -85,9 +86,10 @@
+         description: 'Walk to and pick up dropped items within radius blocks.',
+         params: {
+             'item': { type: 'string', description: 'Item name, or "*" for any.' },
+-            'radius': { type: 'float', description: '1-64.', domain: [1, 64, '[]'] },
++            // Q23 (QUESTIONS.md Part 1): optional, with the library's default
++            'radius': { type: 'float', description: '1-64.', domain: [1, 64, '[]'], optional: true, default: 16 },
+         },
+-        perform: runAsAction(async (agent, item, radius) => {
++        perform: runAsAction(async (agent, item, radius = 16) => {
+             await G4.collectDroppedItems(agent.bot, item, radius);
+         }, false, 3)
+     },
+--- a/src/agent/commands/ext/G5-perception.js
++++ b/src/agent/commands/ext/G5-perception.js
+@@ -25,10 +25,11 @@
+         description: 'List entities (players, mobs, items, vehicles) within radius blocks, nearest first: id, type, name, position, distance and state (baby, tamed, owner, sitting, custom name, held item; sheep: color, sheared; items: item and count).',
+         params: {
+             'types': { type: 'string', description: 'Comma-separated types, categories or player names ("zombie,item", "player", "animal"), or "*".' },
+-            'radius': { type: 'float', description: `Max ${g5.LIMITS.entityRadius}.`, domain: [0, g5.LIMITS.entityRadius, '[]'] },
++            // Q23 (QUESTIONS.md Part 1): radius, count (!findBlocks) optional, with the library's defaults
++            'radius': { type: 'float', description: `Max ${g5.LIMITS.entityRadius}.`, domain: [0, g5.LIMITS.entityRadius, '[]'], optional: true, default: 16 },
+             'filter': { type: 'string', optional: true, default: '', description: '"field:value ..." on result fields (baby, tamed, sitting, owner, name, custom_name, held, item, count, color, sheared, profession, level, kind), e.g. "baby:false"; ! before a value negates, >,< compare numbers.' },
+         },
+-        perform: safe('!findEntities', function (agent, types, radius, filter = '') {
++        perform: safe('!findEntities', function (agent, types, radius = 16, filter = '') {
+             const recs = g5.findEntities(agent.bot, types, radius, filter ?? '');
+             return g5.formatEntityList(recs, { types, radius });
+         }),
+@@ -67,11 +68,11 @@
+         description: 'Positions of matching blocks within radius blocks, nearest first. Does not move.',
+         params: {
+             'blockNames': { type: 'string', description: 'Comma-separated names ("oak_log,birch_log"), or "*" for any (with space: any open cell).' },
+-            'radius': { type: 'int', description: 'Max 128; 64 with exposed, 32 with space.', domain: [1, g5.LIMITS.blockRadius, '[]'] },
+-            'count': { type: 'int', description: 'Maximum positions returned, shared evenly by several names.', domain: [1, g5.LIMITS.blockCount, '[]'] },
++            'radius': { type: 'int', description: 'Max 128; 64 with exposed, 32 with space.', domain: [1, g5.LIMITS.blockRadius, '[]'], optional: true, default: 16 },
++            'count': { type: 'int', description: 'Maximum positions returned, shared evenly by several names.', domain: [1, g5.LIMITS.blockCount, '[]'], optional: true, default: 10 },
+             'filter': { type: 'string', optional: true, default: '', description: 'key=value options: state=prop:value[,prop:value] (block state, e.g. age:7), exposed=true (a face touches a non-colliding cell), space=WxHxD (open spaces on solid ground, min corner returned; floor=false skips the ground check).' },
+         },
+-        perform: safe('!findBlocks', function (agent, blockNames, radius, count, filter = '') {
++        perform: safe('!findBlocks', function (agent, blockNames, radius = 16, count = 10, filter = '') {
+             const bot = agent.bot;
+             const f = g5.parseBlockFilter(filter ?? '');
+             const { ids, unknown } = g5.resolveBlockIds(bot, blockNames, { forSpace: !!f.space });
+--- a/src/agent/library/ext/G2-blocks-building.js
++++ b/src/agent/library/ext/G2-blocks-building.js
+@@ -236,6 +236,12 @@
+     return parseOpts(opts ?? '', defaults);
+ }
+ 
++// An option that is on: true, or a string such as "true" / "yes" (an opts object from generated code is not coerced).
++export function isTrueOpt(v) {
++    if (v === true) return true;
++    return typeof v === 'string' && /^(true|t|1|on|yes|y)$/i.test(v.trim());
++}
++
+ // Option keys not in `allowed` (case-sensitive, as parsed).
+ export function unknownOptKeys(o, allowed) {
+     const ok = new Set(allowed);
+@@ -737,7 +743,11 @@
+ // { success, position, block, name, properties, state, message, noItem? }.
+ async function placeOne(bot, blockName, x, y, z, facing = 'auto', opts = {}) {
+     const res = { success: false, position: { x, y, z }, block: blockName, name: null, properties: null, state: null, message: '' };
+-    const fail = (msg, extra = {}) => Object.assign(res, { message: msg }, extra);
++    // Q28 replace=true: the block broken before placing ({ name, noDrop }); every later result says so first
++    let replaced = null;
++    const replacedText = () => replaced
++        ? `broke ${replaced.name}${replaced.noDrop ? ' (no drop: no tool that harvests it)' : ''}, then ` : '';
++    const fail = (msg, extra = {}) => Object.assign(res, { message: replacedText() + msg }, extra);
+     if (isInterrupted(bot)) return fail('interrupted');
+     blockName = normName(blockName);
+     res.block = blockName;
+@@ -760,7 +770,7 @@
+         return fail(`could not clear ${r.name ?? 'block'} at ${fmtPos(target)}: ${r.reason}`);
+     }
+ 
+-    const current = bot.blockAt(target);
++    let current = bot.blockAt(target);
+     if (!current) return fail(`${fmtPos(target)} is not loaded`);
+     const readResult = (b) => {
+         const props = typeof b.getProperties === 'function' ? b.getProperties() : {};
+@@ -772,7 +782,27 @@
+         res.message = `${res.state} already at ${fmtPos(target)}`;
+         return res;
+     }
+-    if (!isReplaceableName(current.name)) return fail(`${fmtPos(target)} is occupied by ${current.name}`);
++    // Q28 (QUESTIONS.md Part 1): opts replace=true breaks the block there first, with the mechanics of !breakBlockAt
++    // (digOne: best tool, a block that tool cannot harvest breaks without a drop). The checks that need no change in the
++    // world (item, a block to place against) run before the break, so a placement that cannot happen breaks nothing.
++    const occupied = !isReplaceableName(current.name);
++    if (occupied && !isTrueOpt(opts.replace)) return fail(`${fmtPos(target)} is occupied by ${current.name}`);
++    const clearTarget = async () => {
++        const r = await digOne(bot, target);
++        if (!r.ok && !r.skipped) {
++            return fail(`could not break ${r.name ?? current.name} at ${fmtPos(target)}: ${r.reason}`, r.unreachable ? { unreachable: true } : {});
++        }
++        if (r.ok) replaced = { name: r.name, noDrop: !!r.noDrop };
++        if (isInterrupted(bot)) return fail('interrupted');
++        current = bot.blockAt(target);
++        if (!current) return fail(`${fmtPos(target)} is not loaded`);
++        if (current.name === blockName) {
++            readResult(current);
++            return Object.assign(res, { success: true, message: `${replacedText()}${res.state} already at ${fmtPos(target)}` });
++        }
++        if (!isReplaceableName(current.name)) return fail(`${fmtPos(target)} is occupied by ${current.name}`);
++        return null;
++    };
+ 
+     const stateNames = blockStateNames(registry, blockName);
+     let rule = facingRuleFor(blockName, stateNames);
+@@ -782,6 +812,7 @@
+     }
+ 
+     if (isCheat(bot)) {
++        if (occupied) { const stop = await clearTarget(); if (stop) return stop; }
+         const props = [];
+         const available = blockStateNames(registry, blockName);
+         if (facingDir && available.includes('facing')) props.push(`facing=${facingDir}`);
+@@ -793,7 +824,7 @@
+         bot.chat(`/setblock ${target.x} ${target.y} ${target.z} ${blockName}${stateStr}`);
+         await sleep(100);
+         const after = bot.blockAt(target);
+-        if (after && after.name !== current.name) { readResult(after); res.success = true; res.message = `set ${res.state} at ${fmtPos(target)}`; return res; }
++        if (after && after.name !== current.name) { readResult(after); res.success = true; res.message = `${replacedText()}set ${res.state} at ${fmtPos(target)}`; return res; }
+         return fail(`/setblock sent for ${blockName} at ${fmtPos(target)}; no change seen yet`);
+     }
+ 
+@@ -815,6 +846,7 @@
+         if (rb && !isReplaceableName(rb.name)) { chosen = p; break; }
+     }
+     if (!chosen) return fail(`nothing to place against at ${fmtPos(target)} (needs a block on the ${plans.map(p => p.ref).join('/')} side)`);
++    if (occupied) { const stop = await clearTarget(); if (stop) return stop; }
+ 
+     const reach = await ensureReach(bot, target);
+     if (!reach.ok) return fail(`${fmtPos(target)} is ${reach.reason}`, { unreachable: true });
+@@ -874,7 +906,7 @@
+         return fail(`${blockName} not placed at ${fmtPos(target)}${placeErr ? `: ${placeErr}` : ''}`);
+     readResult(after);
+     res.success = true;
+-    res.message = `placed ${res.state} at ${fmtPos(target)}`;
++    res.message = `${replacedText()}placed ${res.state} at ${fmtPos(target)}`;
+     if (facingDir && res.properties && 'facing' in res.properties && res.properties.facing !== facingDir)
+         res.message += ` (facing is ${res.properties.facing}, requested ${facingDir})`;
+     if (opts.axis && res.properties && 'axis' in res.properties && res.properties.axis !== String(opts.axis).toLowerCase())
+@@ -989,8 +1021,9 @@
+      * Air and fluids are skipped. Uses the best tool in the inventory for each block.
+      * opts (string "key=value ..." or object): shape=box/sphere/cylinder (sphere/cylinder inscribed in the box),
+      * state=prop:value[,prop:value] (only blocks whose state matches, e.g. age:7), order=top_down/bottom_up/nearest
+-     * (default top_down), max=N (default no limit), pickup=true/false (pickup=true, the default, collects the drops of
+-     * the broken blocks afterwards; items that were already lying there are left). Stops after 3 blocks in a row cannot be reached.
++     * (default top_down), max=N (default no limit), pickup=true/false (default false: the drops are left where they fall;
++     * pickup=true collects the drops of the broken blocks afterwards, and items that were already lying there are left).
++     * Stops after 3 blocks in a row cannot be reached.
+      * @param {MinecraftBot} bot, reference to the minecraft bot.
+      * @param {number} x1, the x coordinate of the first corner.
+      * @param {number} y1, the y coordinate of the first corner.
+@@ -1008,7 +1041,8 @@
+      **/
+     const result = { broken: 0, matched: 0, limited: 0, gained: {}, failures: [], noDrop: 0, stopped: '', interrupted: false };
+     let o;
+-    const defaults = { shape: 'box', state: '', order: 'top_down', max: 0, pickup: true };
++    // Q26 (QUESTIONS.md Part 1): pickup is off unless asked for; collecting is its own choice (collectDroppedItems)
++    const defaults = { shape: 'box', state: '', order: 'top_down', max: 0, pickup: false };
+     try {
+         o = normalizeOpts(opts, defaults);
+     } catch (err) {
+@@ -1065,23 +1099,24 @@
+         }
+     }
+     if (isInterrupted(bot)) result.interrupted = true;
+-    if (o.pickup !== false && result.broken > 0 && !result.interrupted && !isCheat(bot)) await collectDrops(bot, box, itemsBefore);
++    if (isTrueOpt(o.pickup) && result.broken > 0 && !result.interrupted && !isCheat(bot)) await collectDrops(bot, box, itemsBefore);
+     result.gained = countDiff(before, inventoryCounts(bot));
+     skills.log(bot, formatBreakResult(result));
+     return result;
+ }
+ 
+-const PLACE_OPT_KEYS = ['half', 'axis', 'against', 'face', 'sneak'];
++const PLACE_OPT_KEYS = ['half', 'axis', 'against', 'face', 'sneak', 'replace'];
+ 
+ export async function placeBlockAt(bot, block, x, y, z, facing = 'auto', opts = '') {
+     /**
+      * Place one block at x,y,z against an adjacent block. Fails if the position holds a block other than air,
+-     * fluid or replaceable plants.
++     * fluid or replaceable plants, unless opts has replace=true.
+      * facing: auto/north/south/east/west/up/down, the facing (or axis for logs/pillars) the placed block should have;
+      * the bot picks the clicked face and look direction to get it.
+      * opts (string "key=value ..." or object): half=top/bottom (stairs, slabs, trapdoors), axis=x/y/z (pillars),
+      * against=north/south/east/west/up/down (which neighbour to click), face=floor/wall/ceiling (buttons, levers),
+-     * sneak=true/false (default: sneak automatically when clicking a block that opens).
++     * sneak=true/false (default: sneak automatically when clicking a block that opens), replace=true/false (default false;
++     * true breaks a block at x,y,z first, as breakBlockAt: best tool, no drop without a tool that harvests it).
+      * @param {MinecraftBot} bot, reference to the minecraft bot.
+      * @param {string} block, the block name to place (or its item name).
+      * @param {number} x, the x coordinate.
+@@ -1095,6 +1130,7 @@
+      * await skills.placeBlockAt(bot, "cobblestone", p.x + 1, p.y, p.z);
+      * await skills.placeBlockAt(bot, "oak_stairs", p.x + 2, p.y, p.z, "east", "half=top");
+      * await skills.placeBlockAt(bot, "torch", p.x, p.y + 1, p.z + 1, "north");
++     * await skills.placeBlockAt(bot, "glass", p.x + 1, p.y + 1, p.z, "auto", "replace=true");
+      **/
+     let o;
+     try { o = normalizeOpts(opts, {}); } catch (err) { o = {}; }
+--- a/src/agent/library/ext/G5-perception.js
++++ b/src/agent/library/ext/G5-perception.js
+@@ -778,8 +778,8 @@
+      * Positions of matching blocks within `radius`, nearest first. Does not move. Filter options: state=prop:value[,prop:value] keeps blocks whose state properties match; exposed=true keeps blocks with at least one face touching a cell with no collision box; space=WxHxD returns min corners of WxHxD boxes of passable cells (no collision, no fluid) standing on solid blocks (floor=false drops the floor check).
+      * @param {MinecraftBot} bot, reference to the minecraft bot.
+      * @param {string|string[]} blockNames, comma-separated block names ("oak_log,birch_log") or "*" for any block (for space, "*" means any passable cell).
+-     * @param {number} radius, search radius in blocks (max 128; 64 with exposed, 32 with space or with "*" plus a filter).
+-     * @param {number} count, maximum number of positions to return (max 1000); several block names share it evenly.
++     * @param {number} radius, search radius in blocks (max 128; 64 with exposed, 32 with space or with "*" plus a filter). Defaults to 16.
++     * @param {number} count, maximum number of positions to return (max 1000); several block names share it evenly. Defaults to 10.
+      * @param {string} filter, optional "key=value ..." options: state=age:7 exposed=true space=2x3x2 floor=false.
+      * @returns {Object[]} [{name, x, y, z, distance, properties}] nearest first.
+      * @example
+--- a/src/agent/ext/event_log.js
++++ b/src/agent/ext/event_log.js
+@@ -361,12 +361,18 @@
+         this.record('playerCollect', e);
+     }
+ 
++    // Players other than the recording bot within sqrt(rSq) of the block centre, nearest first. The bot itself is left
++    // out (DECISIONS.md item 40, QUESTIONS.md Q32): it is in bot.players too, and it is never a third party to its
++    // own log; its own container use is recorded as windowOpen / windowClose.
+     _playersNear(pos, rSq) {
+         const players = this.bot?.players;
+         if (!players || !pos) return [];
++        const self = this.bot?.username;
+         const out = [];
+         for (const name in players) {
++            if (self && name === self) continue;
+             const ent = players[name]?.entity;
++            if (ent && ent === this.bot?.entity) continue;
+             const p = ent?.position;
+             if (!p) continue;
+             const dx = p.x - (pos.x + 0.5), dy = p.y - (pos.y + 0.5), dz = p.z - (pos.z + 0.5);
+--- a/src/utils/upstream_fixes.js
++++ b/src/utils/upstream_fixes.js
+@@ -83,6 +83,28 @@
+     return upstreamFixesEnabled(s) ? null : `/skin clear`;
+ }
+ 
++// mindcraft-ce 00b7276 (#126), QUESTIONS.md Q45. Slots 5 to 8 of the player inventory window hold the worn armor
++// (head, torso, legs, feet). world.getInventoryCounts leaves them out when upstreamFixesEnabled(): worn armor is listed
++// under WEARING by !inventory and is not carried material. The off hand (slot 45) is still counted.
++export const WORN_ARMOR_SLOTS = Object.freeze([5, 6, 7, 8]);
++export function isWornArmorSlot(index) {
++    return index >= 5 && index <= 8;
++}
++
++// What the bot owns: the carried counts (world.getInventoryCounts) plus worn armor, for callers that ask whether an
++// item is owned at all rather than carried (upstream's npc/utils.js ownedCounts; crafting puts armor on at once, so an
++// NPC goal for a chestplate is met by one that is worn). With the fix off, getInventoryCounts already counts worn
++// armor, so the counts are returned unchanged. Returns a new object.
++export function ownedCounts(bot, carried, s = settings) {
++    const counts = { ...(carried ?? {}) };
++    if (!upstreamFixesEnabled(s)) return counts;
++    for (const index of WORN_ARMOR_SLOTS) {
++        const worn = bot?.inventory?.slots?.[index];
++        if (worn?.name) counts[worn.name] = (counts[worn.name] ?? 0) + worn.count;
++    }
++    return counts;
++}
++
+ // Called from initBot() for every bot. Does nothing unless upstreamFixesEnabled().
+ export function applyUpstreamBotFixes(bot, s = settings) {
+     if (!upstreamFixesEnabled(s)) return false;
+--- a/src/agent/library/world.js
++++ b/src/agent/library/world.js
+@@ -1,6 +1,6 @@
+ import pf from 'mineflayer-pathfinder';
+ import * as mc from '../../utils/mcdata.js';
+-import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
++import { upstreamFixesEnabled, isWornArmorSlot } from '../../utils/upstream_fixes.js';
+ import { fastTorchCheckEnabled } from '../../utils/runtime_speedups.js';
+ 
+ 
+@@ -276,7 +276,13 @@
+      * let hasWoodenPickaxe = inventory['wooden_pickaxe'] > 0;
+      **/
+     let inventory = {};
++    // upstream_fixes (mindcraft-ce 00b7276, QUESTIONS.md Q45): slots 5 to 8 are the armor the bot wears, which
++    // !inventory lists apart under WEARING. It isn't carried, so it is not listed twice or counted as crafting material.
++    const skipWorn = upstreamFixesEnabled();
++    let index = -1;
+     for (const slot of bot.inventory.slots) {
++        index++;
++        if (skipWorn && isWornArmorSlot(index)) continue;
+         if (slot != null && slot.name) {
+             if (inventory[slot.name] == null) {
+                 inventory[slot.name] = 0;
+--- a/src/mindcraft/public/settings_spec.json
++++ b/src/mindcraft/public/settings_spec.json
+@@ -136,5 +136,111 @@
+         "type": "number",
+         "description": "Number of seconds allowed for the bot to spawn before throwing an error. Increase when spawning takes a while.",
+         "default": 30
++    },
++    "extended_commands": {
++        "type": "boolean",
++        "description": "Adds the Tier 1 extended command set, event/message logs and memory store, and turns on every setting below that follows it. Off = the original commands, prompts and behaviour.",
++        "default": false
++    },
++    "command_docs_layout": {
++        "type": "string",
++        "description": "Only with extended_commands: \"compact\" = one-line docs of the core commands, a signature list of the rest, and docs of commands named in recent messages; \"full\" = every command in full. A profile key of the same name overrides it.",
++        "default": "compact",
++        "options": ["compact", "full"]
++    },
++    "command_docs_retrieved": {
++        "type": "number",
++        "description": "Only with extended_commands and the compact layout: max docs of non-core commands named in the last 6 messages, added per call after the static prompt prefix. 0 = none.",
++        "default": 3
++    },
++    "background_summaries": {
++        "type": "boolean",
++        "description": "Only with extended_commands: memory summaries run in the background, one at a time per agent, so a decision never waits for one. Off = summaries as before.",
++        "default": true
++    },
++    "summary_max_in_flight": {
++        "type": "number",
++        "description": "Only with extended_commands and background_summaries: memory summaries in flight at once across all agent processes on this machine (per LLM server URL). 0 = no limit.",
++        "default": 2
++    },
++    "summary_chunk_size": {
++        "type": "number",
++        "description": "Messages folded into the memory summary each time max_messages is reached (fewer summary calls when larger).",
++        "default": 5
++    },
++    "llm_request_timeout_s": {
++        "type": "number",
++        "description": "Only with extended_commands, LM Studio chat requests: seconds before a request is given up, with no automatic resend.",
++        "default": 1800
++    },
++    "embedding_cache": {
++        "type": "boolean",
++        "description": "Only with extended_commands: embeddings of the example and skill-doc texts are saved in bots/_embedding_cache/ and reused by later starts. Off = embed them on every start as before.",
++        "default": true
++    },
++    "movement_fixes": {
++        "type": "object",
++        "description": "Collision width, per-window click state ids, inventory re-sync, pathfinder step-up (research/optimization/movement.md). null (default) = follow extended_commands; true or false = always on or off.",
++        "default": null
++    },
++    "flow_fixes": {
++        "type": "object",
++        "description": "Interrupted actions return text, item pickup limits, elbow_room back-off, unknown-command hint, parser and example-call fixes (research/optimization/error-fixes.md). null (default) = follow extended_commands; true or false = always on or off.",
++        "default": null
++    },
++    "unstuck_progress": {
++        "type": "object",
++        "description": "Progress-based unstuck mode with no process kill (research/optimization/upstream-port.md, patch 5). null (default) = follow extended_commands; true or false = always on or off.",
++        "default": null
++    },
++    "upstream_fixes": {
++        "type": "object",
++        "description": "Ported mindcraft-ce fixes: full path search, diagonal corner check, failure texts, worn armor not counted as carried (research/optimization/upstream-port.md). null (default) = follow extended_commands; true or false = always on or off.",
++        "default": null
++    },
++    "craft_fix": {
++        "type": "object",
++        "description": "Crafting one click per server snapshot, counts read after the craft (research/optimization/crafting-bug.md). null (default) = follow extended_commands; true or false = always on or off.",
++        "default": null
++    },
++    "fast_torch_check": {
++        "type": "object",
++        "description": "torch_placing checks the inventory and the block at the feet before its block searches; same result, less CPU (research/optimization/merge-followups.md). FOLLOW",
++        "default": null
++    },
++    "item_collecting_off": {
++        "type": "object",
++        "description": "item_collecting starts off whatever the profile's modes say; !setMode can turn it on (QUESTIONS.md Q10). FOLLOW",
++        "default": null
++    },
++    "elbow_room_off": {
++        "type": "object",
++        "description": "elbow_room starts off whatever the profile's modes say; !setMode can turn it on (QUESTIONS.md Q11). FOLLOW",
++        "default": null
++    },
++    "scripted_chat_off": {
++        "type": "object",
++        "description": "Mode lines ('Picking up item!') go only to the agent's own behaviour log, not to public chat (QUESTIONS.md Q13). FOLLOW",
++        "default": null
++    },
++    "scripted_lines_to_log": {
++        "type": "object",
++        "description": "Lines the agent code writes (the spawn line, 'Exiting.'/'Restarting.', the self-prompter's stop line, and with chat_routing queue the replies to a command typed in the web UI) go to the agent's log, not to public chat (QUESTIONS.md Q13). FOLLOW",
++        "default": null
++    },
++    "goto_default_movements": {
++        "type": "object",
++        "description": "The old goToGoal uses library-default movements (digging and placing allowed), with no first search that avoids digging (QUESTIONS.md Q8). FOLLOW",
++        "default": null
++    },
++    "chat_routing": {
++        "type": "object",
++        "description": "\"queue\": public chat and whispers from players and agents alike are queued and shown before the next model call, none starts a call (QUESTIONS.md Q16 b, Q17). \"players\": the routing as first built. \"stock\": the original routing. null (default) = \"queue\" with extended_commands, \"stock\" without.",
++        "default": null
++    },
++    "run_player_chat_commands": {
++        "type": "boolean",
++        "description": "chat_routing queue only: a player's chat or whisper with a !command runs it at once and its replies are chatted, as before (QUESTIONS.md Q50, open).",
++        "default": false
+     }
+ }
+\ No newline at end of file
+--- a/tests/ext_G7-events.test.js
++++ b/tests/ext_G7-events.test.js
+@@ -211,15 +211,16 @@
+     assert.equal(dropRedundant([{ kind: 'entityGone', type: 'item', id: 3 }]).length, 1);
+ });
+ 
+-test('chestLidMove lists players near (self as "self"), capped', async () => {
++test('chestLidMove lists players near (not the recording bot), capped', async () => {
+     const { bot, agent } = setup();
+     addPlayer(bot, 'Alex', 7, v(3, 64, 0));
+     for (let i = 0; i < 5; i++) addPlayer(bot, `P${i}`, 20 + i, v(5, 64, 1 + i * 0.1));
+     bot.emit('chestLidMove', block('chest', v(5, 64, 0)), 2, null);
+     const out = await run(agent, 'containers', 300, 0, 15, 'self');
+     const line = lines(out)[1];
+-    // distances from the block centre; 7 players within 6 blocks (P0-P4, Alex, self), 4 listed
+-    assert.equal(line, '0s chestLidMove chest open viewers=2 at 5,64,0; players near: P0 0.9m, P1 0.9m, P2 1m, P3 1.1m +3 more');
++    // distances from the block centre; 6 players within 6 blocks (P0-P4, Alex; the recording bot itself is left out,
++    // QUESTIONS.md Q32 / DECISIONS.md item 40), 4 listed
++    assert.equal(line, '0s chestLidMove chest open viewers=2 at 5,64,0; players near: P0 0.9m, P1 0.9m, P2 1m, P3 1.1m +2 more');
+     const e = { kind: 'chestLidMove', x: 1, y: 2, z: 3, block: 'chest', open: false, viewers: 0, nearbyPlayers: [{ name: 'Bot1', distance: 2 }] };
+     assert.equal(eventDetails(e, 'Bot1'), 'chest closed at 1,2,3; players near: self 2m');
+ });
+--- a/tests/ext_event_memory.test.js
++++ b/tests/ext_event_memory.test.js
+@@ -154,7 +154,8 @@
+     bot.emit('chestLidMove', block('chest', v(4, 64, 0)), 1, null);
+     const lid = log.query({ kinds: 'containers' })[0];
+     assert.equal(lid.open, true);
+-    assert.deepEqual(lid.nearbyPlayers.map(p => p.name), ['Bob', 'Bot1']); // self included, Carol out of range
++    // the recording bot itself is left out (QUESTIONS.md Q32 / DECISIONS.md item 40), Carol is out of range
++    assert.deepEqual(lid.nearbyPlayers.map(p => p.name), ['Bob']);
+ 
+     bot.blockAtCursor = () => block('barrel', v(1, 64, 0));
+     const win = { type: 'minecraft:generic_9x3', title: '{"text":"Barrel"}', inventoryStart: 27 };
+--- /dev/null
++++ b/tests/ext_part1_command_defaults.test.js
+@@ -0,0 +1,581 @@
++// Part 1 (QUESTIONS.md, accepted 2026-11-25), command defaults, with extended_commands on:
++//   Q23 more optional params: !attackEntity, !tossItem, !collectDroppedItems, !findEntities, !findBlocks
++//   Q24 !getCraftingPlan quantity optional (default 1)
++//   Q26 !breakBlocksInRegion pickup default false
++//   Q28 !placeBlockAt opts replace=true (break first, as !breakBlockAt); without it "occupied by X"
++//   Q32 event log: chestLidMove "players near" leaves out the recording bot
++//   Q45 worn armor is not counted as carried (mindcraft-ce 00b7276), under upstream_fixes
++//   Q22 settings_spec.json has extended_commands and its sub-settings, so web-UI agents keep them
++// Report: research/optimization/part1/build-command-defaults.md. Run: node --test tests/ext_part1_command_defaults.test.js
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { EventEmitter } from 'node:events';
++import Vec3 from 'vec3';
++
++import settings from '../src/agent/settings.js';
++import * as mcdata from '../src/utils/mcdata.js';
++
++const MC_VERSION = '1.21.11';
++Object.assign(settings, { minecraft_version: MC_VERSION, host: '127.0.0.1', port: 1, auth: 'offline', extended_commands: true });
++const { parseCommandMessage, getCommand, getCommandDocs, getFullCommandDocs } = await import('../src/agent/commands/index.js');
++const g2 = await import('../src/agent/library/ext/G2-blocks-building.js');
++const g2cmd = await import('../src/agent/commands/ext/G2-blocks-building.js');
++const world = await import('../src/agent/library/world.js');
++const { ownedCounts, isWornArmorSlot, WORN_ARMOR_SLOTS, upstreamFixesEnabled } = await import('../src/utils/upstream_fixes.js');
++const { EventLog } = await import('../src/agent/ext/event_log.js');
++const { eventDetails } = await import('../src/agent/library/ext/G7-events.js');
++
++const origConsoleError = console.error;
++console.error = () => {}; // mineflayer logs the expected ECONNREFUSED
++const offlineBot = mcdata.initBot('part1_defaults_test');
++offlineBot.on('error', () => {});
++offlineBot.emit('login');
++test.after(() => {
++    try { offlineBot.end(); } catch { /* already closed */ }
++    console.error = origConsoleError;
++});
++
++// flow fixes (on with the flag) end argument errors with " Usage: ..."; the rest is the parser's text
++const noUsage = (r) => typeof r === 'string' ? r.replace(/ Usage: .*$/, '') : r;
++
++// ---------------------------------------------------------------------------
++// Q23 / Q24: optional params and their defaults
++// ---------------------------------------------------------------------------
++test('Q23: the five commands fill their new defaults; explicit values still win', () => {
++    assert.deepEqual(parseCommandMessage('!attackEntity("zombie")'), { commandName: '!attackEntity', args: ['zombie', 0, 30] });
++    assert.deepEqual(parseCommandMessage('!attackEntity("zombie", 8)'), { commandName: '!attackEntity', args: ['zombie', 8, 30] });
++    assert.deepEqual(parseCommandMessage('!attackEntity("zombie", 8, 600)'), { commandName: '!attackEntity', args: ['zombie', 8, 600] });
++    assert.deepEqual(parseCommandMessage('!tossItem("dirt", "3")'), { commandName: '!tossItem', args: ['dirt', '3', 'here'] });
++    assert.deepEqual(parseCommandMessage('!tossItem("dirt", "3", "Alex")'), { commandName: '!tossItem', args: ['dirt', '3', 'Alex'] });
++    assert.deepEqual(parseCommandMessage('!collectDroppedItems("*")'), { commandName: '!collectDroppedItems', args: ['*', 16] });
++    assert.deepEqual(parseCommandMessage('!collectDroppedItems("*", 8)'), { commandName: '!collectDroppedItems', args: ['*', 8] });
++    assert.deepEqual(parseCommandMessage('!findEntities("cow")'), { commandName: '!findEntities', args: ['cow', 16, ''] });
++    assert.deepEqual(parseCommandMessage('!findEntities("cow", 40, "baby:false")'), { commandName: '!findEntities', args: ['cow', 40, 'baby:false'] });
++    assert.deepEqual(parseCommandMessage('!findBlocks("oak_log")'), { commandName: '!findBlocks', args: ['oak_log', 16, 10, ''] });
++    assert.deepEqual(parseCommandMessage('!findBlocks("oak_log", 32)'), { commandName: '!findBlocks', args: ['oak_log', 32, 10, ''] });
++    assert.deepEqual(parseCommandMessage('!findBlocks("oak_log", 32, 3, "exposed=true")'), { commandName: '!findBlocks', args: ['oak_log', 32, 3, 'exposed=true'] });
++});
++
++test('Q23: the domain checks are kept for the now-optional params', () => {
++    assert.match(parseCommandMessage('!attackEntity("zombie", 21)'), /Param 'stopAtOwnHealth' must be an element of \[0, 20\]/);
++    assert.match(parseCommandMessage('!attackEntity("zombie", 0, 0.5)'), /Param 'maxSeconds' must be an element of \[1, 600\]/);
++    assert.match(parseCommandMessage('!attackEntity("zombie", 0, 601)'), /Param 'maxSeconds' must be an element of \[1, 600\]/);
++    assert.match(parseCommandMessage('!collectDroppedItems("*", 65)'), /Param 'radius' must be an element of \[1, 64\]/);
++    assert.match(parseCommandMessage('!collectDroppedItems("*", 0)'), /Param 'radius' must be an element of \[1, 64\]/);
++    assert.match(parseCommandMessage('!findEntities("cow", 1000)'), /Param 'radius' must be an element of \[0, /);
++    assert.match(parseCommandMessage('!findBlocks("stone", 129)'), /Param 'radius' must be an element of \[1, 128\]/);
++    assert.match(parseCommandMessage('!findBlocks("stone", 16, 0)'), /Param 'count' must be an element of \[1, /);
++    // the required leading params stay required
++    assert.match(noUsage(parseCommandMessage('!attackEntity()')), /given 0 args, but requires 1 args and accepts up to 2 optional args/);
++    assert.match(noUsage(parseCommandMessage('!tossItem("dirt")')), /given 1 args, but requires 2 args and accepts up to 1 optional args/);
++    assert.match(noUsage(parseCommandMessage('!findBlocks()')), /given 0 args, but requires 1 args and accepts up to 3 optional args/);
++});
++
++test('Q23: the defaults are the library defaults, and the perform functions use the same ones', async () => {
++    const G3 = await import('../src/agent/library/ext/G3-use-combat-equip.js');
++    const G4 = await import('../src/agent/library/ext/G4-items-containers.js');
++    const G5 = await import('../src/agent/library/ext/G5-perception.js');
++    // default parameter values of a function, read from its source: "name = value"
++    const defaultsOf = (fn) => {
++        const head = fn.toString().split(')')[0];
++        return Object.fromEntries([...head.matchAll(/(\w+)\s*=\s*('[^']*'|"[^"]*"|-?\d+(?:\.\d+)?)/g)]
++            .map(([, k, v]) => [k, /^['"]/.test(v) ? v.slice(1, -1) : Number(v)]));
++    };
++    const p = (name) => Object.fromEntries(Object.entries(getCommand(name).params)
++        .filter(([, d]) => d.optional).map(([k, d]) => [k, d.default]));
++    assert.deepEqual(p('!attackEntity'), { stopAtOwnHealth: 0, maxSeconds: 30 });
++    assert.deepEqual(p('!tossItem'), { toward: 'here' });
++    assert.deepEqual(p('!collectDroppedItems'), { radius: 16 });
++    assert.deepEqual(p('!findEntities'), { radius: 16, filter: '' });
++    assert.deepEqual(p('!findBlocks'), { radius: 16, count: 10, filter: '' });
++    const lib = (fn, keys) => Object.fromEntries(keys.map(k => [k, defaultsOf(fn)[k]]));
++    assert.deepEqual(lib(G3.attackEntity, ['stopAtOwnHealth', 'maxSeconds']), { stopAtOwnHealth: 0, maxSeconds: 30 });
++    assert.deepEqual(lib(G4.tossItem, ['toward']), { toward: 'here' });
++    assert.deepEqual(lib(G4.collectDroppedItems, ['radius']), { radius: 16 });
++    assert.deepEqual(lib(G5.findEntities, ['radius']), { radius: 16 });
++    assert.deepEqual(lib(G5.findBlocks, ['radius', 'count']), { radius: 16, count: 10 });
++});
++
++test('Q23 / Q24: compact and full docs show the defaults', () => {
++    const agent = { blocked_actions: [], prompter: { profile: {} } };
++    const compact = getCommandDocs(agent);
++    for (const sig of [
++        '!attackEntity("target", stopAtOwnHealth=0, maxSeconds=30)',
++        '!tossItem("item", "count", toward="here")',
++        '!collectDroppedItems("item", radius=16)',
++        '!findEntities("types", radius=16, filter="")',
++        '!findBlocks("blockNames", radius=16, count=10, filter="")',
++        '!getCraftingPlan("targetItem", quantity=1)',
++    ]) assert.ok(compact.includes('\n' + sig), sig);
++    const full = getFullCommandDocs(agent);
++    assert.match(full, /\nmaxSeconds: \(number\) 1-600\.[^\n]*default 30/);
++    assert.match(full, /\ntoward: \(string\) [^\n]*default "here"/);
++    assert.match(full, /\ncount: \(number\) Maximum positions returned[^\n]*default 10/);
++});
++
++test('Q24: !getCraftingPlan quantity is optional (default 1) with the flag on', () => {
++    assert.deepEqual(parseCommandMessage('!getCraftingPlan("stick")'), { commandName: '!getCraftingPlan', args: ['stick', 1] });
++    assert.deepEqual(parseCommandMessage('!getCraftingPlan("stick", 4)'), { commandName: '!getCraftingPlan', args: ['stick', 4] });
++    assert.match(parseCommandMessage('!getCraftingPlan("stick", 0)'), /must be an element of \[1, Infinity\)/);
++    const { params } = getCommand('!getCraftingPlan');
++    assert.equal(params.quantity.optional, true);
++    assert.equal(params.quantity.default, 1);
++});
++
++test('Q23: commands run with only the required args use the defaults end to end', async () => {
++    // !findBlocks / !findEntities: a small world around the bot; distance 10 is inside 16, distance 20 is not
++    const blocks = new Map();
++    for (let i = 1; i <= 12; i++) blocks.set(`${i},64,0`, 'stone');
++    blocks.set('20,64,0', 'stone');
++    const self = { id: 1, name: 'player', type: 'player', username: 'Self', position: new Vec3(0.5, 64, 0.5), isValid: true, metadata: [], equipment: [] };
++    const cow = (id, x) => ({ id, name: 'cow', type: 'animal', displayName: 'Cow', position: new Vec3(x, 64, 0.5), velocity: new Vec3(0, 0, 0), metadata: [], equipment: [], isValid: true });
++    const reg = offlineBot.registry;
++    const bot = {
++        username: 'Self', registry: reg, entity: self, game: { minY: -64, height: 384 },
++        entities: { 1: self, 30: cow(30, 10.5), 31: cow(31, 20.5) },
++        players: { Self: { username: 'Self', entity: self } },
++        inventory: { slots: new Array(46).fill(null) }, output: '', interrupt_code: false,
++        blockAt(p) {
++            const k = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
++            const name = blocks.get(k) ?? 'air';
++            return { name, type: reg.blocksByName[name].id, position: new Vec3(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)), getProperties: () => ({}) };
++        },
++        findBlocks({ matching, maxDistance, count }) {
++            const out = [];
++            for (const k of blocks.keys()) {
++                const [x, y, z] = k.split(',').map(Number);
++                const v = new Vec3(x, y, z);
++                if (v.distanceTo(self.position.floored()) > maxDistance) continue;
++                const b = bot.blockAt(v);
++                if (typeof matching === 'function' ? matching(b) : [].concat(matching).includes(b.type)) out.push(v);
++            }
++            out.sort((a, b) => a.distanceTo(self.position) - b.distanceTo(self.position));
++            return out.slice(0, count);
++        },
++    };
++    const agent = { bot, blocked_actions: [] };
++    const found = await getCommand('!findBlocks').perform(agent, ...parseCommandMessage('!findBlocks("stone")').args);
++    assert.match(found, /^10 block\(s\) within 16 blocks, nearest first:/);
++    assert.doesNotMatch(found, /20, 64, 0/);
++    const ents = await getCommand('!findEntities').perform(agent, ...parseCommandMessage('!findEntities("cow")').args);
++    assert.match(ents, /^1 entity within 16 blocks:/);
++    assert.match(ents, /\[30\] cow/);
++    assert.doesNotMatch(ents, /\[31\]/);
++
++    // !collectDroppedItems: nothing to collect; the result names the default radius
++    const G4bot = {
++        output: '', interrupt_code: false, registry: reg, entity: { id: 0, position: new Vec3(0, 64, 0) }, entities: {},
++        modes: { isOn: () => false },
++        inventory: { slots: new Array(46).fill(null), inventoryStart: 9, inventoryEnd: 45 },
++    };
++    const runner = { bot: G4bot, actions: { async runAction(label, fn) { await fn(); const message = G4bot.output; G4bot.output = ''; return { success: true, message, interrupted: false, timedout: false }; } } };
++    const collected = await getCommand('!collectDroppedItems').perform(runner, ...parseCommandMessage('!collectDroppedItems("*")').args);
++    assert.match(collected, /Collected 0 items within 16 blocks/);
++});
++
++// ---------------------------------------------------------------------------
++// Q26 / Q28: a fake block world (the same server emulation as tests/ext_G2-blocks-building.test.js, reduced)
++// ---------------------------------------------------------------------------
++const key = (x, y, z) => `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
++const REGISTRY = {
++    blocksByName: {
++        air: { states: [], boundingBox: 'empty' }, stone: { states: [], boundingBox: 'block' },
++        dirt: { states: [], boundingBox: 'block' }, cobblestone: { states: [], boundingBox: 'block' },
++        bedrock: { states: [], boundingBox: 'block' }, obsidian: { states: [], boundingBox: 'block' },
++        short_grass: { states: [], boundingBox: 'empty' },
++    },
++    itemsByName: { stone: {}, dirt: {}, cobblestone: {}, obsidian: {} },
++};
++
++function makeBot({ blocks = {}, inventory = {}, pos = [0.5, 64, 0.5], groundY = 63, harvest = () => true } = {}) {
++    const worldMap = new Map(Object.entries(blocks));
++    const inv = new Map(Object.entries(inventory));
++    const digs = [];
++    const nameAt = (x, y, z) => {
++        const k = key(x, y, z);
++        if (worldMap.has(k)) return worldMap.get(k);
++        return Math.floor(y) === groundY ? 'stone' : 'air';
++    };
++    const bot = {
++        registry: REGISTRY, entity: { position: new Vec3(...pos) }, output: '', interrupt_code: false,
++        game: { gameMode: 'survival' }, modes: { isOn: () => false }, entities: {}, heldItem: null,
++        inventory: { items: () => [...inv].filter(([, c]) => c > 0).map(([name, count]) => ({ name, count, type: 1 })) },
++        blockAt(v) {
++            const name = nameAt(v.x, v.y, v.z);
++            return {
++                name, position: new Vec3(Math.floor(v.x), Math.floor(v.y), Math.floor(v.z)),
++                diggable: name !== 'bedrock', canHarvest: () => harvest(name), getProperties: () => ({}),
++            };
++        },
++        async dig(block) {
++            const k = key(block.position.x, block.position.y, block.position.z);
++            digs.push(`${block.name}@${k}`);
++            worldMap.set(k, 'air');
++            if (harvest(block.name)) {
++                const drop = block.name === 'stone' ? 'cobblestone' : block.name;
++                inv.set(drop, (inv.get(drop) ?? 0) + 1);
++            }
++        },
++        digTime: () => 100,
++        async equip(item) { bot.heldItem = item; },
++        setControlState() {}, async waitForTicks() {}, async look() {}, async lookAt() {},
++        async _placeBlockWithOptions(ref, face) {
++            const dest = ref.position.plus(face);
++            const item = bot.heldItem.name;
++            worldMap.set(key(dest.x, dest.y, dest.z), item);
++            inv.set(item, inv.get(item) - 1);
++        },
++    };
++    return { bot, world: worldMap, inv, digs };
++}
++
++function commandAgent(bot) {
++    return {
++        bot,
++        actions: {
++            async runAction(label, fn) {
++                await fn();
++                const message = bot.output; bot.output = '';
++                return { success: true, message, interrupted: false, timedout: false };
++            },
++        },
++    };
++}
++
++test('Q26: !breakBlocksInRegion leaves the drops unless pickup=true', async () => {
++    // An item entity appears where a block was broken. The pickup pass reads the position of new item entities; the
++    // counter shows whether it ran.
++    const run = async (opts) => {
++        const { bot } = makeBot({ blocks: { '1,64,1': 'stone' }, pos: [1.5, 65, 0.5] });
++        let reads = 0;
++        const dig = bot.dig;
++        bot.dig = async (block) => {
++            await dig(block);
++            bot.entities[99] = { id: 99, name: 'item', get position() { reads++; return new Vec3(1.5, 64, 1.5); } };
++        };
++        const cmd = g2cmd.commands.find(c => c.name === '!breakBlocksInRegion');
++        const args = parseCommandMessage(`!breakBlocksInRegion(1, 64, 1, 1, 64, 1, "stone"${opts === null ? '' : `, "${opts}"`})`).args;
++        const out = await cmd.perform(commandAgent(bot), ...args);
++        return { out, reads };
++    };
++    const byDefault = await run(null);
++    assert.match(byDefault.out, /Broke 1 of 1 matching blocks/);
++    assert.equal(byDefault.reads, 0, 'no pickup pass by default');
++    assert.equal((await run('pickup=false')).reads, 0);
++    assert.ok((await run('pickup=true')).reads > 0, 'pickup=true still collects');
++    assert.ok((await run('pickup')).reads > 0, 'a bare "pickup" is true');
++    // the library default is the same (generated code); an opts object is read as given, "true" included
++    const lib = async (opts) => {
++        const { bot } = makeBot({ blocks: { '1,64,1': 'stone' }, pos: [1.5, 65, 0.5] });
++        let reads = 0;
++        const dig = bot.dig;
++        bot.dig = async (block) => { await dig(block); bot.entities[98] = { id: 98, name: 'item', get position() { reads++; return new Vec3(1.5, 64, 1.5); } }; };
++        const r = await g2.breakBlocksInRegion(bot, 1, 64, 1, 1, 64, 1, 'stone', ...(opts === undefined ? [] : [opts]));
++        assert.equal(r.broken, 1);
++        return reads;
++    };
++    assert.equal(await lib(undefined), 0);
++    assert.equal(await lib({ max: 5 }), 0);
++    assert.ok(await lib({ pickup: true }) > 0);
++    assert.ok(await lib({ pickup: 'true' }) > 0);
++    assert.equal(await lib({ pickup: 'false' }), 0);
++});
++
++test('Q26: the docs say pickup defaults to false', () => {
++    const cmd = g2cmd.commands.find(c => c.name === '!breakBlocksInRegion');
++    assert.match(cmd.params.opts.description, /pickup=true\|false \(default false; true collects the drops\)/);
++    assert.doesNotMatch(cmd.params.opts.description, /default true/);
++    assert.match(g2.breakBlocksInRegion.toString(), /pickup=true\/false \(default false/);
++});
++
++test('Q28: an occupied cell still fails with "occupied by X" without replace=true', async () => {
++    const { bot, world: w, digs } = makeBot({ blocks: { '1,64,1': 'stone' }, inventory: { dirt: 2 } });
++    let r = await g2.placeBlockAt(bot, 'dirt', 1, 64, 1);
++    assert.equal(r.success, false);
++    assert.equal(r.message, '(1, 64, 1) is occupied by stone');
++    r = await g2.placeBlockAt(bot, 'dirt', 1, 64, 1, 'auto', 'replace=false');
++    assert.equal(r.message, '(1, 64, 1) is occupied by stone');
++    assert.equal(w.get('1,64,1'), 'stone');
++    assert.deepEqual(digs, []);
++    // replaceable plants are placed into as before, with or without replace
++    const t = makeBot({ blocks: { '2,64,1': 'short_grass' }, inventory: { dirt: 1 } });
++    r = await g2.placeBlockAt(t.bot, 'dirt', 2, 64, 1);
++    assert.equal(r.success, true);
++    assert.deepEqual(t.digs, []);
++});
++
++test('Q28: replace=true breaks the block first, with the !breakBlockAt mechanics, then places', async () => {
++    const { bot, world: w, inv, digs } = makeBot({ blocks: { '1,64,1': 'stone' }, inventory: { dirt: 2 } });
++    const r = await g2.placeBlockAt(bot, 'dirt', 1, 64, 1, 'auto', 'replace=true');
++    assert.equal(r.success, true);
++    assert.equal(r.message, 'broke stone, then placed dirt at (1, 64, 1)');
++    assert.equal(w.get('1,64,1'), 'dirt');
++    assert.deepEqual(digs, ['stone@1,64,1']);
++    assert.equal(inv.get('cobblestone'), 1, 'the drop is not collected by the place; it goes where !breakBlockAt drops go');
++    assert.match(bot.output, /Broke stone, then placed dirt at \(1, 64, 1\)\./);
++    // the same block already there: nothing is broken
++    const same = await g2.placeBlockAt(bot, 'dirt', 1, 64, 1, 'auto', 'replace=true');
++    assert.equal(same.success, true);
++    assert.match(same.message, /^dirt already at \(1, 64, 1\)$/);
++    assert.equal(digs.length, 1);
++    // object opts from generated code: true or "true"
++    const o = makeBot({ blocks: { '1,64,1': 'stone', '2,64,1': 'stone' }, inventory: { dirt: 2 } });
++    assert.equal((await g2.placeBlockAt(o.bot, 'dirt', 1, 64, 1, 'auto', { replace: true })).success, true);
++    assert.equal((await g2.placeBlockAt(o.bot, 'dirt', 2, 64, 1, 'auto', { replace: 'true' })).success, true);
++});
++
++test('Q28: a block the tools cannot harvest breaks without a drop, as with !breakBlockAt', async () => {
++    const { bot, inv } = makeBot({ blocks: { '1,64,1': 'obsidian' }, inventory: { dirt: 1 }, harvest: (n) => n !== 'obsidian' });
++    const r = await g2.placeBlockAt(bot, 'dirt', 1, 64, 1, 'auto', 'replace=true');
++    assert.equal(r.success, true);
++    assert.equal(r.message, 'broke obsidian (no drop: no tool that harvests it), then placed dirt at (1, 64, 1)');
++    assert.equal(inv.get('obsidian'), undefined);
++});
++
++test('Q28: replace=true breaks nothing when the placement cannot happen', async () => {
++    // no item to place
++    let t = makeBot({ blocks: { '1,64,1': 'stone' }, inventory: {} });
++    let r = await g2.placeBlockAt(t.bot, 'dirt', 1, 64, 1, 'auto', 'replace=true');
++    assert.equal(r.success, false);
++    assert.equal(r.message, 'no dirt in inventory');
++    assert.deepEqual(t.digs, []);
++    // nothing to place against (a floating cell: no ground, no neighbours)
++    t = makeBot({ blocks: { '1,80,1': 'stone' }, inventory: { dirt: 1 }, groundY: null });
++    r = await g2.placeBlockAt(t.bot, 'dirt', 1, 80, 1, 'auto', 'replace=true');
++    assert.equal(r.success, false);
++    assert.match(r.message, /^nothing to place against/);
++    assert.deepEqual(t.digs, []);
++    // a block that cannot be broken
++    t = makeBot({ blocks: { '1,64,1': 'bedrock' }, inventory: { dirt: 1 } });
++    r = await g2.placeBlockAt(t.bot, 'dirt', 1, 64, 1, 'auto', 'replace=true');
++    assert.equal(r.success, false);
++    assert.equal(r.message, 'could not break bedrock at (1, 64, 1): unbreakable');
++    // a failure after the break says the block was broken
++    t = makeBot({ blocks: { '0,64,0': 'stone' }, inventory: { dirt: 1 }, pos: [0.5, 64.5, 0.5] });
++    t.bot.dig = async (block) => { t.world.set(key(block.position.x, block.position.y, block.position.z), 'air'); };
++    r = await g2.placeBlockAt(t.bot, 'dirt', 0, 64, 0, 'auto', 'replace=true');
++    assert.equal(r.success, false);
++    assert.match(r.message, /^broke stone, then the bot is standing in \(0, 64, 0\)/);
++});
++
++test('Q28: !placeBlockAt command passes replace=true through opts and documents it', async () => {
++    const cmd = g2cmd.commands.find(c => c.name === '!placeBlockAt');
++    assert.match(cmd.params.opts.description, /replace=true\|false \(default false; true breaks a block at x,y,z first, as !breakBlockAt\)/);
++    const { bot, world: w } = makeBot({ blocks: { '1,64,1': 'stone', '2,64,1': 'stone' }, inventory: { dirt: 2 } });
++    const agent = commandAgent(bot);
++    const occupied = await cmd.perform(agent, ...parseCommandMessage('!placeBlockAt("dirt", 1, 64, 1)').args);
++    assert.match(occupied, /Failed: \(1, 64, 1\) is occupied by stone\./);
++    const replaced = await cmd.perform(agent, ...parseCommandMessage('!placeBlockAt("dirt", 1, 64, 1, "auto", "replace=true")').args);
++    assert.match(replaced, /Broke stone, then placed dirt at \(1, 64, 1\)\./);
++    assert.doesNotMatch(replaced, /ignored unknown options/);
++    assert.equal(w.get('1,64,1'), 'dirt');
++    // placeBlocks / fillRegion are unchanged: no replace option, fillRegion's own replace mode stays as it was
++    assert.equal(g2.parsePlaceSpec('2 64 1 dirt').entries[0].opts, undefined);
++});
++
++// ---------------------------------------------------------------------------
++// Q32: chestLidMove players near leaves out the recording bot
++// ---------------------------------------------------------------------------
++test('Q32: chestLidMove "players near" leaves out the recording bot, players and agents alike are listed', () => {
++    const bot = new EventEmitter();
++    bot.username = 'Bot1';
++    bot.entity = { id: 1, name: 'player', type: 'player', username: 'Bot1', position: new Vec3(4, 64, 1) };
++    bot.players = { Bot1: { username: 'Bot1', entity: bot.entity } };
++    bot.inventory = new EventEmitter();
++    bot.inventory.slots = [];
++    bot.entities = {};
++    let now = 1000;
++    const log = new EventLog(bot, { now: () => now }).attach();
++    const chest = { name: 'chest', position: new Vec3(4, 64, 0) };
++    bot.emit('chestLidMove', chest, 1, null);
++    let e = log.query({ kinds: 'chestLidMove' })[0];
++    assert.deepEqual(e.nearbyPlayers, [], 'only the bot itself is near');
++    assert.equal(eventDetails(e, 'Bot1'), 'chest open viewers=1 at 4,64,0; players near: none');
++    bot.players.Alex = { username: 'Alex', entity: { id: 7, position: new Vec3(5, 64, 0) } };
++    bot.players.Bot2 = { username: 'Bot2', entity: { id: 8, position: new Vec3(3, 64, 0) } };
++    now += 5000;
++    bot.emit('chestLidMove', chest, 0, null);
++    e = log.query({ kinds: 'chestLidMove' })[0];
++    assert.deepEqual(e.nearbyPlayers.map(p => p.name).sort(), ['Alex', 'Bot2']);
++    // the same bot under another key (a stale players entry) is still left out by its entity
++    bot.players.Ghost = { username: 'Ghost', entity: bot.entity };
++    now += 5000;
++    bot.emit('chestLidMove', chest, 1, null);
++    e = log.query({ kinds: 'chestLidMove' })[0];
++    assert.deepEqual(e.nearbyPlayers.map(p => p.name).sort(), ['Alex', 'Bot2']);
++    log.detach?.();
++});
++
++// ---------------------------------------------------------------------------
++// Q45: worn armor (mindcraft-ce 00b7276) under upstream_fixes, which follows extended_commands
++// ---------------------------------------------------------------------------
++const item = (name, count = 1) => ({ name, count });
++function armoredBot() {
++    const slots = new Array(46).fill(null);
++    slots[5] = item('iron_helmet');
++    slots[6] = item('iron_chestplate');
++    slots[7] = item('iron_leggings');
++    slots[8] = item('iron_boots');
++    slots[9] = item('oak_log', 2);      // main inventory
++    slots[36] = item('stone', 3);       // hotbar
++    slots[40] = item('iron_helmet');    // a spare helmet, carried
++    slots[45] = item('torch', 5);       // off hand
++    return { inventory: { slots }, game: { gameMode: 'survival' } };
++}
++
++test('Q45: getInventoryCounts leaves worn armor out; a carried spare and the off hand count', () => {
++    assert.equal(upstreamFixesEnabled(), true, 'follows extended_commands');
++    assert.deepEqual(world.getInventoryCounts(armoredBot()), { oak_log: 2, stone: 3, iron_helmet: 1, torch: 5 });
++    assert.deepEqual(WORN_ARMOR_SLOTS, [5, 6, 7, 8]);
++    assert.deepEqual([4, 5, 8, 9, 45].map(isWornArmorSlot), [false, true, true, false, false]);
++});
++
++test('Q45: upstream_fixes=false with the flag on keeps the old count (worn armor included)', () => {
++    settings.upstream_fixes = false;
++    try {
++        assert.deepEqual(world.getInventoryCounts(armoredBot()), {
++            iron_helmet: 2, iron_chestplate: 1, iron_leggings: 1, iron_boots: 1, oak_log: 2, stone: 3, torch: 5,
++        });
++        assert.deepEqual(ownedCounts(armoredBot(), world.getInventoryCounts(armoredBot())), world.getInventoryCounts(armoredBot()));
++    } finally {
++        delete settings.upstream_fixes;
++    }
++});
++
++test('Q45: ownedCounts (for NPC goals) adds worn armor back to the carried counts', () => {
++    const bot = armoredBot();
++    const carried = world.getInventoryCounts(bot);
++    assert.deepEqual(ownedCounts(bot, carried), {
++        oak_log: 2, stone: 3, iron_helmet: 2, torch: 5, iron_chestplate: 1, iron_leggings: 1, iron_boots: 1,
++    });
++    assert.deepEqual(carried, { oak_log: 2, stone: 3, iron_helmet: 1, torch: 5 }, 'the carried counts are not changed');
++});
++
++test('Q45: $INVENTORY lists worn armor once, under WEARING', async () => {
++    const bot = armoredBot();
++    const out = await getCommand('!inventory').perform({ bot });
++    assert.equal(out, '\nINVENTORY\n- oak_log: 2\n- stone: 3\n- iron_helmet: 1\n- torch: 5\nWEARING: ' +
++        '\nHead: iron_helmet\nTorso: iron_chestplate\nLegs: iron_leggings\nFeet: iron_boots\n');
++    // wearing only: the carried list is empty
++    const slots = new Array(46).fill(null);
++    slots[6] = item('leather_chestplate');
++    const onlyWorn = await getCommand('!inventory').perform({ bot: { inventory: { slots }, game: { gameMode: 'survival' } } });
++    assert.equal(onlyWorn, '\nINVENTORY: Nothing\nWEARING: \nTorso: leather_chestplate\n');
++});
++
++test('Q45: !getCraftingPlan does not count a worn piece as one already in the inventory', async () => {
++    const slots = new Array(46).fill(null);
++    slots[5] = item('iron_helmet');
++    slots[9] = item('iron_ingot', 5);
++    const plan = await getCommand('!getCraftingPlan').perform({ bot: { inventory: { slots } } }, 'iron_helmet', 1);
++    assert.doesNotMatch(plan, /You already have/);
++    assert.match(plan, /iron_helmet/);
++    // a carried one is still reported
++    slots[10] = item('iron_helmet');
++    const plan2 = await getCommand('!getCraftingPlan').perform({ bot: { inventory: { slots } } }, 'iron_helmet', 1);
++    assert.match(plan2, /You already have 1 iron_helmet in your inventory/);
++});
++
++test('Q45: crafting reads the carried counts (a worn piece is not crafting material)', () => {
++    const slots = new Array(46).fill(null);
++    slots[8] = item('leather_boots');
++    slots[9] = item('leather', 3);
++    // skills.craftRecipe and missingResourcesText read these counts; the worn boots are not among them
++    assert.deepEqual(world.getInventoryCounts({ inventory: { slots } }), { leather: 3 });
++});
++
++// ---------------------------------------------------------------------------
++// Q22: settings_spec.json
++// ---------------------------------------------------------------------------
++const SPEC = JSON.parse(readFileSync(new URL('../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
++// Keys of settings.js that are not per-agent settings in the web UI (process-level, or left out before this change).
++const NOT_IN_SPEC = new Set(['mindserver_port', 'auto_open_ui', 'profiles', 'block_place_delay']);
++// Sub-settings with three states: unset (null in the spec) follows extended_commands, true / false force it. The last
++// five come from the other Part 1 builds (part1/build-modes-movement.md, part1/build-chat.md).
++const FOLLOWING = ['movement_fixes', 'flow_fixes', 'unstuck_progress', 'upstream_fixes', 'craft_fix', 'fast_torch_check',
++    'item_collecting_off', 'elbow_room_off', 'scripted_chat_off', 'goto_default_movements', 'scripted_lines_to_log'];
++
++test('Q22: every settings.js key is in the web UI spec, with the same default', async () => {
++    const { default: base } = await import('../settings.js');
++    for (const [k, v] of Object.entries(base)) {
++        if (NOT_IN_SPEC.has(k)) continue;
++        assert.ok(k in SPEC, `settings_spec.json has no "${k}"`);
++    }
++    for (const k of ['extended_commands', 'command_docs_layout', 'command_docs_retrieved', 'background_summaries',
++        'summary_max_in_flight', 'summary_chunk_size', 'llm_request_timeout_s', 'embedding_cache']) {
++        assert.ok(k in base, `settings.js has ${k}`);
++        assert.deepEqual(SPEC[k].default, base[k], `default of ${k}`);
++        assert.equal(SPEC[k].type, typeof base[k] === 'number' ? 'number' : typeof base[k], `type of ${k}`);
++    }
++    assert.deepEqual(SPEC.command_docs_layout.options, ['compact', 'full']);
++});
++
++test('Q22: the optional switches are in the spec; the ones that follow extended_commands are unset (null)', () => {
++    const text = readFileSync(new URL('../settings.js', import.meta.url), 'utf8');
++    // the comment block "//   "name": ..." lists the switches that are deliberately not set in settings.js; a key
++    // documented there later must be in the spec too, or web-UI agents lose it
++    const documented = [...text.matchAll(/^\s*\/\/\s+"([a-z_]+)":/gm)].map(m => m[1]);
++    for (const k of ['movement_fixes', 'flow_fixes', 'unstuck_progress', 'upstream_fixes', 'craft_fix', 'fast_torch_check'])
++        assert.ok(documented.includes(k), `settings.js documents ${k}`);
++    for (const k of documented) assert.ok(k in SPEC, `settings_spec.json has no "${k}"`);
++    // the UI parses an "object" field as JSON (null, true or false); a text that is no JSON is sent as the string
++    for (const k of [...FOLLOWING, 'chat_routing']) {
++        assert.ok(k in SPEC, `settings_spec.json has no "${k}"`);
++        assert.equal(SPEC[k].default, null, `${k} is unset by default`);
++        assert.equal(SPEC[k].type, 'object', k);
++    }
++    assert.deepEqual(SPEC.run_player_chat_commands, { ...SPEC.run_player_chat_commands, type: 'boolean', default: false });
++});
++
++test('Q22: an agent created from the web UI keeps the flag and its switches follow it', async () => {
++    // mindserver.js create-agent: missing keys get the spec default, keys not in the spec are deleted
++    const fromUi = (sent) => {
++        const s = { ...sent };
++        for (const k in SPEC) if (!(k in s) && !SPEC[k].required) s[k] = SPEC[k].default;
++        for (const k in s) if (!(k in SPEC)) delete s[k];
++        return JSON.parse(JSON.stringify(s)); // mindcraft.createAgent copies the settings this way
++    };
++    // the UI form sends every field; a JSON-typed field is sent as JSON.parse of its text
++    const formDefaults = () => Object.fromEntries(Object.entries(SPEC).filter(([k]) => k !== 'profile')
++        .map(([k, c]) => [k, c.type === 'object' || c.type === 'array' ? JSON.parse(JSON.stringify(c.default)) : c.default]));
++    const gates = {
++        movement_fixes: (await import('../src/utils/movement_fixes.js')).movementFixesEnabled,
++        flow_fixes: (await import('../src/agent/ext/flow_fixes.js')).flowFixesEnabled,
++        unstuck_progress: (await import('../src/agent/progress.js')).unstuckProgressEnabled,
++        upstream_fixes: upstreamFixesEnabled,
++        craft_fix: (await import('../src/utils/craft_fix.js')).craftFixEnabled,
++        fast_torch_check: (await import('../src/utils/runtime_speedups.js')).fastTorchCheckEnabled,
++    };
++    const modes = await import('../src/agent/modes.js');
++    const chat = await import('../src/agent/ext/chat_routing.js');
++    Object.assign(gates, {
++        item_collecting_off: (s) => modes.startOffModes(s).includes('item_collecting'),
++        elbow_room_off: (s) => modes.startOffModes(s).includes('elbow_room'),
++        scripted_chat_off: modes.scriptedChatOff,
++        scripted_lines_to_log: chat.scriptedLinesToLog,
++        chat_routing: (s) => chat.chatRouting(s) === 'queue',
++    });
++    for (const [name, gate] of Object.entries(gates)) assert.equal(typeof gate, 'function', `${name} gate`);
++
++    const on = fromUi({ ...formDefaults(), profile: { name: 'a' }, extended_commands: true });
++    assert.equal(on.extended_commands, true);
++    for (const [name, gate] of Object.entries(gates)) assert.equal(gate(on), true, `${name} follows extended_commands=true`);
++    const off = fromUi({ ...formDefaults(), profile: { name: 'b' } });
++    assert.equal(off.extended_commands, false);
++    for (const [name, gate] of Object.entries(gates)) assert.equal(gate(off), false, `${name} follows extended_commands=false`);
++    // an explicit value in the field wins
++    const forced = fromUi({ ...formDefaults(), profile: { name: 'c' }, extended_commands: true, craft_fix: JSON.parse('false') });
++    assert.equal(gates.craft_fix(forced), false);
++    const forcedOn = fromUi({ ...formDefaults(), profile: { name: 'd' }, craft_fix: JSON.parse('true') });
++    assert.equal(gates.craft_fix(forcedOn), true);
++    // chat_routing typed as text: "stock" with or without quotes (the UI sends the raw text when it is no JSON)
++    const stock = fromUi({ ...formDefaults(), profile: { name: 'f' }, extended_commands: true, chat_routing: 'stock' });
++    assert.equal((await import('../src/agent/ext/chat_routing.js')).chatRouting(stock), 'stock');
++    assert.equal(on.run_player_chat_commands, false);
++    // an API caller that sends only a profile gets the same defaults
++    const minimal = fromUi({ profile: { name: 'e' } });
++    assert.equal(minimal.extended_commands, false);
++    assert.equal(minimal.command_docs_layout, 'compact');
++    for (const k of FOLLOWING) assert.equal(minimal[k], null);
++});
+--- /dev/null
++++ b/tests/ext_part1_command_defaults_flag_off.test.js
+@@ -0,0 +1,118 @@
++// Part 1 command defaults (tests/ext_part1_command_defaults.test.js) with extended_commands off: everything is as
++// before. Inventory counts include worn armor, the extended commands are not registered, !getCraftingPlan keeps its
++// exact arity, and the web UI spec's defaults leave every switch off.
++// Report: research/optimization/part1/build-command-defaults.md
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++
++import settings from '../src/agent/settings.js';
++import * as mcdata from '../src/utils/mcdata.js';
++
++Object.assign(settings, { minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline' });
++assert.notEqual(settings.extended_commands, true);
++const { parseCommandMessage, getCommand } = await import('../src/agent/commands/index.js');
++const world = await import('../src/agent/library/world.js');
++const { ownedCounts, upstreamFixesEnabled } = await import('../src/utils/upstream_fixes.js');
++
++const origConsoleError = console.error;
++console.error = () => {}; // mineflayer logs the expected ECONNREFUSED
++const offlineBot = mcdata.initBot('part1_defaults_off');
++offlineBot.on('error', () => {});
++offlineBot.emit('login');
++test.after(() => {
++    try { offlineBot.end(); } catch { /* already closed */ }
++    console.error = origConsoleError;
++});
++
++// Verbatim copy of getInventoryCounts before Part 1 (the reference for the flag-off count).
++function legacyGetInventoryCounts(bot) {
++    let inventory = {};
++    for (const slot of bot.inventory.slots) {
++        if (slot != null && slot.name) {
++            if (inventory[slot.name] == null) {
++                inventory[slot.name] = 0;
++            }
++            inventory[slot.name] += slot.count;
++        }
++    }
++    return inventory;
++}
++
++const item = (name, count = 1) => ({ name, count });
++function armoredBot() {
++    const slots = new Array(46).fill(null);
++    slots[1] = item('oak_planks', 1);   // crafting grid, counted as before
++    slots[5] = item('iron_helmet');
++    slots[6] = item('iron_chestplate');
++    slots[8] = item('iron_boots');
++    slots[9] = item('oak_log', 2);
++    slots[40] = item('iron_helmet');
++    slots[45] = item('torch', 5);
++    return { inventory: { slots }, game: { gameMode: 'survival' } };
++}
++
++test('flag off: getInventoryCounts counts worn armor as before', () => {
++    assert.equal(upstreamFixesEnabled(), false);
++    const bot = armoredBot();
++    assert.deepEqual(world.getInventoryCounts(bot), legacyGetInventoryCounts(bot));
++    assert.equal(world.getInventoryCounts(bot).iron_helmet, 2);
++    // sparse and short slot arrays, as before
++    const sparse = []; sparse[7] = item('iron_leggings'); sparse[12] = item('dirt', 4);
++    assert.deepEqual(world.getInventoryCounts({ inventory: { slots: sparse } }), { iron_leggings: 1, dirt: 4 });
++    assert.deepEqual(world.getInventoryCounts({ inventory: { slots: [] } }), {});
++});
++
++test('flag off: upstream_fixes=true alone turns the worn-armor count on (the gate rule of every upstream fix)', () => {
++    settings.upstream_fixes = true;
++    try {
++        assert.equal(world.getInventoryCounts(armoredBot()).iron_helmet, 1);
++        assert.equal(world.getInventoryCounts(armoredBot()).iron_chestplate, undefined);
++    } finally {
++        delete settings.upstream_fixes;
++    }
++    assert.equal(world.getInventoryCounts(armoredBot()).iron_chestplate, 1);
++});
++
++test('flag off: $INVENTORY is unchanged (worn armor in the list and under WEARING)', () => {
++    const out = getCommand('!inventory').perform({ bot: armoredBot() });
++    assert.equal(out, '\nINVENTORY\n- oak_planks: 1\n- iron_helmet: 2\n- iron_chestplate: 1\n- iron_boots: 1\n- oak_log: 2\n- torch: 5' +
++        '\nWEARING: \nHead: iron_helmet\nTorso: iron_chestplate\nFeet: iron_boots\n');
++});
++
++test('flag off: ownedCounts returns the counts unchanged (getInventoryCounts already has the worn armor)', () => {
++    const bot = armoredBot();
++    const counts = world.getInventoryCounts(bot);
++    assert.deepEqual(ownedCounts(bot, counts), counts);
++    assert.notEqual(ownedCounts(bot, counts), counts, 'a copy');
++});
++
++test('flag off: the extended commands are not registered; !getCraftingPlan keeps its exact arity', () => {
++    for (const name of ['!attackEntity', '!tossItem', '!collectDroppedItems', '!findEntities', '!findBlocks', '!breakBlocksInRegion', '!placeBlockAt'])
++        assert.equal(getCommand(name), undefined, name);
++    assert.match(parseCommandMessage('!getCraftingPlan("stick")'), /given 1 args, but requires 2 args/);
++    assert.deepEqual(parseCommandMessage('!getCraftingPlan("stick", 2)'), { commandName: '!getCraftingPlan', args: ['stick', 2] });
++});
++
++test('flag off: the web UI spec defaults leave extended_commands and every switch off', async () => {
++    const spec = JSON.parse(readFileSync(new URL('../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
++    const s = Object.fromEntries(Object.entries(spec).map(([k, c]) => [k, c.default]));
++    assert.equal(s.extended_commands, false);
++    const gates = [
++        (await import('../src/utils/movement_fixes.js')).movementFixesEnabled,
++        (await import('../src/agent/ext/flow_fixes.js')).flowFixesEnabled,
++        (await import('../src/agent/progress.js')).unstuckProgressEnabled,
++        upstreamFixesEnabled,
++        (await import('../src/utils/craft_fix.js')).craftFixEnabled,
++        (await import('../src/utils/runtime_speedups.js')).fastTorchCheckEnabled,
++    ];
++    for (const gate of gates) assert.equal(gate(s), false, gate.name);
++    // the other Part 1 switches (part1/build-modes-movement.md, part1/build-chat.md)
++    const modes = await import('../src/agent/modes.js');
++    const chat = await import('../src/agent/ext/chat_routing.js');
++    assert.deepEqual(modes.startOffModes(s), []);
++    assert.equal(modes.scriptedChatOff(s), false);
++    assert.equal(chat.scriptedLinesToLog(s), false);
++    assert.equal(chat.chatRouting(s), 'stock');
++    assert.equal(chat.runPlayerChatCommands(s), false);
++});
+--- a/research/function_catalog/selection.md
++++ b/research/function_catalog/selection.md
+@@ -82,10 +82,12 @@
+ | T1-C31 | `!writeSign(x, y, z, text, signItem)` | Set the text of the sign at x,y,z (lines split by `\|`). If the cell is empty and `signItem` is given, place that sign first. | `bot.placeBlock` + `openSign` event + `bot.updateSign` | M | communication_social | Merges building.placeSignWithText and building.setSignText |
+ | T1-C32 | `!readSigns(x, y, z, radius)` | Text, position and facing of every sign within `radius` of x,y,z (radius 0 = that block). | `bot.findBlocks(*_sign)` + `block.getSignText()` | S | communication_social | Merges readSign, readSignsInRegion, perception.readSigns |
+ | T1-C33 | `!searchDocs(query)` | Return the full docs of the commands (and skill functions, when coding is on) that best match `query`. | embedding similarity over command + skill docs (existing `SkillLibrary.getRelevantSkillDocs`) | S | self_care_planning_meta (searchSkillDocs) | Replaces !help's full dump. Needed by the prompt-size plan in section 4. |
++
++**Command-only while coding is off** (DECISIONS.md item 42, QUESTIONS.md Q32, accepted 2026-11-25): `!writeSign`, `!readSigns` and `!searchDocs` are reached only as !commands while coding is off (`allow_insecure_coding: false`, `!newAction` hidden). `skills.writeSign` and `skills.readSigns` exist in `src/agent/library/ext/G6-memory-comm-meta.js` (the two commands run them), and generated code can call them only when coding is turned on as its own condition. `!searchDocs` has no library version: it searches the command docs, which belong to the command layer.
+ 
+ ### 2.2 Tier 1: skill-library-only functions (4)
+ 
+-All 33 Tier 1 commands are also built as `skills.*` / `world.*` functions. These four exist only in the library, because they are useful inside `!newAction` code and pointless as single text commands.
++All 33 Tier 1 commands are also built as `skills.*` / `world.*` functions, except `!searchDocs` (see the note above). These four exist only in the library, because they are useful inside `!newAction` code and pointless as single text commands.
+ 
+ | ID | Name and signature | Description | Mineflayer basis | Cx | Source | Replaces / merges |
+ |---|---|---|---|---|---|---|

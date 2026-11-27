@@ -1,0 +1,1260 @@
+{
+ "andy42_K1": {
+  "model": "andy42",
+  "k": 1,
+  "tick": 20,
+  "agents": 1,
+  "window_h": 0.583,
+  "agent_h": 0.583,
+  "totals": {
+   "agent_starts": 7.0,
+   "clean_kills": 6.0,
+   "clean_kills_unstuck": 6.0,
+   "command_actions_interrupted": 14.0,
+   "convo_calls": 42.0,
+   "convo_llm_s": 1231.46,
+   "decisions_executed": 40.0,
+   "decisions_valid_cmd": 41.0,
+   "dropped_by_mode": 1.0,
+   "dropped_by_mode_llm_s": 19.39,
+   "kill_after_unstuck_of_action:collectBlocks": 1.0,
+   "kill_after_unstuck_of_action:placeHere": 2.0,
+   "kill_after_unstuck_of_mode:item_collecting": 2.0,
+   "kill_after_unstuck_of_mode:self_defense": 1.0,
+   "kill_to_next_prompt_s": 61.7,
+   "kills_with_next": 6.0,
+   "response_discarded": 12.0
+  },
+  "modes": {
+   "item_collecting": {
+    "activations": 3.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 42.85,
+    "while_idle": 3.0
+   },
+   "self_defense": {
+    "activations": 10.0,
+    "dropped_decision_llm_s": 19.39,
+    "dropped_decisions": 1.0,
+    "interrupted_command_action": 2.0,
+    "mode_action_interrupted": 9.0,
+    "mode_action_s": 118.06,
+    "while_idle": 8.0
+   },
+   "self_preservation": {
+    "activations": 4.0,
+    "interrupted_mode": 3.0,
+    "interrupted_mode:self_defense": 2.0,
+    "interrupted_mode:unstuck": 1.0,
+    "mode_action_interrupted": 3.0,
+    "mode_action_s": 40.75,
+    "while_idle": 1.0
+   },
+   "unstuck": {
+    "activations": 16.0,
+    "interrupted_command_action": 12.0,
+    "interrupted_mode": 4.0,
+    "interrupted_mode:item_collecting": 2.0,
+    "interrupted_mode:self_defense": 2.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 26.25
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 90,
+   "chat_hello": 1,
+   "chat_llm_or_other": 40,
+   "chat_unstuck": 26,
+   "chat_self_defense": 10,
+   "chat_self_preservation": 4,
+   "chat_restart_notice": 6,
+   "chat_item_collecting": 3
+  }
+ },
+ "andy42_K3": {
+  "model": "andy42",
+  "k": 3,
+  "tick": 20,
+  "agents": 3,
+  "window_h": 0.58,
+  "agent_h": 1.741,
+  "totals": {
+   "agent_starts": 34.0,
+   "clean_kills": 31.0,
+   "clean_kills_unstuck": 31.0,
+   "command_actions_interrupted": 56.0,
+   "convo_calls": 108.0,
+   "convo_llm_s": 3512.2,
+   "decisions_executed": 83.0,
+   "decisions_valid_cmd": 97.0,
+   "dropped_by_mode": 14.0,
+   "dropped_by_mode_llm_s": 473.94,
+   "kill_after_unstuck_of_action:collectBlocks": 26.0,
+   "kill_after_unstuck_of_action:moveAway": 1.0,
+   "kill_after_unstuck_of_mode:item_collecting": 3.0,
+   "kill_after_unstuck_of_mode:self_defense": 1.0,
+   "kill_to_next_prompt_s": 152.28,
+   "kills_with_next": 31.0,
+   "response_discarded": 33.0
+  },
+  "modes": {
+   "item_collecting": {
+    "activations": 11.0,
+    "dropped_decision_llm_s": 148.06,
+    "dropped_decisions": 3.0,
+    "mode_action_interrupted": 6.0,
+    "mode_action_s": 121.82,
+    "while_idle": 11.0
+   },
+   "self_defense": {
+    "activations": 24.0,
+    "dropped_decision_llm_s": 248.39,
+    "dropped_decisions": 7.0,
+    "interrupted_command_action": 7.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:item_collecting": 1.0,
+    "mode_action_interrupted": 10.0,
+    "mode_action_s": 361.76,
+    "while_idle": 16.0
+   },
+   "self_preservation": {
+    "activations": 6.0,
+    "interrupted_mode": 6.0,
+    "interrupted_mode:self_defense": 6.0,
+    "mode_action_interrupted": 4.0,
+    "mode_action_s": 36.41
+   },
+   "unstuck": {
+    "activations": 58.0,
+    "dropped_decision_llm_s": 77.5,
+    "dropped_decisions": 4.0,
+    "interrupted_command_action": 49.0,
+    "interrupted_mode": 9.0,
+    "interrupted_mode:item_collecting": 5.0,
+    "interrupted_mode:self_defense": 4.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 36.79
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 244,
+   "chat_hello": 3,
+   "chat_llm_or_other": 85,
+   "chat_item_collecting": 11,
+   "chat_unstuck": 85,
+   "chat_restart_notice": 31,
+   "chat_self_defense": 23,
+   "chat_self_preservation": 6
+  }
+ },
+ "andy42_K3_rep2": {
+  "model": "andy42",
+  "k": 3,
+  "tick": 20,
+  "agents": 3,
+  "window_h": 0.581,
+  "agent_h": 1.744,
+  "totals": {
+   "agent_starts": 21.0,
+   "clean_kills": 18.0,
+   "clean_kills_unstuck": 18.0,
+   "command_actions_interrupted": 2.0,
+   "convo_calls": 63.0,
+   "convo_llm_s": 2838.32,
+   "decisions_executed": 50.0,
+   "decisions_valid_cmd": 63.0,
+   "dropped_by_mode": 11.0,
+   "dropped_by_mode_llm_s": 563.78,
+   "dropped_other": 2.0,
+   "kill_after_unstuck_of_action:placeHere": 1.0,
+   "kill_after_unstuck_of_mode:item_collecting": 16.0,
+   "kill_after_unstuck_of_mode:self_defense": 1.0,
+   "kill_to_next_prompt_s": 118.67,
+   "kills_with_next": 18.0,
+   "response_discarded": 25.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 3550.0,
+    "dropped_decision_llm_s": 236.79,
+    "dropped_decisions": 3.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 1883.71,
+    "while_idle": 3550.0
+   },
+   "item_collecting": {
+    "activations": 22.0,
+    "dropped_decision_llm_s": 124.1,
+    "dropped_decisions": 3.0,
+    "mode_action_interrupted": 17.0,
+    "mode_action_s": 362.23,
+    "while_idle": 22.0
+   },
+   "self_defense": {
+    "activations": 12.0,
+    "dropped_decision_llm_s": 144.71,
+    "dropped_decisions": 3.0,
+    "interrupted_command_action": 1.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:elbow_room": 1.0,
+    "interrupted_mode:item_collecting": 1.0,
+    "mode_action_interrupted": 4.0,
+    "mode_action_s": 108.71,
+    "while_idle": 9.0
+   },
+   "self_preservation": {
+    "activations": 2.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:self_defense": 2.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 8.25
+   },
+   "unstuck": {
+    "activations": 18.0,
+    "dropped_decision_llm_s": 58.19,
+    "dropped_decisions": 2.0,
+    "interrupted_command_action": 1.0,
+    "interrupted_mode": 17.0,
+    "interrupted_mode:item_collecting": 16.0,
+    "interrupted_mode:self_defense": 1.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 7.15
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 125,
+   "chat_hello": 3,
+   "chat_llm_or_other": 50,
+   "chat_unstuck": 18,
+   "chat_restart_notice": 18,
+   "chat_self_defense": 12,
+   "chat_item_collecting": 22,
+   "chat_self_preservation": 2
+  }
+ },
+ "andy42_K6": {
+  "model": "andy42",
+  "k": 6,
+  "tick": 20,
+  "agents": 6,
+  "window_h": 0.582,
+  "agent_h": 3.495,
+  "totals": {
+   "agent_starts": 91.0,
+   "clean_kills": 85.0,
+   "clean_kills_unstuck": 83.0,
+   "command_actions_interrupted": 46.0,
+   "convo_calls": 102.0,
+   "convo_llm_s": 6211.51,
+   "decisions_executed": 88.0,
+   "decisions_valid_cmd": 99.0,
+   "dropped_by_mode": 10.0,
+   "dropped_by_mode_llm_s": 641.66,
+   "dropped_other": 1.0,
+   "kill_after_unstuck_of_action:collectBlocks": 30.0,
+   "kill_after_unstuck_of_action:moveAway": 7.0,
+   "kill_after_unstuck_of_action:searchForBlock": 2.0,
+   "kill_after_unstuck_of_mode:elbow_room": 10.0,
+   "kill_after_unstuck_of_mode:item_collecting": 27.0,
+   "kill_after_unstuck_of_mode:self_defense": 7.0,
+   "kill_to_next_prompt_s": 800.39,
+   "kills_with_next": 83.0,
+   "response_discarded": 115.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 12.0,
+    "mode_action_interrupted": 12.0,
+    "mode_action_s": 238.34,
+    "while_idle": 12.0
+   },
+   "item_collecting": {
+    "activations": 39.0,
+    "dropped_decision_llm_s": 123.94,
+    "dropped_decisions": 2.0,
+    "mode_action_interrupted": 35.0,
+    "mode_action_s": 716.69,
+    "while_idle": 39.0
+   },
+   "self_defense": {
+    "activations": 49.0,
+    "dropped_decision_llm_s": 407.28,
+    "dropped_decisions": 5.0,
+    "interrupted_command_action": 1.0,
+    "interrupted_mode": 5.0,
+    "interrupted_mode:elbow_room": 2.0,
+    "interrupted_mode:item_collecting": 3.0,
+    "mode_action_interrupted": 41.0,
+    "mode_action_s": 509.17,
+    "while_idle": 43.0
+   },
+   "self_preservation": {
+    "activations": 10.0,
+    "interrupted_mode": 9.0,
+    "interrupted_mode:self_defense": 9.0,
+    "mode_action_interrupted": 10.0,
+    "mode_action_s": 1078.58,
+    "while_idle": 1.0
+   },
+   "unstuck": {
+    "activations": 98.0,
+    "dropped_decision_llm_s": 110.45,
+    "dropped_decisions": 3.0,
+    "interrupted_command_action": 45.0,
+    "interrupted_mode": 53.0,
+    "interrupted_mode:elbow_room": 10.0,
+    "interrupted_mode:item_collecting": 32.0,
+    "interrupted_mode:self_defense": 11.0,
+    "mode_action_s": 18.42
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 388,
+   "chat_hello": 6,
+   "chat_llm_or_other": 88,
+   "chat_unstuck": 111,
+   "chat_restart_notice": 85,
+   "chat_item_collecting": 39,
+   "chat_self_defense": 49,
+   "chat_self_preservation": 10
+  }
+ },
+ "andy42_K6_rep2": {
+  "model": "andy42",
+  "k": 6,
+  "tick": 20,
+  "agents": 6,
+  "window_h": 0.581,
+  "agent_h": 3.488,
+  "totals": {
+   "agent_starts": 41.0,
+   "clean_kills": 35.0,
+   "clean_kills_unstuck": 35.0,
+   "command_actions_interrupted": 30.0,
+   "convo_calls": 129.0,
+   "convo_llm_s": 9465.1,
+   "decisions_executed": 103.0,
+   "decisions_valid_cmd": 125.0,
+   "dropped_by_mode": 22.0,
+   "dropped_by_mode_llm_s": 1805.98,
+   "kill_after_unstuck_of_action:collectBlocks": 17.0,
+   "kill_after_unstuck_of_action:goToSurface": 1.0,
+   "kill_after_unstuck_of_action:moveAway": 2.0,
+   "kill_after_unstuck_of_mode:item_collecting": 14.0,
+   "kill_after_unstuck_of_mode:self_defense": 1.0,
+   "kill_to_next_prompt_s": 267.03,
+   "kills_with_next": 35.0,
+   "response_discarded": 53.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 18.0,
+    "dropped_decision_llm_s": 253.89,
+    "dropped_decisions": 4.0,
+    "mode_action_s": 9.83,
+    "while_idle": 18.0
+   },
+   "item_collecting": {
+    "activations": 32.0,
+    "dropped_decision_llm_s": 559.64,
+    "dropped_decisions": 8.0,
+    "mode_action_interrupted": 18.0,
+    "mode_action_s": 398.0,
+    "while_idle": 32.0
+   },
+   "self_defense": {
+    "activations": 19.0,
+    "dropped_decision_llm_s": 925.8,
+    "dropped_decisions": 9.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:item_collecting": 1.0,
+    "mode_action_interrupted": 11.0,
+    "mode_action_s": 394.18,
+    "while_idle": 18.0
+   },
+   "self_preservation": {
+    "activations": 4.0,
+    "interrupted_mode": 4.0,
+    "interrupted_mode:self_defense": 4.0,
+    "mode_action_interrupted": 4.0,
+    "mode_action_s": 22.95
+   },
+   "unstuck": {
+    "activations": 53.0,
+    "dropped_decision_llm_s": 66.64,
+    "dropped_decisions": 1.0,
+    "interrupted_command_action": 30.0,
+    "interrupted_mode": 23.0,
+    "interrupted_mode:item_collecting": 17.0,
+    "interrupted_mode:self_defense": 6.0,
+    "mode_action_s": 24.02
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 269,
+   "chat_hello": 6,
+   "chat_llm_or_other": 103,
+   "chat_unstuck": 70,
+   "chat_item_collecting": 32,
+   "chat_restart_notice": 35,
+   "chat_self_defense": 19,
+   "chat_self_preservation": 4
+  }
+ },
+ "andy42_K10": {
+  "model": "andy42",
+  "k": 10,
+  "tick": 20,
+  "agents": 10,
+  "window_h": 0.579,
+  "agent_h": 5.789,
+  "totals": {
+   "agent_starts": 72.0,
+   "clean_kills": 62.0,
+   "clean_kills_unstuck": 62.0,
+   "command_actions_interrupted": 43.0,
+   "convo_calls": 123.0,
+   "convo_llm_s": 13134.64,
+   "decisions_executed": 99.0,
+   "decisions_valid_cmd": 118.0,
+   "dropped_by_mode": 18.0,
+   "dropped_by_mode_llm_s": 2368.59,
+   "dropped_other": 1.0,
+   "kill_after_unstuck_of_action:collectBlocks": 20.0,
+   "kill_after_unstuck_of_action:moveAway": 5.0,
+   "kill_after_unstuck_of_action:placeHere": 1.0,
+   "kill_after_unstuck_of_mode:item_collecting": 29.0,
+   "kill_after_unstuck_of_mode:self_defense": 7.0,
+   "kill_to_next_prompt_s": 810.64,
+   "kills_with_next": 61.0,
+   "response_discarded": 81.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 7.0,
+    "dropped_decision_llm_s": 345.03,
+    "dropped_decisions": 3.0,
+    "mode_action_s": 5.85,
+    "while_idle": 7.0
+   },
+   "item_collecting": {
+    "activations": 59.0,
+    "dropped_decision_llm_s": 1372.65,
+    "dropped_decisions": 10.0,
+    "mode_action_interrupted": 40.0,
+    "mode_action_s": 1138.43,
+    "while_idle": 59.0
+   },
+   "self_defense": {
+    "activations": 23.0,
+    "dropped_decision_llm_s": 485.54,
+    "dropped_decisions": 3.0,
+    "interrupted_command_action": 1.0,
+    "interrupted_mode": 6.0,
+    "interrupted_mode:item_collecting": 6.0,
+    "mode_action_interrupted": 17.0,
+    "mode_action_s": 410.97,
+    "while_idle": 16.0
+   },
+   "self_preservation": {
+    "activations": 10.0,
+    "interrupted_mode": 4.0,
+    "interrupted_mode:self_defense": 4.0,
+    "mode_action_interrupted": 8.0,
+    "mode_action_s": 662.57,
+    "while_idle": 6.0
+   },
+   "unstuck": {
+    "activations": 89.0,
+    "dropped_decision_llm_s": 165.36,
+    "dropped_decisions": 2.0,
+    "interrupted_command_action": 42.0,
+    "interrupted_mode": 47.0,
+    "interrupted_mode:item_collecting": 34.0,
+    "interrupted_mode:self_defense": 13.0,
+    "mode_action_s": 39.3
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 378,
+   "chat_hello": 10,
+   "chat_llm_or_other": 98,
+   "chat_unstuck": 116,
+   "chat_restart_notice": 62,
+   "chat_item_collecting": 59,
+   "chat_self_defense": 23,
+   "chat_self_preservation": 10
+  }
+ },
+ "andy42_K10_rep2": {
+  "model": "andy42",
+  "k": 10,
+  "tick": 20,
+  "agents": 10,
+  "window_h": 0.582,
+  "agent_h": 5.815,
+  "totals": {
+   "agent_starts": 77.0,
+   "clean_kills": 67.0,
+   "clean_kills_unstuck": 67.0,
+   "command_actions_interrupted": 45.0,
+   "convo_calls": 122.0,
+   "convo_llm_s": 14394.28,
+   "decisions_executed": 107.0,
+   "decisions_valid_cmd": 122.0,
+   "dropped_by_mode": 15.0,
+   "dropped_by_mode_llm_s": 2103.91,
+   "kill_after_unstuck_of_action:collectBlocks": 25.0,
+   "kill_after_unstuck_of_action:moveAway": 1.0,
+   "kill_after_unstuck_of_mode:item_collecting": 37.0,
+   "kill_after_unstuck_of_mode:self_defense": 4.0,
+   "kill_to_next_prompt_s": 677.75,
+   "kills_with_next": 66.0,
+   "response_discarded": 102.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 3.0,
+    "mode_action_s": 2.83,
+    "while_idle": 3.0
+   },
+   "item_collecting": {
+    "activations": 47.0,
+    "dropped_decision_llm_s": 519.23,
+    "dropped_decisions": 4.0,
+    "mode_action_interrupted": 39.0,
+    "mode_action_s": 850.0,
+    "while_idle": 47.0
+   },
+   "self_defense": {
+    "activations": 14.0,
+    "dropped_decision_llm_s": 1555.25,
+    "dropped_decisions": 10.0,
+    "interrupted_command_action": 1.0,
+    "mode_action_interrupted": 8.0,
+    "mode_action_s": 309.42,
+    "while_idle": 13.0
+   },
+   "self_preservation": {
+    "activations": 1.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:self_defense": 1.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 3.62
+   },
+   "unstuck": {
+    "activations": 90.0,
+    "dropped_decision_llm_s": 29.42,
+    "dropped_decisions": 1.0,
+    "interrupted_command_action": 44.0,
+    "interrupted_mode": 46.0,
+    "interrupted_mode:item_collecting": 39.0,
+    "interrupted_mode:self_defense": 7.0,
+    "mode_action_s": 28.76
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 359,
+   "chat_hello": 10,
+   "chat_llm_or_other": 108,
+   "chat_unstuck": 112,
+   "chat_restart_notice": 67,
+   "chat_item_collecting": 47,
+   "chat_self_defense": 14,
+   "chat_self_preservation": 1
+  }
+ },
+ "qwen36_K1": {
+  "model": "qwen36",
+  "k": 1,
+  "tick": 20,
+  "agents": 1,
+  "window_h": 0.537,
+  "agent_h": 0.537,
+  "totals": {
+   "agent_starts": 2.0,
+   "clean_kills": 1.0,
+   "clean_kills_unstuck": 1.0,
+   "command_actions_interrupted": 2.0,
+   "convo_calls": 42.0,
+   "convo_llm_s": 1738.62,
+   "decisions_executed": 30.0,
+   "decisions_valid_cmd": 33.0,
+   "dropped_other": 3.0,
+   "kill_after_unstuck_of_action:collectBlocks": 1.0,
+   "kill_to_next_prompt_s": 6.38,
+   "kills_with_next": 1.0,
+   "response_discarded": 1.0
+  },
+  "modes": {
+   "item_collecting": {
+    "activations": 4.0,
+    "mode_action_s": 4.99,
+    "while_idle": 4.0
+   },
+   "self_defense": {
+    "activations": 2.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 29.55,
+    "while_idle": 2.0
+   },
+   "self_preservation": {
+    "activations": 2.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:self_defense": 1.0,
+    "interrupted_mode:unstuck": 1.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 44.29
+   },
+   "unstuck": {
+    "activations": 2.0,
+    "interrupted_command_action": 2.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 1.6
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 43,
+   "chat_hello": 1,
+   "chat_llm_or_other": 30,
+   "chat_self_defense": 2,
+   "chat_self_preservation": 2,
+   "chat_unstuck": 3,
+   "chat_restart_notice": 1,
+   "chat_item_collecting": 4
+  }
+ },
+ "qwen36_K3": {
+  "model": "qwen36",
+  "k": 3,
+  "tick": 20,
+  "agents": 3,
+  "window_h": 0.582,
+  "agent_h": 1.747,
+  "totals": {
+   "agent_starts": 24.0,
+   "clean_kills": 21.0,
+   "clean_kills_unstuck": 21.0,
+   "command_actions_interrupted": 25.0,
+   "convo_calls": 96.0,
+   "convo_llm_s": 3640.27,
+   "decisions_executed": 86.0,
+   "decisions_valid_cmd": 90.0,
+   "dropped_by_mode": 3.0,
+   "dropped_by_mode_llm_s": 367.76,
+   "dropped_other": 1.0,
+   "kill_after_unstuck_of_action:collectBlocks": 13.0,
+   "kill_after_unstuck_of_action:goToCoordinates": 2.0,
+   "kill_after_unstuck_of_action:moveAway": 6.0,
+   "kill_to_next_prompt_s": 105.37,
+   "kills_with_next": 21.0,
+   "response_discarded": 24.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 2.0,
+    "mode_action_s": 1.84,
+    "while_idle": 2.0
+   },
+   "item_collecting": {
+    "activations": 4.0,
+    "dropped_decision_llm_s": 4.78,
+    "dropped_decisions": 1.0,
+    "mode_action_s": 2.43,
+    "while_idle": 4.0
+   },
+   "self_defense": {
+    "activations": 8.0,
+    "dropped_decision_llm_s": 362.98,
+    "dropped_decisions": 2.0,
+    "mode_action_interrupted": 4.0,
+    "mode_action_s": 180.45,
+    "while_idle": 8.0
+   },
+   "self_preservation": {
+    "activations": 2.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:self_defense": 2.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 15.04
+   },
+   "unstuck": {
+    "activations": 27.0,
+    "interrupted_command_action": 25.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:self_defense": 2.0,
+    "mode_action_s": 6.08
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 157,
+   "chat_hello": 3,
+   "chat_llm_or_other": 87,
+   "chat_unstuck": 32,
+   "chat_restart_notice": 21,
+   "chat_item_collecting": 4,
+   "chat_self_defense": 8,
+   "chat_self_preservation": 2
+  }
+ },
+ "qwen36_K3_rep2": {
+  "model": "qwen36",
+  "k": 3,
+  "tick": 20,
+  "agents": 3,
+  "window_h": 0.582,
+  "agent_h": 1.746,
+  "totals": {
+   "agent_starts": 51.0,
+   "clean_kills": 48.0,
+   "clean_kills_unstuck": 48.0,
+   "command_actions_interrupted": 32.0,
+   "convo_calls": 127.0,
+   "convo_llm_s": 3120.9,
+   "decisions_executed": 100.0,
+   "decisions_valid_cmd": 122.0,
+   "dropped_by_kill": 1.0,
+   "dropped_by_mode": 15.0,
+   "dropped_by_mode_llm_s": 840.17,
+   "dropped_other": 6.0,
+   "kill_after_unstuck_of_action:collectBlocks": 12.0,
+   "kill_after_unstuck_of_action:moveAway": 13.0,
+   "kill_after_unstuck_of_mode:item_collecting": 22.0,
+   "kill_after_unstuck_of_mode:self_defense": 1.0,
+   "kill_to_next_prompt_s": 259.77,
+   "kills_with_next": 48.0,
+   "response_discarded": 46.0
+  },
+  "modes": {
+   "item_collecting": {
+    "activations": 25.0,
+    "dropped_decision_llm_s": 59.16,
+    "dropped_decisions": 4.0,
+    "mode_action_interrupted": 23.0,
+    "mode_action_s": 485.25,
+    "while_idle": 25.0
+   },
+   "self_defense": {
+    "activations": 11.0,
+    "dropped_decision_llm_s": 695.33,
+    "dropped_decisions": 5.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:item_collecting": 1.0,
+    "mode_action_interrupted": 5.0,
+    "mode_action_s": 606.69,
+    "while_idle": 10.0
+   },
+   "self_preservation": {
+    "activations": 4.0,
+    "interrupted_mode": 3.0,
+    "interrupted_mode:self_defense": 3.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 84.73,
+    "while_idle": 1.0
+   },
+   "unstuck": {
+    "activations": 53.0,
+    "dropped_decision_llm_s": 85.67,
+    "dropped_decisions": 6.0,
+    "interrupted_command_action": 29.0,
+    "interrupted_mode": 24.0,
+    "interrupted_mode:item_collecting": 22.0,
+    "interrupted_mode:self_defense": 2.0,
+    "mode_action_s": 9.01
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 250,
+   "chat_hello": 3,
+   "chat_llm_or_other": 101,
+   "chat_unstuck": 58,
+   "chat_restart_notice": 48,
+   "chat_self_defense": 11,
+   "chat_self_preservation": 4,
+   "chat_item_collecting": 25
+  }
+ },
+ "qwen36_K6": {
+  "model": "qwen36",
+  "k": 6,
+  "tick": 20,
+  "agents": 6,
+  "window_h": 0.582,
+  "agent_h": 3.491,
+  "totals": {
+   "agent_starts": 91.0,
+   "clean_kills": 85.0,
+   "clean_kills_unstuck": 85.0,
+   "command_actions_interrupted": 45.0,
+   "convo_calls": 178.0,
+   "convo_llm_s": 6197.85,
+   "decisions_executed": 134.0,
+   "decisions_valid_cmd": 165.0,
+   "dropped_by_mode": 20.0,
+   "dropped_by_mode_llm_s": 535.23,
+   "dropped_other": 11.0,
+   "kill_after_unstuck_of_action:collectBlocks": 19.0,
+   "kill_after_unstuck_of_action:moveAway": 16.0,
+   "kill_after_unstuck_of_action:placeHere": 1.0,
+   "kill_after_unstuck_of_mode:item_collecting": 47.0,
+   "kill_after_unstuck_of_mode:self_defense": 2.0,
+   "kill_to_next_prompt_s": 579.44,
+   "kills_with_next": 85.0,
+   "response_discarded": 104.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 13.0,
+    "dropped_decision_llm_s": 117.64,
+    "dropped_decisions": 4.0,
+    "mode_action_s": 12.8,
+    "while_idle": 13.0
+   },
+   "item_collecting": {
+    "activations": 57.0,
+    "dropped_decision_llm_s": 162.88,
+    "dropped_decisions": 6.0,
+    "mode_action_interrupted": 50.0,
+    "mode_action_s": 1091.82,
+    "while_idle": 57.0
+   },
+   "self_defense": {
+    "activations": 18.0,
+    "dropped_decision_llm_s": 110.29,
+    "dropped_decisions": 4.0,
+    "interrupted_command_action": 3.0,
+    "mode_action_interrupted": 4.0,
+    "mode_action_s": 333.82,
+    "while_idle": 15.0
+   },
+   "self_preservation": {
+    "activations": 1.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:unstuck": 1.0,
+    "mode_action_s": 5.4
+   },
+   "unstuck": {
+    "activations": 96.0,
+    "dropped_decision_llm_s": 144.41,
+    "dropped_decisions": 6.0,
+    "interrupted_command_action": 42.0,
+    "interrupted_mode": 54.0,
+    "interrupted_mode:item_collecting": 50.0,
+    "interrupted_mode:self_defense": 4.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 15.92
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 408,
+   "chat_hello": 6,
+   "chat_llm_or_other": 134,
+   "chat_unstuck": 107,
+   "chat_restart_notice": 85,
+   "chat_item_collecting": 57,
+   "chat_self_defense": 18,
+   "chat_self_preservation": 1
+  }
+ },
+ "qwen36_K6_rep2": {
+  "model": "qwen36",
+  "k": 6,
+  "tick": 20,
+  "agents": 6,
+  "window_h": 0.58,
+  "agent_h": 3.482,
+  "totals": {
+   "agent_starts": 68.0,
+   "clean_kills": 62.0,
+   "clean_kills_unstuck": 62.0,
+   "command_actions_interrupted": 25.0,
+   "convo_calls": 173.0,
+   "convo_llm_s": 8193.51,
+   "decisions_executed": 140.0,
+   "decisions_valid_cmd": 165.0,
+   "dropped_by_mode": 21.0,
+   "dropped_by_mode_llm_s": 2038.36,
+   "dropped_other": 4.0,
+   "kill_after_unstuck_of_action:collectBlocks": 12.0,
+   "kill_after_unstuck_of_action:craftRecipe": 1.0,
+   "kill_after_unstuck_of_action:moveAway": 3.0,
+   "kill_after_unstuck_of_action:placeHere": 1.0,
+   "kill_after_unstuck_of_mode:item_collecting": 43.0,
+   "kill_after_unstuck_of_mode:self_defense": 2.0,
+   "kill_to_next_prompt_s": 576.86,
+   "kills_with_next": 62.0,
+   "response_discarded": 69.0
+  },
+  "modes": {
+   "item_collecting": {
+    "activations": 54.0,
+    "dropped_decision_llm_s": 743.92,
+    "dropped_decisions": 12.0,
+    "mode_action_interrupted": 47.0,
+    "mode_action_s": 1017.84,
+    "while_idle": 54.0
+   },
+   "self_defense": {
+    "activations": 12.0,
+    "dropped_decision_llm_s": 1112.39,
+    "dropped_decisions": 2.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:item_collecting": 1.0,
+    "mode_action_interrupted": 3.0,
+    "mode_action_s": 154.37,
+    "while_idle": 11.0
+   },
+   "self_preservation": {
+    "activations": 3.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:self_defense": 1.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 16.77,
+    "while_idle": 2.0
+   },
+   "unstuck": {
+    "activations": 74.0,
+    "dropped_decision_llm_s": 182.05,
+    "dropped_decisions": 7.0,
+    "interrupted_command_action": 25.0,
+    "interrupted_mode": 49.0,
+    "interrupted_mode:item_collecting": 47.0,
+    "interrupted_mode:self_defense": 2.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 20.75
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 364,
+   "chat_hello": 6,
+   "chat_llm_or_other": 142,
+   "chat_unstuck": 85,
+   "chat_restart_notice": 62,
+   "chat_item_collecting": 54,
+   "chat_self_defense": 12,
+   "chat_self_preservation": 3
+  }
+ },
+ "qwen36_K10": {
+  "model": "qwen36",
+  "k": 10,
+  "tick": 20,
+  "agents": 10,
+  "window_h": 0.581,
+  "agent_h": 5.814,
+  "totals": {
+   "agent_starts": 80.0,
+   "clean_kills": 70.0,
+   "clean_kills_unstuck": 64.0,
+   "command_actions_interrupted": 34.0,
+   "convo_calls": 220.0,
+   "convo_llm_s": 13704.21,
+   "decisions_executed": 191.0,
+   "decisions_valid_cmd": 207.0,
+   "dropped_by_mode": 15.0,
+   "dropped_by_mode_llm_s": 2766.26,
+   "dropped_other": 1.0,
+   "kill_after_unstuck_of_action:collectBlocks": 11.0,
+   "kill_after_unstuck_of_action:craftRecipe": 5.0,
+   "kill_after_unstuck_of_action:moveAway": 7.0,
+   "kill_after_unstuck_of_action:placeHere": 2.0,
+   "kill_after_unstuck_of_mode:elbow_room": 21.0,
+   "kill_after_unstuck_of_mode:item_collecting": 20.0,
+   "kill_after_unstuck_of_mode:self_defense": 4.0,
+   "kill_to_next_prompt_s": 445.49,
+   "kills_with_next": 70.0,
+   "response_discarded": 82.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 29.0,
+    "dropped_decision_llm_s": 533.5,
+    "dropped_decisions": 2.0,
+    "mode_action_interrupted": 22.0,
+    "mode_action_s": 479.42,
+    "while_idle": 29.0
+   },
+   "item_collecting": {
+    "activations": 37.0,
+    "dropped_decision_llm_s": 1308.46,
+    "dropped_decisions": 7.0,
+    "mode_action_interrupted": 31.0,
+    "mode_action_s": 689.23,
+    "while_idle": 37.0
+   },
+   "self_defense": {
+    "activations": 8.0,
+    "dropped_decision_llm_s": 788.9,
+    "dropped_decisions": 3.0,
+    "interrupted_command_action": 1.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:elbow_room": 1.0,
+    "interrupted_mode:item_collecting": 1.0,
+    "mode_action_interrupted": 5.0,
+    "mode_action_s": 113.05,
+    "while_idle": 5.0
+   },
+   "self_preservation": {
+    "activations": 2.0,
+    "dropped_decision_llm_s": 94.1,
+    "dropped_decisions": 1.0,
+    "interrupted_mode": 1.0,
+    "interrupted_mode:self_defense": 1.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 12.09,
+    "while_idle": 1.0
+   },
+   "unstuck": {
+    "activations": 94.0,
+    "dropped_decision_llm_s": 41.3,
+    "dropped_decisions": 2.0,
+    "interrupted_command_action": 39.0,
+    "interrupted_mode": 55.0,
+    "interrupted_mode:elbow_room": 21.0,
+    "interrupted_mode:item_collecting": 30.0,
+    "interrupted_mode:self_defense": 4.0,
+    "mode_action_s": 34.54
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 436,
+   "chat_hello": 10,
+   "chat_llm_or_other": 191,
+   "chat_unstuck": 118,
+   "chat_restart_notice": 70,
+   "chat_self_defense": 8,
+   "chat_self_preservation": 2,
+   "chat_item_collecting": 37
+  }
+ },
+ "qwen36_K10_rep2": {
+  "model": "qwen36",
+  "k": 10,
+  "tick": 20,
+  "agents": 10,
+  "window_h": 0.582,
+  "agent_h": 5.816,
+  "totals": {
+   "agent_starts": 73.0,
+   "clean_kills": 63.0,
+   "clean_kills_unstuck": 63.0,
+   "command_actions_interrupted": 32.0,
+   "convo_calls": 225.0,
+   "convo_llm_s": 14173.63,
+   "decisions_executed": 186.0,
+   "decisions_valid_cmd": 208.0,
+   "dropped_by_mode": 20.0,
+   "dropped_by_mode_llm_s": 1608.54,
+   "dropped_other": 2.0,
+   "kill_after_unstuck_of_action:collectBlocks": 11.0,
+   "kill_after_unstuck_of_action:craftRecipe": 1.0,
+   "kill_after_unstuck_of_action:moveAway": 11.0,
+   "kill_after_unstuck_of_mode:item_collecting": 39.0,
+   "kill_after_unstuck_of_mode:self_defense": 1.0,
+   "kill_to_next_prompt_s": 396.09,
+   "kills_with_next": 63.0,
+   "response_discarded": 88.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 2.0,
+    "dropped_decision_llm_s": 80.1,
+    "dropped_decisions": 1.0,
+    "mode_action_s": 4.62,
+    "while_idle": 2.0
+   },
+   "item_collecting": {
+    "activations": 50.0,
+    "dropped_decision_llm_s": 360.97,
+    "dropped_decisions": 7.0,
+    "mode_action_interrupted": 41.0,
+    "mode_action_s": 884.03,
+    "while_idle": 50.0
+   },
+   "self_defense": {
+    "activations": 15.0,
+    "dropped_decision_llm_s": 650.76,
+    "dropped_decisions": 4.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:item_collecting": 2.0,
+    "mode_action_interrupted": 8.0,
+    "mode_action_s": 357.26,
+    "while_idle": 13.0
+   },
+   "self_preservation": {
+    "activations": 14.0,
+    "dropped_decision_llm_s": 455.06,
+    "dropped_decisions": 6.0,
+    "interrupted_mode": 3.0,
+    "interrupted_mode:self_defense": 2.0,
+    "interrupted_mode:unstuck": 1.0,
+    "mode_action_interrupted": 9.0,
+    "mode_action_s": 65.7,
+    "while_idle": 11.0
+   },
+   "unstuck": {
+    "activations": 75.0,
+    "dropped_decision_llm_s": 61.65,
+    "dropped_decisions": 2.0,
+    "interrupted_command_action": 32.0,
+    "interrupted_mode": 43.0,
+    "interrupted_mode:item_collecting": 40.0,
+    "interrupted_mode:self_defense": 3.0,
+    "mode_action_interrupted": 2.0,
+    "mode_action_s": 23.94
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 426,
+   "chat_hello": 10,
+   "chat_llm_or_other": 187,
+   "chat_item_collecting": 50,
+   "chat_unstuck": 87,
+   "chat_restart_notice": 63,
+   "chat_self_defense": 15,
+   "chat_self_preservation": 14
+  }
+ },
+ "qwen36_K10_tick10": {
+  "model": "qwen36",
+  "k": 10,
+  "tick": 10.0,
+  "agents": 10,
+  "window_h": 0.582,
+  "agent_h": 5.822,
+  "totals": {
+   "agent_starts": 142.0,
+   "clean_kills": 132.0,
+   "clean_kills_unstuck": 125.0,
+   "command_actions_interrupted": 48.0,
+   "convo_calls": 172.0,
+   "convo_llm_s": 10894.08,
+   "decisions_executed": 146.0,
+   "decisions_valid_cmd": 161.0,
+   "dropped_by_mode": 15.0,
+   "dropped_by_mode_llm_s": 1377.84,
+   "kill_after_unstuck_of_action:collectBlocks": 20.0,
+   "kill_after_unstuck_of_action:craftRecipe": 16.0,
+   "kill_after_unstuck_of_action:moveAway": 7.0,
+   "kill_after_unstuck_of_action:placeHere": 3.0,
+   "kill_after_unstuck_of_mode:item_collecting": 81.0,
+   "kill_after_unstuck_of_mode:self_defense": 5.0,
+   "kill_to_next_prompt_s": 972.1,
+   "kills_with_next": 131.0,
+   "response_discarded": 155.0
+  },
+  "modes": {
+   "elbow_room": {
+    "activations": 37.0,
+    "dropped_decision_llm_s": 174.0,
+    "dropped_decisions": 5.0,
+    "mode_action_s": 44.7,
+    "while_idle": 37.0
+   },
+   "item_collecting": {
+    "activations": 95.0,
+    "dropped_decision_llm_s": 881.13,
+    "dropped_decisions": 5.0,
+    "mode_action_interrupted": 89.0,
+    "mode_action_s": 1909.23,
+    "while_idle": 95.0
+   },
+   "self_defense": {
+    "activations": 10.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:item_collecting": 2.0,
+    "mode_action_interrupted": 7.0,
+    "mode_action_s": 174.64,
+    "while_idle": 8.0
+   },
+   "self_preservation": {
+    "activations": 2.0,
+    "dropped_decision_llm_s": 90.12,
+    "dropped_decisions": 1.0,
+    "interrupted_mode": 2.0,
+    "interrupted_mode:self_defense": 1.0,
+    "interrupted_mode:unstuck": 1.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 2.52
+   },
+   "unstuck": {
+    "activations": 149.0,
+    "dropped_decision_llm_s": 232.58,
+    "dropped_decisions": 4.0,
+    "interrupted_command_action": 55.0,
+    "interrupted_mode": 94.0,
+    "interrupted_mode:item_collecting": 88.0,
+    "interrupted_mode:self_defense": 6.0,
+    "mode_action_interrupted": 3.0,
+    "mode_action_s": 43.92
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 561,
+   "chat_hello": 10,
+   "chat_llm_or_other": 147,
+   "chat_item_collecting": 95,
+   "chat_unstuck": 165,
+   "chat_restart_notice": 132,
+   "chat_self_defense": 10,
+   "chat_self_preservation": 2
+  }
+ },
+ "qwen36_K10_tick5": {
+  "model": "qwen36",
+  "k": 10,
+  "tick": 5.0,
+  "agents": 10,
+  "window_h": 0.583,
+  "agent_h": 5.825,
+  "totals": {
+   "agent_starts": 118.0,
+   "clean_kills": 108.0,
+   "clean_kills_unstuck": 106.0,
+   "command_actions_interrupted": 60.0,
+   "convo_calls": 214.0,
+   "convo_llm_s": 12820.6,
+   "decisions_executed": 186.0,
+   "decisions_valid_cmd": 200.0,
+   "dropped_by_mode": 11.0,
+   "dropped_by_mode_llm_s": 500.65,
+   "dropped_other": 3.0,
+   "kill_after_unstuck_of_action:collectBlocks": 25.0,
+   "kill_after_unstuck_of_action:craftRecipe": 3.0,
+   "kill_after_unstuck_of_action:moveAway": 13.0,
+   "kill_after_unstuck_of_action:placeHere": 7.0,
+   "kill_after_unstuck_of_mode:item_collecting": 60.0,
+   "kill_to_next_prompt_s": 1909.64,
+   "kills_with_next": 106.0,
+   "response_discarded": 113.0
+  },
+  "modes": {
+   "item_collecting": {
+    "activations": 69.0,
+    "dropped_decision_llm_s": 216.81,
+    "dropped_decisions": 4.0,
+    "mode_action_interrupted": 67.0,
+    "mode_action_s": 1475.88,
+    "while_idle": 69.0
+   },
+   "unstuck": {
+    "activations": 128.0,
+    "dropped_decision_llm_s": 283.84,
+    "dropped_decisions": 7.0,
+    "interrupted_command_action": 61.0,
+    "interrupted_mode": 67.0,
+    "interrupted_mode:item_collecting": 67.0,
+    "mode_action_interrupted": 1.0,
+    "mode_action_s": 29.01
+   }
+  },
+  "chat": {
+   "agent_chat_lines": 521,
+   "chat_hello": 10,
+   "chat_llm_or_other": 186,
+   "chat_unstuck": 148,
+   "chat_restart_notice": 108,
+   "chat_item_collecting": 69
+  }
+ }
+}

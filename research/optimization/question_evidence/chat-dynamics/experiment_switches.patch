@@ -1,0 +1,201 @@
+--- a/src/agent/agent.js	2026-11-23 19:26:20
++++ b/src/agent/agent.js	2026-11-23 21:11:03
+@@ -192,9 +192,53 @@
+ 
+ 		this.respondFunc = respondFunc;
+ 
+-        this.bot.on('whisper', respondFunc);
+-        
++        // [chat-dynamics experiment] settings.chat_routing switch (scratch copy only):
++        //   'as_built'     (a) unchanged code below
++        //   'queue_all'    (b) all chat + whispers (players and agents) queued, nothing wakes
++        //   'wake_all_rl'  (c) all chat + whispers wake, at most one wake per chat_wake_min_interval_s, rest queued
++        //   'wake_mention' (d) wake only on whisper or name mention (same limiter), rest queued
++        const routing = settings.chat_routing || 'as_built';
++        if (settings.extended_commands === true && routing !== 'as_built') {
++            this._lastWake = 0;
++            const route = (channel, username, message) => {
++                if (!message || username === this.name) return;
++                if (ignore_messages.some((m) => String(message).startsWith(m))) return;
++                if (convoManager.isOtherAgent(username) && convoManager.inConversation(username)) return; // arrives via MindServer
++                const from_agent = convoManager.isOtherAgent(username);
++                const mentioned = channel === 'whisper' || new RegExp(`(^|[^A-Za-z0-9_])${this.name}([^A-Za-z0-9_]|$)`, 'i').test(String(message));
++                let wake = false;
++                if (routing === 'wake_all_rl') wake = true;
++                else if (routing === 'wake_mention') wake = mentioned;
++                const minGap = (settings.chat_wake_min_interval_s ?? 0) * 1000;
++                if (wake && minGap > 0 && Date.now() - this._lastWake < minGap) wake = false;
++                const tag = (String(message).match(/#([hm][-\w]+)/) || [])[1] || null;
++                benchLog('chat_in', { channel, from: username, from_agent, mentioned, route: wake ? 'wake' : 'queue', id: tag });
++                if (wake) {
++                    this._lastWake = Date.now();
++                    this.shut_up = false;
++                    this.handleMessage(username, message);
++                } else {
++                    this._queuePeerMessage(channel, username, message);
++                }
++            };
++            this.bot.on('chat', (u, m) => route('chat', u, m));
++            this.bot.on('whisper', (u, m) => route('whisper', u, m));
++        } else {
++        this.bot.on('whisper', (username, message) => {
++            if (settings.extended_commands === true && !convoManager.isOtherAgent(username)) {
++                const tag = (String(message).match(/#([hm][-\w]+)/) || [])[1] || null;
++                benchLog('chat_in', { channel: 'whisper', from: username, from_agent: false, mentioned: true, route: 'wake', id: tag });
++            }
++            respondFunc(username, message);
++        });
++
+         this.bot.on('chat', (username, message) => {
++            if (settings.extended_commands === true && username !== this.name) {
++                const tag = (String(message).match(/#([hm][-\w]+)/) || [])[1] || null;
++                const from_agent = convoManager.isOtherAgent(username);
++                const mentioned = new RegExp(`(^|[^A-Za-z0-9_])${this.name}([^A-Za-z0-9_]|$)`, 'i').test(String(message));
++                benchLog('chat_in', { channel: 'chat', from: username, from_agent, mentioned, route: from_agent ? 'queue' : 'wake', id: tag });
++            }
+             if (serverProxy.getNumOtherAgents() > 0) {
+                 if (settings.extended_commands !== true) return;
+                 // extended_commands: public chat is no longer dropped when other agents are connected.
+@@ -220,6 +264,7 @@
+                     this._queuePeerMessage('whisper', username, message);
+             });
+         }
++        } // end chat_routing === 'as_built'
+ 
+         // Set up auto-eat
+         this.bot.autoEat.setOpts({
+@@ -362,6 +407,13 @@
+             max_responses = 1; // force only respond to this message, then let self-prompting take over
+         for (let i=0; i<max_responses; i++) {
+             if (checkInterrupt()) break;
++            if (i > 0 && settings.extended_commands === true && settings.peer_flush_each_call !== false) {
++                // [chat-dynamics fix] show queued messages before every model call, not only when a new
++                // handleMessage starts (a self-prompt loop whose commands all return text never restarts)
++                const peer_log = this._flushPeerMessages();
++                if (peer_log.length > 0)
++                    await this.history.add('system', peer_log);
++            }
+             let history = this.history.getHistory();
+             let res = await this.prompter.promptConvo(history);
+ 
+@@ -655,7 +707,16 @@
+             return `[${m.channel}] ${m.username}: ${text}`;
+         });
+         const skipped = queued.length - shown.length;
+-        let out = 'Messages from other agents since your last turn:\n' + shown.join('\n');
++        {
++            const idOf = (m) => (m.message.match(/#([hm][-\w]+)/) || [])[1] || null;
++            benchLog('peer_flush', { n_queued: queued.length, n_shown: shown.length,
++                ids_shown: queued.slice(-MAX_SHOWN).map(idOf).filter(Boolean),
++                ids_skipped: queued.slice(0, Math.max(0, queued.length - MAX_SHOWN)).map(idOf).filter(Boolean),
++                chars: shown.join('\n').length });
++        }
++        const header = (settings.chat_routing || 'as_built') === 'as_built'
++            ? 'Messages from other agents since your last turn:\n' : 'Messages since your last turn:\n';
++        let out = header + shown.join('\n');
+         if (skipped > 0)
+             out += `\n(${skipped} earlier message${skipped === 1 ? '' : 's'} not shown; use !readMessageLog for all.)`;
+         return out;
+--- a/src/agent/conversation.js	2026-11-08 02:32:06
++++ b/src/agent/conversation.js	2026-11-23 20:51:31
+@@ -1,6 +1,8 @@
+ import settings from './settings.js';
+ import { containsCommand } from './commands/index.js';
+ import { sendBotChatToServer } from './mindserver_proxy.js';
++import { benchLog } from '../bench/bench_log.js';
++const _cid = (m) => (String(m ?? '').match(/#([hm][-\w]+)/) || [])[1] || null;
+ 
+ let agent;
+ let agent_names = [];
+@@ -98,6 +100,7 @@
+             if (this.awaiting_response && agent.isIdle()) {
+                 wait_time += delta;
+                 if (wait_time > this.wait_time_limit) {
++                    benchLog('convo_stall_prompt', { with: convo_partner, wait_s: this.wait_time_limit/1000 });
+                     runDetached(
+                         agent.handleMessage('system', `${convo_partner} hasn't responded in ${this.wait_time_limit/1000} seconds, respond with a message to them or your own action.`),
+                         `Failed to prompt for stalled conversation with ${convo_partner}`
+@@ -150,6 +153,7 @@
+         const generation = convo.responseGeneration;
+ 
+         if (agent.self_prompter.isActive()) {
++            benchLog('convo_pause_self_prompt', { by: send_to, side: 'initiator', busy: !agent.isIdle(), action: agent.actions?.currentActionLabel || null });
+             await agent.self_prompter.pause();
+         }
+         if (convo.responseGeneration !== generation || convo.active)
+@@ -189,11 +193,15 @@
+         };
+ 
+         this.awaiting_response = true;
++        benchLog('convo_send', { to: send_to, start, end, id: _cid(message), chars: String(message).length });
+         sendBotChatToServer(send_to, json);
+     }
+ 
+     async receiveFromBot(sender, received) {
+         const convo = this._getConvo(sender);
++        benchLog('convo_recv', { from: sender, start: !!received?.start, end: !!received?.end, id: _cid(received?.message),
++            ignored: !!(convo.ignore_until_start && !received?.start), busy: !agent.isIdle(),
++            action: agent.actions?.currentActionLabel || null, self_prompt_active: agent.self_prompter.isActive() });
+ 
+         if (convo.ignore_until_start && !received.start)
+             return;
+@@ -217,6 +225,7 @@
+ 
+         // responding to conversation takes priority over self prompting
+         if (agent.self_prompter.isActive()){
++            benchLog('convo_pause_self_prompt', { by: sender, side: 'receiver', busy: !agent.isIdle(), action: agent.actions?.currentActionLabel || null });
+             await agent.self_prompter.pause();
+         }
+ 
+@@ -260,6 +269,7 @@
+         if (!convo)
+             return;
+ 
++        benchLog('convo_end', { with: sender, was_active: !!convo.active });
+         convo.end();
+         if (this.activeConversation?.name === sender) {
+             this._stopMonitor();
+@@ -318,6 +328,7 @@
+     if (!agent.isIdle() && otherAgentBusy) {
+         // both are busy
+         let canTalkOver = talkOverActions.some(a => agent.actions.currentActionLabel.includes(a));
++        benchLog('convo_schedule', { from: sender, case: 'both_busy', respond: canTalkOver });
+         if (canTalkOver)
+             scheduleResponse(fastDelay);
+         // otherwise don't respond
+@@ -333,6 +344,7 @@
+         }
+         else {
+             let shouldRespond = await agent.prompter.promptShouldRespondToBot(received.message);
++            benchLog('convo_bot_responder', { from: sender, respond: !!shouldRespond });
+             console.log(`${agent.name} decided to ${shouldRespond?'respond':'not respond'} to ${sender}`);
+             if (shouldRespond)
+                 scheduleResponse(fastDelay);
+@@ -388,6 +400,7 @@
+ async function _resumeSelfPrompter() {
+     await new Promise(resolve => setTimeout(resolve, 5000));
+     if (agent.self_prompter.isPaused() && !convoManager.inConversation()) {
++        benchLog('convo_resume_self_prompt', {});
+         agent.self_prompter.start();
+     }
+ }
+--- a/src/agent/commands/actions.js	2026-11-08 02:32:06
++++ b/src/agent/commands/actions.js	2026-11-23 20:51:37
+@@ -344,6 +344,17 @@
+         })
+     },
+     {
++        // [chat-dynamics experiment only] a busy action with a fixed duration and no world effect
++        name: '!work',
++        description: 'Test-only: stay busy for the given seconds.',
++        params: {'seconds': { type: 'int', description: 'Seconds.', domain: [1, 600] }},
++        perform: runAsAction(async (agent, seconds) => {
++            const end = Date.now() + seconds * 1000;
++            while (!agent.bot.interrupt_code && Date.now() < end)
++                await new Promise(r => setTimeout(r, 200));
++        })
++    },
++    {
+         name: '!setMode',
+         description: 'Set a mode to on or off. A mode is an automatic behavior that constantly checks and responds to the environment.',
+         params: {

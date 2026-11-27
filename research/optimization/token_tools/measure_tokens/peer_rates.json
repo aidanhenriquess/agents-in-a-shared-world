@@ -1,0 +1,114 @@
+{
+ "andy42_K1": {
+  "K": 1,
+  "chat_lines": 90,
+  "decisions": 42,
+  "assistant_turns_per_self_prompt": 1.78,
+  "peer_lines_per_flush": 0.0
+ },
+ "andy42_K10": {
+  "K": 10,
+  "chat_lines": 379,
+  "decisions": 120,
+  "assistant_turns_per_self_prompt": 0.95,
+  "peer_lines_per_flush": 26.9
+ },
+ "andy42_K10_rep2": {
+  "K": 10,
+  "chat_lines": 359,
+  "decisions": 122,
+  "assistant_turns_per_self_prompt": 0.97,
+  "peer_lines_per_flush": 25.6
+ },
+ "andy42_K3": {
+  "K": 3,
+  "chat_lines": 245,
+  "decisions": 97,
+  "assistant_turns_per_self_prompt": 1.05,
+  "peer_lines_per_flush": 5.3
+ },
+ "andy42_K3_rep2": {
+  "K": 3,
+  "chat_lines": 125,
+  "decisions": 63,
+  "assistant_turns_per_self_prompt": 1.59,
+  "peer_lines_per_flush": 6.3
+ },
+ "andy42_K6": {
+  "K": 6,
+  "chat_lines": 388,
+  "decisions": 99,
+  "assistant_turns_per_self_prompt": 0.84,
+  "peer_lines_per_flush": 16.4
+ },
+ "andy42_K6_rep2": {
+  "K": 6,
+  "chat_lines": 269,
+  "decisions": 125,
+  "assistant_turns_per_self_prompt": 1.49,
+  "peer_lines_per_flush": 16.1
+ },
+ "qwen36_K1": {
+  "K": 1,
+  "chat_lines": 43,
+  "decisions": 35,
+  "assistant_turns_per_self_prompt": 5.0,
+  "peer_lines_per_flush": 0.0
+ },
+ "qwen36_K10": {
+  "K": 10,
+  "chat_lines": 436,
+  "decisions": 220,
+  "assistant_turns_per_self_prompt": 2.24,
+  "peer_lines_per_flush": 40.0
+ },
+ "qwen36_K10_rep2": {
+  "K": 10,
+  "chat_lines": 426,
+  "decisions": 225,
+  "assistant_turns_per_self_prompt": 2.05,
+  "peer_lines_per_flush": 35.0
+ },
+ "qwen36_K10_tick10": {
+  "K": 10,
+  "chat_lines": 561,
+  "decisions": 173,
+  "assistant_turns_per_self_prompt": 1.27,
+  "peer_lines_per_flush": 37.0
+ },
+ "qwen36_K10_tick5": {
+  "K": 10,
+  "chat_lines": 522,
+  "decisions": 214,
+  "assistant_turns_per_self_prompt": 1.91,
+  "peer_lines_per_flush": 41.9
+ },
+ "qwen36_K3": {
+  "K": 3,
+  "chat_lines": 157,
+  "decisions": 97,
+  "assistant_turns_per_self_prompt": 2.24,
+  "peer_lines_per_flush": 7.3
+ },
+ "qwen36_K3_rep2": {
+  "K": 3,
+  "chat_lines": 251,
+  "decisions": 127,
+  "assistant_turns_per_self_prompt": 2.03,
+  "peer_lines_per_flush": 8.0
+ },
+ "qwen36_K6": {
+  "K": 6,
+  "chat_lines": 409,
+  "decisions": 179,
+  "assistant_turns_per_self_prompt": 1.86,
+  "peer_lines_per_flush": 21.2
+ },
+ "qwen36_K6_rep2": {
+  "K": 6,
+  "chat_lines": 364,
+  "decisions": 173,
+  "assistant_turns_per_self_prompt": 3.12,
+  "peer_lines_per_flush": 32.8
+ }
+}

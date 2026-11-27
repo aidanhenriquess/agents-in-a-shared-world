@@ -1,0 +1,43 @@
+{
+  "mode": "off",
+  "groups": [
+    "craft",
+    "smelt",
+    "pathcheck",
+    "corners"
+  ],
+  "total": 25,
+  "pass": 6,
+  "fail": 19,
+  "kills": [
+    {
+      "t": 1795534776724,
+      "msg": "Safely restarting to update inventory."
+    },
+    {
+      "t": 1795534801079,
+      "msg": "Safely restarting to update inventory."
+    }
+  ],
+  "failed": [
+    "craft: oak_planks x2 #1",
+    "craft: stick x2 #1",
+    "craft: crafting_table x1 #0",
+    "craft: wooden_pickaxe (table) x1 #0",
+    "craft: wooden_pickaxe (table) x1 #1",
+    "craft: stone_pickaxe (table) x1 #0",
+    "craft: stone_pickaxe (table) x1 #1",
+    "craft: furnace (table) x1 #0",
+    "craft: furnace (table) x1 #1",
+    "craft: chest (table) x1 #0",
+    "craft: chest (table) x1 #1",
+    "craft: wooden_pickaxe (carried table) x1 #0",
+    "craft: wooden_pickaxe (carried table) x1 #1",
+    "craft: wooden_pickaxe (carried table) x1 #2",
+    "pathcheck: cup #0: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pathcheck: cup #1: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pathcheck: wall detour #0: walks round the 30-block wall",
+    "corners: tunnel !goToCoordinates #0: through 4 inside corners, no snag",
+    "corners: tunnel !goToCoordinates #1: through 4 inside corners, no snag"
+  ]
+}

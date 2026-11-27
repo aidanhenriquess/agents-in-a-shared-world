@@ -1,0 +1,9 @@
+agent_01: 17 requests; intro ok True; rules ok True; "Your name is" placement ok True; distinct prefixes before the goal line 1 ([9829] chars); examples shown 34, from the balanced set 34; old/removed wording {}; history entries with the queue header 21, with the old header 0
+   e.g. "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowa"
+agent_02: 6 requests; intro ok True; rules ok True; "Your name is" placement ok True; distinct prefixes before the goal line 1 ([127] chars); examples shown 12, from the balanced set 12; old/removed wording {}; history entries with the queue header 12, with the old header 0
+   e.g. "SYSTEM: STATS\n- Position: x: 2.50, y: -60.00, z: 9.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowa"
+ALL OK
+
+History turns by role over all requests (strictFormat sends system turns as role user with "SYSTEM: "): {'user': 108, 'assistant': 85}
+History turns of the form "name: text" (a chat message as its own user turn, as examples 13-23 show it): 0
+Chat lines from the other agent shown inside "Messages since your last turn:" blocks: 54

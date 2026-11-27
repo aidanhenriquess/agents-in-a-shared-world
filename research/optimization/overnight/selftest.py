@@ -1,0 +1,805 @@
+#!/usr/bin/env python3
+"""Offline self-test of the overnight kit (no LM Studio, no server, no model; about 20 s).
+
+  ../../../.venv/bin/python selftest.py
+
+1. analyze.py replays every past Stage B run (tick 20) through its own path (symlinks in a temp folder, read only)
+   and must reproduce results/summary.csv exactly for the summary.md columns; the past baseline keeps only
+   old-setup runs (a run with extended_commands true or a sub-setting on is left out).
+2. The plan order: K10 before K3, models alternating, ON/OFF flipping per pair (ABBA), latency after live trials,
+   analysis last; --deadline skips by estimate; --only filters.
+3. variants.json: every REST variant uses only keys LM Studio 0.4.28's /api/v1/models/load accepts (the same list
+   the mock enforces), and every Mindcraft variant names a setting that exists in the repo's settings.js.
+4. A dry run creates no folder.
+5. Arms (QUESTIONS.md Q1, Q41, Q58): ON = bench settings with extended_commands true; OFF = extended_commands false and
+   every switch of its family set to the old behaviour explicitly (bench.config.json's craft_fix true must not reach
+   it); --off-fixes swaps OFF for 'old setup + fixes'. In the repo tree, the OFF arm's gates equal the flag-off
+   reference, no setting unknown to the pre-Tier-1 settings.js is on (a made-up one is caught), and its command/skill
+   docs equal the pre-Tier-1 docs (node, about 2 s).
+6. run_meta condition record (common/conditions.py, Q20) for both bench profiles against the repo tree: every part is
+   present, the bench profiles are not stale, ON, OFF and OFF+fixes get different condition_ids, the same settings
+   the same id, and the recorded sub-settings equal the code's own gate functions in 5 setting sets.
+7. / 8. the Anthropic API model (haiku55) and the fixes from its review.
+9. The cache-friendly prompt layout entries (haiku55_cache, haiku55_high_cache; research/optimization/cache-layout.md):
+   each is its partner plus params.prompt_layout, the plan and the dry run list them, the profiles carry the param,
+   the cost prior is scaled, every model gets its own condition_id, and the analysis pairs the two layouts.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BENCH = HERE.parent.parent.parent
+sys.path.insert(0, str(HERE))
+import analyze  # noqa: E402
+import overnight  # noqa: E402
+
+FAILS: list[str] = []
+
+
+def check(cond: bool, what: str) -> None:
+    print(("  ok   " if cond else "  FAIL ") + what)
+    if not cond:
+        FAILS.append(what)
+
+
+def test_replay() -> None:
+    print("1. analysis replay vs results/summary.csv")
+    past = {r["run_dir"]: r for r in csv.DictReader(open(BENCH / "results" / "summary.csv")) if r["stage"] == "B" and r["tick_rate"] in ("20", "20.0")}
+    with tempfile.TemporaryDirectory() as td:
+        night = Path(td) / "replay_night"
+        (night / "stageB").mkdir(parents=True)
+        for name in past:
+            src = BENCH / "results" / "raw" / "stageB" / name
+            if src.exists():
+                (night / "stageB" / name).symlink_to(src)
+        rows = {r["run_dir"]: r for r in analyze.tonight_rows(night)}
+    keys = ["decisions_per_agent_hour", "total_calls_per_hour", "p50_latency_s", "p95_latency_s", "p50_prompt_tokens",
+            "p50_output_tokens", "parse_failure_rate", "command_failure_rate", "stuck_events", "agent_restarts",
+            "discarded_reply_rate", "tps_mean", "swap_growth_gb"]
+    n = 0
+    for name, p in past.items():
+        r = rows.get(name)
+        if r is None:
+            check(False, f"{name}: not replayed")
+            continue
+        bad = [k for k in keys if analyze.f(p.get(k)) != analyze.f(r.get(k))]
+        n += 1
+        if bad:
+            check(False, f"{name}: differs in {bad}")
+        if r.get("parse_failure_rate_ext") is not None and analyze.f(r.get("parse_failure_rate")) is not None:
+            if r["parse_failure_rate_ext"] < analyze.f(r["parse_failure_rate"]) - 1e-9:
+                check(False, f"{name}: parse fail+ smaller than parse fail")
+    check(n == len(past) and not FAILS, f"{n}/{len(past)} past Stage B runs reproduce summary.csv in {len(keys)} columns")
+    # the past baseline keeps only old-setup runs (bench.config.json runs the new setup since 2026-11-25, Q1)
+    left: list = []
+    kept = analyze.past_rows(BENCH / "results" / "summary.csv", BENCH / "results" / "raw" / "stageB", left)
+    check(len(kept) == len(past) and not left, f"past baseline: {len(kept)} old-setup runs kept, none left out {left}")
+    with tempfile.TemporaryDirectory() as td:
+        raw = Path(td)
+        for name, meta in {"new": {"settings_json": {"extended_commands": True}},
+                           "fix": {"settings_json": {"extended_commands": False, "craft_fix": True},
+                                   "effective_settings": {"sub_settings": {"extended_commands": False, "craft_fix": True}}},
+                           "old": {"settings_json": {"extended_commands": False, "craft_fix": False},
+                                   "effective_settings": {"sub_settings": {"extended_commands": False, "craft_fix": False}}}}.items():
+            (raw / name).mkdir()
+            (raw / name / "run_meta.json").write_text(json.dumps(meta))
+        got = {n: analyze.past_setup(n, raw) for n in ("new", "fix", "old", "no_record")}
+    check(got == {"new": "new", "fix": "old+switches", "old": "old", "no_record": "old"}, f"past run setups {got}")
+
+
+def test_plan() -> None:
+    print("2. plan order and filters")
+    pairs = overnight.stage_b_pairs(["qwen36", "andy42"], [3, 10])
+    order = [f"{m}-K{k}-{arm}" for m, k, arms in pairs for arm in arms]
+    check(order == ["qwen36-K10-on", "qwen36-K10-off", "andy42-K10-off", "andy42-K10-on",
+                    "qwen36-K3-on", "qwen36-K3-off", "andy42-K3-off", "andy42-K3-on"], f"live trial order {order}")
+    ap = argparse.Namespace(plan="full", models="qwen36,andy42", ks="3,10", arms="on,off", measure_min=30, warmup_min=5,
+                            sim_min=12, sim_warmup_min=3, latency_ks="1 10", latency_configs="A B C", cooldown_s=60,
+                            variants="", only=None, deadline=None, mock=None, lms_bin="/bin/echo", resume=None, out=None,
+                            label=None, draft_model=None)
+    kit = overnight.Kit(ap)
+    names = [s.name for s in kit.build_plan()]
+    check(names[:8] == [f"B-{x}" for x in order] and names[8:] == ["L-qwen36", "L-andy42", "analysis"], f"full plan {names}")
+    ap.only = "B-andy42-K10-on,L-andy42"
+    check([s.name for s in overnight.Kit(ap).build_plan()] == ["B-andy42-K10-on", "L-andy42", "analysis"], "--only filter")
+    ap.only, ap.plan, ap.variants = None, "core", "andy42_flash_attention,summary_cap_off"
+    names = [s.name for s in overnight.Kit(ap).build_plan()]
+    check("V-andy42_flash_attention-B-K10-on" in names and "V-andy42_flash_attention-probe" in names
+          and "S-qwen36-summary_cap_off" in names and "L-qwen36" not in names, f"core + variants {names}")
+    est = overnight.Kit(ap).est_stage_b()
+    check(2400 <= est <= 2500, f"live trial estimate {est:.0f} s (bench windows 300 + 1800 s + load/cool-down/server)")
+
+
+def test_variants() -> None:
+    print("3. variants.json")
+    v = json.loads((HERE / "variants.json").read_text())
+    mock = (HERE / "mock" / "mock_lmstudio.mjs").read_text()
+    allowed = set(re.findall(r"'([a-z_]+)'", mock[mock.index("REST_LOAD_KEYS"): mock.index("]);", mock.index("REST_LOAD_KEYS"))]))
+    for name, spec in v["lmstudio"].items():
+        if spec["load"] == "rest":
+            check(set(spec["rest"]) <= allowed, f"{name}: REST keys {sorted(spec['rest'])} accepted by LM Studio 0.4.28's load schema")
+        for r in spec["runs"]:
+            check(r[0] in ("stageB", "probe"), f"{name}: run kind {r[0]}")
+    settings = (BENCH / "mindcraft-ce" / "settings.js").read_text()
+    for name, spec in v["mindcraft_sim"].items():
+        for k in spec["settings"]:
+            check(f'"{k}"' in settings, f"{name}: setting {k} exists in settings.js")
+
+
+def test_dry_run() -> None:
+    print("4. dry run creates nothing")
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "should_not_exist"
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--out", str(out)], capture_output=True, text=True)
+        check(r.returncode == 0 and "total ~" in r.stdout and not out.exists(), "dry run printed a plan and created no folder")
+
+
+def _ns(**kw) -> argparse.Namespace:
+    base = dict(plan="core", models="qwen36,andy42", ks="3,10", arms="on,off", measure_min=30, warmup_min=5, sim_min=12,
+                sim_warmup_min=3, latency_ks="1 10", latency_configs="A B C", cooldown_s=60, variants="", only=None,
+                deadline=None, mock=None, lms_bin="/bin/echo", resume=None, out=None, label=None, draft_model=None,
+                settings_json=None, on_settings_json=None, tree=None, off_fixes=False, off_fixes_switches=None)
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+def test_arms() -> None:
+    print("5. arms: ON, pure OFF baseline, OFF+fixes")
+    sys.path.insert(0, str(BENCH / "common"))
+    import conditions as C
+    cfg = json.loads((BENCH / "bench.config.json").read_text())
+    so = cfg["mindcraft"]["settings_overrides"]
+    check(so.get("extended_commands") is True and so.get("craft_fix") is True,
+          "bench.config.json: extended_commands true (Q1) and craft_fix true (Q41)")
+    kit = overnight.Kit(_ns())
+    on, off = kit.arm_overrides("on"), kit.arm_overrides("off")
+    rules = C.sub_setting_rules(overnight.REPO)
+    switches = sorted(k for k, r in rules.items() if r in ("follows", "unless_false", "default_false"))
+    check(on.get("extended_commands") is True and on.get("craft_fix") is True, "ON: extended_commands and craft_fix true")
+    check(off.get("extended_commands") is False and all(off.get(k) is False for k in switches)
+          and all(off.get(k) == v for k, v in C.BASELINE_VALUES.items()),
+          f"OFF: extended_commands false and {len(switches)} switches false {switches}, {C.BASELINE_VALUES}")
+    eff = C.effective_sub_settings({**off}, rules)
+    check(not [k for k, v in eff.items() if v is True], "OFF: no effective sub-setting on")
+    pairs = overnight.stage_b_pairs(["qwen36", "andy42"], [10], ["on", "off_fixes"])
+    check([p[2] for p in pairs] == [["on", "off_fixes"], ["off_fixes", "on"]], f"--off-fixes ABBA order {pairs}")
+    kf = overnight.Kit(_ns(off_fixes=True, ks="10"))
+    names = [s.name for s in kf.build_plan()]
+    check(names == ["B-qwen36-K10-on", "B-qwen36-K10-off_fixes", "B-andy42-K10-off_fixes", "B-andy42-K10-on", "analysis"],
+          f"--off-fixes plan {names}")
+    fx = kf.arm_overrides("off_fixes")
+    check(fx.get("extended_commands") is False and all(fx.get(k) is True for k in C.FIX_SWITCHES)
+          and all(fx.get(k) is False for k in switches if k not in C.FIX_SWITCHES),
+          f"OFF+fixes: old setup with {C.FIX_SWITCHES} on, every other switch off")
+    ks = overnight.Kit(_ns(off_fixes=True, off_fixes_switches="craft_fix"))
+    fx1 = ks.arm_overrides("off_fixes")
+    check(fx1.get("craft_fix") is True and fx1.get("movement_fixes") is False, "--off-fixes-switches craft_fix")
+    three = [s.name for s in overnight.Kit(_ns(arms="on,off,off_fixes", ks="10", models="qwen36")).build_plan()]
+    check(three == ["B-qwen36-K10-on", "B-qwen36-K10-off", "B-qwen36-K10-off_fixes", "analysis"], f"three arms {three}")
+    known = set(C.settings_defaults(overnight.PRE_TIER1_TREE))
+    check(C.unknown_non_baseline_keys(off, known, overnight.REPO) == {}, "OFF: no setting unknown to the pre-Tier-1 tree is on")
+    leak = C.unknown_non_baseline_keys({**off, "zz_new_switch": True, "zz_new_choice": "new"}, known, overnight.REPO)
+    check(leak == {"zz_new_switch": True, "zz_new_choice": "new"},
+          f"OFF: a new switch the rules do not know, on in the bench config, is caught {leak}")
+    ref = C.reference_off_settings(so, overnight.REPO)
+    cmp = C.compare_gates(overnight.REPO, off, ref)
+    check(cmp.get("same") is True, f"OFF gates equal the flag-off reference in the repo tree {cmp.get('differences') or cmp.get('error') or ''}")
+    cmpon = C.compare_gates(overnight.REPO, on, ref)
+    check(cmpon.get("same") is False, f"ON gates differ from flag off ({len(cmpon.get('differences') or {})} gates)")
+    with tempfile.TemporaryDirectory() as td:
+        sj = Path(td) / "s.json"
+        sj.write_text(json.dumps({**C.settings_defaults(overnight.REPO), **off}))
+        r = subprocess.run(["node", str(HERE / "tools" / "dump_docs.mjs"), str(overnight.REPO), str(Path(td) / "d.json"), str(sj)],
+                           cwd=td, capture_output=True, text=True, timeout=300)
+        same = r.returncode == 0 and (Path(td) / "d.json").read_bytes() == (HERE / "tools" / "docs_base.json").read_bytes()
+    check(same, "OFF arm settings: command/skill docs identical to the pre-Tier-1 docs (tools/docs_base.json)")
+
+
+def test_conditions() -> None:
+    print("6. run_meta condition record")
+    import conditions as C
+    cfg = json.loads((BENCH / "bench.config.json").read_text())
+    kit = overnight.Kit(_ns())
+    ids = {}
+    for model in ("qwen36", "andy42"):
+        profs = [str(BENCH / "profiles" / model / f"agent_0{i}.json") for i in (1, 2)]
+        check(C.profile_problems(cfg, model, overnight.REPO, profs) == [], f"{model}: bench profiles match gen_profiles.py output")
+        for arm in ("on", "off"):
+            rec = C.collect_conditions(cfg, model, overnight.REPO, kit.arm_overrides(arm), profs, label=f"selftest {arm}",
+                                       bench_root=BENCH, tick_rate=20)
+            need = ["condition_id", "code_id", "conditions", "effective_settings", "code", "profiles_sha256",
+                    "embedding_cache_at_start", "lmstudio_load", "machine_at_start"]
+            missing = [k for k in need if k not in rec]
+            eff = rec["effective_settings"]
+            ok = (not missing and eff.get("gates") and eff.get("sub_settings", {}).get("extended_commands") is (arm == "on")
+                  and len(rec["conditions"]["profiles"]) == 1 and rec["code"]["worktree"].get("sha256_16")
+                  and rec["conditions"]["model"]["load_flags"].get("parallel") == "10")
+            check(bool(ok), f"{model} {arm}: record complete (condition_id {rec['condition_id']}, code_id {rec['code_id']})"
+                  + (f" missing {missing}" if missing else ""))
+            ids[(model, arm)] = rec["condition_id"]
+        again = C.collect_conditions(cfg, model, overnight.REPO, kit.arm_overrides("on"), profs, bench_root=BENCH, tick_rate=20)
+        check(again["condition_id"] == ids[(model, "on")], f"{model}: same settings give the same condition_id")
+    check(len(set(ids.values())) == 4, f"4 different condition_ids for 2 models x 2 arms {ids}")
+    # the recorded sub-settings (rules in conditions.py) must agree with the code's own gate functions
+    so = cfg["mindcraft"]["settings_overrides"]
+    pairs = {"craft_fix": "craftFixEnabled", "movement_fixes": "movementFixesEnabled", "flow_fixes": "flowFixesEnabled",
+             "unstuck_progress": "unstuckProgressEnabled", "upstream_fixes": "upstreamFixesEnabled",
+             "fast_torch_check": "fastTorchCheckEnabled", "background_summaries": "backgroundSummariesOn",
+             "embedding_cache": "embeddingCacheOn", "scripted_chat_off": "scriptedChatOff",
+             "scripted_lines_to_log": "scriptedLinesToLog", "chat_routing": "chatRouting",
+             "run_player_chat_commands": "runPlayerChatCommands", "neutral_persona": "neutralPersonaOn",
+             "balanced_examples": "balancedExamplesOn"}
+    off = kit.arm_overrides("off")
+    cases = {"on": kit.arm_overrides("on"), "off": off, "flag off": {**so, "extended_commands": False},
+             "old setup + every boolean switch true": {**off, **{k: True for k in pairs if isinstance(off.get(k), bool)}},
+             "new setup + every boolean switch false": {**so, **{k: False for k in pairs if isinstance(off.get(k), bool)}}}
+    bad = []
+    for name, s in cases.items():
+        e = C.effective_settings(overnight.REPO, s)
+        sub, g = e.get("sub_settings") or {}, e.get("gates") or {}
+        bad += [f"{name}: {k}={sub.get(k)!r} vs {gk}()={g.get(gk)!r}" for k, gk in pairs.items()
+                if gk in g and sub.get(k) != g.get(gk)]
+        if "startOffModes" in g:
+            want = [m for m, k in (("item_collecting", "item_collecting_off"), ("elbow_room", "elbow_room_off")) if sub.get(k)]
+            if sorted(g["startOffModes"]) != sorted(want):
+                bad.append(f"{name}: startOffModes {g['startOffModes']} vs {want}")
+    check(not bad, f"recorded sub-settings equal the code's gates in {len(cases)} setting sets {bad[:4]}")
+    kf = overnight.Kit(_ns(off_fixes=True))
+    profs = [str(BENCH / "profiles" / "qwen36" / "agent_01.json")]
+    fx = C.collect_conditions(cfg, "qwen36", overnight.REPO, kf.arm_overrides("off_fixes"), profs, bench_root=BENCH, tick_rate=20)
+    check(fx["condition_id"] not in (ids[("qwen36", "off")], ids[("qwen36", "on")]),
+          f"qwen36 off_fixes: its own condition_id {fx['condition_id']}")
+
+
+def test_api() -> None:
+    """7. Anthropic API model (haiku55): plan, profiles, configs, cost, error rules, key handling, bench wrapper."""
+    print("7. Anthropic API model (haiku55)")
+    import os
+    import socket
+    import api_kit as K
+    import bench_wrappers as W
+    sys.path.insert(0, str(BENCH / "common"))
+    import conditions as C
+    api = K.load_api_models()
+    spec = api["models"]["haiku55"]
+    check(spec["identifier"] == "claude-haiku-5-5" and spec["api"] == "anthropic" and spec["prompt_order"] == "static_first"
+          and spec["params"] == {"output_config": {"effort": "medium"}}, f"api_models.json haiku55 entry {spec}")
+    cfg = json.loads((BENCH / "bench.config.json").read_text())
+    check("haiku55" not in cfg["models"], "bench.config.json unchanged (no API model; gen_profiles.py stays LM Studio only)")
+
+    # plan
+    names = [s.name for s in overnight.Kit(_ns(plan="api", models="haiku55")).build_plan()]
+    check(names == ["smoke-haiku55-K1-on", "B-haiku55-K10-on", "B-haiku55-K10-off", "B-haiku55-K3-off", "B-haiku55-K3-on",
+                    "analysis"], f"API plan: smoke first, then K10/K3 ABBA, analysis {names}")
+    full = [s.name for s in overnight.Kit(_ns(plan="full", models="haiku55", variants="summary_cap_off")).build_plan()]
+    check(not any(n.startswith(("L-", "S-")) for n in full) and full[0] == "smoke-haiku55-K1-on",
+          f"full plan with haiku55: no latency scripts or LM Studio sim variants {full}")
+    mixed = [s.name for s in overnight.Kit(_ns(plan="core", models="qwen36,haiku55", ks="10")).build_plan()]
+    check(mixed == ["smoke-haiku55-K1-on", "B-qwen36-K10-on", "B-qwen36-K10-off", "B-haiku55-K10-off", "B-haiku55-K10-on",
+                    "analysis"], f"mixed plan {mixed}")
+    kit = overnight.Kit(_ns(plan="api", models="haiku55"))
+    est = kit.est_stage_b("haiku55")
+    check(est < kit.est_stage_b() and abs(kit.est_stage_b("haiku55", smoke=True) - (60 + 20 + 60 + 180 + 90)) < 1,
+          f"API estimates: trial {est:.0f} s (no LLM load), smoke {kit.est_stage_b('haiku55', smoke=True):.0f} s")
+
+    with tempfile.TemporaryDirectory() as td:
+        # profiles: qwen36 with the model block replaced (real: no url; mock: the fake server)
+        real = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "real"), mc_port=25999,
+                                 mindserver_port=8999))
+        d = real.api_profiles_dir("haiku55", "claude-haiku-5-5") / "haiku55"
+        src = BENCH / "profiles" / "qwen36"
+        agents = sorted(p.name for p in d.glob("agent_*.json"))
+        same = agents == sorted(p.name for p in src.glob("agent_*.json"))
+        bad = []
+        for n in agents:
+            a, b = json.loads((d / n).read_text()), json.loads((src / n).read_text())
+            if a["model"] != {"api": "anthropic", "model": "claude-haiku-5-5", "params": {"output_config": {"effort": "medium"}}}:
+                bad.append(f"{n} model {a['model']}")
+            if {k: v for k, v in a.items() if k != "model"} != {k: v for k, v in b.items() if k != "model"}:
+                bad.append(f"{n} differs from qwen36 outside the model block")
+            if list(a) != list(b):
+                bad.append(f"{n} key order")
+        check(same and not bad and len(agents) == 10, f"real API profiles: 10 qwen36 copies, model block replaced, no url {bad[:3]}")
+        cfg_api = json.loads(json.dumps(cfg))
+        cfg_api["models"]["haiku55"] = {**spec, "identifier": "claude-haiku-5-5"}
+        probs = C.profile_problems(cfg_api, "haiku55", overnight.REPO, [str(d / n) for n in agents[:2]])
+        check(probs == [], f"the bench runner's profile check accepts them (static_first conversing, modes) {probs}")
+        mk = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "mock"), mock="http://127.0.0.1:18999/v1",
+                               mock_anthropic="http://127.0.0.1:18998"))
+        dm = mk.api_profiles_dir("haiku55", "claude-haiku-5-5") / "haiku55"
+        pm = json.loads((dm / "agent_03.json").read_text())
+        check(pm["model"].get("url") == "http://127.0.0.1:18998" and pm["embedding"]["url"] == "http://127.0.0.1:18999/v1",
+              f"mock API profiles point at the fake servers {pm['model']} {pm['embedding']}")
+        for bad_url in ("https://api.anthropic.com", "http://10.0.0.5:8080"):
+            r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--mock",
+                                "http://127.0.0.1:18999/v1", "--mock-anthropic", bad_url], capture_output=True, text=True)
+            check(r.returncode != 0 and "never api.anthropic.com" in (r.stdout + r.stderr), f"mock refuses --mock-anthropic {bad_url}")
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--mock-anthropic",
+                            "http://127.0.0.1:18998"], capture_output=True, text=True)
+        check(r.returncode != 0 and "--mock validation only" in (r.stdout + r.stderr), "--mock-anthropic without --mock is refused")
+
+        # config the kit writes for an API step
+        real.api_key, real.api_key_source = "sk-ant-FAKE-selftest-0123456789abcdef", "test"
+        real.emb_state = {"server": real.base_url, "model": cfg["lmstudio"]["embedding_model"], "available": True}
+        real.last_load = {"method": "api", "llm": "N/A", "embedding_argv": ["load", cfg["lmstudio"]["embedding_model"], "-y"]}
+        cp = real.write_cfg("B-haiku55-K3-on", "haiku55", "on", None, "claude-haiku-5-5")
+        c = json.loads(cp.read_text())
+        check(c["models"]["haiku55"]["api"] == "anthropic" and c["lmstudio"]["enforce_context_limit"] is False
+              and c["lmstudio"]["concurrency_setting_as_recorded"].startswith("N/A") and c["_kit"]["api"]["base_url"] is None
+              and c["_kit"]["load"]["method"] == "api" and real.api_key not in cp.read_text()
+              and c["mindcraft"]["settings_overrides"]["extended_commands"] is True,
+              "API step config: kit-side model entry, no context cap, N/A LM Studio records, no base URL, no key")
+        lp = real.write_cfg("B-qwen36-K3-on", "qwen36", "on", None, "bench-qwen36")
+        lc = json.loads(lp.read_text())
+        check("haiku55" not in lc["models"] and lc["lmstudio"] == {**cfg["lmstudio"], "base_url": lc["lmstudio"]["base_url"]}
+              and "api" not in lc["_kit"], "local step config: no API entry, LM Studio section unchanged")
+
+        # cost: prices, cache multipliers, long prompts, prior
+        price = K.pricing_for("claude-haiku-5-5", api)
+        rec = {"ok": True, "input_tokens": 1000, "cache_read_input_tokens": 3000, "cache_creation_input_tokens": 2000,
+               "completion_tokens": 500}
+        want = (1000 * 0.10 + 3000 * 0.01 + 2000 * 0.125 + 500 * 0.50) / 1e6
+        got = K.call_cost_usd(rec, price)
+        got1h = K.call_cost_usd(rec, price, "1h")
+        longp = K.call_cost_usd({**rec, "input_tokens": 100_000}, price)
+        check(abs(got - want) < 1e-12 and abs(got1h - (want + 2000 * 0.10 * 0.75 / 1e6)) < 1e-12
+              and abs(longp - (100_000 * 0.5 + 3000 * 0.05 + 2000 * 0.625 + 500 * 2.5) / 1e6) < 1e-12,
+              f"call cost ${got:.6f} (5m writes), ${got1h:.6f} (1h writes), long prompt ${longp:.6f}")
+        check(K.call_cost_usd({"ok": False, "status": 429}, price) == 0.0 and K.call_cost_usd({"ok": False, "aborted": True}, price) is None,
+              "failed calls cost 0, aborted calls have no usage")
+        pr = K.prior_usd_per_agent_hour(api, "claude-haiku-5-5")
+        check(0.2 < pr < 2.0, f"prior ${pr:.3f} per agent-hour")
+        calls = [
+            {"event": "llm_call", "t_wall": 10, "ok": True, "model": "claude-haiku-5-5", "attempts": 2, "http_errors": [429],
+             "latency_s": 2.0, **{k: v for k, v in rec.items() if k != "ok"}, "finish_reason": "end_turn"},
+            {"event": "llm_call", "t_wall": 11, "ok": True, "model": "claude-haiku-5-5", "attempts": 1, "http_errors": [],
+             "latency_s": 1.0, **{k: v for k, v in rec.items() if k != "ok"}, "finish_reason": "refusal", "refusal_category": "cyber"},
+            {"event": "llm_call", "t_wall": 12, "ok": False, "model": "claude-haiku-5-5", "attempts": 6,
+             "http_errors": [529, 529, 500, 529, 529, 529], "status": 529, "latency_s": 30.0},
+            {"event": "llm_call", "t_wall": 13, "ok": False, "aborted": True, "model": "claude-haiku-5-5", "attempts": 1,
+             "http_errors": [], "latency_s": 0.5},
+        ]
+        s = K.summarize_calls(calls, api)
+        check(abs(s["usd"] - 2 * want) < 1e-12 and abs(s["usd_total"] - 3 * want) < 1e-12 and s["refusals"] == 1
+              and s["http_429"] == 1 and s["http_529"] == 5 and s["http_5xx"] == 1 and s["retries"] == 6 and s["failed"] == 1
+              and s["aborted"] == 1 and s["cache_read_share"] == 0.5 and s["p50_latency_s"] == 1.5,
+              f"summarize_calls: cost, refusals, 429/529/5xx, retries, cache-read share, latency {s}")
+        # the analysis table reads the same numbers from a run folder
+        rd = Path(td) / "night" / "stageB" / "haiku55_K3_on"
+        (rd / "mindcraft").mkdir(parents=True)
+        (rd / "mindcraft" / "agent_01.jsonl").write_text("".join(json.dumps(e) + "\n" for e in calls) + '{"event": "llm_call", "t_wa')
+        (rd / "run_meta.json").write_text(json.dumps({"plan": {"model": "haiku55", "k": 3}, "t_measure_start": 0,
+                                                     "t_measure_end": 3600, "t_mindcraft_start": 0, "t_end": 3700,
+                                                     "config_snapshot": {"_kit": {"api": {"model": "claude-haiku-5-5"}},
+                                                                         "models": {"haiku55": spec}}}))
+        am = analyze.api_metrics(rd)
+        check(am and abs(am["api_usd_run"] - round(3 * want, 4)) < 1e-9 and abs(am["api_usd_per_agent_h"] - round(3 * want / 3, 3)) < 1e-9
+              and am["api_refusals"] == 1 and am["api_http_529"] == 5 and am["api_cache_read_share"] == 0.5,
+              f"analyze.api_metrics on a run folder (a torn last line is skipped) {am}")
+        check(analyze.api_metrics(BENCH / "results" / "raw" / "stageB" / sorted(p.name for p in (BENCH / "results" / "raw" / "stageB").iterdir() if p.is_dir())[0]) is None,
+              "a local-model run has no API metrics")
+
+        # errors that stop the API steps
+        e = lambda st, ok=False: {"ok": ok, "status": st, "http_errors": [st] if st else [], "error_type": "x", "error": "m"}
+        check(K.fatal_api_error([e(400)], smoke=True) and not K.fatal_api_error([e(400)], smoke=False)
+              and K.fatal_api_error([e(401)], smoke=False) and K.fatal_api_error([e(404)], smoke=False)
+              and not K.fatal_api_error([e(429), e(529)], smoke=True)
+              and K.fatal_api_error([e(None, True)] + [e(400)] * 10, smoke=False)
+              and not K.fatal_api_error([e(400)] * 10 + [e(None, True)], smoke=False)
+              and K.fatal_api_error([e(402)], smoke=False)
+              and K.fatal_api_error([{**e(429), "error": '429 {"error":{"details":{"error_code":"enforced_spend_limit_reached"}}}'}], smoke=False)
+              and not K.fatal_api_error([e(429)] * 30, smoke=False),
+              "fatal API errors: smoke stops on 400-404/413, trials on 401/402/403/404, a spend cap, or 10 400s in a row; "
+              "plain 429s never")
+
+        # cost guard before a step: spent + projected remaining > cap -> stop the API steps
+        g = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "night"), max_usd=1.0))
+        g.log = lambda msg="": None
+        steps = g.build_plan()
+        ledger = g.api_ledger()
+        check(len(ledger) == 1 and abs(ledger[0]["usd"] - 3 * want) < 1e-12 and ledger[0]["agent_s"] == 3 * 3700,
+              f"ledger reads the night's API runs {ledger}")
+        rate, src = g.api_rate("haiku55", "on", ledger)
+        check(src.startswith("measured") and abs(rate - 3 * want / 11100) < 1e-15, f"measured rate {rate * 3600:.6f}/agent-h ({src})")
+        g.a.cost_prior_usd_per_agent_hour = None
+        g.plan = steps
+        why = g.api_guard_before(steps[1], steps[2:])
+        check(why is None and g.pair_state[("haiku55", 10, None)][0] == "started",
+              f"guard lets the K10 pair start under a $1 cap at the measured rate ({why})")
+        g.pair_state.clear()
+        g.max_usd = 0.002  # fits the smoke trial alone, not a pair
+        smoke_ok = g.api_guard_before(steps[0], steps[1:])
+        trials = g.api_guard_before(steps[1], steps[2:])
+        check(smoke_ok is None and trials and "pair skipped" in trials and "B-haiku55-K10-on + B-haiku55-K10-off" in trials,
+              f"the smoke trial is checked against its own cost only; a trial against its whole pair ({trials})")
+        check(g.can_run(steps[2], steps[3:]) == trials and g.api_halt is None and g.can_run(Step_local(), []) is None,
+              "the pair's other trial is skipped with it; no global stop; local steps are not affected")
+
+        # the key: read order, mock rule, scan
+        repo = Path(td) / "repo"
+        repo.mkdir()
+        (repo / "keys.json").write_text(json.dumps({"ANTHROPIC_API_KEY": " sk-ant-from-file \n"}))
+        old = os.environ.get("ANTHROPIC_API_KEY")
+        os.environ["ANTHROPIC_API_KEY"] = "sk-ant-from-env"
+        try:
+            k1 = K.read_api_key(repo, mock=False)
+            (repo / "keys.json").write_text(json.dumps({"ANTHROPIC_API_KEY": ""}))
+            k2 = K.read_api_key(repo, mock=False)
+            k3 = K.read_api_key(repo, mock=True)
+            os.environ["ANTHROPIC_API_KEY"] = "sk-ant-FAKE-x"
+            k4 = K.read_api_key(repo, mock=True)
+            del os.environ["ANTHROPIC_API_KEY"]
+            k5 = K.read_api_key(repo, mock=False)
+        finally:
+            if old is None:
+                os.environ.pop("ANTHROPIC_API_KEY", None)
+            else:
+                os.environ["ANTHROPIC_API_KEY"] = old
+        check(k1[0] == "sk-ant-from-file" and k2[0] == "sk-ant-from-env" and k3[0] is None and k4[0] == "sk-ant-FAKE-x"
+              and k5[0] is None and "empty" in k5[1],
+              "key: keys.json first, then the environment; mock takes only a FAKE key from the environment; none -> reason")
+        # BENCH/.env (the folder holding REPO), used only when keys.json and the environment have no key
+        dot = repo.parent / ".env"
+        saved_env = os.environ.pop("ANTHROPIC_API_KEY", None)
+        try:
+            dot.write_text("# comment\nOTHER=1\nexport ANTHROPIC_API_KEY=\"sk-ant-api03-Dot_env-1\"\n")
+            d1 = K.read_api_key(repo, mock=False)
+            dot.write_text("ANTHROPIC_API_KEY=sk-ant-api03-Dot_env-2  # trailing comment\n")
+            d2 = K.read_api_key(repo, mock=False)
+            d3 = K.read_api_key(repo, mock=True)  # mock never reads .env
+            dot.write_text("ANTHROPIC_API_KEY='sk-ant-ab cd'\n")
+            d4 = K.read_api_key(repo, mock=False)
+            os.environ["ANTHROPIC_API_KEY"] = "sk-ant-from-env"
+            d5 = K.read_api_key(repo, mock=False)  # the environment wins over .env
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+            # the .env one folder further up is read when BENCH/.env has no key, and BENCH/.env wins over it
+            nested = Path(td) / "outer" / "bench" / "repo"
+            nested.mkdir(parents=True)
+            (nested / "keys.json").write_text(json.dumps({"ANTHROPIC_API_KEY": ""}))
+            (Path(td) / "outer" / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-api03-Outer_1\n")
+            d6 = K.read_api_key(nested, mock=False)
+            (nested.parent / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-api03-Bench_1\n")
+            d7 = K.read_api_key(nested, mock=False)
+        finally:
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+            if saved_env is not None:
+                os.environ["ANTHROPIC_API_KEY"] = saved_env
+            dot.write_text("")
+        check(d1[0] == "sk-ant-api03-Dot_env-1" and d1[1].endswith("/.env") and d2[0] == "sk-ant-api03-Dot_env-2"
+              and d3[0] is None and d4[0] is None and "sk-ant-ab cd" not in d4[1] and d5[0] == "sk-ant-from-env"
+              and d6 == ("sk-ant-api03-Outer_1", "outer/.env") and d7 == ("sk-ant-api03-Bench_1", "bench/.env"),
+              ".env: read after keys.json and the environment (export, quotes, comments), BENCH/.env before the one "
+              "above it; format-checked; never in mock")
+        bad = []
+        for k in ("sk-ant-api03-ab\x07cd", "sk-ant-ab cd", 'sk-ant-"ab"', "sk-ab", "sk-ant-ab\ncd", "sk-ant-abé"):
+            (repo / "keys.json").write_text(json.dumps({"ANTHROPIC_API_KEY": k}))
+            got = K.read_api_key(repo, mock=False)
+            if got[0] is not None or k in got[1] or k.strip() in got[1]:
+                bad.append(repr(k))
+        (repo / "keys.json").write_text(json.dumps({"ANTHROPIC_API_KEY": "sk-ant-api03-Ab_9-xyz"}))
+        check(not bad and K.read_api_key(repo, mock=False)[0] == "sk-ant-api03-Ab_9-xyz",
+              f"key format: a control character, space, quote, line break, non-ASCII or other prefix is refused, and the "
+              f"message does not contain the key {bad}")
+        esc = Path(td) / "scan_esc"
+        esc.mkdir()
+        weird = "sk-ant-FAKE-a\x07b-" + "7" * 20
+        (esc / "rec.jsonl").write_text(json.dumps({"error": f"bad header {weird}"}) + "\n")
+        check(K.scan_for_secret(esc, weird) == ["rec.jsonl"], "the key scan also finds the JSON-escaped form of a key")
+        sroot = Path(td) / "scan"
+        (sroot / "a" / "b").mkdir(parents=True)
+        secret = "sk-ant-FAKE-scan-" + "9" * 24
+        (sroot / "a" / "b" / "log.txt").write_bytes(b"x" * 100 + secret.encode() + b"y")
+        (sroot / "clean.txt").write_text("nothing here")
+        (sroot / "link").symlink_to(sroot / "a" / "b" / "log.txt")
+        hits = K.scan_for_secret(sroot, secret)
+        border = Path(td) / "scan2"
+        border.mkdir()
+        (border / "f").write_bytes(b"z" * 15 + secret.encode())
+        check(hits == [str(Path("a") / "b" / "log.txt")] and K.scan_for_secret(border, secret, chunk=16) == ["f"]
+              and K.scan_for_secret(sroot / "a" / "b", "sk-ant-FAKE-other-key-00000") == [],
+              f"key scan finds the key (also across a chunk border), skips symlinks {hits}")
+
+        # bench_wrappers: the key reaches only `node main.js`, and no other ANTHROPIC_* variable does
+        probe = Path(td) / "probe"
+        probe.mkdir()
+        js = ("console.log(JSON.stringify({key: process.env.ANTHROPIC_API_KEY || null, base: process.env.ANTHROPIC_BASE_URL || null,"
+              " other: Object.keys(process.env).filter(k => k.startsWith('ANTHROPIC_') || k.startsWith('NODE_OPTIONS')"
+              " || k.startsWith('NODE_DEBUG')).sort()}))")
+        (probe / "main.js").write_text(js)
+        (probe / "other.js").write_text(js)
+        shim = W.subprocess_with_child_env({"ANTHROPIC_API_KEY": "sk-ant-FAKE-k", "ANTHROPIC_BASE_URL": "http://127.0.0.1:1"})
+        env = {**os.environ, "ANTHROPIC_AUTH_TOKEN": "t", "ANTHROPIC_LOG": "debug", "NODE_DEBUG": "http"}
+        p1 = shim.Popen(["node", "main.js"], cwd=probe, env=env, stdout=subprocess.PIPE, text=True)
+        o1 = json.loads(p1.communicate()[0])
+        p2 = shim.Popen(["node", "other.js"], cwd=probe, env={k: v for k, v in env.items()
+                                                              if not k.startswith("ANTHROPIC_") and k != "NODE_DEBUG"},
+                        stdout=subprocess.PIPE, text=True)
+        o2 = json.loads(p2.communicate()[0])
+        check(o1 == {"key": "sk-ant-FAKE-k", "base": "http://127.0.0.1:1", "other": ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"]}
+              and o2 == {"key": None, "base": None, "other": []},
+              f"Mindcraft child env: only the handed key (+ mock base URL), no NODE_DEBUG; other children get none {o1} {o2}")
+        import io
+        os.environ["ANTHROPIC_PROFILE"] = "x"
+        os.environ["NODE_OPTIONS"] = "--report-on-fatalerror"
+        took = W.take_api_key(io.StringIO("sk-ant-FAKE-k\n"))
+        check(took == "sk-ant-FAKE-k" and not [k for k in os.environ if k.startswith("ANTHROPIC_")]
+              and "NODE_OPTIONS" not in os.environ,
+              "bench_wrappers reads the key from stdin and drops ANTHROPIC_*, NODE_OPTIONS and NODE_DEBUG from its environment")
+
+        # run_stage_b's preflight through bench_wrappers (dry run; LM Studio URL = a closed local port, nothing started)
+        with socket.socket() as so:
+            so.bind(("127.0.0.1", 0))
+            dead = so.getsockname()[1]
+        c2 = json.loads(cp.read_text())
+        c2["lmstudio"]["base_url"] = f"http://127.0.0.1:{dead}/v1"
+        c2["mindcraft"]["dir"] = str(overnight.REPO)
+        (Path(td) / "c2.json").write_text(json.dumps(c2))
+        r = subprocess.run([sys.executable, str(HERE / "bench_wrappers.py"), "stage_b", "--cfg", str(Path(td) / "c2.json"),
+                            "--out-root", str(Path(td) / "wout"), "--server-dir", str(Path(td) / "srv"), "--profiles-dir",
+                            str(d.parent), "--lms-bin", "/usr/bin/false", "--key-stdin", "--", "--model", "haiku55", "--k", "2",
+                            "--dry-run"],
+                           capture_output=True, text=True, timeout=300, input="sk-ant-FAKE-k\n",
+                           env={k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")})
+        out = r.stdout + r.stderr
+        probs = out.split("PREFLIGHT PROBLEMS:")[1].split("(dry run")[0] if "PREFLIGHT PROBLEMS:" in out else ""
+        check(r.returncode == 0 and "dry run: nothing started" in out and "does not list" not in probs
+              and "another bench model" not in probs and "profile missing" not in probs
+              and "conversing prompt differs" not in probs and "modes differ" not in probs
+              and not (Path(td) / "wout").exists(),
+              "run_stage_b preflight (dry run): the LM Studio identifier check is bypassed for the API model; profiles accepted"
+              + ("" if r.returncode == 0 else f" rc {r.returncode}: {out[-400:]}"))
+
+
+def test_review_fixes() -> None:
+    """8. Fixes from the review of the API plan (M1, M2a, M2c, minor 1-7; M2b is tested in mindcraft-ce)."""
+    print("8. review fixes")
+    import signal
+    import time as _t
+    import api_kit as K
+    api = K.load_api_models()
+    spec = api["models"]["haiku55"]
+    with tempfile.TemporaryDirectory() as td:
+        # M1: per-pair guard, resume and deadline exclusion, unpaired trial message
+        g = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "n1"), max_usd=15.0))
+        g.log = lambda msg="": None
+        steps = g.build_plan()
+        g.plan = steps
+        why, need, what = g._guard_decide(steps[1], steps[2:], 0.0, [], {}, _t.time(), {})
+        check(why is None and "B-haiku55-K10-on, B-haiku55-K10-off" in what and abs(need - 2 * g.project_usd(steps[1], [])) < 1e-9,
+              f"a pair is projected whole ({what})")
+        g.a.resume = "x"
+        g.state["steps"] = {"B-haiku55-K10-on": {"status": "done"}}
+        why, need, what = g._guard_decide(steps[2], steps[3:], 0.0, [], {}, _t.time(), {})
+        check(what.startswith("pair B-haiku55-K10-off ") and abs(need - g.project_usd(steps[2], [])) < 1e-9,
+              f"--resume: a trial done in an earlier session is not projected again ({what})")
+        g.a.resume, g.state["steps"] = None, {}
+        g.deadline = _t.time() + steps[1].est_s + 10
+        why, need, what = g._guard_decide(steps[1], steps[2:], 0.0, [], {}, _t.time(), {})
+        check(what.startswith("pair B-haiku55-K10-on ") and "K10-off" not in what,
+              f"--deadline: a trial the deadline will skip is not projected ({what})")
+        g.deadline = 0
+        ps = {("haiku55", 10, None): ("started", None)}
+        why, _, _ = g._guard_decide(steps[2], steps[3:], 14.0, [], ps, _t.time(), {})
+        check(why and "UNPAIRED" in why, f"a started pair's trial that no longer fits is skipped and named unpaired ({why})")
+        sims = {}
+        for sc in ("1.7x", "1.8x"):
+            r = subprocess.run([sys.executable, str(HERE / "mock" / "sim_pairs.py"), sc, str(Path(td) / f"sim{sc}")],
+                               capture_output=True, text=True, timeout=300)
+            sims[sc] = r.stdout
+            check(r.returncode == 0 and f"== {sc}: ALL OK" in r.stdout,
+                  f"simulated night {sc} (real Kit loop, exact costs): " + " / ".join(
+                      ln.strip()[5:] for ln in r.stdout.splitlines() if ln.strip().startswith("ok") or "FAIL" in ln)[:400])
+        check("SIGHUP handled like SIGTERM" in sims["1.7x"] and "ok   SIGHUP" in sims["1.7x"], "SIGHUP gets the same clean wrap-up")
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--max-usd", "8"],
+                           capture_output=True, text=True)
+        k3 = [ln for ln in r.stdout.splitlines() if ln.strip().startswith("B-haiku55-K3")]
+        k10 = [ln for ln in r.stdout.splitlines() if ln.strip().startswith("B-haiku55-K10")]
+        check(all("skip" in ln for ln in k3) and not any("skip" in ln for ln in k10),
+              "dry run with --max-usd 8: the K10 pair runs, the K3 pair is marked as skipped by the guard")
+
+        # M2a: rate limits from the smoke trial's headers
+        rl = {"requests-limit": 60, "requests-remaining": 50, "input-tokens-limit": 2000000, "output-tokens-limit": 400000,
+              "tokens-limit": 2400000, "requests-reset": "x"}
+        calls = [{"event": "llm_call", "t_wall": 100 + i * 3, "ok": True, "attempts": 1, "input_tokens": 1000,
+                  "cache_creation_input_tokens": 200, "cache_read_input_tokens": 3000, "completion_tokens": 300,
+                  "ratelimit": rl} for i in range(20)]  # 20 calls in 60 s from 1 agent
+        lim = K.latest_rate_limits(calls)
+        dem = K.per_agent_demand(calls, 1, 100, 160)
+        p10, p3, p2 = (K.rate_projection(lim, dem, k) for k in (10, 3, 2))
+        check(lim == {"requests": 60, "input_tokens": 2000000, "output_tokens": 400000, "tokens": 2400000}
+              and abs(dem["requests"] - 20) < 1e-9 and abs(dem["input_tokens"] - 24000) < 1e-9 and abs(dem["output_tokens"] - 6000) < 1e-9,
+              f"rate limits read from the headers, per-agent demand (cache reads do not count toward ITPM) {lim} {dem}")
+        check(p10["decision"] == "skip" and p3["decision"] == "warn" and p2["decision"] == "ok"
+              and p10["limits"]["requests"]["share"] == 3.333,
+              f"projection: K10 333% -> skip, K3 100% -> warn, K2 67% -> ok ({p10['worst_share']}, {p3['worst_share']}, {p2['worst_share']})")
+        rk = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "n2")))
+        rk.log = lambda msg="": None
+        rk.plan = rk.build_plan()
+        sd = Path(td) / "n2" / "smoke" / "stageB" / "haiku55_K1_smoke"
+        (sd / "mindcraft").mkdir(parents=True)
+        (sd / "mindcraft" / "agent_01.jsonl").write_text("".join(json.dumps(c) + "\n" for c in calls))
+        (sd / "run_meta.json").write_text(json.dumps({"plan": {"model": "haiku55", "k": 1}, "t_mindcraft_start": 90,
+                                                      "t_measure_start": 100, "t_measure_end": 160, "t_end": 170}))
+        why = rk.api_guard_before(rk.plan[1], rk.plan[2:])
+        why3 = rk.api_guard_before(rk.plan[3], rk.plan[4:])
+        check(why and why.startswith("rate limits: at K=10") and why3 is None
+              and any("!!! RATE LIMITS (haiku55 K=10)" in w for w in rk.warnings)
+              and any("!!! RATE LIMITS (haiku55 K=3)" in w for w in rk.warnings)
+              and rk.state["api"]["rate_limits"]["haiku55"]["projections"][0]["decision"] == "skip",
+              f"after the smoke trial: K10 pair skipped for rate limits, K3 pair runs with a loud warning ({why})")
+
+        # M2c: throttled trials
+        s_ok = {"attempts": 100, "calls": 95, "http_429": 3, "retries": 5}
+        s_429 = {"attempts": 100, "calls": 80, "http_429": 12, "retries": 20}
+        s_ret = {"attempts": 130, "calls": 100, "http_429": 2, "retries": 30}
+        check(K.throttle_numbers(s_ok)[2] is False and K.throttle_numbers(s_429)[2] is True
+              and K.throttle_numbers(s_ret)[2] is True and K.throttle_numbers(s_429)[0] == 0.12,
+              "throttled = 429 share of attempts > 5% or retries per call > 0.25")
+        night = Path(td) / "n3" / "stageB" / "haiku55_K10_on"
+        (night / "mindcraft").mkdir(parents=True)
+        recs = [{"event": "llm_call", "t_wall": 10 + i, "ok": True, "model": "claude-haiku-5-5", "attempts": 2 if i % 3 == 0 else 1,
+                 "http_errors": [429] if i % 3 == 0 else [], "latency_s": 2, "input_tokens": 10, "completion_tokens": 10,
+                 "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0} for i in range(30)]
+        (night / "mindcraft" / "agent_01.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+        (night / "run_meta.json").write_text(json.dumps({"plan": {"model": "haiku55", "k": 10}, "t_measure_start": 0,
+                                                         "t_measure_end": 100, "t_mindcraft_start": 0, "t_end": 110,
+                                                         "config_snapshot": {"_kit": {"api": {"model": "claude-haiku-5-5"}}}}))
+        am = analyze.api_metrics(night)
+        check(am["api_throttled"] is True and am["api_429_share"] == 0.25 and am["api_retries_per_call"] == 0.333,
+              f"analyze.api_metrics flags a throttled trial and shows both numbers {am['api_429_share']} {am['api_retries_per_call']}")
+
+        # minor 2: a run without t_end counts agent time only up to its last call
+        lk = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "n4")))
+        ld = Path(td) / "n4" / "stageB" / "haiku55_K3_on"
+        (ld / "mindcraft").mkdir(parents=True)
+        (ld / "mindcraft" / "a.jsonl").write_text(json.dumps({**recs[0], "t_wall": 1100.0}) + "\n")
+        (ld / "run_meta.json").write_text(json.dumps({"plan": {"model": "haiku55", "k": 3}, "t_mindcraft_start": 1000.0,
+                                                      "config_snapshot": {"_kit": {"api": {"model": "claude-haiku-5-5"}}}}))
+        led = lk.api_ledger()
+        check(len(led) == 1 and led[0]["agent_s"] == 300.0, f"unfinished run: agent-seconds end at its last call ({led})")
+
+        # minor 5: three monitor errors in a row stop the step; unpriced calls fail the smoke trial
+        mk = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "n5")))
+        mk.log = lambda msg="": None
+        t0 = _t.time()
+
+        def broken():
+            raise RuntimeError("guard bug")
+        rc = mk.run_proc(["sleep", "60"], Path(td) / "n5" / "log.txt", 120, Path(td), monitor=broken)
+        check(_t.time() - t0 < 20, f"a monitor that fails 3 times in a row stops the trial ({_t.time() - t0:.0f} s, rc {rc})")
+        ud = Path(td) / "n5" / "smoke" / "stageB" / "haiku55_K1_smoke"
+        (ud / "mindcraft").mkdir(parents=True)
+        (ud / "mindcraft" / "a.jsonl").write_text(json.dumps({**recs[1], "model": "claude-unknown-9"}) + "\n")
+        (ud / "run_meta.json").write_text(json.dumps({"plan": {"model": "haiku55", "k": 1}}))
+        arc, amsg = mk.api_health(ud, smoke=True)
+        check(arc == 1 and "no price in api_models.json" in amsg, f"smoke trial with unpriced calls fails ({amsg})")
+
+        # minor 7: API profiles written from other settings are moved aside and written again
+        pk = overnight.Kit(_ns(plan="api", models="haiku55", out=str(Path(td) / "n6")))
+        pk.log = lambda msg="": None
+        d = pk.api_profiles_dir("haiku55", "claude-haiku-5-5")
+        again = pk.api_profiles_dir("haiku55", "claude-haiku-5-5")
+        before = sorted(p.name for p in d.iterdir())
+        pk.api["models"]["haiku55"]["params"] = {"output_config": {"effort": "high"}}
+        pk.api_profiles_dir("haiku55", "claude-haiku-5-5")
+        new = json.loads((d / "haiku55" / "agent_01.json").read_text())["model"]["params"]
+        old = [p for p in d.iterdir() if p.name.startswith("_old_haiku55_")]
+        check(again == d and before == ["haiku55", "haiku55.kit_spec.json"] and new == {"output_config": {"effort": "high"}}
+              and len(old) == 1 and json.loads((old[0] / "agent_01.json").read_text())["model"]["params"] == spec["params"]
+              and pk.state["api_profiles"]["haiku55"]["model_block"]["params"] == new
+              and any("written again" in w for w in pk.warnings),
+              "stale API profiles (other params) are moved aside, written again and recorded; unchanged ones are reused")
+
+
+def test_layout() -> None:
+    """9. Cache-friendly prompt layout (claude.js params.prompt_layout 'state_after_history')."""
+    print("9. Cache-friendly prompt layout (haiku55_cache, haiku55_high_cache)")
+    import api_kit as K
+    sys.path.insert(0, str(BENCH / "common"))
+    import conditions as C
+    api = K.load_api_models()
+    partners = {"haiku55_cache": "haiku55", "haiku55_high_cache": "haiku55_high"}
+    for key, base in partners.items():
+        a, b = api["models"].get(key) or {}, api["models"][base]
+        ok = (a.get("identifier") == b["identifier"] and a.get("prompt_order") == b["prompt_order"]
+              and a.get("profiles_from") == b["profiles_from"] and a.get("api") == b["api"]
+              and a.get("params") == {**b["params"], "prompt_layout": "state_after_history"}
+              and K.prompt_layout_of(a.get("params")) == "state_after_history" and K.prompt_layout_of(b["params"]) == "default")
+        check(ok, f"api_models.json {key} = {base} + params.prompt_layout state_after_history")
+    ident = api["models"]["haiku55_cache"]["identifier"]
+    p0, p1 = K.prior_usd_per_agent_hour(api, ident), K.prior_usd_per_agent_hour(api, ident, "5m", "haiku55_cache")
+    scale = api["models"]["haiku55_cache"]["cost_prior_scale"]
+    check(abs(p1 - p0 * scale) < 1e-12 and K.prior_usd_per_agent_hour(api, ident, "5m", "haiku55") == p0,
+          f"cost prior: ${p0:.3f} per agent-hour, x {scale} for haiku55_cache = ${p1:.3f}")
+    names = [s.name for s in overnight.Kit(_ns(plan="api", models="haiku55,haiku55_cache,haiku55_high_cache,haiku55_high",
+                                                arms="on", ks="10")).build_plan()]
+    want = ["smoke-haiku55-K1-on", "smoke-haiku55_cache-K1-on", "smoke-haiku55_high_cache-K1-on", "smoke-haiku55_high-K1-on",
+            "B-haiku55-K10-on", "B-haiku55_cache-K10-on", "B-haiku55_high_cache-K10-on", "B-haiku55_high-K10-on", "analysis"]
+    check(names == want, f"plan: one smoke trial per model, then the trials in --models order {names}")
+    r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--models",
+                        "haiku55,haiku55_cache", "--arms", "on", "--ks", "10", "--warmup-min", "5", "--measure-min", "20"],
+                       capture_output=True, text=True)
+    lines = [ln for ln in r.stdout.splitlines() if "API model haiku55" in ln]
+    check(r.returncode == 0 and len(lines) == 2 and "prompt layout default" in lines[0]
+          and "prompt layout state_after_history" in lines[1] and "cost_prior_scale" in lines[1]
+          and "B-haiku55_cache-K10-on" in r.stdout, f"dry run lists both models with their layout and estimate {lines}")
+    cfg = json.loads((BENCH / "bench.config.json").read_text())
+    with tempfile.TemporaryDirectory() as td:
+        kit = overnight.Kit(_ns(plan="api", models="haiku55,haiku55_cache", out=str(Path(td) / "real")))
+        cfg_api = json.loads(json.dumps(cfg))
+        ids, recs = {}, {}
+        for key in ("haiku55", "haiku55_cache", "haiku55_high", "haiku55_high_cache"):
+            d = kit.api_profiles_dir(key, ident) / key
+            profs = sorted(d.glob("agent_*.json"))
+            blk = json.loads(profs[0].read_text())["model"]
+            if key.endswith("_cache"):
+                check(blk == {"api": "anthropic", "model": ident, "params": api["models"][key]["params"]} and "url" not in blk,
+                      f"{key} profiles: model block with params.prompt_layout, no url {blk}")
+            cfg_api["models"][key] = {**api["models"][key], "identifier": ident}
+            if key == "haiku55_cache":
+                check(C.profile_problems(cfg_api, key, overnight.REPO, [str(x) for x in profs[:2]]) == [],
+                      "the bench runner's profile check accepts the haiku55_cache profiles")
+            rec = C.collect_conditions(cfg_api, key, overnight.REPO, kit.arm_overrides("on"), [str(x) for x in profs[:2]],
+                                       bench_root=BENCH, tick_rate=20)
+            ids[key], recs[key] = rec["condition_id"], rec
+        cond = recs["haiku55_cache"]["conditions"]
+        check(cond["model"]["params"].get("prompt_layout") == "state_after_history"
+              and cond["profiles"][0]["model"]["params"].get("prompt_layout") == "state_after_history"
+              and "prompt_layout" not in (recs["haiku55"]["conditions"]["model"]["params"] or {}),
+              "run_meta conditions show the layout (conditions.model.params and the profiles' model params)")
+        check(len(set(ids.values())) == 4, f"4 different condition_ids {ids}")
+        # analysis: two fake trials that differ only in the layout -> the Prompt layout table with a Δ row
+        rows = []
+        for key, (inp, rd_, wr) in {"haiku55": (3000, 4260, 130), "haiku55_cache": (1120, 5430, 860)}.items():
+            rd = Path(td) / "night" / "stageB" / f"{key}_K10_on"
+            (rd / "mindcraft").mkdir(parents=True)
+            recs_ = [{"event": "llm_call", "t_wall": 10 + i, "ok": True, "model": ident, "purpose": "conversation", "attempts": 1,
+                      "input_tokens": inp, "cache_read_input_tokens": rd_, "cache_creation_input_tokens": wr,
+                      "completion_tokens": 55, "latency_s": 0.7} for i in range(20)]
+            (rd / "mindcraft" / "agent_01.jsonl").write_text("".join(json.dumps(e) + "\n" for e in recs_))
+            (rd / "run_meta.json").write_text(json.dumps({"plan": {"model": key, "k": 10}, "t_measure_start": 0, "t_measure_end": 3600,
+                                                         "t_mindcraft_start": 0, "t_end": 3700,
+                                                         "config_snapshot": {"_kit": {"api": {"model": ident}},
+                                                                             "models": {key: cfg_api["models"][key]}}}))
+            am = analyze.api_metrics(rd)
+            rows.append({"model": key, "agents": 10, "arm": "on", "variant": "", "decisions_per_agent_hour": 360.0,
+                         "conv_p50_s": 0.6, "parse_failure_rate": 0.02, "command_failure_rate": 0.18,
+                         "discarded_reply_rate": 0.02, **am})
+        sec = "\n".join(analyze.layout_section(rows))
+        dl = [ln for ln in sec.splitlines() if "**Δ state_after_history vs default**" in ln]
+        cells = [c.strip() for c in dl[0].split("|")] if dl else []
+        c0, c1 = rows[0]["api_conv_usd_per_call"], rows[1]["api_conv_usd_per_call"]
+        want_usd = K.call_cost_usd({"ok": True, "input_tokens": 1120, "cache_read_input_tokens": 5430,
+                                    "cache_creation_input_tokens": 860, "completion_tokens": 55}, K.pricing_for(ident, api))
+        check(rows[0]["api_prompt_layout"] == "default" and rows[1]["api_prompt_layout"] == "state_after_history"
+              and abs(c1 - round(want_usd, 6)) < 1e-9 and rows[1]["api_conv_cache_write"] == 860
+              and "## Prompt layout" in sec and "state_after_history (haiku55_cache)" in sec and "default (haiku55)" in sec
+              and len(cells) > 10 and cells[7] == f"{(c1 / c0 - 1) * 100:+.0f}%" and cells[8] == f"{(1120 / 3000 - 1) * 100:+.0f}%",
+              f"analysis: api_metrics reads the layout and per-call tokens; the Prompt layout table pairs the two with a Δ row {cells[6:10]}")
+        check(analyze.layout_section(rows[:1]) == [], "no Prompt layout table without a pair")
+
+
+class Step_local:  # a local-model step for the guard test
+    kind, model, arm, k, name, variant = "stageB", "qwen36", "on", 3, "B-qwen36-K3-on", None
+
+
+if __name__ == "__main__":
+    test_replay()
+    test_plan()
+    test_variants()
+    test_dry_run()
+    test_arms()
+    test_conditions()
+    test_api()
+    test_review_fixes()
+    test_layout()
+    print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
+    sys.exit(1 if FAILS else 0)

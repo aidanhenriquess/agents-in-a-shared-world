@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// Stand-in for ~/.lmstudio/bin/lms that drives mock_lmstudio.mjs instead of LM Studio. Used only by the kit's
+// --mock mode and validate_mock.sh, so the load/unload/ps steps run for real without touching LM Studio.
+// Supports the subset the kit and the bench scripts call:
+//   fake_lms ps [--json] | load <key> [--identifier X] [-c|--context-length N] [--gpu G] [--parallel P] [--ttl S] [-y]
+//            [--speculative-draft-simple] [--speculative-draft-model M] ... | unload (--all | <identifier>) | ls | version
+//            | runtime ls
+// Mock address: $MOCK_LMS_URL (default http://127.0.0.1:18622).
+const BASE = (process.env.MOCK_LMS_URL || 'http://127.0.0.1:18622').replace(/\/+$/, '').replace(/\/v1$/, '');
+
+async function call(method, path, body) {
+    let r;
+    try {
+        r = await fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    } catch (e) {
+        console.error(`fake_lms: mock LM Studio not reachable at ${BASE} (${e.cause?.code || e.message})`);
+        process.exit(1);
+    }
+    const txt = await r.text();
+    let data; try { data = JSON.parse(txt); } catch { data = txt; }
+    return { ok: r.ok, status: r.status, data };
+}
+
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+function opt(names, takesValue = true) {
+    for (const n of names) {
+        const i = argv.indexOf(n);
+        if (i >= 0) return takesValue ? argv[i + 1] : true;
+        const eq = argv.find(a => a.startsWith(n + '='));
+        if (eq) return eq.slice(n.length + 1);
+    }
+    return undefined;
+}
+const VALUE_FLAGS = new Set(['--identifier', '-c', '--context-length', '--gpu', '--parallel', '--ttl', '--speculative-draft-model',
+    '--speculative-draft-max-tokens', '--speculative-draft-min-tokens', '--speculative-draft-min-continue-probability']);
+function positional() {
+    const out = [];
+    for (let i = 1; i < argv.length; i++) {
+        if (argv[i].startsWith('-')) { if (VALUE_FLAGS.has(argv[i])) i++; continue; }
+        out.push(argv[i]);
+    }
+    return out;
+}
+
+if (cmd === 'ps') {
+    const { data } = await call('GET', '/__mock/ps');
+    if (opt(['--json'], false)) { console.log(JSON.stringify(data)); process.exit(0); }
+    if (!data.length) { console.log('\n   No models are currently loaded.\n'); process.exit(0); }
+    console.log('IDENTIFIER MODEL STATUS CONTEXT PARALLEL');
+    for (const r of data) console.log(`${r.identifier} ${r.path} ${String(r.status).toUpperCase()} ${r.contextLength} ${r.parallel ?? '-'}`);
+} else if (cmd === 'load') {
+    const key = positional()[0];
+    if (!key) { console.error('fake_lms load: model key required'); process.exit(1); }
+    const flags = {};
+    for (const f of ['--speculative-draft-simple', '--speculative-draft-mtp']) if (opt([f], false)) flags[f.slice(2)] = true;
+    for (const f of ['--speculative-draft-model', '--speculative-draft-max-tokens', '--gpu', '--ttl']) { const v = opt([f]); if (v !== undefined) flags[f.slice(2)] = v; }
+    const ctx = opt(['-c', '--context-length']);
+    const par = opt(['--parallel']);
+    const r = await call('POST', '/__mock/load', { key, identifier: opt(['--identifier']), context_length: ctx ? Number(ctx) : undefined,
+        parallel: par ? Number(par) : undefined, flags });
+    if (!r.ok) { console.error(`fake_lms load failed (${r.status}): ${JSON.stringify(r.data)}`); process.exit(1); }
+    console.log(`Model loaded successfully (mock): ${r.data.identifier} (${r.data.path}), context ${r.data.contextLength}, parallel ${r.data.parallel ?? '-'}`);
+} else if (cmd === 'unload') {
+    const all = opt(['--all', '-a'], false);
+    const id = positional()[0];
+    if (!all && !id) { console.error('fake_lms unload: --all or an identifier'); process.exit(1); }
+    const r = await call('POST', '/__mock/unload', all ? { all: true } : { identifier: id });
+    if (!r.ok) { console.error(`fake_lms unload failed (${r.status}): ${JSON.stringify(r.data)}`); process.exit(1); }
+    console.log(r.data.unloaded.length ? `Unloaded (mock): ${r.data.unloaded.join(', ')}` : 'No models to unload (mock).');
+} else if (cmd === 'ls') {
+    const { data } = await call('GET', '/api/v0/models');
+    for (const m of data.data) console.log(`${m.id} ${m.type} ${m.state}`);
+} else if (cmd === 'version' || cmd === '--version') {
+    console.log('fake_lms (mock for the overnight kit)');
+} else if (cmd === 'runtime' && (argv[1] === 'ls' || argv[1] === 'list')) {
+    console.log('fake_lms runtime list (mock): no real engines');
+} else {
+    console.error(`fake_lms: unsupported command '${cmd ?? ''}'`);
+    process.exit(64);
+}

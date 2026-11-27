@@ -1,0 +1,511 @@
+{
+ "llm_calls": {
+  "conversation:ok": 155,
+  "memory_summary:ok": 59,
+  "conversation:aborted": 8
+ },
+ "response_discarded": {
+  "aborted_in_flight": 8,
+  "before_request": 2
+ },
+ "event_counts": {
+  "agent_start": 7,
+  "embedding_cache": 7,
+  "self_prompt_start": 1,
+  "llm_call": 222,
+  "decision": 165,
+  "action_start": 144,
+  "action_end": 144,
+  "command_result": 151,
+  "memory_summary_done": 59,
+  "self_prompt_kept": 26,
+  "mode_activation": 33,
+  "clean_kill": 6,
+  "init_message_skipped": 6,
+  "docs_retrieved": 65,
+  "response_discarded": 10,
+  "decision_waited_for_mode": 5
+ },
+ "commands_sent": 151,
+ "commands_executed": 151,
+ "result_categories": {
+  "fail_or_partial": 14,
+  "ok": 129,
+  "interrupted_with_text": 8
+ },
+ "silent_drops": 2,
+ "per_command": [
+  {
+   "cmd": "!craftRecipe",
+   "sent": 28,
+   "executed": 28,
+   "ok": 25,
+   "fail_or_partial": 2,
+   "interrupted_with_text": 1,
+   "dur_med_s": 0.5,
+   "dur_max_s": 24.7
+  },
+  {
+   "cmd": "!collectBlocks",
+   "sent": 13,
+   "executed": 13,
+   "fail_or_partial": 2,
+   "ok": 9,
+   "interrupted_with_text": 2,
+   "dur_med_s": 43.2,
+   "dur_max_s": 76.5
+  },
+  {
+   "cmd": "!travelTo",
+   "sent": 11,
+   "executed": 11,
+   "ok": 5,
+   "interrupted_with_text": 3,
+   "fail_or_partial": 3,
+   "dur_med_s": 9.7,
+   "dur_max_s": 30.2
+  },
+  {
+   "cmd": "!smeltItem",
+   "sent": 6,
+   "executed": 6,
+   "ok": 6,
+   "dur_med_s": 44.1,
+   "dur_max_s": 84.0
+  },
+  {
+   "cmd": "!rememberPlace",
+   "sent": 5,
+   "executed": 5,
+   "ok": 5,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!scanRegion",
+   "sent": 5,
+   "executed": 5,
+   "ok": 5,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!placeBlockAt",
+   "sent": 5,
+   "executed": 5,
+   "ok": 5,
+   "dur_med_s": 0.1,
+   "dur_max_s": 0.1
+  },
+  {
+   "cmd": "!findBlocks",
+   "sent": 4,
+   "executed": 4,
+   "ok": 4,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!sendMessage",
+   "sent": 4,
+   "executed": 4,
+   "ok": 4,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!equipToSlot",
+   "sent": 4,
+   "executed": 4,
+   "ok": 4,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.1
+  },
+  {
+   "cmd": "!fillRegion",
+   "sent": 4,
+   "executed": 4,
+   "ok": 4,
+   "dur_med_s": 0.5,
+   "dur_max_s": 1.8
+  },
+  {
+   "cmd": "!getEventLog",
+   "sent": 4,
+   "executed": 4,
+   "ok": 4,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!goToRememberedPlace",
+   "sent": 4,
+   "executed": 4,
+   "ok": 2,
+   "fail_or_partial": 1,
+   "interrupted_with_text": 1,
+   "dur_med_s": 10.3,
+   "dur_max_s": 35.5
+  },
+  {
+   "cmd": "!putInContainerAt",
+   "sent": 4,
+   "executed": 4,
+   "ok": 4,
+   "dur_med_s": 0.8,
+   "dur_max_s": 1.8
+  },
+  {
+   "cmd": "!findEntities",
+   "sent": 4,
+   "executed": 4,
+   "ok": 4,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!goToSurface",
+   "sent": 3,
+   "executed": 3,
+   "ok": 2,
+   "fail_or_partial": 1,
+   "dur_med_s": 15.4,
+   "dur_max_s": 70.9
+  },
+  {
+   "cmd": "!attackEntity",
+   "sent": 3,
+   "executed": 3,
+   "ok": 3,
+   "dur_med_s": 8.9,
+   "dur_max_s": 12.7
+  },
+  {
+   "cmd": "!collectDroppedItems",
+   "sent": 3,
+   "executed": 3,
+   "fail_or_partial": 2,
+   "interrupted_with_text": 1,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.1
+  },
+  {
+   "cmd": "!useItemOnBlockAt",
+   "sent": 3,
+   "executed": 3,
+   "ok": 3,
+   "dur_med_s": 0.2,
+   "dur_max_s": 0.2
+  },
+  {
+   "cmd": "!writeNote",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!givePlayer",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 7.9,
+   "dur_max_s": 11.3
+  },
+  {
+   "cmd": "!readMessageLog",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!inspectContainerAt",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 7.3,
+   "dur_max_s": 13.6
+  },
+  {
+   "cmd": "!tossItem",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 0.0,
+   "dur_max_s": 0.0
+  },
+  {
+   "cmd": "!goToEntity",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 6.3,
+   "dur_max_s": 8.8
+  },
+  {
+   "cmd": "!breakBlocksInRegion",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 29.2,
+   "dur_max_s": 51.2
+  },
+  {
+   "cmd": "!breakBlockAt",
+   "sent": 2,
+   "executed": 2,
+   "ok": 2,
+   "dur_med_s": 0.5,
+   "dur_max_s": 0.9
+  },
+  {
+   "cmd": "!writeSign",
+   "sent": 2,
+   "executed": 2,
+   "fail_or_partial": 1,
+   "ok": 1,
+   "dur_med_s": 0.1,
+   "dur_max_s": 0.1
+  },
+  {
+   "cmd": "!stats",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!listPlaces",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!digDown",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 3.2,
+   "dur_max_s": 3.2
+  },
+  {
+   "cmd": "!takeFromContainerAt",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 0.8,
+   "dur_max_s": 0.8
+  },
+  {
+   "cmd": "!entityInfo",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!consume",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 1.6,
+   "dur_max_s": 1.6
+  },
+  {
+   "cmd": "!inventory",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!useItemOnEntity",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 1.1,
+   "dur_max_s": 1.1
+  },
+  {
+   "cmd": "!readSigns",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!keepDistanceFromEntity",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": 10.0,
+   "dur_max_s": 10.0
+  },
+  {
+   "cmd": "!readNotes",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!getCraftingPlan",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!startConversation",
+   "sent": 1,
+   "executed": 1,
+   "fail_or_partial": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!goToBed",
+   "sent": 1,
+   "executed": 1,
+   "fail_or_partial": 1,
+   "dur_med_s": 2.4,
+   "dur_max_s": 2.4
+  },
+  {
+   "cmd": "!searchDocs",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  },
+  {
+   "cmd": "!modes",
+   "sent": 1,
+   "executed": 1,
+   "ok": 1,
+   "dur_med_s": null,
+   "dur_max_s": null
+  }
+ ],
+ "restarts": [
+  {
+   "t_min": 6.3,
+   "msg": "Safely restarting to update inventory.",
+   "last_cmd": "!smeltItem",
+   "to_next_decision_s": 21.0
+  },
+  {
+   "t_min": 13.5,
+   "msg": "Safely restarting to update inventory.",
+   "last_cmd": "!smeltItem",
+   "to_next_decision_s": 9.2
+  },
+  {
+   "t_min": 18.3,
+   "msg": "Safely restarting to update inventory.",
+   "last_cmd": "!smeltItem",
+   "to_next_decision_s": 8.9
+  },
+  {
+   "t_min": 18.7,
+   "msg": "Safely restarting to update inventory.",
+   "last_cmd": "!sendMessage",
+   "to_next_decision_s": 7.7
+  },
+  {
+   "t_min": 35.7,
+   "msg": "Safely restarting to update inventory.",
+   "last_cmd": "!smeltItem",
+   "to_next_decision_s": 10.2
+  },
+  {
+   "t_min": 37.3,
+   "msg": "Safely restarting to update inventory.",
+   "last_cmd": "!smeltItem",
+   "to_next_decision_s": 9.4
+  }
+ ],
+ "restart_msgs": {
+  "Safely restarting to update inventory.": 6
+ },
+ "mode_activations": {
+  "elbow_room": 4,
+  "unstuck": 4,
+  "torch_placing": 9,
+  "item_collecting": 11,
+  "self_defense": 5
+ },
+ "mode_interrupted_command_actions": {
+  "unstuck->action:collectBlocks": 1,
+  "self_defense->action:collectBlocks": 1,
+  "unstuck->action:craftRecipe": 1,
+  "unstuck->action:travelTo": 2,
+  "self_defense->action:travelTo": 1,
+  "self_defense->action:goToRememberedPlace": 1
+ },
+ "decision_waited_for_mode": [
+  {
+   "event": "decision_waited_for_mode",
+   "mode": "mode:item_collecting",
+   "waited_s": 0.201,
+   "still_running": false
+  },
+  {
+   "event": "decision_waited_for_mode",
+   "mode": "mode:item_collecting",
+   "waited_s": 5.224,
+   "still_running": false
+  },
+  {
+   "event": "decision_waited_for_mode",
+   "mode": "mode:item_collecting",
+   "waited_s": 1.406,
+   "still_running": false
+  },
+  {
+   "event": "decision_waited_for_mode",
+   "mode": "mode:item_collecting",
+   "waited_s": 5.02,
+   "still_running": false
+  },
+  {
+   "event": "decision_waited_for_mode",
+   "mode": "mode:self_defense",
+   "waited_s": 5.425,
+   "still_running": false
+  }
+ ],
+ "memory_summaries": {
+  "count": 59,
+  "turns_total": 342,
+  "turns_median": 6
+ },
+ "span_min": 40.3,
+ "my_replies": {
+  "conversation": 160,
+  "memory_summary": 59,
+  "think_s_median": 5.2,
+  "decisions_nonempty": 155,
+  "replies_lost": 5
+ },
+ "prompt_chars": {
+  "system_median": 12537,
+  "system_max": 13574,
+  "total_median": 13626,
+  "total_max": 14983,
+  "n": 169
+ },
+ "docs_retrieved_events": 65
+}

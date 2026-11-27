@@ -1,0 +1,54 @@
+{
+ "checks": {
+  "OFF1 the spawn line is chatted by both agents (server chat log)": {
+   "ok": true,
+   "detail": [
+    "38 INFO]: [Not Secure] <agent_02> Hello world! I am agent_02",
+    "38 INFO]: [Not Secure] <agent_01> Hello world! I am agent_01"
+   ]
+  },
+  "OFF2 public chat is dropped while another agent is connected (no prompt holds it)": {
+   "ok": true,
+   "detail": 0
+  },
+  "OFF3 a whisper starts a model call (decision source user), history line without a \"[whisper]\" mark": {
+   "ok": true,
+   "detail": {
+    "calls": 6,
+    "user_decisions": 1,
+    "line": "Steve: psst agent_01 #o2"
+   }
+  },
+  "OFF4 the MindServer conversation path is used: \"(FROM OTHER BOT)\" message, decision source bot, MindServer relay": {
+   "ok": true,
+   "detail": {
+    "calls_with_tag": 4,
+    "bot_decisions": 3,
+    "relayed": 2
+   }
+  },
+  "OFF5 a whispered !stats runs at once and its replies are chatted": {
+   "ok": true,
+   "detail": [
+    "*Steve used stats* ",
+    "STATS - Position: x: -0.50, y: -60.00, z"
+   ]
+  },
+  "OFF6 the self-prompter stop line is chatted": {
+   "ok": true,
+   "detail": [
+    "Agent did not use command in the last 3 auto-prompts. Stoppi"
+   ]
+  },
+  "OFF7 nothing of the new routing: no chat_in / chat_queue_shown / scripted_line / shut_up_ended events, no message block": {
+   "ok": true,
+   "detail": {
+    "events": {
+     "agent_01": [],
+     "agent_02": []
+    },
+    "blocks": 0
+   }
+  }
+ }
+}

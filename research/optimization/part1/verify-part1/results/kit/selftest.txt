@@ -1,0 +1,53 @@
+1. analysis replay vs results/summary.csv
+  ok   14/14 past Stage B runs reproduce summary.csv in 13 columns
+  ok   past baseline: 14 old-setup runs kept, none left out []
+  ok   past run setups {'new': 'new', 'fix': 'old+switches', 'old': 'old', 'no_record': 'old'}
+2. plan order and filters
+  ok   live trial order ['qwen36-K10-on', 'qwen36-K10-off', 'andy42-K10-off', 'andy42-K10-on', 'qwen36-K3-on', 'qwen36-K3-off', 'andy42-K3-off', 'andy42-K3-on']
+  ok   full plan ['B-qwen36-K10-on', 'B-qwen36-K10-off', 'B-andy42-K10-off', 'B-andy42-K10-on', 'B-qwen36-K3-on', 'B-qwen36-K3-off', 'B-andy42-K3-off', 'B-andy42-K3-on', 'L-qwen36', 'L-andy42', 'analysis']
+  ok   --only filter
+  ok   core + variants ['B-qwen36-K10-on', 'B-qwen36-K10-off', 'B-andy42-K10-off', 'B-andy42-K10-on', 'B-qwen36-K3-on', 'B-qwen36-K3-off', 'B-andy42-K3-off', 'B-andy42-K3-on', 'V-andy42_flash_attention-B-K10-on', 'V-andy42_flash_attention-probe', 'S-qwen36-summary_cap_off', 'S-andy42-summary_cap_off', 'analysis']
+  ok   live trial estimate 2400 s (bench windows 300 + 1800 s + load/cool-down/server)
+3. variants.json
+  ok   andy42_flash_attention: REST keys ['flash_attention'] accepted by LM Studio 0.4.28's load schema
+  ok   andy42_flash_attention: run kind stageB
+  ok   andy42_flash_attention: run kind probe
+  ok   andy42_fa_batch2048: REST keys ['eval_batch_size', 'flash_attention', 'physical_batch_size'] accepted by LM Studio 0.4.28's load schema
+  ok   andy42_fa_batch2048: run kind stageB
+  ok   andy42_fa_batch2048: run kind probe
+  ok   andy42_spec_draft: run kind stageB
+  ok   summary_cap_off: setting summary_max_in_flight exists in settings.js
+  ok   background_summaries_off: setting background_summaries exists in settings.js
+  ok   embedding_cache_off: setting embedding_cache exists in settings.js
+4. dry run creates nothing
+  ok   dry run printed a plan and created no folder
+5. arms: ON, pure OFF baseline, OFF+fixes
+  ok   bench.config.json: extended_commands true (Q1) and craft_fix true (Q41)
+  ok   ON: extended_commands and craft_fix true
+  ok   OFF: extended_commands false and 16 switches false ['background_summaries', 'balanced_examples', 'craft_fix', 'elbow_room_off', 'embedding_cache', 'fast_torch_check', 'flow_fixes', 'goto_default_movements', 'item_collecting_off', 'movement_fixes', 'neutral_persona', 'run_player_chat_commands', 'scripted_chat_off', 'scripted_lines_to_log', 'unstuck_progress', 'upstream_fixes'], {'chat_routing': 'stock'}
+  ok   OFF: no effective sub-setting on
+  ok   --off-fixes ABBA order [('qwen36', 10, ['on', 'off_fixes']), ('andy42', 10, ['off_fixes', 'on'])]
+  ok   --off-fixes plan ['B-qwen36-K10-on', 'B-qwen36-K10-off_fixes', 'B-andy42-K10-off_fixes', 'B-andy42-K10-on', 'analysis']
+  ok   OFF+fixes: old setup with ['craft_fix', 'movement_fixes', 'upstream_fixes', 'unstuck_progress'] on, every other switch off
+  ok   --off-fixes-switches craft_fix
+  ok   three arms ['B-qwen36-K10-on', 'B-qwen36-K10-off', 'B-qwen36-K10-off_fixes', 'analysis']
+  ok   OFF: no setting unknown to the pre-Tier-1 tree is on
+  ok   OFF: a new switch the rules do not know, on in the bench config, is caught {'zz_new_switch': True, 'zz_new_choice': 'new'}
+  ok   OFF gates equal the flag-off reference in the repo tree 
+  ok   ON gates differ from flag off (20 gates)
+  ok   OFF arm settings: command/skill docs identical to the pre-Tier-1 docs (tools/docs_base.json)
+6. run_meta condition record
+  ok   qwen36: bench profiles match gen_profiles.py output
+  ok   qwen36 on: record complete (condition_id 9dc38f699823, code_id fd0bb91af9fb)
+  ok   qwen36 off: record complete (condition_id 5acce0d3b920, code_id fd0bb91af9fb)
+  ok   qwen36: same settings give the same condition_id
+  ok   andy42: bench profiles match gen_profiles.py output
+  ok   andy42 on: record complete (condition_id 7ff9cc2e42c2, code_id fd0bb91af9fb)
+  ok   andy42 off: record complete (condition_id d958052b2b3a, code_id fd0bb91af9fb)
+  ok   andy42: same settings give the same condition_id
+  ok   4 different condition_ids for 2 models x 2 arms {('qwen36', 'on'): '9dc38f699823', ('qwen36', 'off'): '5acce0d3b920', ('andy42', 'on'): '7ff9cc2e42c2', ('andy42', 'off'): 'd958052b2b3a'}
+  ok   recorded sub-settings equal the code's gates in 5 setting sets []
+  ok   qwen36 off_fixes: its own condition_id 67c2cb32fc58
+
+ALL OK
+../../../.venv/bin/python selftest.py  7.15s user 2.47s system 124% cpu 7.740 total

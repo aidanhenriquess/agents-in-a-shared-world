@@ -1,0 +1,191 @@
+[
+  {
+    "group": "craft",
+    "message": "oak_planks x1 #0",
+    "pass": true,
+    "out": "14 ms: Successfully crafted oak_planks, you now have 4 oak_planks.",
+    "ms": 14
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x2 #1",
+    "pass": false,
+    "out": "15 ms; made true told false synced false\nAction output:\nSuccessfully crafted oak_planks, you now have 4 oak_planks.\n\nclient {\"oak_log\":2}\nserver {\"oak_planks\":8,\"oak_log\":2}",
+    "ms": 15
+  },
+  {
+    "group": "craft",
+    "message": "stick x1 #0",
+    "pass": true,
+    "out": "11 ms: Successfully crafted stick, you now have 4 stick.",
+    "ms": 11
+  },
+  {
+    "group": "craft",
+    "message": "stick x2 #1",
+    "pass": false,
+    "out": "10 ms; made false told true synced true\nAction output:\nSuccessfully crafted stick, you now have 4 stick.\n\nclient {\"stick\":4}\nserver {\"stick\":4}",
+    "ms": 10
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #0",
+    "pass": false,
+    "out": "12 ms; made false told false synced true\nAction output:\nSuccessfully crafted crafting_table, you now have undefined crafting_table.\n\nclient {\"oak_planks\":2}\nserver {\"oak_planks\":2}",
+    "ms": 12
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #1",
+    "pass": true,
+    "out": "15 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 15
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #0",
+    "pass": false,
+    "out": "563 ms; made false told false synced false\nAction output:\nSuccessfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe.\n\nclient {\"stick\":2}\nserver {\"oak_planks\":4,\"stick\":3}",
+    "ms": 563
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #1",
+    "pass": false,
+    "out": "662 ms; made false told false synced false\nAction output:\nSuccessfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe.\n\nclient {\"stick\":2}\nserver {\"oak_planks\":4,\"stick\":3}",
+    "ms": 662
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #0",
+    "pass": false,
+    "out": "43 ms; made false told false synced false\nAction output:\nSuccessfully crafted stone_pickaxe, you now have undefined stone_pickaxe.\n\nclient {\"stick\":2}\nserver {\"cobblestone\":4,\"stick\":3}",
+    "ms": 43
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #1",
+    "pass": false,
+    "out": "96 ms; made false told false synced false\nAction output:\nSuccessfully crafted stone_pickaxe, you now have undefined stone_pickaxe.\n\nclient {\"stick\":2}\nserver {\"cobblestone\":4,\"stick\":3}",
+    "ms": 96
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #0",
+    "pass": false,
+    "out": "143 ms; made true told false synced false\nAction output:\nSuccessfully crafted furnace, you now have undefined furnace.\n\nclient {\"cobblestone\":1}\nserver {\"cobblestone\":1,\"furnace\":1}",
+    "ms": 143
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #1",
+    "pass": false,
+    "out": "143 ms; made true told false synced false\nAction output:\nSuccessfully crafted furnace, you now have undefined furnace.\n\nclient {\"cobblestone\":1}\nserver {\"cobblestone\":1,\"furnace\":1}",
+    "ms": 143
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #0",
+    "pass": false,
+    "out": "152 ms; made true told false synced false\nAction output:\nSuccessfully crafted chest, you now have undefined chest.\n\nclient {\"oak_planks\":1}\nserver {\"oak_planks\":1,\"chest\":1}",
+    "ms": 152
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #1",
+    "pass": false,
+    "out": "140 ms; made true told false synced false\nAction output:\nSuccessfully crafted chest, you now have undefined chest.\n\nclient {\"oak_planks\":1}\nserver {\"oak_planks\":1,\"chest\":1}",
+    "ms": 140
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (carried table) x1 #0",
+    "pass": false,
+    "out": "6449 ms; made false told false synced true\nAction output:\nPlaced crafting_table at (3400, -60, 3000).\nSuccessfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe.\nCollected 1 crafting_table.\n\nclient {\"oak_planks\":4,\"stick\":3,\"crafting_table\":1}\nserver {\"oak_planks\":4,\"stick\":3,\"crafting_table\":1}",
+    "ms": 6449
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (carried table) x1 #1",
+    "pass": false,
+    "out": "6449 ms; made false told false synced true\nAction output:\nPlaced crafting_table at (3400, -60, 3000).\nSuccessfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe.\nCollected 1 crafting_table.\n\nclient {\"oak_planks\":4,\"stick\":3,\"crafting_table\":1}\nserver {\"oak_planks\":4,\"stick\":3,\"crafting_table\":1}",
+    "ms": 6449
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (carried table) x1 #2",
+    "pass": false,
+    "out": "6449 ms; made false told false synced true\nAction output:\nPlaced crafting_table at (3400, -60, 3000).\nSuccessfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe.\nCollected 1 crafting_table.\n\nclient {\"oak_planks\":4,\"stick\":3,\"crafting_table\":1}\nserver {\"oak_planks\":4,\"stick\":3,\"crafting_table\":1}",
+    "ms": 6449
+  },
+  {
+    "group": "smelt",
+    "message": "raw_iron x2: flag off still restarts",
+    "pass": true,
+    "out": "21347 ms; kills [{\"t\":1795534776724,\"msg\":\"Safely restarting to update inventory.\"}]; Action output:\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nSuccessfully smelted raw_iron, got 2 iron_ingot.\nclient {\"iron_ingot\":2} server {\"iron_ingot\":1}"
+  },
+  {
+    "group": "smelt",
+    "message": "beef x2: flag off still restarts",
+    "pass": true,
+    "out": "20533 ms; kills [{\"t\":1795534801079,\"msg\":\"Safely restarting to update inventory.\"}]; Action output:\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nSuccessfully smelted beef, got 2 cooked_beef.\nclient {\"cooked_beef\":2,\"coal\":1} server {\"cooked_beef\":2,\"coal\":1}"
+  },
+  {
+    "group": "pathcheck",
+    "message": "cup #0: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pass": false,
+    "out": "2436 ms, mode destructive, dug 2, corrections 0: Action output: Found destructive path. You have reached at 3470, -60, 3000.",
+    "ms": 2436,
+    "dug": 2,
+    "mode": "destructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "cup #1: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pass": false,
+    "out": "2451 ms, mode destructive, dug 2, corrections 0: Action output: Found destructive path. You have reached at 3470, -60, 3040.",
+    "ms": 2451,
+    "dug": 2,
+    "mode": "destructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "wall detour #0: walks round the 30-block wall",
+    "pass": false,
+    "out": "2118 ms, mode destructive, dug 2, corrections 0: Action output: Found destructive path. You have reached at 3528, -60, 3000.",
+    "ms": 2118,
+    "dug": 2,
+    "mode": "destructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "wall detour #1: walks round the 30-block wall",
+    "pass": true,
+    "out": "4648 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3528, -60, 3050.",
+    "ms": 4648,
+    "dug": 0,
+    "mode": "nondestructive",
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !goToCoordinates #0: through 4 inside corners, no snag",
+    "pass": false,
+    "out": "60913 ms, dug 0, corrections 1086: HARNESS TIMEOUT",
+    "ms": 60913,
+    "dug": 0,
+    "corrections": 1086
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !goToCoordinates #1: through 4 inside corners, no snag",
+    "pass": false,
+    "out": "61208 ms, dug 0, corrections 1134: HARNESS TIMEOUT",
+    "ms": 61208,
+    "dug": 0,
+    "corrections": 1134
+  }
+]

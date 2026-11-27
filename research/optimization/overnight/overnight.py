@@ -1,0 +1,1845 @@
+#!/usr/bin/env python3
+"""Overnight kit: live Mindcraft trials (extended_commands ON vs OFF) + latency scripts + one comparison table.
+
+Arms: on = the bench's settings_overrides with extended_commands true (the new setup); off = a pure baseline:
+extended_commands false and every switch of its family (craft_fix, movement_fixes, ..., chat_routing 'stock') set to
+the old behaviour explicitly, so bench.config.json's craft_fix true (Q41) does not reach it; off_fixes (--off-fixes,
+instead of off; QUESTIONS.md Q58 is open) = the old setup plus the mechanics fixes (common/conditions.FIX_SWITCHES).
+
+Normally started through run_all.sh (which picks the bench venv and keeps the Mac awake). Examples:
+  ./run_all.sh --dry-run                      # print the plan with time estimates; starts nothing, calls nothing
+  ./run_all.sh                                # the full night (plan "full", about 9.5 h)
+  ./run_all.sh --deadline 07:30               # same, but skip any step that would end after 07:30
+  ./run_all.sh --plan core                    # only the 8 live trials (about 5.5 h)
+  ./run_all.sh --resume runs/<folder>         # continue a night that was interrupted (finished steps are skipped)
+  ./run_all.sh --list-variants                # optional LM Studio / Mindcraft variants (not run unless asked)
+
+Per model step it unloads every model, loads the one it needs (same lms load command as PRE_RUN_CHECKLIST.md),
+runs, and unloads again. Every step runs in its own process; a failed step is logged, its folder is set aside
+(moved, never deleted), it is retried once if time allows, and the night goes on. The comparison table is built at
+the end in every case. touch <out>/STOP to stop after the current step. Nothing in BENCH or REPO is modified:
+the live trials use a frozen copy of the Mindcraft tree, the kit's own Paper working directory and output folder.
+
+Anthropic API models (api_models.json; haiku55 = Claude Haiku 5.5), e.g. the API plan:
+  ./run_all.sh --plan api --dry-run           # smoke trial, then haiku55 K10/K3 ON/OFF (ABBA), analysis; with costs
+  ./run_all.sh --plan api --max-usd 15        # the same for real (needs ANTHROPIC_API_KEY in mindcraft-ce/keys.json)
+For an API model the kit loads no LLM (LM Studio keeps only the embedding model), skips lmstudio_check, the latency
+scripts and the LM Studio variants, hands the API key only to the Mindcraft process (never written anywhere; the
+output folder is scanned for it after every step), stops on API errors that no retry fixes, and stops cleanly when
+the night's spend plus the projected cost of the remaining API steps would exceed --max-usd.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BENCH = HERE.parent.parent.parent
+REPO = BENCH / "mindcraft-ce"
+PRE_TIER1_TREE = HERE.parent / "baseline_pre_tier1" / "tree"  # durable pre-Tier-1 copy (its settings.js keys)
+LAT = HERE.parent / "latency_scripts"
+sys.path.insert(0, str(BENCH / "common"))
+from benchlib import WORLD_DIRS, lms_bin as bench_lms_bin, load_config, node_version, on_ac_power, resolve_java  # noqa: E402
+import run_health  # noqa: E402  (BENCH/common/run_health.py, read-only use)
+import conditions  # noqa: E402  (BENCH/common/conditions.py: sub-setting rules, OFF-arm baseline, gate check)
+sys.path.insert(0, str(HERE))
+import api_kit  # noqa: E402  (this kit: API prices, cost from llm_call records, key handling and scan)
+
+ARMS = ("on", "off", "off_fixes")
+DEFAULT_MODELS = {"api": "haiku55"}   # --models default per plan; every other plan: qwen36,andy42
+LOCAL_DEFAULT_MODELS = "qwen36,andy42"
+API_STOP_S = 30   # agent time after a trial's measured window until Mindcraft is stopped (cost projection)
+
+DEFAULT_MC_PORT = 25565
+SERVER_FILES = ["libraries", "cache", "versions", "plugins", "config", "bukkit.yml", "spigot.yml", "commands.yml",
+                "help.yml", "permissions.yml", "eula.txt", "ops.json", "whitelist.json", "banned-ips.json",
+                "banned-players.json", "usercache.json", "version_history.json"]
+TREE_EXCLUDES = ["/node_modules", "/tmp", "/keys.json", "/.env", "/code_records", "/experiments", "/wandb", "/results",
+                 "/server_data*", ".DS_Store"]
+QUICK = {"measure_min": 15, "warmup_min": 3, "sim_min": 8, "sim_warmup_min": 2}
+
+
+# ----------------------------------------------------------------------------------------------- small helpers
+def now() -> float:
+    return time.time()
+
+
+def hm(t: float) -> str:
+    return time.strftime("%H:%M", time.localtime(t))
+
+
+def usd(x: float) -> str:
+    """Dollars for the cost-guard lines: cents, or 4 decimals below 10 cents (mock runs spend fractions of a cent)."""
+    return f"${x:.2f}" if x == 0 or abs(x) >= 0.1 else f"${x:.4f}"
+
+
+def dur(s: float) -> str:
+    s = int(s)
+    return f"{s // 3600}h{(s % 3600) // 60:02d}m" if s >= 3600 else f"{s // 60}m{s % 60:02d}s"
+
+
+def port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
+_PMSET_SLEEP_RE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) [+-]\d{4} Sleep\s+Entering Sleep state due to '([^']*)'")
+
+
+def sleep_events(t0: float, t1: float, log_text: str | None = None) -> list[tuple[str, str]]:
+    """System sleeps between t0 and t1 (epoch s) from `pmset -g log`: [(local time, reason)]. A sleep disconnects the
+    agents from the MindServer, which restarts them on wake (fix-reviews e2e runs). [] when pmset is not available."""
+    if log_text is None:
+        try:
+            log_text = subprocess.run(["pmset", "-g", "log"], capture_output=True, text=True, timeout=60).stdout
+        except Exception:  # noqa: BLE001
+            return []
+    out = []
+    for line in log_text.splitlines():
+        m = _PMSET_SLEEP_RE.match(line)
+        if not m:
+            continue
+        try:
+            t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
+        except ValueError:
+            continue
+        if t0 <= t <= t1:
+            out.append((m.group(1), m.group(2)))
+    return out
+
+
+def sleep_settings() -> dict:
+    """{'sleep_disabled': bool|None, 'lid_closed': bool|None} from pmset / ioreg (macOS only)."""
+    res: dict = {"sleep_disabled": None, "lid_closed": None}
+    try:
+        out = subprocess.run(["pmset", "-g"], capture_output=True, text=True, timeout=10).stdout
+        m = re.search(r"SleepDisabled\s+(\d)", out)
+        if m:
+            res["sleep_disabled"] = m.group(1) == "1"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        out = subprocess.run(["ioreg", "-r", "-k", "AppleClamshellState", "-d", "4"], capture_output=True, text=True,
+                             timeout=10).stdout
+        m = re.search(r'"AppleClamshellState" = (Yes|No)', out)
+        if m:
+            res["lid_closed"] = m.group(1) == "Yes"
+    except Exception:  # noqa: BLE001
+        pass
+    return res
+
+
+def http_json(url: str, body: dict | None = None, timeout: float = 30):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"},
+                                 method="POST" if body is not None else "GET")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode() or "null")
+
+
+class Log:
+    def __init__(self, path: Path):
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.f = open(path, "a", buffering=1)
+        self.lock = threading.Lock()
+
+    def __call__(self, msg: str = "") -> None:
+        with self.lock:
+            for line in str(msg).splitlines() or [""]:
+                stamped = f"[{time.strftime('%H:%M:%S')}] {line}"
+                print(stamped, flush=True)
+                self.f.write(stamped + "\n")
+
+
+# ----------------------------------------------------------------------------------------------- the plan
+class Step:
+    def __init__(self, kind: str, name: str, est_s: float, **kw):
+        self.kind, self.name, self.est_s = kind, name, est_s
+        self.model = kw.get("model")
+        self.k = kw.get("k")
+        self.arm = kw.get("arm")
+        self.variant = kw.get("variant")
+        self.attempt = 1
+        self.kw = kw
+
+    def __repr__(self) -> str:
+        return self.name
+
+
+def stage_b_pairs(models: list[str], ks: list[int], arms: list[str] | None = None) -> list[tuple[str, int, list[str]]]:
+    """Highest K first (the capacity question), models alternating; the arm order flips every pair (ABBA), so slow
+    drift over the night (swap, heat) does not favour one arm."""
+    order = [x for x in ARMS if x in (arms or ["on", "off"])]
+    out = []
+    for i, (k, m) in enumerate((k, m) for k in sorted(ks, reverse=True) for m in models):
+        out.append((m, k, list(order) if i % 2 == 0 else list(reversed(order))))
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- the kit
+class Kit:
+    def __init__(self, a: argparse.Namespace):
+        self.a = a
+        self.cfg = load_config()                        # BENCH/bench.config.json, read only
+        self.variants = json.loads((HERE / "variants.json").read_text())
+        self.mock = bool(a.mock)
+        if self.mock:
+            if ":1234" in a.mock:
+                sys.exit("--mock must not point at LM Studio's port 1234")
+            self.base_url = a.mock.rstrip("/")
+            if not self.base_url.endswith("/v1"):
+                self.base_url += "/v1"
+            self.lms = str(HERE / "mock" / "fake_lms")
+        else:
+            self.base_url = self.cfg["lmstudio"]["base_url"].rstrip("/")
+            self.lms = a.lms_bin or bench_lms_bin() or str(Path.home() / ".lmstudio" / "bin" / "lms")
+        self.rest_root = self.base_url[: -len("/v1")]
+        if a.resume:
+            self.out = Path(a.resume).resolve()
+        else:
+            tag = a.label or a.plan
+            self.out = (Path(a.out).resolve() if a.out else
+                        HERE / "runs" / f"{time.strftime('%Y%m%d-%H%M')}_{tag}{'_MOCK' if self.mock else ''}")
+        self.tree = self.out / "tree"
+        self.server_dir = self.out / "server_work"
+        self.state_path = self.out / "state.json"
+        self.state = json.loads(self.state_path.read_text()) if self.state_path.exists() else {"steps": {}}
+        self.loaded_once: set[str] = set()
+        self.stop_requested = False
+        self.hard_stop = False
+        self.child: subprocess.Popen | None = None
+        self.log: Log | None = None
+        self.t_start = now()
+        self.deadline = self._deadline(a.deadline)
+        self.warnings: list[str] = []
+        self.touched_lms = False
+        self.last_load: dict | None = None  # the exact load of the model now resident (recorded in each step config)
+        # Anthropic API models (api_models.json). The key is read in run(), kept only in memory and handed only to
+        # the Mindcraft process of an API step (bench_wrappers.py); it is never logged or written.
+        self.api = api_kit.load_api_models()
+        self.api_key: str | None = None
+        self.api_key_source = ""
+        self.api_halt: str | None = None      # reason every remaining API step is skipped (smoke failed, cost guard)
+        self.halt_all: str | None = None      # reason every remaining step is skipped (the API key was found on disk)
+        self.queue: list[Step] = []           # steps not started yet (the cost guard projects them)
+        self.emb_state: dict = {}             # LM Studio embedding server state for the current API step
+        self.api_lms_ok = False               # LM Studio answered for the current API step (unload after it)
+        self.pair_state: dict = {}            # (model, k, variant) -> ("started" | "declined", reason)
+        self.rate_decline: dict = {}          # (model, k, variant) -> reason (rate-limit check after the smoke trial)
+        self.rate_checked: set = set()        # API models whose smoke trial the rate-limit check has read
+        mu = getattr(a, "max_usd", None)
+        self.max_usd = 15.0 if mu is None else float(mu)
+        self.mock_anthropic = (getattr(a, "mock_anthropic", None) or "").rstrip("/") or None
+        if self.mock_anthropic:
+            if not self.mock:
+                sys.exit("--mock-anthropic is for --mock validation only (a real run talks to api.anthropic.com)")
+            if "anthropic.com" in self.mock_anthropic or not api_kit.is_loopback_url(self.mock_anthropic):
+                sys.exit("--mock-anthropic must be the fake server on this machine (http://127.0.0.1:<port>), "
+                         "never api.anthropic.com")
+
+    # ---------------------------------------------------------------- time plan
+    @staticmethod
+    def _deadline(hhmm: str | None) -> float:
+        if not hhmm:
+            return 0
+        h, m = map(int, hhmm.split(":"))
+        d = dt.datetime.now().replace(hour=h, minute=m, second=0, microsecond=0)
+        if d.timestamp() <= now():
+            d += dt.timedelta(days=1)
+        return d.timestamp()
+
+    def est_load(self, model: str | None = None) -> float:
+        if model and self.is_api(model):
+            return 10 if self.mock else 20   # only the embedding model is loaded
+        return 30 if self.mock else 90
+
+    def est_stage_b(self, model: str | None = None, smoke: bool = False) -> float:
+        a = self.a
+        return a.cooldown_s + self.est_load(model) + 60 + self.window_s(smoke) + 90
+
+    def window_s(self, smoke: bool = False) -> float:
+        """Agent time of a live trial: warm-up + measured window (the smoke trial has its own short windows)."""
+        a = self.a
+        if smoke:
+            return getattr(a, "smoke_warmup_s", 60) + getattr(a, "smoke_measure_s", 120)
+        return a.warmup_min * 60 + a.measure_min * 60
+
+    # ---------------------------------------------------------------- models
+    def models(self) -> list[str]:
+        return [m.strip() for m in (self.a.models or LOCAL_DEFAULT_MODELS).split(",") if m.strip()]
+
+    def is_api(self, model: str | None) -> bool:
+        return bool(model) and model in self.api["models"]
+
+    def api_ident(self, model: str) -> str:
+        return self.api["models"][model]["identifier"]
+
+    def api_step(self, step: "Step") -> bool:
+        return step.kind in ("stageB", "smoke") and self.is_api(step.model)
+
+    def est_latency(self) -> float:
+        a = self.a
+        n_cfg = len(a.latency_configs.split())
+        n_k = len(a.latency_ks.split())
+        probe = 60 if self.mock else 300
+        return self.est_load() + n_cfg * probe + n_cfg * n_k * (a.sim_min * 60 + 30 + 45)
+
+    def est_sim(self) -> float:
+        return self.est_load() + self.a.sim_min * 60 + 75
+
+    def arms(self) -> list[str]:
+        arms = [x.strip() for x in self.a.arms.split(",") if x.strip()]
+        bad = [x for x in arms if x not in ARMS]
+        if bad:
+            sys.exit(f"unknown arm(s) {bad}; arms are {', '.join(ARMS)}")
+        if getattr(self.a, "off_fixes", False):  # 'old setup + fixes' instead of the pure baseline (Q58 is open)
+            arms = ["off_fixes" if x == "off" else x for x in arms]
+        return list(dict.fromkeys(arms))
+
+    def rules_root(self) -> Path:
+        """The tree whose code defines the extended_commands switches: the frozen tree once it exists."""
+        if (self.tree / "src").is_dir():
+            return self.tree
+        return Path(self.a.tree).resolve() if getattr(self.a, "tree", None) else REPO
+
+    def fix_switches(self) -> list[str]:
+        v = getattr(self.a, "off_fixes_switches", None)
+        return [x.strip() for x in v.split(",") if x.strip()] if v else list(conditions.FIX_SWITCHES)
+
+    def arm_overrides(self, arm: str, variant: str | None = None) -> dict:
+        """settings_overrides for one arm: the bench's, then the arm, then --settings-json (both arms), then
+        --on-settings-json (ON only), then a Mindcraft sim variant."""
+        so = dict(self.cfg["mindcraft"]["settings_overrides"])
+        if arm == "on":
+            so["extended_commands"] = True
+        elif arm == "off":
+            so.update(conditions.baseline_off_settings(self.rules_root()))
+        elif arm == "off_fixes":
+            so.update(conditions.fixes_settings(self.rules_root(), self.fix_switches()))
+        else:
+            raise ValueError(f"unknown arm {arm}")
+        if getattr(self.a, "settings_json", None):
+            so.update(json.loads(self.a.settings_json))
+        if arm == "on" and getattr(self.a, "on_settings_json", None):
+            so.update(json.loads(self.a.on_settings_json))  # new-setup arm only; the baseline arm is untouched
+        if variant and variant in self.variants["mindcraft_sim"]:
+            so.update(self.variants["mindcraft_sim"][variant]["settings"])
+        return so
+
+    def build_plan(self) -> list[Step]:
+        a = self.a
+        models = self.models()
+        unknown = [m for m in models if m not in self.cfg["models"] and not self.is_api(m)]
+        if unknown:
+            sys.exit(f"unknown model(s) {unknown}; bench.config.json has {sorted(self.cfg['models'])}, "
+                     f"api_models.json has {sorted(self.api['models'])}")
+        ks = [int(k) for k in a.ks.split(",") if k.strip()]
+        arms = self.arms()
+        steps: list[Step] = []
+        if a.plan in ("full", "core", "quick", "api"):
+            for m, k, order in stage_b_pairs(models, ks, arms):
+                for arm in order:
+                    if arm in arms:
+                        steps.append(Step("stageB", f"B-{m}-K{k}-{arm}", self.est_stage_b(m), model=m, k=k, arm=arm))
+            # an API model starts with a short 1-agent smoke trial that stops the API steps on a bad key, model or
+            # request (and gives the cost guard a measured rate before the long trials)
+            smoke = [Step("smoke", f"smoke-{m}-K1-on", self.est_stage_b(m, smoke=True), model=m, k=1, arm="on")
+                     for m in models if self.is_api(m) and any(s.model == m for s in steps)]
+            steps = smoke + steps
+        if a.plan in ("full", "latency", "quick"):
+            for m in models:
+                if not self.is_api(m):  # latency_scripts/ measure LM Studio; not applicable to an API model
+                    steps.append(Step("latency", f"L-{m}", self.est_latency(), model=m))
+        for v in [x.strip() for x in (a.variants or "").split(",") if x.strip()]:
+            steps += self.variant_steps(v)
+        if a.only:
+            want = {x.strip() for x in a.only.split(",")}
+            steps = [s for s in steps if s.name in want]
+        steps.append(Step("analysis", "analysis", 60))
+        return steps
+
+    def variant_steps(self, v: str) -> list[Step]:
+        lv, sv = self.variants["lmstudio"], self.variants["mindcraft_sim"]
+        if v in lv:
+            spec = lv[v]
+            m = spec["model"]
+            out = []
+            for r in spec["runs"]:
+                if r[0] == "stageB":
+                    out.append(Step("stageB", f"V-{v}-B-K{r[1]}-{r[2]}", self.est_stage_b(), model=m, k=r[1], arm=r[2], variant=v))
+                elif r[0] == "probe":
+                    out.append(Step("probe", f"V-{v}-probe", self.est_load() + (60 if self.mock else 300), model=m, variant=v))
+            return out
+        if v in sv:  # sim_agents.mjs talks to LM Studio: local models only
+            return [Step("sim", f"S-{m}-{v}", self.est_sim(), model=m, variant=v) for m in self.models() if not self.is_api(m)]
+        sys.exit(f"unknown variant '{v}' (see --list-variants)")
+
+    def print_plan(self, steps: list[Step]) -> None:
+        t = now()
+        has_api = any(self.api_step(s) for s in steps)
+        lines = [f"plan '{self.a.plan}'{' (MOCK)' if self.mock else ''}: {len(steps)} steps -> {self.out}",
+                 f"  live trials: warm-up {self.a.warmup_min} min + measure {self.a.measure_min} min each; "
+                 f"latency sims: {self.a.sim_min} min each (warm-up {self.a.sim_warmup_min} min)",
+                 "  step                                  est      ends" + ("     est. API cost" if has_api else "")]
+        ledger = self.api_ledger() if has_api and self.out.exists() else []
+        spent = sum(r["usd"] for r in ledger)
+        api_steps = [s for s in steps if self.api_step(s)]
+        proj = {s.name: self.project_usd(s, ledger) for s in api_steps}
+        # the guard's own rule (_guard_decide), with each step's estimate taken as spent once it would have run
+        guard_skips: dict = {}
+        sim_spent, sim_pairs, t_sim = spent, {}, now()
+        for i, s in enumerate(steps):
+            if self.api_step(s):
+                why, _, _ = self._guard_decide(s, steps[i + 1:], sim_spent, ledger, sim_pairs, t_sim, {})
+                if why:
+                    guard_skips[s.name] = why
+                else:
+                    sim_spent += proj[s.name]
+            if s.name not in guard_skips:
+                t_sim += s.est_s
+        api_total = 0.0
+        for s in steps:
+            t += s.est_s
+            flag = "" if not self.deadline or t <= self.deadline or s.kind == "analysis" else "  (after deadline -> will be skipped)"
+            cost = ""
+            if self.api_step(s):
+                api_total += proj[s.name]
+                cost = f"   ~${proj[s.name]:6.2f}"
+                if s.name in guard_skips:
+                    flag += "  (cost guard at this estimate: skip)"
+            lines.append(f"  {s.name:<38}{dur(s.est_s):>8}   ~{hm(t)}{cost}{flag}")
+        cum = spent + api_total
+        lines.append(f"  total ~{dur(t - now())}, ends ~{time.strftime('%a %H:%M', time.localtime(t))}"
+                     + (f"; deadline {time.strftime('%a %H:%M', time.localtime(self.deadline))}" if self.deadline else ""))
+        if has_api:
+            m0 = next(s.model for s in steps if self.api_step(s))
+            rate, src = self.api_rate(m0, "on", ledger)
+            lines.append(f"  API cost: ~${api_total:.2f} estimated for these steps (Claude Haiku 5.5 prices; {src}: "
+                         f"~${rate * 3600:.2f} per agent-hour)" + (f", ${cum - api_total:.2f} already spent" if ledger else "")
+                         + f". Cost guard --max-usd {usd(self.max_usd)}: checked every {getattr(self.a, 'guard_every_s', 60):g} s "
+                         "during API trials and before each step, with the measured cost once there is one.")
+            lines.append("  Cost guard per pair: a pair (ON and OFF at one K) starts only if spend + its projected cost "
+                         "fits under the cap, K10 first, so the K3 pair is dropped first; after the smoke trial it uses "
+                         "the measured cost, and the smoke trial's rate-limit headers can skip a pair the account's "
+                         "limits cannot carry.")
+            if guard_skips:
+                lines.append(f"  !! at this estimate the cost guard skips {', '.join(guard_skips)} "
+                             f"({next(iter(guard_skips.values()))}). Raise --max-usd or run fewer steps")
+            for m in dict.fromkeys(s.model for s in steps if self.api_step(s)):  # every API model, in plan order
+                spec = self.api["models"][m]
+                r_m, src_m = self.api_rate(m, "on", ledger)
+                lines.append(f"  API model {m}: {self.api_ident(m)}, params {json.dumps(spec.get('params'))}, prompt layout "
+                             f"{api_kit.prompt_layout_of(spec.get('params'))}; ~${r_m * 3600:.2f} per agent-hour ({src_m}); "
+                             f"profiles = BENCH/profiles/{spec.get('profiles_from')} with the model block replaced; "
+                             "no LLM is loaded in LM Studio (only the embedding model)")
+        if any(s.kind == "stageB" for s in steps):
+            rules = conditions.sub_setting_rules(self.rules_root())
+            for arm in self.arms():
+                eff = conditions.effective_sub_settings(self.arm_overrides(arm), rules)
+                on = sorted(k for k, v in eff.items() if v is True and k != "extended_commands")
+                choices = ", ".join(f"{k}={eff[k]}" for k in conditions.CHOICE_FOLLOWS if k in eff)
+                lines.append(f"  arm {arm:<9} extended_commands={str(eff['extended_commands']).lower()}; "
+                             f"sub-settings on: {', '.join(on) or 'none'}" + (f"; {choices}" if choices else ""))
+        (self.log or print)("\n".join(lines))
+
+    # ---------------------------------------------------------------- state
+    def save_state(self) -> None:
+        tmp = self.state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.state, indent=2, default=str))
+        tmp.replace(self.state_path)
+
+    def mark(self, step: Step, **kw) -> None:
+        rec = self.state["steps"].setdefault(step.name, {})
+        rec.update(kw)
+        self.save_state()
+
+    # ---------------------------------------------------------------- processes
+    def run_proc(self, cmd: list[str], log_path: Path, timeout: float, cwd: Path, env: dict | None = None,
+                 monitor=None, stdin_data: str | None = None) -> int:
+        """Run a child in its own session, mirror its output, enforce a timeout. Ctrl-C is forwarded once (SIGINT),
+        so bench scripts shut down cleanly; a second Ctrl-C or the timeout escalates to SIGTERM / SIGKILL.
+        monitor(): called about every 2 s while the child runs (API trials: errors and cost guard); a returned
+        reason stops the child the same clean way as Ctrl-C, and so do 3 monitor exceptions in a row (a guard that
+        cannot run must not let the trial go on unguarded). stdin_data: written to the child's stdin, which is then
+        closed (the API key for bench_wrappers.py --key-stdin; never logged)."""
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        self.log(f"$ {' '.join(str(c) for c in cmd)}")
+        env = dict(env or os.environ)
+        env["PYTHONUNBUFFERED"] = "1"   # bench scripts print progress; see it live in the step log
+        mon_errors = 0
+        with open(log_path, "a") as lf:
+            p = subprocess.Popen([str(c) for c in cmd], cwd=cwd, env=env, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True,
+                                 stdin=subprocess.PIPE if stdin_data is not None else None)
+            if stdin_data is not None:
+                try:
+                    p.stdin.write(stdin_data)
+                    p.stdin.close()
+                except (BrokenPipeError, OSError):
+                    pass
+            self.child = p
+
+            def pump():
+                for line in p.stdout:
+                    lf.write(line)
+                    lf.flush()
+                    if self.a.verbose or line.startswith(("###", "  [", "run folder", "done:", "mindcraft started",
+                                                          "server ready", "✗", "PREFLIGHT", "  - ", "health", "[1]", "[2]",
+                                                          "[3]", "[4]", "    ✗", "sim:", "model ")):
+                        self.log("    | " + line.rstrip())
+            th = threading.Thread(target=pump, daemon=True)
+            th.start()
+            t_end = now() + timeout
+            sent_int = False
+            rc = None
+            while rc is None:
+                try:
+                    rc = p.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+                if rc is not None:
+                    break
+                why = None
+                if monitor is not None and not sent_int:
+                    try:
+                        why = monitor()
+                        mon_errors = 0
+                    except Exception as e:  # noqa: BLE001
+                        mon_errors += 1
+                        self.log(f"  monitor error {mon_errors}/3: {type(e).__name__}: {e}")
+                        if mon_errors >= 3:
+                            why = f"the monitor failed 3 times in a row ({type(e).__name__}: {e})"[:300]
+                if (self.stop_requested or now() > t_end or why) and not sent_int:
+                    self.log("  -> sending SIGINT to the step (clean shutdown)" + (" [timeout]" if now() > t_end else "")
+                             + (f" [{why}]" if why else ""))
+                    try:
+                        os.kill(p.pid, signal.SIGINT)
+                    except ProcessLookupError:
+                        pass
+                    sent_int = True
+                    t_end = max(t_end, now()) + 240
+                elif sent_int and (now() > t_end or self.hard_stop):
+                    self.log("  -> step did not stop; SIGTERM, then SIGKILL to its process group")
+                    for sig in (signal.SIGTERM, signal.SIGKILL):
+                        try:
+                            os.killpg(p.pid, sig)
+                        except ProcessLookupError:
+                            break
+                        try:
+                            rc = p.wait(timeout=30)
+                            break
+                        except subprocess.TimeoutExpired:
+                            continue
+                    if rc is None:
+                        rc = p.wait()
+            th.join(timeout=10)
+            self.child = None
+            if now() > t_end and sent_int:
+                return 124
+            return rc
+
+    def cleanup_processes(self, why: str) -> None:
+        """Stop only processes that belong to this night's folder (Paper in server_work, Mindcraft in tree, sims in
+        latency/variants). Paper gets SIGTERM, which runs its shutdown hook (saves and stops)."""
+        import psutil
+        mine = []
+        roots = [str(self.server_dir), str(self.tree), str(self.out / "latency"), str(self.out / "variants")]
+        for p in psutil.process_iter(["pid", "name", "cmdline", "username"]):
+            if p.pid == os.getpid():
+                continue
+            try:
+                cwd = p.cwd()
+                cmd = " ".join(p.info["cmdline"] or [])
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                continue
+            if any(cwd == r or cwd.startswith(r + os.sep) for r in roots) or any(r in cmd for r in roots[1:]):
+                if "overnight.py" in cmd or "analyze.py" in cmd:
+                    continue
+                mine.append(p)
+        if not mine:
+            return
+        self.log(f"cleanup ({why}): stopping {len(mine)} leftover process(es): "
+                 + ", ".join(f"{p.pid}:{p.info['name']}" for p in mine))
+        for p in mine:
+            try:
+                p.send_signal(signal.SIGTERM)
+            except psutil.NoSuchProcess:
+                pass
+        gone, alive = psutil.wait_procs(mine, timeout=60)
+        for p in alive:
+            try:
+                p.kill()
+            except psutil.NoSuchProcess:
+                pass
+        if alive:
+            self.log(f"  killed {len(alive)} that ignored SIGTERM")
+
+    # ---------------------------------------------------------------- LM Studio
+    def lms_env(self) -> dict:
+        env = os.environ.copy()
+        if self.mock:
+            env["MOCK_LMS_URL"] = self.rest_root
+        return env
+
+    def lms_cmd(self, *args: str, timeout: float = 600) -> tuple[int, str]:
+        if self.mock and not Path(self.lms).name.startswith("fake_lms"):
+            raise RuntimeError("mock mode must use mock/fake_lms")
+        try:
+            r = subprocess.run([self.lms, *args], capture_output=True, text=True, timeout=timeout, env=self.lms_env())
+        except subprocess.TimeoutExpired:
+            self.log(f"  lms {' '.join(args)}: timed out after {timeout}s")
+            return 124, ""
+        out = (r.stdout + r.stderr).strip()
+        self.log(f"  lms {' '.join(args)} -> rc {r.returncode}" + (f": {out.splitlines()[-1][:200]}" if out else ""))
+        return r.returncode, r.stdout
+
+    def unload_all(self) -> None:
+        self.lms_cmd("unload", "--all", timeout=180)
+
+    def listed_ids(self) -> list[str] | None:
+        """Model identifiers the server lists, or None if it does not answer."""
+        try:
+            return [m.get("id") for m in (http_json(self.base_url + "/models", timeout=10) or {}).get("data", [])]
+        except Exception:  # noqa: BLE001
+            return None
+
+    def ps_json(self) -> list[dict]:
+        rc, out = self.lms_cmd("ps", "--json", timeout=60)
+        try:
+            return json.loads(out) if rc == 0 else []
+        except json.JSONDecodeError:
+            return []
+
+    def prepare_model(self, model: str, variant: str | None) -> str:
+        """unload all -> load model (+ variant) -> load embedding -> wait until listed -> check. Returns identifier."""
+        mc = self.cfg["models"][model]
+        ident = mc["identifier"]
+        spec = self.variants["lmstudio"].get(variant) if variant else None
+        self.touched_lms = True
+        self.unload_all()
+        if spec and spec.get("load") == "rest":
+            body = {"model": mc["lms_load_key"], "context_length": mc["load_context_length"],
+                    "parallel": self.cfg["lmstudio"]["max_concurrent_predictions"], **spec["rest"], "echo_load_config": True}
+            self.log(f"  REST load (variant {variant}): POST {self.rest_root}/api/v1/models/load {json.dumps(body)}")
+            self.last_load = {"method": "rest", "body": body, "variant": variant,
+                              "embedding_argv": ["load", self.cfg["lmstudio"]["embedding_model"], "-y"]}
+            resp = http_json(self.rest_root + "/api/v1/models/load", body, timeout=900)
+            self.log(f"  -> {json.dumps(resp)[:400]}")
+            llms = [r for r in self.ps_json() if r.get("type", "llm") == "llm" and r.get("identifier")]
+            if len(llms) != 1:
+                raise RuntimeError(f"REST load: expected 1 loaded LLM, found {[r.get('identifier') for r in llms]}")
+            ident = llms[0]["identifier"]
+            self.log(f"  variant instance identifier: {ident} (profiles for this step use it as the model name)")
+        else:
+            extra = list(spec.get("lms_extra", [])) if spec else []
+            if any("<DRAFT_MODEL_KEY>" in x for x in extra):
+                if not self.a.draft_model:
+                    raise RuntimeError(f"variant {variant} needs --draft-model <lms model key>")
+                extra = [x.replace("<DRAFT_MODEL_KEY>", self.a.draft_model) for x in extra]
+            argv = ["load", mc["lms_load_key"], "--identifier", ident, "--context-length", str(mc["load_context_length"]),
+                    "--gpu", "max", "--parallel", str(self.cfg["lmstudio"]["max_concurrent_predictions"]), *extra, "-y"]
+            self.last_load = {"method": "lms", "argv": argv, "variant": variant,
+                              "embedding_argv": ["load", self.cfg["lmstudio"]["embedding_model"], "-y"]}
+            rc, _ = self.lms_cmd(*argv, timeout=900)
+            if rc != 0:
+                raise RuntimeError(f"lms load {mc['lms_load_key']} failed (rc {rc})")
+        emb = self.cfg["lmstudio"]["embedding_model"]
+        rc, _ = self.lms_cmd("load", emb, "-y", timeout=300)
+        if rc != 0:
+            self.warn(f"embedding model {emb} did not load (Mindcraft falls back to word overlap)")
+        t_end = now() + 180
+        while now() < t_end and ident not in (self.listed_ids() or []):
+            time.sleep(2)
+        if ident not in (self.listed_ids() or []):
+            raise RuntimeError(f"{ident} not listed at {self.base_url}/models after loading")
+        key = f"{model}|{variant or ''}"
+        if key not in self.loaded_once and not self.a.skip_lms_check:
+            self.loaded_once.add(key)
+            cfgp = self.write_cfg(f"check_{model}{'_' + variant if variant else ''}", model, "on", variant, ident)
+            rc = self.run_proc([sys.executable, HERE / "bench_wrappers.py", "lmstudio_check", "--cfg", cfgp,
+                                "--out-root", self.out, "--lms-bin", self.lms, "--", "--model", model],
+                               self.out / "logs" / f"lmstudio_check_{model}.log", 900, HERE, self.lms_env())
+            if rc == 1:
+                raise RuntimeError("lmstudio_check: model not usable (see logs/lmstudio_check_*.log)")
+            if rc != 0:
+                self.warn(f"lmstudio_check {model}{' ' + variant if variant else ''} reported a problem (rc {rc}); "
+                          "see logs/lmstudio_check_*.log. Continuing.")
+        return ident
+
+    def warn(self, msg: str) -> None:
+        self.warnings.append(msg)
+        self.state.setdefault("warnings", []).append(msg)
+        self.save_state()
+        self.log("WARNING: " + msg)
+
+    # ---------------------------------------------------------------- setup
+    def write_cfg(self, name: str, model: str, arm: str, variant: str | None, ident: str) -> Path:
+        c = copy.deepcopy(self.cfg)
+        c["mindcraft"]["dir"] = str(self.tree)
+        c["mindcraft"]["settings_overrides"] = self.arm_overrides(arm, variant)
+        c["mindcraft"]["mindserver_port"] = self.a.mindserver_port
+        c["server"]["properties"]["server-port"] = str(self.a.mc_port)
+        c["lmstudio"]["base_url"] = self.base_url
+        if self.is_api(model):  # kit-side model entry (api_models.json); bench.config.json has only LM Studio models
+            c["models"][model] = copy.deepcopy(self.api["models"][model])
+            # LM Studio-only settings that do not apply: no context cap on API calls (claude.js sets max_tokens), and
+            # the recorded LM Studio concurrency says N/A
+            c["lmstudio"]["enforce_context_limit"] = False
+            c["lmstudio"]["concurrency_setting_as_recorded"] = (
+                f"N/A: {ident} is an Anthropic API model; no LM Studio LLM is loaded (LM Studio serves only the "
+                f"embedding model {c['lmstudio']['embedding_model']})")
+        c["models"][model]["identifier"] = ident
+        c["_kit"] = {"mock": self.mock, "arm": arm, "variant": variant, "tree": str(self.tree), "out": str(self.out),
+                     "tree_source": str(self.state.get("tree_source")), "kit": str(HERE),
+                     "fix_switches": self.fix_switches() if arm == "off_fixes" else None}
+        if self.last_load:
+            c["_kit"]["load"] = dict(self.last_load)  # common/conditions.py records it as the LM Studio load flags
+        if self.is_api(model):
+            c["_kit"]["api"] = {"provider": "anthropic", "model_key": model, "model": ident,
+                                "base_url": self.mock_anthropic if self.mock else None,
+                                "embedding": dict(self.emb_state), "key_source": self.api_key_source,
+                                "max_usd": self.max_usd, "pricing": api_kit.pricing_for(ident, self.api)}
+        p = self.out / "configs" / f"{name}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(c, indent=2)
+        if self.api_key and self.api_key in text:  # cannot happen (the key is never put in c); checked before writing
+            raise RuntimeError(f"config {p.name} would contain the API key; refusing")
+        if self.mock and "anthropic.com" in text:
+            raise RuntimeError(f"mock mode config {p} mentions anthropic.com; refusing")
+        p.write_text(text)
+        if self.mock and ":1234" in p.read_text():
+            raise RuntimeError(f"mock mode config {p} mentions port 1234; refusing")
+        return p
+
+    def profiles_dir(self, model: str, ident: str) -> Path:
+        """Copies of BENCH/profiles/<model> (byte-identical unless the model name or, in mock mode, the URL differs)."""
+        tag = "bench" if ident == self.cfg["models"][model]["identifier"] else f"id-{re.sub(r'[^A-Za-z0-9_.-]', '_', ident)}"
+        d = self.out / "profiles" / tag
+        dst = d / model
+        if not dst.exists():
+            dst.mkdir(parents=True)
+            for f in sorted((BENCH / "profiles" / model).glob("*.json")):
+                if not self.mock and tag == "bench":
+                    shutil.copy2(f, dst / f.name)
+                    continue
+                prof = json.loads(f.read_text())
+                if isinstance(prof.get("model"), dict) and f.name.startswith("agent_"):
+                    prof["model"]["model"] = ident
+                    if self.mock:
+                        prof["model"]["url"] = self.base_url
+                        if isinstance(prof.get("embedding"), dict):
+                            prof["embedding"]["url"] = self.base_url
+                (dst / f.name).write_text(json.dumps(prof, indent=4))
+            if self.mock and ":1234" in "".join(p.read_text() for p in dst.glob("*.json")):
+                raise RuntimeError(f"mock profiles in {dst} still mention port 1234")
+        return d
+
+    # ---------------------------------------------------------------- Anthropic API models
+    def api_profiles_dir(self, model: str, ident: str) -> Path:
+        """BENCH/profiles/<profiles_from> (qwen36: same names, modes and static-first `conversing`), with each agent's
+        whole model block replaced by {api, model, params} from api_models.json: no url (the SDK's default
+        https://api.anthropic.com), no sampling params. The embedding block (LM Studio's nomic model) is kept.
+        Mock mode: the model url is the fake Anthropic server, the embedding url the mock LM Studio.
+        What they were written from (model block, source profiles' sha256, embedding url) is kept next to them in
+        <model>.kit_spec.json and in state.json; on --resume, profiles written from anything else are moved aside
+        (never deleted) and written again, with a warning."""
+        spec = self.api["models"][model]
+        src = BENCH / "profiles" / spec["profiles_from"]
+        d = self.out / "profiles" / "api"
+        dst = d / model
+        block = {"api": spec["api"], "model": ident, "params": copy.deepcopy(spec.get("params") or {})}
+        if self.mock:
+            block["url"] = self.mock_anthropic
+        want = {"model_block": block, "profiles_from": spec["profiles_from"],
+                "source_sha256": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(src.glob("*.json"))},
+                "embedding_url": self.base_url if self.mock else None}
+        spec_path = d / f"{model}.kit_spec.json"
+        if dst.exists():
+            try:
+                have = json.loads(spec_path.read_text())
+            except (OSError, ValueError):
+                have = None
+            if have == want:
+                return d
+            aside = d / f"_old_{model}_{time.strftime('%Y%m%d-%H%M%S')}"
+            shutil.move(str(dst), str(aside))
+            if spec_path.exists():
+                shutil.move(str(spec_path), str(aside / spec_path.name))
+            changed = sorted(k for k in want if not have or have.get(k) != want[k])
+            self.warn(f"API profiles for {model} were written from other settings ({', '.join(changed)} changed); "
+                      f"written again from the current api_models.json; the old ones are in profiles/api/{aside.name}")
+        dst.mkdir(parents=True)
+        for f in sorted(src.glob("*.json")):
+            prof = json.loads(f.read_text())
+            if f.name.startswith("agent_") and isinstance(prof.get("model"), dict):
+                prof["model"] = copy.deepcopy(block)   # replaced, not merged (no url, temperature or other leftovers)
+                if self.mock and isinstance(prof.get("embedding"), dict):
+                    prof["embedding"]["url"] = self.base_url
+            elif f.name == "profiles_meta.json":
+                prof.update({"model_key": model, "identifier": ident, "api": spec["api"],
+                             "derived_from": f"profiles/{spec['profiles_from']} (model block replaced by the overnight kit)",
+                             "model_block": block})
+            (dst / f.name).write_text(json.dumps(prof, indent=4) + "\n")
+        text = "".join(p.read_text() for p in dst.glob("*.json"))
+        if self.mock and (":1234" in text or "anthropic.com" in text):
+            raise RuntimeError(f"mock API profiles in {dst} mention port 1234 or anthropic.com; refusing")
+        if not self.mock and any("url" in (json.loads(p.read_text()).get("model") or {}) for p in dst.glob("agent_*.json")):
+            raise RuntimeError(f"API profiles in {dst} have a model url; a real run must use the SDK default")
+        spec_path.write_text(json.dumps(want, indent=1))
+        self.state.setdefault("api_profiles", {})[model] = {
+            "spec_sha256": hashlib.sha256(json.dumps(want, sort_keys=True).encode()).hexdigest()[:16],
+            "model_block": block, "written": time.strftime("%F %T")}
+        return d
+
+    def prepare_api(self, model: str) -> str:
+        """API step: no LLM. If LM Studio answers: unload all, load only the embedding model, and make sure no LLM is
+        resident. If it does not answer: warn, call no lms command, and record it (Mindcraft falls back to word-overlap
+        example selection). Returns the API model id."""
+        ident = self.api_ident(model)
+        emb = self.cfg["lmstudio"]["embedding_model"]
+        st: dict = {"server": self.base_url, "model": emb, "available": False}
+        ids = self.listed_ids()
+        self.api_lms_ok = ids is not None
+        if ids is None:
+            st["reason"] = f"LM Studio did not answer at {self.base_url}"
+            self.warn(f"LM Studio is not reachable at {self.base_url}: no embedding model for {model}; Mindcraft falls "
+                      "back to word-overlap example selection (recorded in run_meta.json api_model.embedding)")
+        else:
+            self.touched_lms = True
+            self.unload_all()
+            rc, _ = self.lms_cmd("load", emb, "-y", timeout=300)
+            t_end = now() + 60
+            while now() < t_end and emb not in (self.listed_ids() or []):
+                time.sleep(2)
+            llms = [r.get("identifier") for r in self.ps_json() if r.get("type", "llm") == "llm"]
+            if llms:
+                raise RuntimeError(f"LM Studio still has an LLM loaded ({llms}) after unload --all; an API trial must "
+                                   "run with no LLM loaded")
+            if emb in (self.listed_ids() or []):
+                st["available"] = True
+            else:
+                st["reason"] = f"lms load {emb} -> rc {rc}, not listed at {self.base_url}/models"
+                self.warn(f"embedding model {emb} did not load for {model} (Mindcraft falls back to word overlap)")
+        self.emb_state = st
+        self.last_load = {"method": "api", "provider": "anthropic",
+                          "llm": f"N/A: {ident} runs on the Anthropic API; no LM Studio LLM is loaded",
+                          "embedding_argv": ["load", emb, "-y"] if st["available"] else None}
+        return ident
+
+    def api_env(self) -> dict:
+        """Env for bench_wrappers.py of an API step: no ANTHROPIC_* variable from the user's shell, no NODE_OPTIONS /
+        NODE_DEBUG. The key is not in it: run_api_trial writes it to the child's stdin (--key-stdin), and
+        bench_wrappers gives it only to `node main.js`."""
+        return {k: v for k, v in self.lms_env().items()
+                if not k.startswith("ANTHROPIC_") and k not in ("NODE_OPTIONS", "NODE_DEBUG", "OVERNIGHT_ANTHROPIC_API_KEY")}
+
+    def api_run_dirs(self) -> list[Path]:
+        """Every run folder of this night that may hold API calls (trials, the smoke trial, set-aside attempts)."""
+        out: list[Path] = []
+        for pat in ("stageB/*", "smoke/stageB/*", "_set_aside/*"):
+            out += [d for d in sorted(self.out.glob(pat)) if (d / "mindcraft").is_dir()]
+        return out
+
+    def api_ledger(self) -> list[dict]:
+        """Per API run folder: USD so far (llm_call records at Haiku 5.5 prices; aborted calls estimated) and agent
+        seconds (agents x time since Mindcraft started)."""
+        rows = []
+        for d in self.api_run_dirs():
+            try:
+                meta = json.loads((d / "run_meta.json").read_text())
+            except (OSError, ValueError):
+                meta = {}
+            calls = api_kit.read_llm_calls(d)
+            if not api_kit.is_api_run(meta, calls):
+                continue
+            s = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta))
+            k = (meta.get("plan") or {}).get("k")
+            t0 = meta.get("t_mindcraft_start")
+            # a run without t_end is still going or was cut off: its agent time ends at its last call, so a stopped
+            # run does not keep adding agent-seconds (which would make the measured rate look cheaper)
+            t1 = meta.get("t_end") or max([c.get("t_wall", 0) for c in calls] + [t0 or 0])
+            kit = (meta.get("config_snapshot") or {}).get("_kit") or {}
+            rows.append({"dir": d.name, "usd": s["usd_total"], "agent_s": (k * max(0.0, t1 - t0)) if k and t0 is not None else 0.0,
+                         "arm": kit.get("arm"), "model": (meta.get("plan") or {}).get("model"), "calls": s["calls"]})
+        return rows
+
+    def api_rate(self, model: str, arm: str | None, ledger: list[dict]) -> tuple[float, str]:
+        """USD per agent-second for a step of this model and arm: measured for that arm (>= 300 agent-seconds), else
+        measured over all API trials so far (>= 120 agent-seconds), else the prior in api_models.json."""
+        def rate(rows):
+            a = sum(r["agent_s"] for r in rows)
+            return (sum(r["usd"] for r in rows) / a, a) if a >= 120 else (None, a)
+        same = [r for r in ledger if r["model"] == model]
+        r_arm, a_arm = rate([r for r in same if r["arm"] == arm])
+        if r_arm is not None and a_arm >= 300:
+            return r_arm, f"measured, {arm} arm"
+        r_all, _ = rate(same)
+        if r_all is not None:
+            return r_all, "measured, all API trials so far"
+        override = getattr(self.a, "cost_prior_usd_per_agent_hour", None)
+        if override is not None:
+            return override / 3600, "prior from --cost-prior-usd-per-agent-hour"
+        ident = self.api_ident(model)
+        ttl = api_kit.write_ttl_of(self.api["models"][model].get("params"))
+        scale = self.api["models"][model].get("cost_prior_scale")
+        return (api_kit.prior_usd_per_agent_hour(self.api, ident, ttl, model) / 3600,
+                "estimate from api_models.json cost_prior" + (f" x {scale:g} (cost_prior_scale)" if scale not in (None, 1) else ""))
+
+    def project_usd(self, step: Step, ledger: list[dict]) -> float:
+        rate, _ = self.api_rate(step.model, step.arm, ledger)
+        return rate * step.k * (self.window_s(step.kind == "smoke") + API_STOP_S)
+
+    @staticmethod
+    def pair_key(step: Step) -> tuple:
+        return (step.model, step.k, step.variant)
+
+    def _done_before(self, step: Step) -> bool:
+        return bool(self.a.resume) and (self.state.get("steps", {}).get(step.name) or {}).get("status") == "done"
+
+    def _fits_deadline(self, steps: list[Step], t0: float) -> set:
+        """Names of the steps that would start (in this order, from t0) and end before --deadline."""
+        if not self.deadline:
+            return {s.name for s in steps}
+        t, ok = t0, set()
+        for s in steps:
+            if self._done_before(s):
+                continue
+            if t + s.est_s <= self.deadline:
+                ok.add(s.name)
+                t += s.est_s
+        return ok
+
+    def _guard_decide(self, step: Step, rest: list[Step], spent: float, ledger: list[dict], pair_state: dict,
+                      t0: float, rate_decline: dict) -> tuple[str | None, float, str]:
+        """The cost guard's decision before an API step: (reason to skip it or None, projected USD, what was checked).
+        Smoke trial: its own cost. A live trial is decided per pair (the arms of one model and K, run back to back as
+        ABBA): a pair starts only if spend + the projected cost of all its trials still to run (not done in an earlier
+        session, not cut by --deadline) fits under --max-usd; a pair that does not fit is skipped whole, so no trial is
+        left without its partner. Pairs come in plan order (K10 before K3), so the K3 pair is the one dropped first.
+        The later trial of a started pair only needs its own cost to fit; if it does not (its partner cost much more than
+        projected), it is skipped and logged as unpaired. A pair the rate-limit check declined is skipped too."""
+        cap = self.max_usd
+        if step.kind == "smoke":
+            need = self.project_usd(step, ledger)
+            why = (f"cost guard: {usd(spent)} spent + {usd(need)} for the smoke trial > --max-usd {usd(cap)}"
+                   if spent + need > cap else None)
+            return why, need, f"smoke trial {usd(need)}"
+        key = self.pair_key(step)
+        st = pair_state.get(key)
+        if st and st[0] == "declined":
+            return st[1], 0.0, "pair skipped earlier"
+        if st and st[0] == "started":
+            need = self.project_usd(step, ledger)
+            if spent + need > cap:
+                return (f"cost guard: {usd(spent)} spent + {usd(need)} for {step.name} > --max-usd {usd(cap)}; its pair "
+                        "had started, so the trial run before it is now UNPAIRED (it cost more than projected)"), need, \
+                    f"{step.name} {usd(need)} (pair under way)"
+            return None, need, f"{step.name} {usd(need)} (pair under way)"
+        if key in rate_decline:
+            pair_state[key] = ("declined", rate_decline[key])
+            return rate_decline[key], 0.0, "rate limits"
+        timed = self._fits_deadline([step, *rest], t0)
+        names, members = set(), []
+        for s in [step, *rest]:
+            if (self.api_step(s) and self.pair_key(s) == key and s.name not in names and not self._done_before(s)
+                    and s.name in timed):
+                names.add(s.name)
+                members.append(s)
+        need = sum(self.project_usd(s, ledger) for s in members)
+        what = f"pair {', '.join(s.name for s in members)} {usd(need)}"
+        if spent + need > cap:
+            why = (f"cost guard: {usd(spent)} spent + {usd(need)} projected for the pair "
+                   f"{' + '.join(s.name for s in members)} > --max-usd {usd(cap)}; pair skipped")
+            pair_state[key] = ("declined", why)
+            return why, need, what
+        pair_state[key] = ("started", None)
+        return None, need, what
+
+    def api_guard_before(self, step: Step, rest: list[Step]) -> str | None:
+        """Before an API step: the rate-limit check (once the smoke trial has run), then _guard_decide."""
+        self.api_rate_check()
+        ledger = self.api_ledger()
+        spent = sum(r["usd"] for r in ledger)
+        why, need, what = self._guard_decide(step, rest, spent, ledger, self.pair_state, now(), self.rate_decline)
+        api = self.state.setdefault("api", {})
+        api.update({"spent_usd": round(spent, 4), "max_usd": self.max_usd})
+        api.setdefault("pairs", {})
+        for (m, k, v), st in self.pair_state.items():
+            api["pairs"][f"{m}-K{k}" + (f"-{v}" if v else "")] = st[0] + (f": {st[1]}" if st[1] else "")
+        self.log(f"  cost guard: {usd(spent)} spent tonight; {what}; cap {usd(self.max_usd)} -> "
+                 + ("run" if not why else "skip"))
+        return why
+
+    def api_rate_check(self) -> None:
+        """After the smoke trial (also on --resume): the smoke trial's per-agent request and token rates x K against
+        the per-minute limits in the anthropic-ratelimit-* headers claude.js logged. Above RATE_WARN of a limit: a loud
+        warning (kit_log, state.json, comparison.md); above RATE_SKIP: that K's pair is skipped with the reason."""
+        for model in sorted({s.model for s in self.plan if self.api_step(s)}):
+            if model in self.rate_checked:
+                continue
+            d = self.out / "smoke" / "stageB" / f"{model}_K1_smoke"
+            if not (d / "run_meta.json").exists():
+                continue
+            try:
+                meta = json.loads((d / "run_meta.json").read_text())
+            except (OSError, ValueError):
+                continue
+            calls = api_kit.read_llm_calls(d)
+            if not any(c.get("ok") for c in calls) or not meta.get("t_end"):
+                continue
+            self.rate_checked.add(model)
+            rec: dict = {"model": model, "smoke_run": d.name}
+            limits = api_kit.latest_rate_limits(calls)
+            rec["limits_per_min"] = limits
+            if not limits:
+                self.log(f"  rate limits ({model}): the smoke trial's responses had no anthropic-ratelimit-* headers; "
+                         "not checked")
+                self.state.setdefault("api", {}).setdefault("rate_limits", {})[model] = rec
+                continue
+            t0, te = meta.get("t_measure_start"), meta.get("t_measure_end")
+            t1 = min(te, meta.get("t_stop_begin") or te) if te else None
+            demand = api_kit.per_agent_demand(calls, 1, t0, t1) if t0 and t1 else None
+            if demand is None:   # no call in the measured window: the whole run since Mindcraft started
+                ts = meta.get("t_mindcraft_start") or 0
+                demand = api_kit.per_agent_demand(calls, 1, ts, max(c.get("t_wall", 0) for c in calls))
+            rec["per_agent_per_min"] = demand
+            rec["projections"] = []
+            if not demand:
+                self.state.setdefault("api", {}).setdefault("rate_limits", {})[model] = rec
+                continue
+            ks = sorted({s.k for s in self.plan if self.api_step(s) and s.kind == "stageB" and s.model == model},
+                        reverse=True)
+            for k in ks:
+                pr = api_kit.rate_projection(limits, demand, k)
+                rec["projections"].append(pr)
+                parts = "; ".join(f"{n.replace('_', ' ')} {r['demand_per_min']:,}/min of {r['limit_per_min']:,} "
+                                  f"({r['share']:.0%})" for n, r in pr["limits"].items())
+                if pr["decision"] == "ok":
+                    self.log(f"  rate limits ({model} K={k}): projected {parts} - fine")
+                    continue
+                msg = (f"!!! RATE LIMITS ({model} K={k}): projected {parts}; worst {pr['worst_share']:.0%} of a limit")
+                if pr["decision"] == "skip":
+                    reason = (f"rate limits: at K={k} the projected demand is {pr['worst_share']:.0%} of the account's "
+                              f"limit (> {api_kit.RATE_SKIP:.0%}; {parts}); pair skipped")
+                    for v in {s.variant for s in self.plan if self.api_step(s) and s.model == model and s.k == k}:
+                        self.rate_decline[(model, k, v)] = reason
+                    msg += f" > {api_kit.RATE_SKIP:.0%}: the K={k} pair is SKIPPED"
+                else:
+                    msg += (f" > {api_kit.RATE_WARN:.0%}: expect 429s; a throttled trial measures the limit, not the "
+                            "setup (analyze.py flags it)")
+                self.warn(msg)
+            self.state.setdefault("api", {}).setdefault("rate_limits", {})[model] = rec
+            self.save_state()
+
+    def api_monitor(self, step: Step, run_dir: Path):
+        """Called by run_proc while an API trial runs. Every 5 s (smoke) or 15 s: stop on an API error that no retry
+        fixes. Every --guard-every-s: log the spend and stop the trial when the night's spend plus the projected rest
+        of this trial (plus two check intervals of margin) would exceed --max-usd."""
+        smoke = step.kind == "smoke"
+        st = {"err": 0.0, "cost": now()}
+        t_step0 = now()
+        every = float(getattr(self.a, "guard_every_s", 60))
+
+        def _mon() -> str | None:
+            t = now()
+            if t - st["err"] < (5 if smoke else 15):
+                return None
+            st["err"] = t
+            fatal = api_kit.fatal_api_error(api_kit.read_llm_calls(run_dir), smoke)
+            if fatal:
+                self.api_halt = f"{step.name}: {fatal}"
+                self.log(f"  !! {self.api_halt}")
+                return "API error that no retry fixes"
+            if t - st["cost"] < every:
+                return None
+            st["cost"] = t
+            ledger = self.api_ledger()
+            spent = sum(r["usd"] for r in ledger)
+            rate, src = self.api_rate(step.model, step.arm, ledger)
+            try:
+                end = json.loads((run_dir / "run_meta.json").read_text()).get("t_measure_end")
+            except (OSError, ValueError):
+                end = None
+            end = end or (t_step0 + getattr(self.a, "cooldown_s", 0) + 90 + self.window_s(smoke))
+            cur = rate * step.k * max(0.0, end + API_STOP_S - t)
+            margin = rate * step.k * 2 * every
+            later = sum(self.project_usd(s, ledger) for s in self.queue if self.api_step(s))
+            self.log(f"  cost guard: {usd(spent)} spent tonight; rest of this trial ~{usd(cur)}; later API steps "
+                     f"~{usd(later)}; cap {usd(self.max_usd)} ({src}: ${rate * 3600:.2f}/agent-h)")
+            self.state.setdefault("api", {}).update({"spent_usd": round(spent, 4), "max_usd": self.max_usd})
+            if spent + cur + margin > self.max_usd:
+                self.api_halt = (f"cost guard: {usd(spent)} spent + ~{usd(cur)} for the rest of {step.name} + {usd(margin)} "
+                                 f"margin > --max-usd {usd(self.max_usd)}; trial stopped")
+                self.log(f"  !! {self.api_halt}")
+                return "cost guard"
+            if spent + cur + later > self.max_usd:
+                self.log("  cost guard: the later API steps do not all fit under the cap at this rate; they are decided "
+                         "pair by pair before each starts")
+            return None
+        return _mon
+
+    def api_health(self, run_dir: Path, smoke: bool) -> tuple[int, str]:
+        """0 ok; 1 API problem (an error no retry fixes, or no successful call); 2 no API call at all (Mindcraft or
+        Paper did not get that far). Smoke: the whole run counts; a main trial: its measured window, where at most
+        half of the calls may fail."""
+        calls = api_kit.read_llm_calls(run_dir)
+        try:
+            meta = json.loads((run_dir / "run_meta.json").read_text())
+        except (OSError, ValueError):
+            meta = {}
+        s_all = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta))
+        fatal = api_kit.fatal_api_error(calls, smoke)
+        if fatal:
+            return 1, fatal
+        if not calls:
+            return 2, "no API call was made"
+        if not s_all["ok"]:
+            return 1, f"no successful API call ({s_all['failed']} failed; HTTP errors {s_all['http_errors_by_status']})"
+        cost = f"${s_all['usd_total']:.3f} for the whole run"
+        if smoke:
+            ok = [c for c in calls if c.get("ok")]
+            if any(c.get("input_tokens") is None or c.get("completion_tokens") is None for c in ok):
+                return 1, "successful calls without usage fields (the cost guard could not count them)"
+            if s_all["unpriced_calls"]:
+                models = sorted({str(c.get("model")) for c in ok if not api_kit.pricing_for(c.get("model"), self.api)})
+                return 1, (f"{s_all['unpriced_calls']} successful calls of {models} have no price in api_models.json "
+                           "(the cost guard could not count them)")
+            return 0, (f"API ok: {s_all['ok']} successful calls, {s_all['failed']} failed, cache read share "
+                       f"{s_all['cache_read_share']}, {cost}")
+        t0, te = meta.get("t_measure_start"), meta.get("t_measure_end")
+        t1 = min(te, meta.get("t_stop_begin") or te) if te else None
+        w = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta), t0, t1)
+        if not w["ok"]:
+            return 1, "no successful API call in the measured window"
+        tried = w["ok"] + w["failed"]
+        if w["failed"] / tried > 0.5:
+            return 1, f"{w['failed']} of {tried} API calls failed in the measured window ({w['http_errors_by_status']})"
+        return 0, f"API ok: {w['ok']} successful calls in the measured window, {w['failed']} failed; {cost}"
+
+    def run_api_trial(self, step: Step) -> tuple[bool, str]:
+        """A live trial (or the smoke trial) of an API model through the bench runner; see run_stage_b."""
+        a = self.a
+        smoke = step.kind == "smoke"
+        label = "smoke" if smoke else step.arm
+        root = self.out / "smoke" if smoke else self.out
+        run_dir = root / "stageB" / f"{step.model}_K{step.k}_{label}"
+        if run_dir.exists():
+            rc, msg = run_health.check(run_dir)
+            arc, amsg = self.api_health(run_dir, smoke)
+            if rc == 0 and arc == 0 and self.a.resume:
+                return True, f"already done ({msg}; {amsg})"
+            self.set_aside(run_dir, "earlier_attempt")
+        ident = self.prepare_api(step.model)
+        cfgp = self.write_cfg(step.name, step.model, step.arm, None, ident)
+        prof = self.api_profiles_dir(step.model, ident)
+        if a.cooldown_s:
+            self.log(f"  cool-down {a.cooldown_s}s")
+            self._sleep(a.cooldown_s)
+        warm, meas = ((int(a.smoke_warmup_s), int(a.smoke_measure_s)) if smoke
+                      else (int(a.warmup_min * 60), int(a.measure_min * 60)))
+        cmd = [sys.executable, HERE / "bench_wrappers.py", "stage_b", "--cfg", cfgp, "--out-root", root,
+               "--server-dir", self.server_dir, "--profiles-dir", prof, "--lms-bin", self.lms]
+        if a.clean_world:
+            cmd += ["--clean-world", a.clean_world]
+        if a.allow_battery:
+            cmd += ["--allow-battery"]
+        cmd += ["--", "--model", step.model, "--k", str(step.k), "--warmup", str(warm), "--measure", str(meas),
+                "--label", label]
+        t0 = now()
+        cmd.insert(cmd.index("--"), "--key-stdin")
+        rc = self.run_proc(cmd, self.out / "logs" / f"{step.name}.log", warm + meas + (600 if smoke else 1500), HERE,
+                           self.api_env(), monitor=self.api_monitor(step, run_dir), stdin_data=(self.api_key or "") + "\n")
+        hrc, hmsg = run_health.check(run_dir) if run_dir.exists() else (2, "missing")
+        arc, amsg = self.api_health(run_dir, smoke) if run_dir.exists() else (2, "missing")
+        self.log(f"  health {run_dir.name}: {hmsg}; {amsg}")
+        rec = {"step": step.name, "attempt": step.attempt, "model": step.model, "k": step.k, "arm": step.arm,
+               "variant": None, "identifier": ident, "api": "anthropic", "smoke": smoke, "tree": str(self.tree),
+               "config": str(cfgp), "profiles": str(prof), "rc": rc, "health_rc": hrc, "health": hmsg,
+               "api_health_rc": arc, "api_health": amsg, "embedding": dict(self.emb_state), "t_start": t0,
+               "t_end": now(), "mock": self.mock}
+        if run_dir.exists():
+            (run_dir / "kit_step.json").write_text(json.dumps(rec, indent=2))
+        if rc == 0 and hrc == 0 and arc == 0:
+            return True, f"{hmsg}; {amsg}"
+        if smoke and not self.api_halt:
+            calls = api_kit.read_llm_calls(run_dir) if run_dir.exists() else []
+            fatal = api_kit.fatal_api_error(calls, smoke=True) or ("no price in api_models.json" in amsg and amsg)
+            if fatal or step.attempt > 1:
+                self.api_halt = f"the API smoke trial failed ({amsg if arc else hmsg}); no API trial was started"
+            else:  # only retryable trouble (429/529/5xx, a slow start): wait, then the smoke trial runs once more
+                wait = float(getattr(a, "smoke_retry_wait_s", 60))
+                self.log(f"  the smoke trial failed without an error that rules the API out ({amsg if arc else hmsg}); "
+                         f"it runs once more after {wait:g} s")
+                self._sleep(wait)
+        if run_dir.exists():
+            self.set_aside(run_dir, "api_halted" if self.api_halt else ("api_error" if arc == 1 else f"failed_rc{rc}"))
+        return False, f"rc {rc}; {hmsg}; {amsg}"
+
+    def scan_key(self, when: str) -> bool:
+        """Is the API key anywhere under the output folder? Loud stop if so (files are left as they are)."""
+        if not self.api_key:
+            return True
+        t0 = now()
+        hits = api_kit.scan_for_secret(self.out, self.api_key)
+        took = now() - t0
+        self.state.setdefault("key_scans", []).append({"when": when, "t": now(), "files_with_key": len(hits),
+                                                      "took_s": round(took, 1)})
+        if not hits:
+            self.log(f"  key scan ({when}): the API key is in no file under {self.out.name}/ ({took:.0f} s)")
+            self.save_state()
+            return True
+        self.halt_all = f"the API key was found in {len(hits)} file(s) of the output folder ({when})"
+        self.state["key_leak"] = {"when": when, "files": hits[:200]}
+        self.save_state()
+        bar = "#" * 110
+        self.log(bar)
+        self.log(f"### API KEY FOUND ON DISK ({when}): {len(hits)} file(s) under {self.out} contain the API key:")
+        for h in hits[:50]:
+            self.log(f"###   {h}")
+        self.log("### Stopping the night now: no further step runs. Nothing was deleted or changed. Treat the key as")
+        self.log("### exposed: delete or redact these files yourself, and revoke/rotate the key in the Anthropic Console.")
+        self.log(bar)
+        return False
+
+    def freeze_tree(self) -> None:
+        src = Path(self.a.tree).resolve() if self.a.tree else REPO
+        self.state["tree_source"] = str(src)
+        if (self.tree / "main.js").exists():
+            self.log(f"tree: reusing {self.tree}")
+            return
+        self.log(f"tree: freezing {src} -> {self.tree} (node_modules linked, bots/ data left out)")
+        self.tree.mkdir(parents=True)
+        cmd = ["rsync", "-a", "--include=/bots/", "--include=/bots/*Template.js", "--exclude=/bots/*"]
+        cmd += [f"--exclude={x}" for x in TREE_EXCLUDES] + [f"{src}/", f"{self.tree}/"]
+        subprocess.run(cmd, check=True)
+        nm = (src / "node_modules").resolve()
+        os.symlink(nm, self.tree / "node_modules")
+        info = self.out / "tree_info"
+        info.mkdir(exist_ok=True)
+        if (self.tree / ".git").exists():
+            for name, args in (("git_head.txt", ["rev-parse", "HEAD"]), ("git_status.txt", ["status", "--porcelain"]),
+                               ("git_diff.patch", ["diff", "HEAD"])):
+                r = subprocess.run(["git", "--no-optional-locks", "-C", str(self.tree), *args], capture_output=True, text=True)
+                (info / name).write_text(r.stdout)
+        man = subprocess.run(["bash", "-c", "cd \"$0\" && find src settings.js main.js profiles -type f -print0 | sort -z | "
+                              "xargs -0 shasum -a 256", str(self.tree)], capture_output=True, text=True)
+        (info / "manifest_sha256.txt").write_text(man.stdout)
+        self.save_state()
+
+    def prepare_server(self) -> None:
+        src = Path(self.a.server_src).resolve() if self.a.server_src else BENCH / "server" / "live"
+        jar = self.cfg["server"]["paper_jar"]
+        if (self.server_dir / jar).exists() and (self.server_dir / "server.properties").exists():
+            self.log(f"server: reusing {self.server_dir}")
+        else:
+            self.log(f"server: copying Paper files from {src} -> {self.server_dir} (no worlds, no logs)")
+            self.server_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / jar, self.server_dir / jar)
+            for f in SERVER_FILES:
+                s = src / f
+                if s.is_dir():
+                    shutil.copytree(s, self.server_dir / f, symlinks=True)
+                elif s.exists():
+                    shutil.copy2(s, self.server_dir / f)
+        # same server.properties as setup/prepare_server.py writes, with this kit's port
+        s = self.cfg["server"]
+        props = dict(s["properties"])
+        props.update({"level-seed": str(s["seed"]), "level-name": "world", "server-port": str(self.a.mc_port),
+                      "server-ip": "127.0.0.1", "online-mode": "false"})
+        (self.server_dir / "server.properties").write_text(
+            "# written by research/optimization/overnight (same keys as setup/prepare_server.py) - LOCAL ONLY\n"
+            + "".join(f"{k}={v}\n" for k, v in props.items()))
+        bk = self.server_dir / "bukkit.yml"
+        if bk.exists():   # setup/prepare_server.py tune_bukkit(): bots log in back-to-back from 127.0.0.1
+            bk.write_text(re.sub(r"(connection-throttle:\s*)-?\d+", r"\g<1>-1", bk.read_text()))
+        if not (self.server_dir / "eula.txt").exists() or "eula=true" not in (self.server_dir / "eula.txt").read_text():
+            raise RuntimeError(f"{self.server_dir}/eula.txt missing or not accepted (copy it from {src})")
+        for d in WORLD_DIRS:
+            if (self.server_dir / d).exists():
+                dest = self.out / "_set_aside" / f"leftover_{d}_{time.strftime('%Y%m%d-%H%M%S')}"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(self.server_dir / d), str(dest))
+                self.log(f"server: moved leftover world {d} -> {dest}")
+
+    def preflight(self) -> bool:
+        ok = True
+
+        def item(state: str, what: str, detail: str = "") -> None:
+            nonlocal ok
+            if state == "FAIL":
+                ok = False
+            if state == "WARN":
+                self.warnings.append(f"{what}: {detail}")
+            self.log(f"  [{state}] {what}{': ' + detail if detail else ''}")
+
+        self.log("preflight:")
+        item("OK" if sys.prefix != sys.base_prefix else "WARN", "python", f"{sys.executable}")
+        nv = node_version()
+        item("OK" if nv and nv.startswith("22.") else "FAIL", "node", f"v{nv}")
+        java = resolve_java(self.cfg)
+        item("OK" if java else "FAIL", "java", str(java))
+        # an API-only plan needs LM Studio only for the embedding model; without it Mindcraft uses word overlap
+        needs_lms = any(s.kind in ("stageB", "latency", "sim", "probe") and not self.is_api(s.model) for s in self.plan)
+        miss = "FAIL" if needs_lms else "WARN"
+        item("OK" if Path(self.lms).exists() else miss, "lms CLI", self.lms + (" (MOCK)" if self.mock else ""))
+        ids = self.listed_ids()
+        item("OK" if ids is not None else miss, "LM Studio server" + (" (MOCK)" if self.mock else ""),
+             f"{self.base_url} answers; loaded now: {ids}" if ids is not None else f"{self.base_url} does not answer "
+             "(start LM Studio and its server: lms server start)" + ("" if needs_lms else
+             "; API trials then run without the embedding model (word-overlap example selection, recorded)"))
+        if not self.mock and (ids is not None or needs_lms):
+            rc, out = self.lms_cmd("ls", timeout=60)
+            for m in self.models():
+                if self.is_api(m):
+                    continue
+                key = self.cfg["models"][m]["lms_load_key"]
+                item("OK" if key.lower() in out.lower() else "WARN", f"model {m} downloaded", key)
+            emb = self.cfg["lmstudio"]["embedding_model"]
+            if not needs_lms:
+                item("OK" if emb.lower() in out.lower() else "WARN", "embedding model downloaded", emb)
+        if any(self.api_step(s) for s in self.plan):
+            self.preflight_api(item)
+        free = shutil.disk_usage(self.out).free / 1e9
+        item("OK" if free >= 15 else ("WARN" if free >= 5 else "FAIL"), "disk free", f"{free:.0f} GB (swap and worlds need room)")
+        try:
+            import psutil
+            sw = psutil.swap_memory().used / 1e9
+            item("OK" if sw <= 1.0 else "WARN", "swap in use", f"{sw:.1f} GB" + ("" if sw <= 1.0 else
+                 " - restart the Mac first (PRE_RUN_CHECKLIST step 1); the summary flags runs that start with swap"))
+        except ImportError:
+            item("FAIL", "psutil", "missing (use BENCH/.venv/bin/python, as run_all.sh does)")
+        ac = on_ac_power()
+        item("OK" if ac else ("WARN" if self.a.allow_battery else "FAIL"), "power", "AC" if ac else "battery/unknown")
+        # run_all.sh and run() hold caffeinate (-i -m -s) for the whole night, which stops idle sleep. Closing the lid
+        # still sleeps a MacBook without an external display (pmset log 2026-11-24 01:30 'Clamshell Sleep', then
+        # maintenance sleeps); every sleep disconnects and restarts the agents. Only SleepDisabled stops that.
+        ss = sleep_settings()
+        if ss["sleep_disabled"]:
+            item("OK", "sleep", "SleepDisabled=1 (lid close does not sleep the Mac)")
+        else:
+            item("WARN", "sleep", "caffeinate keeps the Mac out of idle sleep, but closing the lid still sleeps it"
+                 + (" (the lid is closed now)" if ss["lid_closed"] else "")
+                 + ". Keep the lid open, or run `sudo pmset -a disablesleep 1` before and `sudo pmset -a disablesleep 0`"
+                 " after the night. Steps hit by a sleep are marked in kit_log.txt")
+        for p in (self.a.mc_port, self.a.mindserver_port):
+            item("OK" if port_free(p) else "FAIL", f"port {p}", "free" if port_free(p) else "busy")
+        cw = Path(self.a.clean_world) if self.a.clean_world else BENCH / "server" / "clean_world"
+        item("OK" if (cw / "world").exists() else "FAIL", "clean world", str(cw))
+        item("OK" if (self.tree / "src" / "bench" / "bench_log.js").exists() else "FAIL", "bench hooks in tree", str(self.tree))
+        item("OK" if '"extended_commands"' in (self.tree / "settings.js").read_text() else "FAIL", "extended_commands setting in tree")
+        # flag-off identity guard: command docs, skill docs and parses vs the pre-Tier-1 baseline
+        chk = self.out / "checks"
+        chk.mkdir(exist_ok=True)
+        r = subprocess.run(["node", str(HERE / "tools" / "dump_docs.mjs"), str(self.tree), str(chk / "docs_flag_off.json")],
+                           cwd=chk, capture_output=True, text=True, timeout=300)
+        same = r.returncode == 0 and (chk / "docs_flag_off.json").read_bytes() == (HERE / "tools" / "docs_base.json").read_bytes()
+        self.state["flag_off_docs_identical"] = same
+        item("OK" if same else "WARN", "flag-off command/skill docs identical to pre-Tier-1 baseline",
+             "yes" if same else f"NO (rc {r.returncode}) - the OFF arm may not equal the old command set; see checks/")
+        self.check_arms(item, chk)
+        if "latency" in {s.kind for s in self.plan} or any(s.kind == "sim" for s in self.plan):
+            b = LAT / "_trees" / "tier1_snap"
+            if not (b / "src").exists():
+                subprocess.run(["bash", str(LAT / "prepare_trees.sh")], check=False)
+            item("OK" if (b / "src").exists() else "WARN", "latency config B tree", str(b))
+        if self.a.run_tests:
+            t0 = now()
+            r = subprocess.run(["bash", "-c", "node --test tests/*.test.js"], cwd=self.tree, capture_output=True, text=True)
+            (chk / "unit_tests.txt").write_text(r.stdout + r.stderr)
+            m = re.search(r"# pass (\d+)[\s\S]*# fail (\d+)", r.stdout)
+            item("OK" if r.returncode == 0 else "WARN", "unit tests in frozen tree",
+                 f"{m.group(1)} pass / {m.group(2)} fail in {now() - t0:.0f}s" if m else f"rc {r.returncode}")
+        self.save_state()
+        return ok
+
+    def preflight_api(self, item) -> None:
+        """API steps: where the key came from (never the key), the fake server in mock mode, ANTHROPIC_* variables from
+        the shell that are dropped, the API profiles, and the plan's projected cost against --max-usd."""
+        item("OK", "Anthropic API key", f"from {self.api_key_source} ({len(self.api_key or '')} characters; handed only "
+             "to the Mindcraft process, never written)")
+        dropped = sorted(k for k in os.environ if k.startswith("ANTHROPIC_"))
+        if dropped:
+            item("WARN", "ANTHROPIC_* variables in this shell", f"{dropped} are not passed to Mindcraft (the run uses "
+                 "only the key above and the SDK's default endpoint)")
+        if self.mock:
+            try:
+                stats = http_json(self.mock_anthropic + "/__mock/stats", timeout=5)
+                item("OK", "fake Anthropic server (MOCK)", f"{self.mock_anthropic} answers ({stats.get('requests', 0)} "
+                     "requests so far)")
+            except Exception as e:  # noqa: BLE001
+                item("FAIL", "fake Anthropic server (MOCK)", f"{self.mock_anthropic} does not answer: {e}")
+        for m in [m for m in self.models() if self.is_api(m)]:
+            try:
+                d = self.api_profiles_dir(m, self.api_ident(m)) / m
+                p = json.loads((d / "agent_01.json").read_text())
+                item("OK", f"API profiles {m}", f"{d.relative_to(self.out)}: model {json.dumps(p['model'])}")
+            except Exception as e:  # noqa: BLE001
+                item("FAIL", f"API profiles {m}", f"{type(e).__name__}: {e}")
+        ledger = self.api_ledger()
+        spent = sum(r["usd"] for r in ledger)
+        proj = sum(self.project_usd(s, ledger) for s in self.plan if self.api_step(s))
+        item("OK" if spent + proj <= self.max_usd else "WARN", "projected API cost",
+             f"{usd(proj)} for the plan" + (f" + {usd(spent)} already spent" if spent else "")
+             + f" vs --max-usd {usd(self.max_usd)}" + ("" if spent + proj <= self.max_usd else
+                                                      " - at this estimate the cost guard skips the API steps after the "
+                                                      "smoke trial, unless the smoke trial measures a lower cost"))
+
+    def check_arms(self, item, chk: Path) -> None:
+        """Each live-trial arm's effective sub-settings and gates in the frozen tree (state.json "arms"). The OFF arm
+        must be a pure baseline: its gates equal the flag-off reference (extended_commands false, every switch of its
+        family left out), and its command/skill docs, rendered with the OFF arm's settings, equal the pre-Tier-1
+        docs. --settings-json may change the baseline on purpose; then a difference is a warning, not a failure."""
+        arms = [x for x in self.arms() if any(s.kind == "stageB" and s.arm == x for s in self.plan)]
+        if not arms:
+            return
+        base = self.cfg["mindcraft"]["settings_overrides"]
+        ref = conditions.reference_off_settings(base, self.tree)
+        self.state["arms"] = {}
+        for arm in arms:
+            so = self.arm_overrides(arm)
+            cmp = conditions.compare_gates(self.tree, so, ref)
+            eff = conditions.effective_settings(self.tree, so, with_gates=False)
+            rec = {"settings_overrides": so, "sub_settings": eff.get("sub_settings"), "gates": cmp.get("gates_a"),
+                   "gates_differing_from_flag_off_reference": cmp.get("differences"), "error": cmp.get("error")}
+            self.state["arms"][arm] = rec
+            (chk / f"arm_{arm}.json").write_text(json.dumps(rec, indent=1, default=str))
+            on = sorted(k for k, v in (rec["sub_settings"] or {}).items() if v is True)
+            self.log(f"  arm {arm}: sub-settings on: {on or 'none'}; gates differing from flag-off: "
+                     f"{sorted((cmp.get('differences') or {}).keys()) or 'none'}")
+            if arm != "off":
+                continue
+            if cmp.get("error"):
+                item("FAIL", "OFF arm is a pure baseline", f"could not evaluate the gates: {cmp['error']}")
+                continue
+            subs_on = [k for k, v in (rec["sub_settings"] or {}).items()
+                       if (v is True) or (k in conditions.BASELINE_VALUES and v != conditions.BASELINE_VALUES[k])]
+            # a key the pre-Tier-1 settings.js does not have, set to something other than the old behaviour (a new
+            # switch the rules in conditions.py do not know yet, turned on in bench.config.json)
+            try:
+                known = set(conditions.settings_defaults(PRE_TIER1_TREE))
+                unknown = conditions.unknown_non_baseline_keys(so, known, self.tree)
+            except Exception as e:  # noqa: BLE001  (the gate and docs checks below still decide)
+                unknown = {}
+                item("WARN", "OFF arm: new settings check", f"could not read {PRE_TIER1_TREE}/settings.js: "
+                     f"{type(e).__name__}: {e}"[:300])
+            rec["unknown_non_baseline_keys"] = unknown
+            (chk / "arm_off.json").write_text(json.dumps(rec, indent=1, default=str))
+            sj = chk / "arm_off_settings.json"
+            sj.write_text(json.dumps({**conditions.settings_defaults(self.tree), **so}, default=str))
+            r = subprocess.run(["node", str(HERE / "tools" / "dump_docs.mjs"), str(self.tree), str(chk / "docs_off_arm.json"),
+                               str(sj)], cwd=chk, capture_output=True, text=True, timeout=300)
+            docs_same = r.returncode == 0 and (chk / "docs_off_arm.json").read_bytes() == (HERE / "tools" / "docs_base.json").read_bytes()
+            pure = cmp.get("same") and not subs_on and docs_same and not unknown
+            self.state["off_arm_pure_baseline"] = bool(pure)
+            detail = ("yes: extended_commands false and every switch of its family off; gates equal the flag-off "
+                      "reference; no other new setting on; docs with these settings equal the pre-Tier-1 docs") if pure else (
+                f"NO: sub-settings on {subs_on}, gates differing {sorted((cmp.get('differences') or {}).keys())}, "
+                f"settings unknown to the pre-Tier-1 tree and not off {unknown}, "
+                f"docs identical {docs_same} (rc {r.returncode}); see checks/arm_off.json")
+            item("OK" if pure else ("WARN" if self.a.settings_json else "FAIL"), "OFF arm is a pure baseline", detail)
+
+    # ---------------------------------------------------------------- steps
+    def can_run(self, step: Step, rest: list[Step] | None = None) -> str | None:
+        if (self.out / "STOP").exists():
+            return "STOP file"
+        if self.stop_requested:
+            return "stop requested (Ctrl-C)"
+        if self.halt_all:
+            return self.halt_all
+        if self.deadline and now() + step.est_s > self.deadline:
+            return f"would end after the deadline {hm(self.deadline)}"
+        if self.api_step(step):
+            if self.api_halt:
+                return self.api_halt
+            return self.api_guard_before(step, rest or [])
+        return None
+
+    def set_aside(self, run_dir: Path, reason: str) -> None:
+        if run_dir.exists():
+            dest = self.out / "_set_aside" / f"{run_dir.name}__{reason}_{time.strftime('%Y%m%d-%H%M%S')}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(run_dir), str(dest))
+            self.log(f"  set aside {run_dir.name} -> {dest}")
+
+    def run_stage_b(self, step: Step) -> tuple[bool, str]:
+        if self.is_api(step.model):
+            return self.run_api_trial(step)
+        a = self.a
+        label = step.arm + (f"_v-{step.variant}" if step.variant else "")
+        run_dir = self.out / "stageB" / f"{step.model}_K{step.k}_{label}"
+        if run_dir.exists():
+            rc, msg = run_health.check(run_dir)
+            if rc == 0 and self.a.resume:
+                return True, f"already done ({msg})"
+            self.set_aside(run_dir, "earlier_attempt")
+        ident = self.prepare_model(step.model, step.variant)
+        cfgp = self.write_cfg(step.name, step.model, step.arm, step.variant, ident)
+        prof = self.profiles_dir(step.model, ident)
+        if a.cooldown_s:
+            self.log(f"  cool-down {a.cooldown_s}s")
+            self._sleep(a.cooldown_s)
+        cmd = [sys.executable, HERE / "bench_wrappers.py", "stage_b", "--cfg", cfgp, "--out-root", self.out,
+               "--server-dir", self.server_dir, "--profiles-dir", prof, "--lms-bin", self.lms]
+        if a.clean_world:
+            cmd += ["--clean-world", a.clean_world]
+        if a.allow_battery:
+            cmd += ["--allow-battery"]
+        cmd += ["--", "--model", step.model, "--k", str(step.k), "--warmup", str(int(a.warmup_min * 60)),
+                "--measure", str(int(a.measure_min * 60)), "--label", label]
+        t0 = now()
+        rc = self.run_proc(cmd, self.out / "logs" / f"{step.name}.log", a.warmup_min * 60 + a.measure_min * 60 + 1500,
+                           HERE, self.lms_env())
+        hrc, hmsg = run_health.check(run_dir) if run_dir.exists() else (2, "missing")
+        self.log(f"  health {run_dir.name}: {hmsg}")
+        rec = {"step": step.name, "attempt": step.attempt, "model": step.model, "k": step.k, "arm": step.arm,
+               "variant": step.variant, "identifier": ident, "tree": str(self.tree), "config": str(cfgp),
+               "profiles": str(prof), "rc": rc, "health_rc": hrc, "health": hmsg, "t_start": t0, "t_end": now(),
+               "mock": self.mock}
+        if run_dir.exists():
+            (run_dir / "kit_step.json").write_text(json.dumps(rec, indent=2))
+        if rc == 0 and hrc == 0:
+            return True, hmsg
+        if run_dir.exists():
+            self.set_aside(run_dir, "model_died" if hrc == 1 else f"failed_rc{rc}")
+        return False, f"rc {rc}; {hmsg}"
+
+    def run_latency(self, step: Step) -> tuple[bool, str]:
+        a = self.a
+        d = self.out / "latency" / step.model
+        if (d / f"summary_{step.model}.json").exists() and self.a.resume:
+            return True, "already done"
+        if d.exists() and any(d.iterdir()):
+            self.set_aside(d, "earlier_attempt")
+        d.mkdir(parents=True, exist_ok=True)
+        ident = self.prepare_model(step.model, None)
+        env = self.lms_env()
+        a_root = a.latency_a_root or str(self.tree)
+        env.update({"LMS_URL": self.base_url, "K_VALUES": a.latency_ks, "WARMUP_MIN": str(a.sim_warmup_min),
+                    "ROUNDS": str(a.probe_rounds), "A_ROOT": a_root, "B_ROOT": str(LAT / "_trees" / "tier1_snap"),
+                    "C_ROOT": str(self.tree), "CONFIGS": a.latency_configs})
+        if ident != f"bench-{step.model}":
+            return False, f"run_overnight.sh expects identifier bench-{step.model}, got {ident}"
+        rc = self.run_proc(["bash", LAT / "run_overnight.sh", step.model, d, str(a.sim_min)],
+                           self.out / "logs" / f"{step.name}.log", step.est_s * 1.5 + 900, d, env)
+        ok = rc == 0 and (d / f"summary_{step.model}.json").exists()
+        rows = json.loads((d / f"summary_{step.model}.json").read_text()) if ok else []
+        if ok and not rows:
+            ok = False
+        return ok, f"rc {rc}; {len(rows)} sim rows"
+
+    def run_sim_variant(self, step: Step) -> tuple[bool, str]:
+        a = self.a
+        spec = self.variants["mindcraft_sim"][step.variant]
+        d = self.out / "latency" / step.model / f"simvar_{step.variant}_k10"
+        if d.exists():
+            self.set_aside(d, "earlier_attempt")
+        d.parent.mkdir(parents=True, exist_ok=True)
+        ident = self.prepare_model(step.model, None)
+        cmd = ["node", LAT / "sim_agents.mjs", "--repo", self.tree, "--extended", "true", "--profiles",
+               BENCH / "profiles" / step.model, "--agents", "10", "--minutes", str(a.sim_min), "--warmup-min",
+               str(a.sim_warmup_min), "--url", self.base_url, "--model", ident, "--out", d,
+               "--settings-json", json.dumps(spec["settings"])]
+        rc = self.run_proc(cmd, self.out / "logs" / f"{step.name}.log", step.est_s * 1.5 + 600, d.parent, self.lms_env())
+        ok = rc == 0 and (d / "run_meta.json").exists()
+        return ok, f"rc {rc}"
+
+    def run_probe(self, step: Step) -> tuple[bool, str]:
+        d = self.out / "variants" / step.variant
+        d.mkdir(parents=True, exist_ok=True)
+        ident = self.prepare_model(step.model, step.variant)
+        cmd = ["node", LAT / "prefix_probe.mjs", "--repo", self.tree, "--extended", "true", "--profile",
+               BENCH / "profiles" / step.model / "agent_01.json", "--url", self.base_url, "--model", ident,
+               "--rounds", str(self.a.probe_rounds), "--concurrent", "10", "--out", d / "probe.json"]
+        rc = self.run_proc(cmd, d / "probe.txt", 1800, d, self.lms_env())
+        return rc == 0 and (d / "probe.json").exists(), f"rc {rc}"
+
+    def run_analysis(self) -> tuple[bool, str]:
+        rc = self.run_proc([sys.executable, HERE / "analyze.py", self.out], self.out / "logs" / "analysis.log", 900, HERE)
+        return rc == 0, f"rc {rc}; {self.out / 'comparison.md'}"
+
+    def _sleep(self, s: float) -> None:
+        t_end = now() + s
+        while now() < t_end and not self.stop_requested:
+            time.sleep(1)
+
+    # ---------------------------------------------------------------- main loop
+    def load_api_key(self) -> str | None:
+        """For a plan with API steps: read the key (keys.json, then the environment; mock: a fake key from the
+        environment only) and drop ANTHROPIC_API_KEY from this process's environment, so no child other than the
+        Mindcraft process of an API step gets it. Returns an error text when there is no usable key."""
+        key, src = api_kit.read_api_key(REPO, self.mock)
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+        self.api_key, self.api_key_source = key, src
+        if not key:
+            return (f"no Anthropic API key ({src}). Paste the key into mindcraft-ce/keys.json as \"ANTHROPIC_API_KEY\" "
+                    "(or put ANTHROPIC_API_KEY=... in mc-capacity-bench/.env, or export it)") if not self.mock else f"no fake API key for the mock ({src})"
+        if self.mock and not self.mock_anthropic:
+            return "mock mode with an API model needs --mock-anthropic http://127.0.0.1:<port> (mock/mock_anthropic.mjs)"
+        return None
+
+    def run(self) -> int:
+        has_api = any(self.api_step(s) for s in self.build_plan())
+        if self.a.dry_run:
+            self.log = lambda msg="": print(msg, flush=True)
+            self.plan = self.build_plan()
+            self.log(f"### OVERNIGHT KIT dry run {'(MOCK)' if self.mock else ''}")
+            self.print_plan(self.plan)
+            if has_api:
+                err = self.load_api_key()
+                self.log(f"  API key: {'found in ' + self.api_key_source if not err else 'MISSING - ' + err}"
+                         + ("; a real run stops before starting anything" if err else ""))
+                self.api_key = None  # a dry run keeps nothing
+            self.log("(dry run: nothing started, nothing loaded, no request sent, no folder created)")
+            return 0
+        if has_api:  # no key -> stop with a clear message before anything is created or started
+            err = self.load_api_key()
+            if err:
+                print(f"### NOT STARTED: {err}. Nothing was created or started.", flush=True)
+                return 2
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.log = Log(self.out / "kit_log.txt")
+        self.state.setdefault("started", self.t_start)
+        self.state["args"] = vars(self.a)
+        self.state["mock"] = self.mock
+        self.plan = self.build_plan()
+        self.log(f"### OVERNIGHT KIT {time.strftime('%F %T')} {'(MOCK - not real measurements)' if self.mock else ''}")
+        self.print_plan(self.plan)
+        self.state["plan"] = [s.name for s in self.plan]
+        self.save_state()
+        caff = None
+        if sys.platform == "darwin" and shutil.which("caffeinate"):
+            # run_all.sh already wraps this process in caffeinate; this one also covers a direct `python overnight.py`
+            caff = subprocess.Popen(["caffeinate", "-i", "-m", "-s", "-w", str(os.getpid())])
+        signal.signal(signal.SIGINT, self._on_signal)
+        signal.signal(signal.SIGTERM, self._on_signal)
+        signal.signal(signal.SIGHUP, self._on_signal)  # a closed terminal: the same clean wrap-up
+        failed: list[str] = []
+        skipped: list[str] = []
+        setup_error = None
+        try:
+            try:
+                self.freeze_tree()
+                self.prepare_server()
+                if not self.preflight() and not self.a.force:
+                    setup_error = "preflight has [FAIL] items (see above; or pass --force)"
+            except Exception as e:  # noqa: BLE001
+                setup_error = f"{type(e).__name__}: {e}"
+            if not setup_error and not self.scan_key("after setup, before any step"):
+                setup_error = self.halt_all
+            if setup_error:
+                self.log(f"### SETUP FAILED - {setup_error}. Nothing was run.")
+                self.state["setup_error"] = setup_error
+                return 2
+            queue = list(self.plan)
+            self.queue = queue  # the cost guard projects the steps still in here
+            while queue:
+                step = queue.pop(0)
+                if step.kind == "analysis":
+                    continue
+                prev = self.state["steps"].get(step.name, {})
+                if self.a.resume and prev.get("status") == "done":
+                    self.log(f"### SKIPPED {step.name} (done in an earlier session)")
+                    continue
+                why = self.can_run(step, queue)
+                if why:
+                    self.log(f"### SKIPPED {step.name} ({why}) {time.strftime('%F %T')}")
+                    self.mark(step, status="skipped", note=why)
+                    skipped.append(step.name)
+                    continue
+                self.log(f"### START {step.name} (attempt {step.attempt}, est {dur(step.est_s)}) {time.strftime('%F %T')}")
+                self.mark(step, status="running", attempt=step.attempt, started=now())
+                t0 = now()
+                try:
+                    if self.a.fail_step and step.name == self.a.fail_step and step.attempt == 1:
+                        raise RuntimeError("injected failure (--fail-step, validation only)")
+                    ok, msg = {"stageB": self.run_stage_b, "latency": self.run_latency, "sim": self.run_sim_variant,
+                               "probe": self.run_probe, "smoke": self.run_api_trial}[step.kind](step)
+                except Exception as e:  # noqa: BLE001  (one failed step must not end the night)
+                    ok, msg = False, f"{type(e).__name__}: {e}"
+                finally:
+                    self.cleanup_processes(f"after {step.name}")
+                    if not self.api_step(step) or self.api_lms_ok:  # API step without LM Studio: no lms call
+                        try:
+                            self.unload_all()
+                        except Exception as e:  # noqa: BLE001
+                            self.log(f"  unload failed: {e}")
+                    if self.api_step(step):
+                        spent = sum(r["usd"] for r in self.api_ledger())
+                        self.state.setdefault("api", {}).update({"spent_usd": round(spent, 4), "max_usd": self.max_usd})
+                        self.log(f"  API spend tonight so far: {usd(spent)} of --max-usd {usd(self.max_usd)}")
+                    self.scan_key(f"after {step.name}")
+                took = now() - t0
+                slept = sleep_events(t0, now())
+                if slept:
+                    # the result stands, but its agents were disconnected and restarted at each wake
+                    self.log(f"  [WARN] the Mac slept {len(slept)} time(s) during {step.name} (pmset log: "
+                             + "; ".join(f"{t} {why}" for t, why in slept[:5]) + "); agents restart after each wake")
+                    self.warnings.append(f"{step.name}: Mac slept {len(slept)} time(s)")
+                    self.mark(step, sleeps=len(slept), sleeps_attempt=step.attempt, sleep_events=slept[:20])
+                if ok:
+                    self.log(f"### DONE {step.name} in {dur(took)} - {msg}")
+                    self.mark(step, status="done", ended=now(), took_s=took, note=msg)
+                else:
+                    self.log(f"### FAILED {step.name} after {dur(took)} - {msg}")
+                    self.mark(step, status="failed", ended=now(), took_s=took, note=msg)
+                    if (step.attempt <= self.a.retries or (step.kind == "smoke" and step.attempt == 1)) \
+                            and not self.stop_requested and not self.halt_all \
+                            and not (self.api_step(step) and self.api_halt):
+                        retry = Step(step.kind, step.name, step.est_s, **step.kw)
+                        retry.attempt = step.attempt + 1
+                        queue.insert(0, retry)
+                        self.log(f"  will retry {step.name} once (attempt {retry.attempt})")
+                    else:
+                        failed.append(step.name)
+        finally:
+            self.log("### WRAP-UP: stopping leftovers, unloading models, building the comparison table")
+            self.cleanup_processes("wrap-up")
+            if self.touched_lms:
+                try:
+                    self.unload_all()
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"  unload failed: {e}")
+            if (self.out / "stageB").exists() or (self.out / "latency").exists() or (self.out / "smoke").exists():
+                ok, msg = self.run_analysis()
+                self.log(f"### {'DONE' if ok else 'FAILED'} analysis - {msg}")
+            if self.api_key:
+                if self.api_halt:
+                    self.log(f"### API steps stopped early: {self.api_halt}")
+                    self.state.setdefault("api", {})["halt"] = self.api_halt
+                spent = sum(r["usd"] for r in self.api_ledger())
+                self.state.setdefault("api", {}).update({"spent_usd": round(spent, 4), "max_usd": self.max_usd,
+                                                         "key_source": self.api_key_source})
+                self.log(f"### API spend tonight: {usd(spent)} (llm_call records at Claude Haiku 5.5 prices) of "
+                         f"--max-usd {usd(self.max_usd)}")
+                if not self.halt_all:
+                    self.scan_key("wrap-up, after the analysis")
+            if (self.out / "STOP").exists():
+                (self.out / "STOP").rename(self.out / f"STOP.used_{time.strftime('%Y%m%d-%H%M%S')}")
+            self.state["ended"] = now()
+            self.state["failed_steps"] = failed
+            self.state["skipped_steps"] = skipped
+            self.save_state()
+            if setup_error:
+                self.log(f"### ENDED WITHOUT RUNNING ANYTHING after {dur(now() - self.t_start)}: {setup_error}")
+            else:
+                self.log(f"### ALL DONE in {dur(now() - self.t_start)}. failed steps: {failed or 'none'}; skipped: "
+                         f"{skipped or 'none'}; warnings: {len(self.warnings)}. Results: {self.out / 'comparison.md'}")
+            if self.halt_all:
+                self.log(f"### STOPPED: {self.halt_all}. See the ### API KEY FOUND ON DISK lines above.")
+            if caff:
+                caff.terminate()
+        if self.halt_all:
+            return 3
+        return 1 if failed or skipped else 0
+
+    def _on_signal(self, signum, frame) -> None:  # noqa: ANN001
+        if not self.stop_requested:
+            self.stop_requested = True
+            self.log(f"signal {signum}: finishing the current step cleanly, then wrap-up (again = harder stop)")
+        else:
+            self.hard_stop = True
+            self.log(f"signal {signum} again: stopping the current step now")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--plan", choices=["full", "core", "latency", "quick", "variants", "api"], default="full",
+                    help="full = live trials + latency scripts; core = live trials only; latency = latency scripts only; "
+                         "quick = full with shorter windows; variants = only the --variants steps; api = the Anthropic "
+                         "API plan: a 1-agent smoke trial, then the live trials of the API model (default haiku55)")
+    ap.add_argument("--models", default=None, help="comma list; default qwen36,andy42 (plan api: haiku55). API models "
+                    "come from api_models.json")
+    ap.add_argument("--ks", default="3,10", help="agent counts for the live trials")
+    ap.add_argument("--arms", default="on,off", help="on = new setup (extended_commands true); off = pure baseline "
+                    "(extended_commands and every sub-setting off); off_fixes = old setup + the fix switches")
+    ap.add_argument("--off-fixes", action="store_true", help="run the 'old setup + fixes' arm (off_fixes) instead of the "
+                    "pure baseline (off). QUESTIONS.md Q58 is open, so this is not the default")
+    ap.add_argument("--off-fixes-switches", default=None, help="comma list of switches turned on in the off_fixes arm "
+                    f"(default {','.join(conditions.FIX_SWITCHES)})")
+    ap.add_argument("--measure-min", type=float, default=None, help="live trial measured window (default: bench stage_b.measure_s)")
+    ap.add_argument("--warmup-min", type=float, default=None, help="live trial warm-up (default: bench stage_b.warmup_s)")
+    ap.add_argument("--sim-min", type=float, default=None, help="latency sim length per run, minutes incl. warm-up (default 12)")
+    ap.add_argument("--sim-warmup-min", type=float, default=None, help="default 3")
+    ap.add_argument("--latency-ks", default="1 10", help="sim agent counts (run_overnight.sh K_VALUES)")
+    ap.add_argument("--latency-configs", default="A B C", help="A = flag off, B = Tier 1 snapshot, C = optimized")
+    ap.add_argument("--latency-a-root", default=None, help="tree for config A (default: the frozen tree, flag off)")
+    ap.add_argument("--probe-rounds", type=int, default=3)
+    ap.add_argument("--cooldown-s", type=int, default=60, help="pause after loading, before each live trial (bench uses 60)")
+    ap.add_argument("--deadline", default=None, help="HH:MM; skip steps that would end later")
+    ap.add_argument("--variants", default="", help="comma list from variants.json (optional, not run by default)")
+    ap.add_argument("--draft-model", default=None, help="lms key of a draft model, for the speculative-decoding variant")
+    ap.add_argument("--only", default=None, help="comma list of step names to run (others are dropped)")
+    ap.add_argument("--settings-json", default=None, help="extra Mindcraft settings for BOTH arms (changes the baseline!)")
+    ap.add_argument("--on-settings-json", default=None, help="extra Mindcraft settings for the ON arm only (e.g. '{\"summary_chunk_size\": 10, \"max_messages\": 20}')")
+    ap.add_argument("--tree", default=None, help="Mindcraft tree to freeze (default: the live repo mindcraft-ce)")
+    ap.add_argument("--out", default=None, help="output folder (default: overnight/runs/<stamp>_<plan>)")
+    ap.add_argument("--resume", default=None, help="continue in this output folder; finished steps are skipped")
+    ap.add_argument("--label", default=None, help="name tag for the output folder")
+    ap.add_argument("--mc-port", type=int, default=DEFAULT_MC_PORT)
+    ap.add_argument("--mindserver-port", type=int, default=None)
+    ap.add_argument("--server-src", default=None, help="where to copy Paper files from (default BENCH/server/live, read only)")
+    ap.add_argument("--clean-world", default=None, help="seeded world to copy per run (default BENCH/server/clean_world)")
+    ap.add_argument("--retries", type=int, default=1)
+    ap.add_argument("--skip-lms-check", action="store_true", help="skip common/lmstudio_check.py after the first load of a model")
+    ap.add_argument("--run-tests", action="store_true", help="run the unit tests in the frozen tree during preflight")
+    ap.add_argument("--lms-bin", default=None)
+    ap.add_argument("--mock", default=None, help="URL of mock/mock_lmstudio.mjs (validation only; uses mock/fake_lms)")
+    ap.add_argument("--mock-anthropic", default=None, help="URL of mock/mock_anthropic.mjs, the fake Anthropic API "
+                    "(validation only, with --mock; never api.anthropic.com)")
+    ap.add_argument("--max-usd", type=float, default=15.0, help="cost guard for API models: stop cleanly when the "
+                    "night's API spend plus the projected cost of the remaining API steps would exceed this (default 15)")
+    ap.add_argument("--guard-every-s", type=float, default=60, help="cost guard check interval during API trials (s)")
+    ap.add_argument("--smoke-warmup-s", type=int, default=60, help="API smoke trial warm-up (s)")
+    ap.add_argument("--smoke-measure-s", type=int, default=120, help="API smoke trial measured window (s)")
+    ap.add_argument("--smoke-retry-wait-s", type=float, default=60, help="wait before the API smoke trial runs once "
+                    "more after a failure that no fatal API error explains (429/529/5xx only)")
+    ap.add_argument("--cost-prior-usd-per-agent-hour", type=float, default=None, help=argparse.SUPPRESS)  # validation
+    ap.add_argument("--allow-battery", action="store_true", help="validation only")
+    ap.add_argument("--force", action="store_true", help="run even if preflight has [FAIL] items")
+    ap.add_argument("--fail-step", default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--list-variants", action="store_true")
+    ap.add_argument("--verbose", action="store_true")
+    a = ap.parse_args()
+    a.models = a.models or DEFAULT_MODELS.get(a.plan, LOCAL_DEFAULT_MODELS)
+    cfg = load_config()
+    if a.list_variants:
+        v = json.loads((HERE / "variants.json").read_text())
+        for group, items in (("LM Studio settings (optional)", v["lmstudio"]), ("Mindcraft request settings, sim only (optional)", v["mindcraft_sim"])):
+            print(f"\n{group}:")
+            for k, s in items.items():
+                print(f"  {k:<30} {s.get('what', '')}\n  {'':<30} source: {s.get('source', '')}")
+        return 0
+    for k, v in (QUICK if a.plan == "quick" else {"sim_min": 12, "sim_warmup_min": 3}).items():
+        if getattr(a, k) is None:
+            setattr(a, k, v)
+    a.measure_min = a.measure_min if a.measure_min is not None else cfg["stage_b"]["measure_s"] / 60
+    a.warmup_min = a.warmup_min if a.warmup_min is not None else cfg["stage_b"]["warmup_s"] / 60
+    a.mindserver_port = a.mindserver_port or int(cfg["mindcraft"]["mindserver_port"])
+    if a.plan == "variants" and not a.variants:
+        ap.error("--plan variants needs --variants")
+    return Kit(a).run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

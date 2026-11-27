@@ -1,0 +1,57 @@
+{
+  "_comment": "Anthropic API models for the overnight kit. Kit-side only: bench.config.json and setup/gen_profiles.py stay LM Studio only. For a step of one of these models the kit adds models.<key> to the config it writes for that step, and builds the agent profiles from BENCH/profiles/<profiles_from> with the whole model block replaced by {api, model, params} (no url: the SDK's default https://api.anthropic.com; in --mock mode the fake server's URL). Edit params here to change effort (thinking stays adaptive; claude.js never disables it). params.prompt_layout \"state_after_history\" (the *_cache entries; research/optimization/cache-layout.md) is a claude.js wrapper-only param: conversation requests send the static prompt as system (cached), the history (cached up to its last block) and then the per-call state as a {role: system} message; the same text as the default layout. It is in the profiles and in run_meta.json (conditions.model.params, api_model.params), so it gets its own condition_id. cost_prior_scale (default 1): the cost_prior below times this, for the dry-run estimate and the guard before a measured cost exists (the replay estimates of research/optimization/cache-layout.md at K10: 0.83 at effort medium, 0.86 at effort high).",
+  "models": {
+    "haiku55": {
+      "label": "Claude Haiku 5.5 (Anthropic API)",
+      "api": "anthropic",
+      "identifier": "claude-haiku-5-5",
+      "prompt_order": "static_first",
+      "params": {"output_config": {"effort": "medium"}},
+      "profiles_from": "qwen36"
+    },
+    "haiku55_high": {
+      "label": "Claude Haiku 5.5 (Anthropic API), effort high",
+      "api": "anthropic",
+      "identifier": "claude-haiku-5-5",
+      "prompt_order": "static_first",
+      "params": {"output_config": {"effort": "high"}},
+      "profiles_from": "qwen36"
+    },
+    "haiku55_cache": {
+      "label": "Claude Haiku 5.5 (Anthropic API), cache-friendly prompt layout",
+      "api": "anthropic",
+      "identifier": "claude-haiku-5-5",
+      "prompt_order": "static_first",
+      "params": {"output_config": {"effort": "medium"}, "prompt_layout": "state_after_history"},
+      "profiles_from": "qwen36",
+      "cost_prior_scale": 0.83
+    },
+    "haiku55_high_cache": {
+      "label": "Claude Haiku 5.5 (Anthropic API), effort high, cache-friendly prompt layout",
+      "api": "anthropic",
+      "identifier": "claude-haiku-5-5",
+      "prompt_order": "static_first",
+      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"},
+      "profiles_from": "qwen36",
+      "cost_prior_scale": 0.86
+    }
+  },
+  "pricing": {
+    "_source": "claude-api skill reference, checked 2026-11-25: shared/models.md (Haiku 5.5: $0.10 / $0.50 per MTok when the prompt is 100K tokens or fewer, $0.50 / $2.50 above), shared/prompt-caching.md and shared/model-migration.md -> Migrating to Claude Haiku 5.5 (cache reads 0.1x the input rate, 5-minute cache writes 1.25x, 1-hour writes 2x). Thinking tokens are billed as output; claude.js logs usage.output_tokens (thinking included) as completion_tokens. Failed requests are not billed. Check the Anthropic pricing page before budgeting.",
+    "claude-haiku-5-5": {
+      "usd_per_mtok": {"input": 0.10, "output": 0.50},
+      "usd_per_mtok_long_prompt": {"input": 0.50, "output": 2.50},
+      "long_prompt_above_tokens": 100000,
+      "cache_read_multiplier": 0.1,
+      "cache_write_multiplier": {"5m": 1.25, "1h": 2.0}
+    }
+  },
+  "cost_prior": {
+    "_note": "Only for the dry-run estimate and for the cost guard before any API call of the night has been measured; after the smoke trial the guard projects with the measured cost per agent-second. Assumptions: calls_per_agent_hour 900 (the kit's mock LLM at about 1.5 s per call gave 1,050-1,125 calls per agent-hour at K=2 in validation/part1_review_mock; Haiku with adaptive thinking is likely a bit slower). input_tokens_per_call 4,700 (Stage B conversation prompts are about 12-13k characters, 3.3-3.6k Qwen tokens; Haiku 5.5's tokenizer counts about 30% more tokens than older Claude tokenizers, so about 2.8 characters per token). cache_read_share 0.45 and cache_write_tokens_per_call 250 (claude.js caches the static-first prefix up to the first changed stats line; examples and history come after it). output_tokens_per_call 700 (adaptive thinking at effort medium plus a short reply; the most uncertain number).",
+    "calls_per_agent_hour": 900,
+    "input_tokens_per_call": 4700,
+    "cache_read_share": 0.45,
+    "cache_write_tokens_per_call": 250,
+    "output_tokens_per_call": 700
+  }
+}

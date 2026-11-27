@@ -1,0 +1,51 @@
+{
+ "gone": {},
+ "attack_plain": {},
+ "optional_word": {},
+ "hits": {
+  "help": [
+   "or the given query.⏎Params:⏎query: (string) The query to search for.⏎!help: Show where the command docs are.⏎!stop: Force stop all actions a",
+   "(\"player_name\", closeness)⏎!goToRememberedPlace(\"name\")⏎!goToSurface⏎!help⏎!listPlaces(filter=\"*\", sort=\"distance\")⏎!lookAtPlayer(\"player_na"
+  ],
+  "owner": [
+   "est first: id, type, name, position, distance and state (baby, tamed, owner, sitting, custom name, held item; sheep: color, sheared; items: ",
+   "r: (string) \"field:value ...\" on result fields (baby, tamed, sitting, owner, name, custom_name, held, item, count, color, sheared, professio",
+   "lth if sent, equipment with durability, effects, pose flags, vehicle, owner, villager profession and level, sheep color and sheared.⏎Params:",
+   "56. filter: \"field:value ...\" on result fields (baby, tamed, sitting, owner, name, custom_name, held, item, count, color, sheared, professio"
+  ],
+  "hurt": [
+   "ewest first, one line each: block changes, entities appearing/leaving/hurt/dead (with damage source), item pickups, container lids opening/c"
+  ],
+  "apologize": [
+   "ecraft world. Play the game.\"⏎ Be very brief in your responses, don't apologize constantly, and don't give instructions or make lists unless"
+  ],
+  "bot": [
+   "'ll stop. !stop'. Respond only as agent_01, never output '(FROM OTHER BOT)' or lines for other speakers. If you have nothing to say or do, r",
+   " Morning- Current Action: Idle⏎- Nearby Human Players: None.⏎- Nearby Bot Players: None.⏎Agent Modes:⏎- self_preservation(ON)⏎- unstuck(ON)⏎",
+   "- elbow_room(ON)⏎- idle_staring(ON)⏎- cheat(OFF)⏎⏎⏎⏎NEARBY_ENTITIES⏎- Bot player: agent_02⏎- Bot player: agent_03⏎- Bot player: agent_04⏎- B",
+   "_staring(ON)⏎- cheat(OFF)⏎⏎⏎⏎NEARBY_ENTITIES⏎- Bot player: agent_02⏎- Bot player: agent_03⏎- Bot player: agent_04⏎- Bot player: agent_05⏎- B",
+   "F)⏎⏎⏎⏎NEARBY_ENTITIES⏎- Bot player: agent_02⏎- Bot player: agent_03⏎- Bot player: agent_04⏎- Bot player: agent_05⏎- Bot player: agent_06⏎- B",
+   " Bot player: agent_02⏎- Bot player: agent_03⏎- Bot player: agent_04⏎- Bot player: agent_05⏎- Bot player: agent_06⏎- Bot player: agent_07⏎- B",
+   " Bot player: agent_03⏎- Bot player: agent_04⏎- Bot player: agent_05⏎- Bot player: agent_06⏎- Bot player: agent_07⏎- Bot player: agent_09⏎NEA",
+   " Bot player: agent_04⏎- Bot player: agent_05⏎- Bot player: agent_06⏎- Bot player: agent_07⏎- Bot player: agent_09⏎NEARBY_BLOCKS⏎- grass_bloc",
+   " Bot player: agent_05⏎- Bot player: agent_06⏎- Bot player: agent_07⏎- Bot player: agent_09⏎NEARBY_BLOCKS⏎- grass_block⏎- dirt⏎- stone⏎- coal"
+  ]
+ },
+ "headers": {
+  "full_docs_default_line": "Params marked (default X) can be left out from the end of the argument list; X is then used.",
+  "compact_header_has_p_eq_v": true,
+  "queue_header": "Messages since your last turn:",
+  "examples_queue_blocks": [
+   "Messages since your last turn:",
+   "Messages since your last turn:",
+   "Messages since your last turn:"
+  ],
+  "examples_user_input_name_turns": 20,
+  "memory_prompt_has_bot": true,
+  "full_docs_tokens_chars": 19970,
+  "compact_chars": 9783
+ },
+ "mem_bot_ctx": [
+  "[{\"role\":\"system\",\"content\":\"You are a minecraft bot named agent_01 that has been talking and playing minecraft "
+ ]
+}

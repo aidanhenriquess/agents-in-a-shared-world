@@ -1,0 +1,40 @@
+keys.json not found. Defaulting to environment variables.
+Conversation example left out, its call does not parse (Command !followPlayer was given 1 args, but requires 2 args): Now I'll follow you !followPlayer("umpire_man")
+Examples initialized.
+selected examples:
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+Example: bobby: Craft a plank
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: greg: Collect 10 wood
+Example: bobby: cook some chicken
+wrote <SCRATCH>/opt/final-verify/tok/renders/r_Cnow_andy42_K1.json empty,median,full_median,full_p90,pair_action,pair_query,pair_summary command lines 82

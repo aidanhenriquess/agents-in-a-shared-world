@@ -1,0 +1,3 @@
+{"t_wall":1795601644.545,"agent":"agent_01","pid":38439,"seq":3,"event":"scripted_line","kind":"spawn","text":"Hello world! I am agent_01"}
+{"t_wall":1795601663.614,"agent":"agent_01","pid":38439,"seq":33,"event":"scripted_line","kind":"stfu","text":"Shutting up."}
+{"t_wall":1795601675.582,"agent":"agent_01","pid":38439,"seq":37,"event":"scripted_line","kind":"self_prompt_stopped","text":"Agent did not use command in the last 3 auto-prompts. Stopping auto-prompting."}

@@ -1,0 +1,351 @@
+{
+ "steps": {
+  "Q17": {
+   "start": {
+    "req": {
+     "t": 1795607332.31,
+     "agent": "agent_01",
+     "purpose": "conversation",
+     "sha": "35ceea0bf08fa961",
+     "t_start": 1795607332.31,
+     "reply": "!endConversation(\"agent_02\")",
+     "aborted": false,
+     "messages": [
+      {
+       "role": "user",
+       "content": "SYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!startConversation(\"agent_02\", \"hi\")"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: Command !startConversation does not exist."
+      }
+     ]
+    },
+    "text": "SYSTEM: Command !startConversation does not exist."
+   },
+   "end": {
+    "req": {
+     "t": 1795607335.317,
+     "agent": "agent_01",
+     "purpose": "conversation",
+     "sha": "21ee59e79e00cc05",
+     "t_start": 1795607335.317,
+     "reply": "!newAction(\"build a house\")",
+     "aborted": false,
+     "messages": [
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!startConversation(\"agent_02\", \"hi\")"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: Command !startConversation does not exist."
+      },
+      {
+       "role": "assistant",
+       "content": "!endConversation(\"agent_02\")"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: Command !endConversation does not exist.\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      }
+     ]
+    },
+    "text": "SYSTEM: Command !endConversation does not exist.\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+   }
+  },
+  "Q18": {
+   "newAction": {
+    "req": {
+     "t": 1795607338.318,
+     "agent": "agent_01",
+     "purpose": "conversation",
+     "sha": "4d902912ec7dbe34",
+     "t_start": 1795607338.318,
+     "reply": "!searchDocs(\"digDown\", 1)",
+     "aborted": false,
+     "messages": [
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!stats"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!startConversation(\"agent_02\", \"hi\")"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: Command !startConversation does not exist."
+      },
+      {
+       "role": "assistant",
+       "content": "!endConversation(\"agent_02\")"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: Command !endConversation does not exist.\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      },
+      {
+       "role": "assistant",
+       "content": "!newAction(\"build a house\")"
+      },
+      {
+       "role": "user",
+       "content": "SYSTEM: Command !newAction does not exist.\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+      }
+     ]
+    },
+    "text": "SYSTEM: Command !newAction does not exist.\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+   }
+  },
+  "Q9_Q23_searchDocs": {
+   "results": [
+    "Commands matching \"digDown\":\n!digDown: Dig straight down. Stops early at lava or water within two blocks below, or above a drop of 4+ blocks.\nParams:\ndistance: (number) Number of blocks to dig down.",
+    "Commands matching \"findEntities\":\n!findEntities: List entities (players, mobs, items, vehicles) within radius blocks, nearest first: id, type, name, position, distance and state (baby, tamed, owner, sitting, custom name, held item; sheep: color, sheared; items: item and count).\nParams:\ntypes: (string) Comma-separated types, categories or player names (\"zombie,item\", \"player\", \"animal\"), or \"*\".\nradius: (number) Max 256. (default 16)\nfilter: (string) \"field:value ...\" on result fields (baby, tamed, sitting, owner, name, custom_name, held, item, count, color, sheared, profession, level, kind), e.g. \"baby:false\"; ! before a value negates, >,< compare numbers. (default \"\")"
+   ]
+  },
+  "Q24": {
+   "result": "\nYou are missing the following items:\n- 1 oak_log\n\nOnce you have these items, here's your crafting plan:\n\nCraft 1 oak_log -> 4 oak_planks\nCraft 2 oak_planks -> 4 stick\nNote: Any varient of wood can be used for this recipe.\n"
+  },
+  "Q9_creative": {
+   "result": "\nINVENTORY\n- dirt: 3\n(Gamemode: creative. Placing or using items does not reduce their count.)\nWEARING: Nothing\n"
+  },
+  "Q45": {
+   "inventory": "\nINVENTORY\n- iron_helmet: 1\nWEARING: \nHead: iron_helmet\nFeet: iron_boots\n",
+   "plan": "\nYou already have 1 iron_helmet in your inventory. If you need to craft more,\nYou are missing the following items:\n- 5 iron_ingot\n\nOnce you have these items, here's your crafting plan:\n\nCraft 5 iron_ingot -> 1 iron_helmet\n"
+  },
+  "Q26": {
+   "default_result": "Action output:\nBreaking 3 blocks in (2, -60, 2)-(4, -60, 2).\nBroke 2 of 3 matching blocks. Inventory change: none.\n",
+   "items_on_ground_after_default": "passed. Count: 2",
+   "pickup_result": "Action output:\nBreaking 3 blocks in (2, -60, 3)-(4, -60, 3).\nBroke 3 of 3 matching blocks. Inventory change: dirt x3.\n",
+   "items_on_ground_after_pickup": "failed"
+  },
+  "Q28": {
+   "without_replace": "Action output:\nFailed: (1, -60, -3) is occupied by stone.\n",
+   "with_replace": "Action output:\nBroke stone (no drop: no tool that harvests it), then placed oak_planks at (1, -60, -3).\n",
+   "cell_is_planks": "passed"
+  },
+  "Q32": {
+   "inspect": "Action output:\nchest at (-4, -60, 0): 0/27 slots used.\n(27 empty slots not listed)\n",
+   "event_log": "Events, newest first (last 5m, kinds=containers; 6 of 6 lines):\n2s chestLidMove chest closed at -4,-60,0; players near: Steve 1.5m (2 times)\n4s chestLidMove chest open viewers=1 at -4,-60,0; players near: Steve 1.5m\n10s chestLidMove chest closed at -4,-60,0; players near: none\n10s chestLidMove chest open viewers=1 at -4,-60,0; players near: none\n11s windowClose chest at -4,-60,0\n11s windowOpen chest at -4,-60,0"
+  },
+  "Q23_findEntities": {
+   "result": "1 entity within 16 blocks:\n- [12] cow at 18.5, -60, 0.5 (10m)"
+  },
+  "Q10": {
+   "items_after_20s_off": "passed. Count: 1",
+   "activations_off": 0,
+   "items_after_setMode_on": "failed",
+   "activations_on": 1,
+   "inventory_after": "\nINVENTORY\n- cobblestone: 8\nWEARING: Nothing\n"
+  },
+  "Q11": {
+   "pos_before": {
+    "x": 8.5,
+    "y": -60,
+    "z": 0.5
+   },
+   "pos_after": {
+    "x": 8.5,
+    "y": -60,
+    "z": 0.5
+   },
+   "moved": 0,
+   "activations": 0,
+   "decisions_during": 4
+  },
+  "Q13_mode": {
+   "zombie_left_after_25s": "failed",
+   "activations": [
+    "self_defense"
+   ],
+   "mode_lines_logged": [
+    "Fighting zombie!"
+   ]
+  },
+  "Q8": {
+   "result": "Action output:\nYou have reached at 0.5, -60, 10.5.\n",
+   "seconds": 3.4,
+   "end_pos": {
+    "x": 0.5,
+    "y": -60,
+    "z": 9.37
+   },
+   "wall_blocks": 120,
+   "wall_blocks_broken": 2
+  },
+  "Q41": {
+   "result": "Action output:\nSuccessfully crafted oak_planks, you now have 4 oak_planks.\n"
+  },
+  "X1": {
+   "inventory_runs_B": 0
+  },
+  "X2": {
+   "stay_result": "Action output:\nStayed for 15.05 seconds.\n",
+   "stay_cmd_t": 1795607541.805,
+   "t_queued": 1795607526.617,
+   "calls_A_during": 0
+  },
+  "X3": {
+   "craft": "Action output:\nPlaced crafting_table at (7, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table block. Inventory change: crafting_table x1.\n",
+   "inventory": "\nINVENTORY\n- crafting_table: 1\n- wooden_pickaxe: 1\nWEARING: Nothing\n"
+  },
+  "X4": {
+   "travel": "Action output:\ntravelTo: success. Reached 8.5, -60, 14.5 (distance 1.2).\n",
+   "pos_after_travel": {
+    "x": 8.5,
+    "y": -60,
+    "z": 13.31
+   },
+   "goToPlayer": "Action output:\nYou have reached Steve.\n",
+   "pos_after_goto": {
+    "x": 4.49,
+    "y": -60,
+    "z": -4.03
+   },
+   "steve": {
+    "x": 4.5,
+    "y": -60,
+    "z": -6.5
+   }
+  },
+  "restart": {
+   "left": false,
+   "back": true
+  }
+ },
+ "checks": [],
+ "settings": {
+  "minecraft_version": "1.21.11",
+  "host": "127.0.0.1",
+  "port": 25676,
+  "auth": "offline",
+  "base_profile": "assistant",
+  "load_memory": false,
+  "init_message": "",
+  "only_chat_with": [],
+  "allow_insecure_coding": false,
+  "allow_vision": false,
+  "speak": false,
+  "render_bot_view": false,
+  "auto_open_ui": false,
+  "log_all_prompts": false,
+  "extended_commands": true,
+  "craft_fix": true,
+  "mindserver_port": 8098
+ },
+ "stub_stats": {
+  "chat": 177,
+  "memory": 54,
+  "embeddings": 498,
+  "other": 0,
+  "aborted": 2
+ },
+ "marks": {
+  "agents_in_game": 1795607307.934,
+  "commands_a": 1795607329.457,
+  "creative_inventory": 1795607344.552,
+  "armor": 1795607346.969,
+  "blocks": 1795607350.749,
+  "chest": 1795607372.571,
+  "find_entities": 1795607385.484,
+  "items": 1795607387.746,
+  "elbow_room": 1795607421.175,
+  "zombie": 1795607443.525,
+  "wall": 1795607469.234,
+  "craft": 1795607476.18,
+  "chat": 1795607478.597,
+  "chat_end": 1795607516.61,
+  "x1_whisper_cmd": 1795607516.611,
+  "x2_long_action": 1795607526.616,
+  "x3_craft_table": 1795607542.051,
+  "x4_move": 1795607549.764,
+  "ui_command": 1795607559.314,
+  "stfu": 1795607565.332,
+  "no_command": 1795607588.642,
+  "restart": 1795607613.646,
+  "end": 1795607678.825
+ },
+ "wall_s": 407.313,
+ "server_exit": 0
+}

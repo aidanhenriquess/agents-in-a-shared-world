@@ -1,0 +1,153 @@
+# Decisions needed
+
+Answer by number (for example "1: yes, 2b"). Items marked **Decided** were settled by your 2026-11-23 message. Recommendations are marked **(rec)**. Open items are still your call; the agents don't decide them.
+
+## A. Turning the new functions on
+
+1. **Turn on `extended_commands`?** The new Tier 1 commands, event log, message log and memory store are built but switched off (`extended_commands: false`), so the capacity benchmark runs exactly as before. Turn them on for future runs (a) **(rec)**, or keep them off until a separate "extended" condition is run (b)?
+2. **Keep the old commands next to their replacements?** For example, `!goToCoordinates` next to `!travelTo`, `!viewChest` next to `!inspectContainerAt`, and `!attack` next to `!attackEntity`.
+   - (a) Keep both: no risk, but a longer prompt.
+   - (b) Hide the old ones from the prompt but still accept them if typed. Andy was trained on the old names. **(rec)**
+   - (c) Remove the old ones.
+3. **How should commands be listed in the prompt?** Today the command list is about 2.1k tokens. *Measured after the build:* with the flag on, every command is listed in full, which is about 6.3k tokens (22.8k characters). The compact layout in (b) is not built yet.
+   - **Decided 2026-11-23:** you asked for the prompt to be optimized. The compact layout is being built as a setting (`command_docs_layout`), on when `extended_commands` is on. (c) per model stays possible.
+   - (a) List all of them in full.
+   - (b) Full docs for 32 core commands, a one-line name list for the rest, and the 6 most relevant fetched each turn (about 2.8k tokens). **(rec)**
+   - (c) Use (a) for Qwen and (b) for Andy.
+4. **Build Tier 2 next** (47 functions), or run agents with Tier 1 first and let the logs decide?
+
+## B. Bias fixes to existing code (from `existing_bias_audit.md`)
+
+5. **Delete `!attackPlayer`** and its "Remember this is just a game" sentence, and use `!attackEntity` for players and mobs alike? **(rec: yes)**
+   - **Decided 2026-11-23:** yes, removed when `extended_commands` is on ("remove those old biased commands").
+6. **Rewrite `!attack`'s "Attack and kill"** to plain mechanics? **(rec: yes)**
+   - **Decided 2026-11-23:** `!attack` is removed when `extended_commands` is on; `!attackEntity` replaces it.
+7. **Default persona prompt** (`_default.json`, copied into the `qwen36` profiles): remove "friendly", "don't refuse requests", the assistant framing, and "This is extremely important to me"? **(rec: yes)** Should the `assistant` base profile also be renamed?
+8. **Self-prompt** "You are a player in this Minecraft world. Play the game." Keep it, or reword it?
+9. **Conversation examples** currently show only cooperation, obedience, fair trades and fighting mobs. Replace them with a mixed set that includes refusals, ignored requests, attacking a player and giving items? **(rec: yes)**
+10. **"Do NOT use to build structures"** in `!placeHere`, and **"minimally destructive"** movement (avoids breaking glass, digging costs extra) in `goToGoal`. Remove both? **(rec: yes)**
+   - **Decided 2026-11-23:** `!placeHere` is removed when `extended_commands` is on (`!placeBlockAt` replaces it). The "minimally destructive" movement part is still open.
+11. **Warning wording** in `!digDown` and `!inventory`, and the `"base"` label in the `!rememberHere` example. Make them neutral?
+
+## C. Automatic behaviours (modes and built-in defaults)
+
+12. **`item_collecting` mode** picks up anyone's dropped items without the agent choosing to. Turn it off now that `!collectDroppedItems` exists? **(rec: off)**
+13. **`elbow_room` mode** automatically moves away from players. Off? **(rec: off)**
+14. **`self_defense` / `self_preservation`**: the behaviour stays the same. Rename them to mechanics names (for example `retaliate_when_hit`, `escape_hazards`)?
+15. **Scripted mode chat**: modes announce things like "Fighting zombie!" in public chat. Send these to the log only? **(rec: yes)**
+16. **Auto-eat**: hard-coded on, with a list of foods it won't eat (`agent.js:194-199`). Keep it, turn it off, or let agents control it (`!configureAutoEat`, Tier 2)?
+17. **Attacked by a player:** no mode reacts when a player hits an agent; only mobs trigger `self_defense`. Keep that difference or make reactions the same for players and mobs?
+
+## D. Communication
+
+18. **Public chat between agents.** *What was built (flag on only):* a **player's** public chat wakes every agent, so 10 agents send 10 replies. Chat and whispers from **other agents** never wake an agent. They are queued and shown at its next turn (up to 8 messages), and everything is in `!readMessageLog`. With the flag off, chat is handled as before. This treats humans and agents differently.
+    - (a) Keep it as built.
+    - (b) Handle both the same: all queued, none wake the agent. This is symmetric and has no reply loops; agents self-prompt anyway. **(rec to start)**
+    - (c) Handle both the same: all wake the agent, with a rate limit.
+    - (d) Wake the agent only when its name is mentioned, for players and agents alike.
+19. **`!startConversation` "FOR OTHER BOTS ONLY"**: remove the restriction now that `!sendMessage` exists? **(rec: yes)**
+   - **Decided 2026-11-23:** the restriction wording is removed when `extended_commands` is on. The command itself is kept because it runs the agent-to-agent conversation system; say if you want it removed entirely.
+
+## E. Code-writing (`!newAction`)
+
+20. **`!newAction`** is shown to agents every turn but always returns "not allowed... Notify the user", which wastes turns.
+    - (a) Hide it (`blocked_actions`). **(rec for now)**
+    - (b) Turn on code-writing as its own test condition, after the safety steps below.
+21. If (b): run agents under a separate macOS user or in a container, use Node's permission flags, set a 2-5 minute code timeout, and add a watchdog. OK to set that up?
+
+## F. Experiment design
+
+22. **Record conditions**: put extended on/off, coding on/off, mode settings and prompt layout into `run_meta.json` for every run. **(rec: yes)**
+23. **Same prompt layout for both models**, or allow model-specific layouts? Andy was trained on the old command format, so a shared layout may disadvantage it.
+24. **Model mix**: keep the local models (Qwen, Andy), or add a Claude Haiku 5.5 condition via the API? That needs `claude.js` fixes: no `budget_tokens`, and adaptive thinking on.
+
+## G. Questions from the build agents
+
+Duplicates of items 1-24 were merged into those items. Already answered from the repo: the bench bots are not server operators (`server/live/ops.json` is empty), and cheat mode is off, so the questions about op command feedback and cheat-mode sign and teleport paths don't apply.
+
+**Bigger ones**
+
+25. **Make the old biased commands invisible when the flag is on?** `!attackPlayer`, `!attack`, `!placeHere` and `!startConversation` still appear next to their neutral replacements. Answering 2, 5, 6, 10 and 19 covers this. One option is to hide them (with `blocked_actions`) only while `extended_commands` is on, so flag-off runs stay comparable. **(rec: yes)**
+   - **Decided 2026-11-23:** yes: removed (not just hidden) when `extended_commands` is on.
+26. **Move `!getEventLog` (Tier 2) into this build?** The event recorder runs from spawn, but no Tier 1 command reads it, so "what changed nearby" can't be asked yet. **(rec: yes)**
+   - **Being built 2026-11-23:** your original request #3 needs a reader, so `!getEventLog` is being built with the other work (`extended_commands` only). Say if you'd rather not.
+27. **Fix movement problems before benchmark runs?** These problems already exist in the old commands too, and with a plain mineflayer bot. The pathfinder snags on block corners and can't climb out of a 1-2 deep hole, and the inventory view loses a partial stack about 3 s after a container transfer. The new commands now stop after 4-17 s with "stuck at x,y,z" instead of hanging, but the action still fails. **(rec: yes, as a separate task)**
+   - **Decided 2026-11-23:** yes, being fixed now.
+28. **Add `extended_commands` to `src/mindcraft/public/settings_spec.json`?** Without it, agents created from the MindServer web UI drop the flag. Runs started by the benchmark (`main.js` with `SETTINGS_JSON`) are not affected. **(rec: yes)**
+
+**Defaults for the new commands**
+
+29. **More optional parameters to save tokens:**
+    - `!attackEntity`: `stopAtOwnHealth=0`, `maxSeconds=30`
+    - `!tossItem`: `toward="here"`
+    - `!collectDroppedItems`: `radius=16`
+    - `!findEntities`: `radius=16`
+    - `!findBlocks`: `radius=16`, `count=10`
+
+    **(rec: yes)**
+30. **`!getCraftingPlan` with the flag on:** its `quantity` parameter becomes optional (default 1), so its docs line changes and one header line is added. With the flag off it is identical to before. Acceptable? **(rec: yes, recorded in run_meta)**
+31. **`!attackEntity` uses the item currently held**, and doesn't swap to the best weapon the way `!attack` does. The agent picks a weapon with `!equipToSlot`. Keep? **(rec: keep)**
+32. **`!breakBlocksInRegion` picks up drops by default** (`pickup=true`). Change the default to false so collecting is a separate choice (`!collectDroppedItems`), like item 12? **(rec: false)**
+33. **Breaking without the right tool:** `!breakBlockAt` and `!breakBlocksInRegion` now break such blocks with no drop, as vanilla does. The old skill refused. OK? **(rec: yes)**
+34. **`!placeBlockAt` on an occupied spot** fails with "occupied by X"; the old skill broke the block first. Add an opt-in `replace=true`? **(rec: yes)**
+35. **Torches, signs, banners and heads** given a horizontal facing go on the wall. `against=down` places them standing. Keep this default? **(rec: keep)**
+36. **Furnaces:** with no slot given, items go to the input slot, and fuel needs slot 1. The output slot can only be taken as a whole stack (documented in the command text). Keep both? **(rec: keep)**
+37. **"Until stopped" (`-1`) modes** of `!goToEntity` and `!keepDistanceFromEntity` end only on interrupt or `!stop`, the same as `!followPlayer`. Add a hard cap? **(rec: no, same as existing)**
+
+**Small details (the recommendations are fine to accept as a block)**
+
+38. `dir:yaw,pitch` targets use Minecraft F3 degrees. **(rec: keep)**
+39. `!sendMessage` sends at most 8 chunks (about 2,000 characters) per call, to avoid a spam kick. **(rec: keep)**
+40. The event log also records chat, which overlaps the message log. `chestLidMove` lists the recording bot itself as a nearby player. **(rec: keep chat; exclude self)**
+41. Caps: `!scanRegion` reads at most 65,536 cells per call. `!findBlocks` radius is capped at 128 with no filter, 64 with `exposed`, and 32 with `space`. **(rec: keep)**
+42. Skill-library versions now exist for 6 of the memory and messaging commands. `!writeSign`, `!readSigns` and `!searchDocs` have none. Amend the spec to say these are command-only while coding is off? **(rec: yes)**
+43. `SkillLibrary.getRelevantSkillDocs` has an existing bug: with no embedding model, it returns only the always-shown docs. Fix it? It matters only when coding is on. **(rec: fix with item 20b)**
+
+
+## Decided 2026-11-25: QUESTIONS.md Part 1 accepted as a block
+You accepted every Part 1 recommendation. Built already: the new unstuck mode (Q43), the extra corner fix (Q44), the speedups. Still to build: everything else in the list below.
+- **Setup:**
+  - Q1: new commands on for future runs.
+  - Q4: no Tier 2 yet.
+  - Q20: record every condition in run_meta.json.
+  - Q41: crafting fix also for old-setup runs (craft_fix: true). Tonight's baseline arm stays pure unless you say otherwise.
+- **Prompt and wording:**
+  - Q5: neutral persona.
+  - Q7: balanced example set.
+  - Q8: drop the minimally destructive movement preference.
+  - Q9: neutral warning wording.
+- **Modes:**
+  - Q10: item_collecting off.
+  - Q11: elbow_room off.
+  - Q13: mode announcements to the log only.
+- **Chat:**
+  - Q16: everything queued, nothing wakes an agent.
+  - Q17: remove !startConversation and !endConversation in the new setup.
+- **Commands:**
+  - Q18: hide !newAction.
+  - Q22-32: small command defaults.
+  - Q23: more optional parameters.
+  - Q45: take the upstream worn-armor fix (00b7276): worn armor is listed under WEARING and is not counted as carried items. (Corrected 2026-11-25; the earlier wording described it backwards.)
+
+
+## Correction 2026-11-25
+- **Item 42:** `!writeSign` and `!readSigns` do have library versions (`skills.writeSign`, `skills.readSigns`). Only `!searchDocs` is command-only while coding is off.
+- **Item 45 / Q45:** see the corrected wording above.
+
+
+## Decided 2026-11-25: Claude Haiku 5.5 is the model for the real runs
+- The real experiment runs use Claude Haiku 5.5 (`claude-haiku-5-5`) through the Anthropic API. This answers QUESTIONS.md Q21 (Haiku condition): yes, as the main model.
+- The pilot that was planned for qwen36/andy42 on LM Studio is now run against Haiku 5.5 through the API (new-setup vs old-setup arms, 3 and 10 agents).
+- Reasoning stays on (adaptive thinking, effort `medium`, the model's default).
+- Questions written for the local models (Q34 machine-hours per model, Q38 Andy's tick rate, Q47 two nights for Qwen then Andy, Q52 prompt order for Qwen, Q53 Qwen sampling, Q58 Andy's flash-attention variants) need re-framing for Haiku after the pilot.
+
+## Updated 2026-11-26: questions re-framed for Haiku 5.5 after the API tests
+- QUESTIONS.md Q21 removed: answered on 2026-11-25 (Haiku 5.5 is the main model; key in `Minecraft Experiment/.env`, kit spend cap per batch).
+- Q34, Q38, Q47, Q52, Q53 and Q58 re-framed for Haiku in QUESTIONS.md, using the effort test (`overnight/runs/20261126-1114_effort`, $1.57) and the layout test (`overnight/runs/20261126-1239_cache`, $2.75). Both ran 10 agents with the new setup, 0 failed calls, no refusals, no throttling, key in no output file.
+- Dropped from Q58 because they only applied to LM Studio: full night vs core plan (the latency night), and Andy's flash-attention variants.
+- The cache-friendly prompt layout (`"prompt_layout": "state_after_history"` in `claude.js` params; `research/optimization/cache-layout.md`) is built and off by default; with it off, requests are byte-identical. Whether to use it is part of Q52: in the real test it made Haiku think on far more turns, so it saves little money (-6% per decision at medium, 0% at high).
+
+## Decided 2026-11-27: high effort with the new prompt layout (QUESTIONS.md Q52, option d)
+- Real runs use Claude Haiku 5.5 at effort `high` with `"prompt_layout": "state_after_history"`: the kit's `haiku55_high_cache` entry in `overnight/api_models.json`. This replaces "effort medium" from 2026-11-25.
+- Evidence (10 agents, 20 min per run): Haiku thinks before 86% of turns (44-48% with the default layout at high, 11% at medium), at the same cost per decision as high with the default layout (about $0.00056) and about $0.19 per agent-hour. Runs `overnight/runs/20261126-1114_effort` and `overnight/runs/20261126-1239_cache`.
+- The same setting is used in every condition. Only conversation requests change layout; memory summaries keep their prompt.

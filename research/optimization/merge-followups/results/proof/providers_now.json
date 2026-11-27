@@ -1,0 +1,744 @@
+{
+ "andy": {
+  "file": "andy.js",
+  "export": "Andy",
+  "named": {
+   "ok": true,
+   "class": "Andy",
+   "own": [
+    "base_url",
+    "chat_endpoint",
+    "embedding_endpoint",
+    "embedding_queue",
+    "model_name",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "embedMany",
+    "send",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Andy",
+   "own": [
+    "base_url",
+    "chat_endpoint",
+    "embedding_endpoint",
+    "embedding_queue",
+    "model_name",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "embedMany",
+    "send",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "auto"
+  }
+ },
+ "azure": {
+  "file": "azure.js",
+  "export": "AzureGPT",
+  "named": {
+   "ok": false,
+   "error": "apiVersion is required in params for azure!"
+  },
+  "default": {
+   "ok": false,
+   "error": "apiVersion is required in params for azure!"
+  }
+ },
+ "cerebras": {
+  "file": "cerebras.js",
+  "export": "Cerebras",
+  "named": {
+   "ok": true,
+   "class": "Cerebras",
+   "own": [
+    "client",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Cerebras",
+   "own": [
+    "client",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "anthropic": {
+  "file": "claude.js",
+  "export": "Claude",
+  "named": {
+   "ok": true,
+   "class": "Claude",
+   "own": [
+    "anthropic",
+    "clientOptions",
+    "info",
+    "model_name",
+    "params",
+    "prefixTracker"
+   ],
+   "methods": [
+    "_buildSystem",
+    "_formatTurns",
+    "_makeClient",
+    "_send",
+    "buildRequest",
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Claude",
+   "own": [
+    "anthropic",
+    "clientOptions",
+    "info",
+    "model_name",
+    "params",
+    "prefixTracker"
+   ],
+   "methods": [
+    "_buildSystem",
+    "_formatTurns",
+    "_makeClient",
+    "_send",
+    "buildRequest",
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "deepseek": {
+  "file": "deepseek.js",
+  "export": "DeepSeek",
+  "named": {
+   "ok": true,
+   "class": "DeepSeek",
+   "own": [
+    "model_name",
+    "openai",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "DeepSeek",
+   "own": [
+    "model_name",
+    "openai",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "google": {
+  "file": "gemini.js",
+  "export": "Gemini",
+  "named": {
+   "ok": true,
+   "class": "Gemini",
+   "own": [
+    "genAI",
+    "model_name",
+    "params",
+    "safetySettings"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Gemini",
+   "own": [
+    "genAI",
+    "model_name",
+    "params",
+    "safetySettings"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "openai": {
+  "file": "gpt.js",
+  "export": "GPT",
+  "named": {
+   "ok": true,
+   "class": "GPT",
+   "own": [
+    "model_name",
+    "openai",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "GPT",
+   "own": [
+    "model_name",
+    "openai",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "xai": {
+  "file": "grok.js",
+  "export": "Grok",
+  "named": {
+   "ok": true,
+   "class": "Grok",
+   "own": [
+    "model_name",
+    "openai",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Grok",
+   "own": [
+    "model_name",
+    "openai",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "groq": {
+  "file": "groq.js",
+  "export": "GroqCloudAPI",
+  "named": {
+   "ok": true,
+   "class": "GroqCloudAPI",
+   "own": [
+    "groq",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "GroqCloudAPI",
+   "own": [
+    "groq",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "huggingface": {
+  "file": "huggingface.js",
+  "export": "HuggingFace",
+  "named": {
+   "ok": true,
+   "class": "HuggingFace",
+   "own": [
+    "huggingface",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": false,
+   "error": "Cannot read properties of undefined (reading 'replace')"
+  }
+ },
+ "hyperbolic": {
+  "file": "hyperbolic.js",
+  "export": "Hyperbolic",
+  "named": {
+   "ok": true,
+   "class": "Hyperbolic",
+   "own": [
+    "apiKey",
+    "apiUrl",
+    "modelName"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": null
+  },
+  "default": {
+   "ok": true,
+   "class": "Hyperbolic",
+   "own": [
+    "apiKey",
+    "apiUrl",
+    "modelName"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "lmstudio": {
+  "file": "lmstudio.js",
+  "export": "LMStudio",
+  "named": {
+   "ok": true,
+   "class": "LMStudio",
+   "own": [
+    "_openai",
+    "model_name",
+    "params"
+   ],
+   "methods": [
+    "_chatClient",
+    "_extBeforeRequest",
+    "_extFailure",
+    "_fail",
+    "_outputCapFailure",
+    "constructor",
+    "embed",
+    "openai",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "LMStudio",
+   "own": [
+    "_openai",
+    "model_name",
+    "params"
+   ],
+   "methods": [
+    "_chatClient",
+    "_extBeforeRequest",
+    "_extFailure",
+    "_fail",
+    "_outputCapFailure",
+    "constructor",
+    "embed",
+    "openai",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "mercury": {
+  "file": "mercury.js",
+  "export": "Mercury",
+  "named": {
+   "ok": true,
+   "class": "Mercury",
+   "own": [
+    "model_name",
+    "openai",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Mercury",
+   "own": [
+    "model_name",
+    "openai",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "mistral": {
+  "file": "mistral.js",
+  "export": "Mistral",
+  "named": {
+   "ok": true,
+   "class": "Mistral",
+   "own": [
+    "model_name",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Mistral",
+   "own": [
+    "model_name",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "novita": {
+  "file": "novita.js",
+  "export": "Novita",
+  "named": {
+   "ok": true,
+   "class": "Novita",
+   "own": [
+    "model_name",
+    "openai",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Novita",
+   "own": [
+    "model_name",
+    "openai",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "ollama": {
+  "file": "ollama.js",
+  "export": "Ollama",
+  "named": {
+   "ok": true,
+   "class": "Ollama",
+   "own": [
+    "chat_endpoint",
+    "embedding_endpoint",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "send",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Ollama",
+   "own": [
+    "chat_endpoint",
+    "embedding_endpoint",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "send",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "ollama_cloud": {
+  "file": "ollama_cloud.js",
+  "export": "OllamaCloud",
+  "named": {
+   "ok": true,
+   "class": "OllamaCloud",
+   "own": [
+    "apiKey",
+    "chat_endpoint",
+    "embedding_endpoint",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "OllamaCloud",
+   "own": [
+    "apiKey",
+    "chat_endpoint",
+    "embedding_endpoint",
+    "model_name",
+    "params",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed"
+   ],
+   "model_name": "gpt-oss:120b"
+  }
+ },
+ "openrouter": {
+  "file": "openrouter.js",
+  "export": "OpenRouter",
+  "named": {
+   "ok": true,
+   "class": "OpenRouter",
+   "own": [
+    "model_name",
+    "openai"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "OpenRouter",
+   "own": [
+    "model_name",
+    "openai"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest",
+    "sendVisionRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "qwen": {
+  "file": "qwen.js",
+  "export": "Qwen",
+  "named": {
+   "ok": true,
+   "class": "Qwen",
+   "own": [
+    "model_name",
+    "openai",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "Qwen",
+   "own": [
+    "model_name",
+    "openai",
+    "params"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "replicate": {
+  "file": "replicate.js",
+  "export": "ReplicateAPI",
+  "named": {
+   "ok": true,
+   "class": "ReplicateAPI",
+   "own": [
+    "model_name",
+    "params",
+    "replicate",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": "test-model"
+  },
+  "default": {
+   "ok": true,
+   "class": "ReplicateAPI",
+   "own": [
+    "model_name",
+    "params",
+    "replicate",
+    "url"
+   ],
+   "methods": [
+    "constructor",
+    "embed",
+    "sendRequest"
+   ],
+   "model_name": null
+  }
+ },
+ "vllm": {
+  "file": "vllm.js",
+  "export": "VLLM",
+  "named": {
+   "ok": false,
+   "error": "Missing credentials. Please pass an `apiKey`, `workloadIdentity`, `adminAPIKey`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+  },
+  "default": {
+   "ok": false,
+   "error": "Missing credentials. Please pass an `apiKey`, `workloadIdentity`, `adminAPIKey`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+  }
+ }
+}

@@ -1,0 +1,186 @@
+{
+  "t": "20261125-032949",
+  "model_key": "qwen36",
+  "identifier": "bench-qwen36",
+  "base_url": "http://127.0.0.1:18698/v1",
+  "lmstudio_models": {
+    "openai_models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "bench-qwen36",
+          "object": "model",
+          "owned_by": "organization_owner"
+        },
+        {
+          "id": "text-embedding-nomic-embed-text-v1.5",
+          "object": "model",
+          "owned_by": "organization_owner"
+        }
+      ]
+    },
+    "rest_v0_models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.6-35b-a3b-mlx",
+          "object": "model",
+          "type": "llm",
+          "state": "loaded",
+          "max_context_length": 262144
+        },
+        {
+          "id": "andy-4.2",
+          "object": "model",
+          "type": "llm",
+          "state": "not-loaded",
+          "max_context_length": 262144
+        },
+        {
+          "id": "text-embedding-nomic-embed-text-v1.5",
+          "object": "model",
+          "type": "embeddings",
+          "state": "loaded",
+          "max_context_length": 2048
+        }
+      ]
+    },
+    "rest_v1_models": {
+      "models": [
+        {
+          "type": "llm",
+          "key": "qwen3.6-35b-a3b-mlx",
+          "path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+          "loaded_instances": [
+            {
+              "id": "bench-qwen36",
+              "config": {
+                "context_length": 16384,
+                "parallel": 10,
+                "gpu": "max"
+              }
+            }
+          ]
+        },
+        {
+          "type": "llm",
+          "key": "andy-4.2",
+          "path": "Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf",
+          "loaded_instances": []
+        },
+        {
+          "type": "embedding",
+          "key": "text-embedding-nomic-embed-text-v1.5",
+          "path": "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf",
+          "loaded_instances": [
+            {
+              "id": "text-embedding-nomic-embed-text-v1.5",
+              "config": {
+                "context_length": 2048,
+                "parallel": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lms_ps": "IDENTIFIER MODEL STATUS CONTEXT PARALLEL\nbench-qwen36 mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16 IDLE 16384 10\ntext-embedding-nomic-embed-text-v1.5 nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf IDLE 2048 -\n",
+  "loaded_context_length": 16384,
+  "loaded_parallel": 10,
+  "loaded_path": "mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16",
+  "single": {
+    "latency_s": 0.5924229621887207,
+    "completion_tokens": 158,
+    "finish_reason": "stop"
+  },
+  "parallel_n": 4,
+  "parallel_results": [
+    {
+      "latency_s": 1.059814214706421,
+      "completion_tokens": 167,
+      "finish_reason": "stop"
+    },
+    {
+      "latency_s": 0.9781181812286377,
+      "completion_tokens": 151,
+      "finish_reason": "stop"
+    },
+    {
+      "latency_s": 0.8915328979492188,
+      "completion_tokens": 139,
+      "finish_reason": "stop"
+    },
+    {
+      "latency_s": 1.1589782238006592,
+      "completion_tokens": 195,
+      "finish_reason": "stop"
+    }
+  ],
+  "parallel_wall_s": 1.160825252532959,
+  "wall_ratio_vs_single": 1.9594535097766341,
+  "finish_spread_vs_single": 0.45144321358401995,
+  "single_tok_s": 266.70134360806213,
+  "aggregate_tok_s": 561.6693801046406,
+  "throughput_gain": 2.1059863160271752,
+  "verdict": "PARALLEL: the 4 requests ran together (batched). Per-request speed drops under load, which is expected; aggregate throughput is x2.11 of a single request.",
+  "real_prompt_probe": {
+    "n": 10,
+    "ok": 10,
+    "wall_s": 2.207705020904541,
+    "prompt_tokens": 30975,
+    "prefill_tok_s": 14030.407009406048,
+    "results": [
+      {
+        "ok": true,
+        "latency_s": 2.0166871547698975,
+        "prompt_tokens": 2906
+      },
+      {
+        "ok": true,
+        "latency_s": 2.0702571868896484,
+        "prompt_tokens": 2993
+      },
+      {
+        "ok": true,
+        "latency_s": 2.177395820617676,
+        "prompt_tokens": 3165
+      },
+      {
+        "ok": true,
+        "latency_s": 2.177208662033081,
+        "prompt_tokens": 3191
+      },
+      {
+        "ok": true,
+        "latency_s": 2.2034969329833984,
+        "prompt_tokens": 3248
+      },
+      {
+        "ok": true,
+        "latency_s": 2.177031993865967,
+        "prompt_tokens": 3169
+      },
+      {
+        "ok": true,
+        "latency_s": 2.2029500007629395,
+        "prompt_tokens": 3239
+      },
+      {
+        "ok": true,
+        "latency_s": 2.013390064239502,
+        "prompt_tokens": 2906
+      },
+      {
+        "ok": true,
+        "latency_s": 2.067823886871338,
+        "prompt_tokens": 2993
+      },
+      {
+        "ok": true,
+        "latency_s": 2.176203966140747,
+        "prompt_tokens": 3165
+      }
+    ]
+  }
+}

@@ -14,3 +14,6 @@ results/raw/**/bots/
 results/raw/_orphaned_bots/
 
 .DS_Store
+
+# API keys for the overnight kit (research/optimization/overnight reads ANTHROPIC_API_KEY from here)
+.env

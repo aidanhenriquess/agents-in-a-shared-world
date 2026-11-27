@@ -1,0 +1,1056 @@
+{
+ "mode": "plain+main",
+ "ext": false,
+ "results": [
+  {
+   "rep": 0,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "ms": 4,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 0,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "ms": 7,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 0,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "ms": 5,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "ms": 5,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "ms": 5,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 822,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "ms": 986,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 421,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 985,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "err": "Event windowOpen did not fire within timeout of 20000ms",
+   "ms": 20001,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 0,
+   "server1s": 0,
+   "server5s": 0,
+   "client5s": 0,
+   "clientServerMismatch5s": null,
+   "serverDelta": {},
+   "pass": false
+  },
+  {
+   "rep": 0,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 29,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "ms": 1006,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "ms": 968,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 1,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "ms": 2,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "ms": 33,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "ms": 2,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 1,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "ms": 3,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "ms": 22,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 329,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "ms": 945,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 476,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 989,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "err": "Event windowOpen did not fire within timeout of 20000ms",
+   "ms": 20002,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 0,
+   "server1s": 0,
+   "server5s": 0,
+   "client5s": 0,
+   "clientServerMismatch5s": null,
+   "serverDelta": {},
+   "pass": false
+  },
+  {
+   "rep": 1,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 36,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 1,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "ms": 982,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "ms": 978,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 2,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "ms": 2,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "ms": 2,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     3
+    ],
+    "oak_planks": [
+     0,
+     8
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 2,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "ms": 4,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 2,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "ms": 5,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "ms": 3,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 366,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "ms": 1022,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 398,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 1001,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": false
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "err": "Event windowOpen did not fire within timeout of 20000ms",
+   "ms": 20002,
+   "immediate": 0,
+   "windowOpenAfter": null,
+   "client1s": 0,
+   "server1s": 0,
+   "server5s": 0,
+   "client5s": 0,
+   "clientServerMismatch5s": null,
+   "serverDelta": {},
+   "pass": false
+  },
+  {
+   "rep": 2,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "ms": 6,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "ms": 105,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "ms": 985,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  }
+ ]
+}

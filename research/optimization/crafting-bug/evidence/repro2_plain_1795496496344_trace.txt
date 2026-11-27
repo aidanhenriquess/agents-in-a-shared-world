@@ -1,0 +1,872 @@
+  2640 < set_slot id=0 state=5 slot=0 item=-
+  3739 < set_slot id=0 state=6 slot=0 item=-
+  4294 < set_slot id=0 state=7 slot=36 item=134x3
+  4391 < set_slot id=0 state=8 slot=37 item=28x20
+---- 0 planks x1
+  4971 > window_click id=0 state=8 slot=36 btn=0 mode=0 changed=1 cursor=134
+  4971 > window_click id=0 state=8 slot=4 btn=1 mode=0 changed=1 cursor=134
+  4972 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=134
+  4973 < set_slot id=0 state=9 slot=0 item=36x4
+  4973 < window_items id=0 state=10 n=46 carried=134x2 first10=36x4,-,-,-,134x1,-,-,-,-,-
+  4973 < set_slot id=0 state=11 slot=45 item=-
+  4973 > window_click id=0 state=11 slot=9 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+  4973 > window_click id=0 state=11 slot=0 btn=0 mode=0 changed=1 cursor=36
+  4974 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+  4974 < set_slot id=0 state=12 slot=0 item=-
+  4974 < window_items id=0 state=13 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,134x2
+  4974 < set_slot id=0 state=14 slot=45 item=-
+  4974 < window_items id=0 state=15 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,134x2
+  4974 < set_slot id=0 state=16 slot=45 item=-
+  4974 > window_click id=0 state=16 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+  4974 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+  4976 < window_items id=0 state=17 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,134x2
+  4976 < set_slot id=0 state=18 slot=45 item=-
+  9689 < set_slot id=0 state=19 slot=9 item=-
+  9689 < set_slot id=0 state=20 slot=10 item=-
+  9689 < set_slot id=0 state=21 slot=37 item=-
+  9689 < set_slot id=0 state=22 slot=0 item=-
+ 10242 < set_slot id=0 state=23 slot=36 item=134x5
+ 10341 < set_slot id=0 state=24 slot=37 item=136x2
+ 10441 < set_slot id=0 state=25 slot=38 item=28x20
+---- 0 planks x3
+ 11039 > window_click id=0 state=25 slot=36 btn=0 mode=0 changed=1 cursor=134
+ 11040 > window_click id=0 state=25 slot=4 btn=1 mode=0 changed=1 cursor=134
+ 11040 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=134
+ 11040 < set_slot id=0 state=26 slot=0 item=36x4
+ 11041 < window_items id=0 state=27 n=46 carried=134x4 first10=36x4,-,-,-,134x1,-,-,-,-,-
+ 11041 < set_slot id=0 state=28 slot=45 item=-
+ 11041 > window_click id=0 state=28 slot=9 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 11041 > window_click id=0 state=28 slot=0 btn=0 mode=0 changed=1 cursor=36
+ 11041 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 11041 < set_slot id=0 state=29 slot=0 item=-
+ 11041 < window_items id=0 state=30 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,134x4
+ 11041 < set_slot id=0 state=31 slot=45 item=-
+ 11041 < window_items id=0 state=32 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,134x4
+ 11041 < set_slot id=0 state=33 slot=45 item=-
+ 11042 > window_click id=0 state=33 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 11042 > window_click id=0 state=33 slot=9 btn=0 mode=0 changed=1 cursor=134
+ 11042 > window_click id=0 state=33 slot=4 btn=1 mode=0 changed=1 cursor=134
+ 11042 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=134
+ 11042 < set_slot id=0 state=34 slot=0 item=36x4
+ 11042 < window_items id=0 state=35 n=46 carried=134x3 first10=36x4,-,-,-,134x1,-,-,-,-,-
+ 11042 < set_slot id=0 state=36 slot=45 item=-
+ 11042 > window_click id=0 state=36 slot=9 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 11043 > window_click id=0 state=36 slot=0 btn=0 mode=0 changed=1 cursor=36
+ 11043 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 11043 < set_slot id=0 state=37 slot=0 item=-
+ 11043 < window_items id=0 state=38 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,134x3
+ 11043 < set_slot id=0 state=39 slot=45 item=-
+ 11043 > window_click id=0 state=39 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 11044 > window_click id=0 state=39 slot=9 btn=0 mode=0 changed=1 cursor=134
+ 11044 > window_click id=0 state=39 slot=4 btn=1 mode=0 changed=1 cursor=134
+ 11044 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=134
+ 11044 < window_items id=0 state=40 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,134x3
+ 11044 < set_slot id=0 state=41 slot=45 item=-
+ 11044 > window_click id=0 state=41 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 11044 > window_click id=0 state=41 slot=0 btn=0 mode=0 changed=1 cursor=36
+ 11044 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 11044 < window_items id=0 state=42 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,134x3
+ 11044 < set_slot id=0 state=43 slot=45 item=-
+ 11044 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 11044 < window_items id=0 state=44 n=46 carried=134x3 first10=-,-,-,-,-,-,-,-,-,-
+ 11044 < set_slot id=0 state=45 slot=45 item=-
+ 11044 < set_slot id=0 state=46 slot=0 item=36x4
+ 11044 < window_items id=0 state=47 n=46 carried=134x2 first10=36x4,-,-,-,134x1,-,-,-,-,-
+ 11044 < set_slot id=0 state=48 slot=45 item=-
+ 11044 < window_items id=0 state=49 n=46 carried=134x2 first10=36x4,-,-,-,134x1,-,-,-,-,-
+ 11044 < set_slot id=0 state=50 slot=45 item=-
+ 11045 < window_items id=0 state=51 n=46 carried=36x8 first10=36x4,-,-,-,134x1,-,-,-,-,-
+ 11045 < set_slot id=0 state=52 slot=45 item=-
+ 11045 < set_slot id=0 state=53 slot=0 item=-
+ 11045 < window_items id=0 state=54 n=46 carried=36x12 first10=-,-,-,-,-,-,-,-,-,-
+ 11045 < set_slot id=0 state=55 slot=45 item=-
+ 11045 < window_items id=0 state=56 n=46 carried=36x12 first10=-,-,-,-,-,-,-,-,-,-
+ 11045 < set_slot id=0 state=57 slot=45 item=-
+ 11045 < window_items id=0 state=58 n=46 carried=36x12 first10=-,-,-,-,-,-,-,-,-,-
+ 11045 < set_slot id=0 state=59 slot=45 item=-
+ 11045 < window_items id=0 state=60 n=46 carried=36x12 first10=-,-,-,-,-,-,-,-,-,-
+ 11045 < set_slot id=0 state=61 slot=45 item=-
+ 15789 < set_slot id=0 state=62 slot=10 item=-
+ 15789 < set_slot id=0 state=63 slot=37 item=-
+ 15789 < set_slot id=0 state=64 slot=38 item=-
+ 15790 < set_cursor_item item=-
+ 15790 < set_slot id=0 state=65 slot=0 item=-
+ 16343 < set_slot id=0 state=66 slot=36 item=36x3
+ 16439 < set_slot id=0 state=67 slot=37 item=28x20
+---- 0 sticks x1
+ 17009 > window_click id=0 state=67 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 17009 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 17010 < set_slot id=0 state=68 slot=1 item=-
+ 17010 < set_cursor_item item=-
+ 17010 < window_items id=0 state=69 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 17010 < set_slot id=0 state=70 slot=45 item=-
+ 17010 > window_click id=0 state=70 slot=36 btn=0 mode=0 changed=1 cursor=36
+ 17010 > window_click id=0 state=70 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 17010 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 17011 < set_slot id=0 state=71 slot=0 item=751x1
+ 17011 < window_items id=0 state=72 n=46 carried=36x2 first10=751x1,-,-,36x1,-,-,-,-,-,-
+ 17011 < set_slot id=0 state=73 slot=45 item=-
+ 17011 > window_click id=0 state=73 slot=9 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 17011 > window_click id=0 state=73 slot=0 btn=0 mode=0 changed=1 cursor=946
+ 17011 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 17013 < set_slot id=0 state=74 slot=0 item=-
+ 17013 < window_items id=0 state=75 n=46 carried=751x1 first10=-,-,-,-,-,-,-,-,-,36x2
+ 17013 < set_slot id=0 state=76 slot=45 item=-
+ 17013 < set_cursor_item item=751x1
+ 17013 > window_click id=0 state=76 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 17013 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 17013 < window_items id=0 state=77 n=46 carried=751x1 first10=-,-,-,-,-,-,-,-,-,36x2
+ 17013 < set_slot id=0 state=78 slot=45 item=-
+ 17013 < window_items id=0 state=79 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,36x2
+ 17013 < set_slot id=0 state=80 slot=45 item=-
+ 17013 < window_items id=0 state=81 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,36x2
+ 17014 < set_slot id=0 state=82 slot=45 item=-
+ 21742 < set_slot id=0 state=83 slot=9 item=-
+ 21742 < set_slot id=0 state=84 slot=10 item=-
+ 21742 < set_slot id=0 state=85 slot=37 item=-
+ 21742 < set_slot id=0 state=86 slot=0 item=-
+ 22288 < set_slot id=0 state=87 slot=36 item=36x6
+ 22399 < set_slot id=0 state=88 slot=37 item=134x2
+---- 0 sticks x2
+ 22981 > window_click id=0 state=88 slot=36 btn=0 mode=0 changed=1 cursor=36
+ 22981 > window_click id=0 state=88 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 22981 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 22983 < set_slot id=0 state=89 slot=0 item=751x1
+ 22983 < window_items id=0 state=90 n=46 carried=36x5 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 22983 < set_slot id=0 state=91 slot=45 item=-
+ 22983 > window_click id=0 state=91 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 22983 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 22994 < set_slot id=0 state=92 slot=0 item=946x4
+ 22995 < window_items id=0 state=93 n=46 carried=36x4 first10=946x4,36x1,-,36x1,-,-,-,-,-,-
+ 22995 < set_slot id=0 state=94 slot=45 item=-
+ 22995 > window_click id=0 state=94 slot=9 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 22995 > window_click id=0 state=94 slot=0 btn=0 mode=0 changed=1 cursor=946
+ 22995 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 22999 < set_slot id=0 state=95 slot=0 item=751x1
+ 22999 < set_slot id=0 state=96 slot=0 item=-
+ 23000 < window_items id=0 state=97 n=46 carried=946x4 first10=-,-,-,-,-,-,-,-,-,36x4
+ 23000 < set_slot id=0 state=98 slot=45 item=-
+ 23000 < window_items id=0 state=99 n=46 carried=946x4 first10=-,-,-,-,-,-,-,-,-,36x4
+ 23000 < set_slot id=0 state=100 slot=45 item=-
+ 23000 > window_click id=0 state=100 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 23000 > window_click id=0 state=100 slot=9 btn=0 mode=0 changed=1 cursor=36
+ 23000 > window_click id=0 state=100 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 23000 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 23004 < set_slot id=0 state=101 slot=0 item=751x1
+ 23004 < window_items id=0 state=102 n=46 carried=36x3 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 23004 < set_slot id=0 state=103 slot=45 item=-
+ 23004 > window_click id=0 state=103 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 23004 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 23006 < set_slot id=0 state=104 slot=0 item=946x4
+ 23006 < window_items id=0 state=105 n=46 carried=36x2 first10=946x4,36x1,-,36x1,-,-,-,-,-,-
+ 23006 < set_slot id=0 state=106 slot=45 item=-
+ 23006 > window_click id=0 state=106 slot=9 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 23006 > window_click id=0 state=106 slot=0 btn=0 mode=0 changed=1 cursor=946
+ 23006 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 23008 < set_slot id=0 state=107 slot=0 item=751x1
+ 23008 < set_slot id=0 state=108 slot=0 item=-
+ 23009 < window_items id=0 state=109 n=46 carried=946x4 first10=-,-,-,-,-,-,-,-,-,36x2
+ 23009 < set_slot id=0 state=110 slot=45 item=-
+ 23009 < window_items id=0 state=111 n=46 carried=946x4 first10=-,-,-,-,-,-,-,-,-,36x2
+ 23009 < set_slot id=0 state=112 slot=45 item=-
+ 23009 > window_click id=0 state=112 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 23009 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 23009 < window_items id=0 state=113 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,36x2
+ 23009 < set_slot id=0 state=114 slot=45 item=-
+ 27740 < set_slot id=0 state=115 slot=9 item=-
+ 27740 < set_slot id=0 state=116 slot=10 item=-
+ 27740 < set_slot id=0 state=117 slot=37 item=-
+ 27740 < set_slot id=0 state=118 slot=0 item=-
+ 28291 < set_slot id=0 state=119 slot=36 item=36x5
+ 28390 < set_slot id=0 state=120 slot=37 item=946x2
+---- 0 crafting_table x1
+ 28976 > window_click id=0 state=120 slot=36 btn=0 mode=0 changed=1 cursor=36
+ 28976 > window_click id=0 state=120 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 28976 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 28978 < set_slot id=0 state=121 slot=0 item=751x1
+ 28978 < window_items id=0 state=122 n=46 carried=36x4 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 28978 > window_click id=0 state=122 slot=2 btn=1 mode=0 changed=1 cursor=36
+ 28978 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 28978 < set_slot id=0 state=123 slot=45 item=-
+ 28980 < set_slot id=0 state=124 slot=0 item=767x1
+ 28980 < window_items id=0 state=125 n=46 carried=36x3 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 28980 < set_slot id=0 state=126 slot=45 item=-
+ 28980 < window_items id=0 state=127 n=46 carried=36x3 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 28980 < set_slot id=0 state=128 slot=45 item=-
+ 28980 > window_click id=0 state=128 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 28980 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 28981 < set_slot id=0 state=129 slot=0 item=-
+ 28981 < window_items id=0 state=130 n=46 carried=36x2 first10=-,36x1,36x1,36x1,-,-,-,-,-,-
+ 28981 < set_slot id=0 state=131 slot=45 item=-
+ 28981 > window_click id=0 state=131 slot=4 btn=1 mode=0 changed=1 cursor=36
+ 28981 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 28983 < set_slot id=0 state=132 slot=0 item=332x1
+ 28983 < window_items id=0 state=133 n=46 carried=36x1 first10=332x1,36x1,36x1,36x1,36x1,-,-,-,-,-
+ 28983 < set_slot id=0 state=134 slot=45 item=-
+ 28983 > window_click id=0 state=134 slot=9 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 28983 > window_click id=0 state=134 slot=0 btn=0 mode=0 changed=1 cursor=332
+ 28983 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=332
+ 28984 < set_slot id=0 state=135 slot=0 item=-
+ 28984 < set_slot id=0 state=136 slot=0 item=767x1
+ 28984 < set_slot id=0 state=137 slot=0 item=751x1
+ 28984 < set_slot id=0 state=138 slot=0 item=-
+ 28984 < window_items id=0 state=139 n=46 carried=332x1 first10=-,-,-,-,-,-,-,-,-,36x1
+ 28984 < set_slot id=0 state=140 slot=45 item=-
+ 28984 > window_click id=0 state=140 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 28985 > window_click id=0 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 28985 < window_items id=0 state=141 n=46 carried=332x1 first10=-,-,-,-,-,-,-,-,-,36x1
+ 28985 < set_slot id=0 state=142 slot=45 item=-
+ 28988 < window_items id=0 state=143 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,36x1
+ 28988 < set_slot id=0 state=144 slot=45 item=-
+ 28988 < window_items id=0 state=145 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,36x1
+ 28988 < set_slot id=0 state=146 slot=45 item=-
+ 33737 < set_slot id=0 state=147 slot=9 item=-
+ 33737 < set_slot id=0 state=148 slot=10 item=-
+ 33737 < set_slot id=0 state=149 slot=37 item=-
+ 33737 < set_slot id=0 state=150 slot=0 item=-
+ 34439 < set_slot id=0 state=151 slot=36 item=36x4
+ 34539 < set_slot id=0 state=152 slot=37 item=946x3
+ 34639 < set_slot id=0 state=153 slot=38 item=28x10
+---- 0 wooden_pickaxe x1 (table)
+ 35720 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 35721 < open_window id=1 type=12
+ 35721 < window_items id=1 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 35721 < set_slot id=0 state=154 slot=45 item=-
+ 35721 > window_click id=1 state=154 slot=37 btn=0 mode=0 changed=1 cursor=36
+ 35721 > window_click id=1 state=154 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 35721 > window_click id=1 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 35722 < window_items id=1 state=2 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,-
+ 35722 < set_slot id=0 state=155 slot=45 item=-
+ 35722 > window_click id=1 state=155 slot=2 btn=1 mode=0 changed=1 cursor=36
+ 35722 > window_click id=1 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 35722 < set_slot id=1 state=3 slot=0 item=751x1
+ 35722 < window_items id=1 state=4 n=46 carried=36x3 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 35722 < set_slot id=0 state=156 slot=45 item=-
+ 35722 < window_items id=1 state=5 n=46 carried=36x3 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 35722 < set_slot id=0 state=157 slot=45 item=-
+ 35722 > window_click id=1 state=157 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 35722 > window_click id=1 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 35723 < set_slot id=1 state=6 slot=0 item=767x1
+ 35723 < window_items id=1 state=7 n=46 carried=36x2 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 35723 < set_slot id=0 state=158 slot=45 item=-
+ 35723 > window_click id=1 state=158 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 35723 > window_click id=1 state=158 slot=5 btn=1 mode=0 changed=1 cursor=946
+ 35723 > window_click id=1 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 35723 < window_items id=1 state=8 n=46 carried=36x2 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 35723 < set_slot id=0 state=159 slot=45 item=-
+ 35723 < set_slot id=1 state=9 slot=0 item=270x6
+ 35723 < window_items id=1 state=10 n=46 carried=36x1 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 35723 < set_slot id=0 state=160 slot=45 item=-
+ 35723 < window_items id=1 state=11 n=46 carried=36x1 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 35723 < set_slot id=0 state=161 slot=45 item=-
+ 35723 > window_click id=1 state=161 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 35723 > window_click id=1 state=161 slot=8 btn=1 mode=0 changed=1 cursor=946
+ 35723 > window_click id=1 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 35723 < window_items id=1 state=12 n=46 carried=946x3 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 35723 < set_slot id=0 state=162 slot=45 item=-
+ 35723 > window_click id=1 state=162 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 35724 > window_click id=1 state=162 slot=0 btn=0 mode=0 changed=1 cursor=913
+ 35724 > window_click id=1 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=913
+ 35724 < set_slot id=1 state=13 slot=0 item=-
+ 35724 < window_items id=1 state=14 n=46 carried=946x2 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 35724 < set_slot id=0 state=163 slot=45 item=-
+ 35724 < window_items id=1 state=15 n=46 carried=946x2 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 35724 < set_slot id=0 state=164 slot=45 item=-
+ 35724 < window_items id=1 state=16 n=46 carried=36x1 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 35724 < set_slot id=0 state=165 slot=45 item=-
+ 35724 < set_slot id=1 state=17 slot=0 item=-
+ 35724 < window_items id=1 state=18 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 35724 < set_slot id=0 state=166 slot=45 item=-
+ 35724 < window_items id=1 state=19 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 35724 < set_slot id=0 state=167 slot=45 item=-
+ 35724 < window_items id=1 state=20 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 35724 < set_slot id=0 state=168 slot=45 item=-
+ 35724 > window_click id=1 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 35724 < window_items id=1 state=21 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 35724 < set_slot id=0 state=169 slot=45 item=-
+ 35724 < window_items id=1 state=22 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 35724 < set_slot id=0 state=170 slot=45 item=-
+ 35724 > close_window {"windowId":1}
+ 35725 < window_items id=1 state=23 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 35725 < set_slot id=0 state=171 slot=45 item=-
+ 35725 < set_player_inventory slot=0 item=36x1
+ 35725 < set_player_inventory slot=0 item=36x2
+ 35725 < set_player_inventory slot=0 item=36x3
+ 35725 < set_player_inventory slot=1 item=946x3
+ 35725 < set_player_inventory slot=0 item=36x4
+ 35737 < set_slot id=0 state=172 slot=36 item=36x4
+ 35737 < set_slot id=0 state=173 slot=37 item=946x3
+ 40439 < set_slot id=0 state=174 slot=36 item=-
+ 40439 < set_slot id=0 state=175 slot=37 item=-
+ 40439 < set_slot id=0 state=176 slot=38 item=-
+ 40439 < set_slot id=0 state=177 slot=0 item=-
+ 41139 < set_slot id=0 state=178 slot=36 item=36x7
+ 41237 < set_slot id=0 state=179 slot=37 item=946x5
+---- 0 wooden_pickaxe x2 (table)
+ 42067 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 42069 < open_window id=2 type=12
+ 42069 < window_items id=2 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 42069 < set_slot id=0 state=180 slot=45 item=-
+ 42069 > window_click id=2 state=180 slot=37 btn=0 mode=0 changed=1 cursor=36
+ 42069 > window_click id=2 state=180 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 42069 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 42070 < window_items id=2 state=2 n=46 carried=36x7 first10=-,-,-,-,-,-,-,-,-,-
+ 42070 < set_slot id=0 state=181 slot=45 item=-
+ 42070 > window_click id=2 state=181 slot=2 btn=1 mode=0 changed=1 cursor=36
+ 42070 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 42070 < set_slot id=2 state=3 slot=0 item=751x1
+ 42070 < window_items id=2 state=4 n=46 carried=36x6 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 42070 < set_slot id=0 state=182 slot=45 item=-
+ 42070 < window_items id=2 state=5 n=46 carried=36x6 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 42070 < set_slot id=0 state=183 slot=45 item=-
+ 42070 > window_click id=2 state=183 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 42070 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 42071 < set_slot id=2 state=6 slot=0 item=767x1
+ 42071 < window_items id=2 state=7 n=46 carried=36x5 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 42071 < set_slot id=0 state=184 slot=45 item=-
+ 42071 < window_items id=2 state=8 n=46 carried=36x5 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 42071 < set_slot id=0 state=185 slot=45 item=-
+ 42071 > window_click id=2 state=185 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 42071 > window_click id=2 state=185 slot=5 btn=1 mode=0 changed=1 cursor=946
+ 42071 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 42071 < set_slot id=2 state=9 slot=0 item=270x6
+ 42071 < window_items id=2 state=10 n=46 carried=36x4 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 42071 < set_slot id=0 state=186 slot=45 item=-
+ 42071 < window_items id=2 state=11 n=46 carried=36x4 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 42071 < set_slot id=0 state=187 slot=45 item=-
+ 42071 > window_click id=2 state=187 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 42071 > window_click id=2 state=187 slot=8 btn=1 mode=0 changed=1 cursor=946
+ 42071 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 42071 < window_items id=2 state=12 n=46 carried=946x5 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 42071 < set_slot id=0 state=188 slot=45 item=-
+ 42072 > window_click id=2 state=188 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 42072 > window_click id=2 state=188 slot=0 btn=0 mode=0 changed=1 cursor=913
+ 42072 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=913
+ 42072 < set_slot id=2 state=13 slot=0 item=-
+ 42072 < window_items id=2 state=14 n=46 carried=946x4 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 42072 < set_slot id=0 state=189 slot=45 item=-
+ 42072 < window_items id=2 state=15 n=46 carried=946x4 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 42072 < set_slot id=0 state=190 slot=45 item=-
+ 42072 < window_items id=2 state=16 n=46 carried=36x4 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 42072 < set_slot id=0 state=191 slot=45 item=-
+ 42072 < set_slot id=2 state=17 slot=0 item=-
+ 42072 < window_items id=2 state=18 n=46 carried=36x3 first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 42072 < set_slot id=0 state=192 slot=45 item=-
+ 42072 < window_items id=2 state=19 n=46 carried=36x3 first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 42072 < set_slot id=0 state=193 slot=45 item=-
+ 42072 > window_click id=2 state=193 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 42072 > window_click id=2 state=193 slot=10 btn=0 mode=0 changed=1 cursor=36
+ 42072 > window_click id=2 state=193 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 42072 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 42073 < window_items id=2 state=20 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 42073 < set_slot id=0 state=194 slot=45 item=-
+ 42073 < window_items id=2 state=21 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 42073 < set_slot id=0 state=195 slot=45 item=-
+ 42073 < window_items id=2 state=22 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 42073 < set_slot id=0 state=196 slot=45 item=-
+ 42073 > window_click id=2 state=196 slot=10 btn=0 mode=0 changed=1 cursor=36
+ 42073 > window_click id=2 state=196 slot=2 btn=1 mode=0 changed=1 cursor=36
+ 42073 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 42073 < window_items id=2 state=23 n=46 carried=36x3 first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 42073 < set_slot id=0 state=197 slot=45 item=-
+ 42074 > window_click id=2 state=197 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 42074 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 42074 < window_items id=2 state=24 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 42074 < set_slot id=0 state=198 slot=45 item=-
+ 42074 < set_slot id=2 state=25 slot=0 item=-
+ 42074 < set_slot id=2 state=26 slot=0 item=-
+ 42074 < window_items id=2 state=27 n=46 carried=36x1 first10=-,-,36x1,36x1,-,946x1,-,-,36x1,-
+ 42074 < set_slot id=0 state=199 slot=45 item=-
+ 42074 < window_items id=2 state=28 n=46 carried=36x1 first10=-,-,36x1,36x1,-,946x1,-,-,36x1,-
+ 42074 < set_slot id=0 state=200 slot=45 item=-
+ 42074 > window_click id=2 state=200 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 42074 > window_click id=2 state=200 slot=5 btn=1 mode=0 changed=1 cursor=946
+ 42074 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 42075 < window_items id=2 state=29 n=46 carried=- first10=-,-,36x1,36x1,-,946x1,-,-,36x1,-
+ 42075 < set_slot id=0 state=201 slot=45 item=-
+ 42075 > window_click id=2 state=201 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 42075 > window_click id=2 state=201 slot=8 btn=1 mode=0 changed=1 cursor=36
+ 42075 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 42075 < set_slot id=2 state=30 slot=0 item=-
+ 42075 < set_slot id=2 state=31 slot=0 item=-
+ 42075 < window_items id=2 state=32 n=46 carried=36x1 first10=-,-,-,36x1,-,946x1,-,-,36x1,-
+ 42075 < set_slot id=0 state=202 slot=45 item=-
+ 42075 < window_items id=2 state=33 n=46 carried=36x1 first10=-,-,-,36x1,-,946x1,-,-,36x1,-
+ 42075 < set_slot id=0 state=203 slot=45 item=-
+ 42075 > window_click id=2 state=203 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 42075 > window_click id=2 state=203 slot=0 btn=0 mode=0 changed=1 cursor=913
+ 42075 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=913
+ 42075 < set_slot id=2 state=34 slot=0 item=-
+ 42075 < window_items id=2 state=35 n=46 carried=- first10=-,-,-,36x2,-,946x1,-,-,36x1,-
+ 42075 < set_slot id=0 state=204 slot=45 item=-
+ 42075 < window_items id=2 state=36 n=46 carried=- first10=-,-,-,36x2,-,946x1,-,-,36x1,-
+ 42075 < set_slot id=0 state=205 slot=45 item=-
+ 42075 > window_click id=2 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 42076 < window_items id=2 state=37 n=46 carried=946x4 first10=-,-,-,36x2,-,946x1,-,-,36x1,-
+ 42076 < set_slot id=0 state=206 slot=45 item=-
+ 42076 < set_slot id=2 state=38 slot=0 item=-
+ 42076 < window_items id=2 state=39 n=46 carried=946x3 first10=-,-,-,36x2,-,946x2,-,-,36x1,-
+ 42076 < set_slot id=0 state=207 slot=45 item=-
+ 42076 < window_items id=2 state=40 n=46 carried=946x3 first10=-,-,-,36x2,-,946x2,-,-,36x1,-
+ 42076 < set_slot id=0 state=208 slot=45 item=-
+ 42076 < window_items id=2 state=41 n=46 carried=- first10=-,-,-,36x2,-,946x2,-,-,36x1,-
+ 42076 < set_slot id=0 state=209 slot=45 item=-
+ 42076 > close_window {"windowId":2}
+ 42076 < set_slot id=2 state=42 slot=0 item=-
+ 42076 < set_slot id=2 state=43 slot=0 item=-
+ 42076 < window_items id=2 state=44 n=46 carried=36x1 first10=-,-,-,36x2,-,946x2,-,-,-,-
+ 42076 < set_slot id=0 state=210 slot=45 item=-
+ 42076 < window_items id=2 state=45 n=46 carried=36x1 first10=-,-,-,36x2,-,946x2,-,-,-,-
+ 42076 < set_slot id=0 state=211 slot=45 item=-
+ 42076 < window_items id=2 state=46 n=46 carried=- first10=-,-,-,36x2,-,946x2,-,-,-,-
+ 42076 < set_slot id=0 state=212 slot=45 item=-
+ 42076 < window_items id=2 state=47 n=46 carried=- first10=-,-,-,36x2,-,946x2,-,-,-,-
+ 42076 < set_slot id=0 state=213 slot=45 item=-
+ 42076 < window_items id=2 state=48 n=46 carried=- first10=-,-,-,36x2,-,946x2,-,-,-,-
+ 42076 < set_slot id=0 state=214 slot=45 item=-
+ 42076 < window_items id=2 state=49 n=46 carried=- first10=-,-,-,36x2,-,946x2,-,-,-,-
+ 42076 < set_slot id=0 state=215 slot=45 item=-
+ 42076 < set_player_inventory slot=9 item=36x7
+ 42076 < set_player_inventory slot=1 item=946x5
+ 42087 < set_slot id=0 state=216 slot=9 item=36x7
+ 42087 < set_slot id=0 state=217 slot=37 item=946x5
+ 46788 < set_slot id=0 state=218 slot=9 item=-
+ 46788 < set_slot id=0 state=219 slot=37 item=-
+ 46788 < set_slot id=0 state=220 slot=0 item=-
+ 47541 < set_slot id=0 state=221 slot=36 item=36x1
+ 47638 < set_slot id=0 state=222 slot=39 item=28x5
+ 47739 < set_slot id=0 state=223 slot=13 item=36x1
+ 47839 < set_slot id=0 state=224 slot=19 item=35x3
+ 47939 < set_slot id=0 state=225 slot=29 item=36x1
+ 48042 < set_slot id=0 state=226 slot=43 item=946x1
+ 48138 < set_slot id=0 state=227 slot=24 item=946x1
+---- 0 wooden_pickaxe x1 (split stacks)
+ 49169 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 49170 < open_window id=3 type=12
+ 49170 < window_items id=3 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 49170 < set_slot id=0 state=228 slot=45 item=-
+ 49170 > window_click id=3 state=228 slot=14 btn=0 mode=0 changed=1 cursor=36
+ 49170 > window_click id=3 state=228 slot=1 btn=1 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49171 > window_click id=3 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49171 < window_items id=3 state=2 n=46 carried=36x1 first10=-,-,-,-,-,-,-,-,-,-
+ 49171 < set_slot id=0 state=229 slot=45 item=-
+ 49171 > window_click id=3 state=229 slot=2 btn=1 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49171 > window_click id=3 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49171 < set_slot id=3 state=3 slot=0 item=751x1
+ 49171 < window_items id=3 state=4 n=46 carried=- first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 49171 < set_slot id=0 state=230 slot=45 item=-
+ 49171 < window_items id=3 state=5 n=46 carried=- first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 49171 < set_slot id=0 state=231 slot=45 item=-
+ 49171 > window_click id=3 state=231 slot=30 btn=0 mode=0 changed=1 cursor=36
+ 49171 > window_click id=3 state=231 slot=3 btn=1 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49171 > window_click id=3 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49171 < window_items id=3 state=6 n=46 carried=- first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 49171 < set_slot id=0 state=232 slot=45 item=-
+ 49171 < window_items id=3 state=7 n=46 carried=- first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 49171 < set_slot id=0 state=233 slot=45 item=-
+ 49171 > window_click id=3 state=233 slot=25 btn=0 mode=0 changed=1 cursor=946
+ 49171 > window_click id=3 state=233 slot=5 btn=1 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49171 > window_click id=3 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49172 < window_items id=3 state=8 n=46 carried=36x1 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 49172 < set_slot id=0 state=234 slot=45 item=-
+ 49172 > window_click id=3 state=234 slot=25 btn=0 mode=0 changed=1 cursor=946
+ 49172 > window_click id=3 state=234 slot=8 btn=1 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49172 > window_click id=3 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49172 < set_slot id=3 state=9 slot=0 item=-
+ 49172 < window_items id=3 state=10 n=46 carried=- first10=-,36x1,-,36x1,-,-,-,-,-,-
+ 49172 < set_slot id=0 state=235 slot=45 item=-
+ 49172 < window_items id=3 state=11 n=46 carried=- first10=-,36x1,-,36x1,-,-,-,-,-,-
+ 49172 > window_click id=3 state=11 slot=0 btn=0 mode=0 changed=1 cursor=913
+ 49173 > window_click id=3 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=913
+ 49173 < set_slot id=0 state=236 slot=45 item=-
+ 49173 < window_items id=3 state=12 n=46 carried=946x1 first10=-,36x1,-,36x1,-,-,-,-,-,-
+ 49173 < set_slot id=0 state=237 slot=45 item=-
+ 49173 < set_slot id=3 state=13 slot=0 item=-
+ 49173 < window_items id=3 state=14 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49173 < set_slot id=0 state=238 slot=45 item=-
+ 49173 > window_click id=3 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 49174 < window_items id=3 state=15 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49174 < set_slot id=0 state=239 slot=45 item=-
+ 49174 < window_items id=3 state=16 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49174 < set_slot id=0 state=240 slot=45 item=-
+ 49174 < window_items id=3 state=17 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49174 > close_window {"windowId":3}
+ 49174 < set_slot id=0 state=241 slot=45 item=-
+ 49174 < window_items id=3 state=18 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49174 < set_slot id=0 state=242 slot=45 item=-
+ 49174 < window_items id=3 state=19 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49174 < set_slot id=0 state=243 slot=45 item=-
+ 49174 < window_items id=3 state=20 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49174 < set_slot id=0 state=244 slot=45 item=-
+ 49174 < window_items id=3 state=21 n=46 carried=- first10=-,36x1,-,36x1,-,946x1,-,-,-,-
+ 49174 < set_slot id=0 state=245 slot=45 item=-
+ 49174 < set_player_inventory slot=0 item=36x2
+ 49174 < set_player_inventory slot=0 item=36x3
+ 49174 < set_player_inventory slot=7 item=946x2
+ 49187 < set_slot id=0 state=246 slot=36 item=36x3
+ 49187 < set_slot id=0 state=247 slot=43 item=946x2
+ 53890 < set_slot id=0 state=248 slot=19 item=-
+ 53890 < set_slot id=0 state=249 slot=36 item=-
+ 53890 < set_slot id=0 state=250 slot=39 item=-
+ 53890 < set_slot id=0 state=251 slot=43 item=-
+ 53890 < set_slot id=0 state=252 slot=0 item=-
+ 54588 < set_slot id=0 state=253 slot=36 item=36x4
+ 54688 < set_slot id=0 state=254 slot=37 item=946x3
+---- 0 wooden_pickaxe x1 (table pre-opened)
+ 56272 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 56272 < open_window id=4 type=12
+ 56273 < window_items id=4 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 56273 < set_slot id=0 state=255 slot=45 item=-
+ 56273 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 56274 < open_window id=5 type=12
+ 56274 < window_items id=5 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 56274 < set_slot id=0 state=256 slot=45 item=-
+ 56274 > window_click id=5 state=256 slot=37 btn=0 mode=0 changed=1 cursor=36
+ 56274 > window_click id=5 state=256 slot=1 btn=1 mode=0 changed=1 cursor=36
+ 56274 > window_click id=5 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 56274 < window_items id=5 state=2 n=46 carried=36x4 first10=-,-,-,-,-,-,-,-,-,-
+ 56274 < set_slot id=0 state=257 slot=45 item=-
+ 56275 > window_click id=5 state=257 slot=2 btn=1 mode=0 changed=1 cursor=36
+ 56275 > window_click id=5 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 56275 < set_slot id=5 state=3 slot=0 item=751x1
+ 56275 < window_items id=5 state=4 n=46 carried=36x3 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 56275 < set_slot id=0 state=258 slot=45 item=-
+ 56275 < window_items id=5 state=5 n=46 carried=36x3 first10=751x1,36x1,-,-,-,-,-,-,-,-
+ 56275 < set_slot id=0 state=259 slot=45 item=-
+ 56275 > window_click id=5 state=259 slot=3 btn=1 mode=0 changed=1 cursor=36
+ 56275 > window_click id=5 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+ 56275 < set_slot id=5 state=6 slot=0 item=767x1
+ 56275 < window_items id=5 state=7 n=46 carried=36x2 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 56275 < set_slot id=0 state=260 slot=45 item=-
+ 56275 < window_items id=5 state=8 n=46 carried=36x2 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+ 56275 < set_slot id=0 state=261 slot=45 item=-
+ 56275 > window_click id=5 state=261 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 56275 > window_click id=5 state=261 slot=5 btn=1 mode=0 changed=1 cursor=946
+ 56275 > window_click id=5 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 56275 < set_slot id=5 state=9 slot=0 item=270x6
+ 56275 < window_items id=5 state=10 n=46 carried=36x1 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 56275 < set_slot id=0 state=262 slot=45 item=-
+ 56275 < window_items id=5 state=11 n=46 carried=36x1 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 56275 < set_slot id=0 state=263 slot=45 item=-
+ 56276 > window_click id=5 state=263 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 56276 > window_click id=5 state=263 slot=8 btn=1 mode=0 changed=1 cursor=946
+ 56276 > window_click id=5 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 56276 < window_items id=5 state=12 n=46 carried=946x3 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+ 56276 < set_slot id=0 state=264 slot=45 item=-
+ 56276 > window_click id=5 state=264 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 56276 > window_click id=5 state=264 slot=0 btn=0 mode=0 changed=1 cursor=913
+ 56276 > window_click id=5 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=913
+ 56276 < set_slot id=5 state=13 slot=0 item=-
+ 56276 < window_items id=5 state=14 n=46 carried=946x2 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 56276 < set_slot id=0 state=265 slot=45 item=-
+ 56276 < window_items id=5 state=15 n=46 carried=946x2 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 56276 < set_slot id=0 state=266 slot=45 item=-
+ 56276 < window_items id=5 state=16 n=46 carried=36x1 first10=-,36x1,36x1,36x1,-,946x1,-,-,-,-
+ 56276 < set_slot id=0 state=267 slot=45 item=-
+ 56276 > window_click id=5 state=267 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 56276 > window_click id=5 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 56276 < set_slot id=5 state=17 slot=0 item=-
+ 56276 < window_items id=5 state=18 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 56276 < set_slot id=0 state=268 slot=45 item=-
+ 56276 < window_items id=5 state=19 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 56276 < set_slot id=0 state=269 slot=45 item=-
+ 56276 < window_items id=5 state=20 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 56276 < set_slot id=0 state=270 slot=45 item=-
+ 56276 < window_items id=5 state=21 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 56276 < set_slot id=0 state=271 slot=45 item=-
+ 56276 < window_items id=5 state=22 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 56276 < set_slot id=0 state=272 slot=45 item=-
+ 56277 < window_items id=5 state=23 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 56277 < set_slot id=0 state=273 slot=45 item=-
+ 56277 > close_window {"windowId":5}
+ 56277 < window_items id=5 state=24 n=46 carried=- first10=-,36x1,36x1,36x1,-,946x1,-,-,36x1,-
+ 56277 < set_slot id=0 state=274 slot=45 item=-
+ 56277 < set_player_inventory slot=0 item=36x1
+ 56277 < set_player_inventory slot=0 item=36x2
+ 56277 < set_player_inventory slot=0 item=36x3
+ 56277 < set_player_inventory slot=1 item=946x3
+ 56277 < set_player_inventory slot=0 item=36x4
+ 56288 < set_slot id=0 state=275 slot=36 item=36x4
+ 56288 < set_slot id=0 state=276 slot=37 item=946x3
+ 60988 < set_slot id=0 state=277 slot=36 item=-
+ 60988 < set_slot id=0 state=278 slot=37 item=-
+ 60988 < set_slot id=0 state=279 slot=0 item=-
+ 61738 < set_slot id=0 state=280 slot=36 item=36x4
+ 61792 < set_slot id=0 state=281 slot=37 item=946x3
+---- 0 wooden_pickaxe x1 (table 7 away)
+ 62398 > block_place {"location":{"x":7,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 87137 < set_slot id=0 state=282 slot=36 item=-
+ 87137 < set_slot id=0 state=283 slot=37 item=-
+ 87137 < set_slot id=0 state=284 slot=0 item=-
+ 87841 < set_slot id=0 state=285 slot=36 item=35x5
+ 87938 < set_slot id=0 state=286 slot=37 item=946x3
+ 88038 < set_slot id=0 state=287 slot=38 item=36x2
+---- 0 stone_pickaxe x1 (table)
+ 88629 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 88629 < open_window id=6 type=12
+ 88629 < window_items id=6 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 88629 < set_slot id=0 state=288 slot=45 item=-
+ 88630 > window_click id=6 state=288 slot=37 btn=0 mode=0 changed=1 cursor=35
+ 88630 > window_click id=6 state=288 slot=1 btn=1 mode=0 changed=1 cursor=35
+ 88630 > window_click id=6 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 88630 < window_items id=6 state=2 n=46 carried=35x5 first10=-,-,-,-,-,-,-,-,-,-
+ 88630 < set_slot id=0 state=289 slot=45 item=-
+ 88630 > window_click id=6 state=289 slot=2 btn=1 mode=0 changed=1 cursor=35
+ 88630 > window_click id=6 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 88630 < set_slot id=6 state=3 slot=0 item=-
+ 88630 < window_items id=6 state=4 n=46 carried=35x4 first10=-,35x1,-,-,-,-,-,-,-,-
+ 88630 < set_slot id=0 state=290 slot=45 item=-
+ 88630 < window_items id=6 state=5 n=46 carried=35x4 first10=-,35x1,-,-,-,-,-,-,-,-
+ 88630 < set_slot id=0 state=291 slot=45 item=-
+ 88631 > window_click id=6 state=291 slot=3 btn=1 mode=0 changed=1 cursor=35
+ 88631 > window_click id=6 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 88631 < set_slot id=6 state=6 slot=0 item=-
+ 88631 < window_items id=6 state=7 n=46 carried=35x3 first10=-,35x1,35x1,-,-,-,-,-,-,-
+ 88631 < set_slot id=0 state=292 slot=45 item=-
+ 88631 < window_items id=6 state=8 n=46 carried=35x3 first10=-,35x1,35x1,-,-,-,-,-,-,-
+ 88631 < set_slot id=0 state=293 slot=45 item=-
+ 88631 > window_click id=6 state=293 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 88631 > window_click id=6 state=293 slot=5 btn=1 mode=0 changed=1 cursor=946
+ 88631 > window_click id=6 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 88631 < set_slot id=6 state=9 slot=0 item=288x6
+ 88631 < window_items id=6 state=10 n=46 carried=35x2 first10=288x6,35x1,35x1,35x1,-,-,-,-,-,-
+ 88631 < set_slot id=0 state=294 slot=45 item=-
+ 88631 < window_items id=6 state=11 n=46 carried=35x2 first10=288x6,35x1,35x1,35x1,-,-,-,-,-,-
+ 88631 < set_slot id=0 state=295 slot=45 item=-
+ 88631 > window_click id=6 state=295 slot=38 btn=0 mode=0 changed=1 cursor=946
+ 88631 > window_click id=6 state=295 slot=8 btn=1 mode=0 changed=1 cursor=946
+ 88631 > window_click id=6 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=946
+ 88632 < window_items id=6 state=12 n=46 carried=946x3 first10=288x6,35x1,35x1,35x1,-,-,-,-,-,-
+ 88632 < set_slot id=0 state=296 slot=45 item=-
+ 88632 > window_click id=6 state=296 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 88632 > window_click id=6 state=296 slot=0 btn=0 mode=0 changed=1 cursor=923
+ 88632 > window_click id=6 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=923
+ 88632 < set_slot id=6 state=13 slot=0 item=-
+ 88632 < window_items id=6 state=14 n=46 carried=946x2 first10=-,35x1,35x1,35x1,-,946x1,-,-,-,-
+ 88632 < set_slot id=0 state=297 slot=45 item=-
+ 88632 > window_click id=6 state=297 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 88632 > window_click id=6 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 88632 < window_items id=6 state=15 n=46 carried=946x2 first10=-,35x1,35x1,35x1,-,946x1,-,-,-,-
+ 88632 < set_slot id=0 state=298 slot=45 item=-
+ 88632 < window_items id=6 state=16 n=46 carried=35x2 first10=-,35x1,35x1,35x1,-,946x1,-,-,-,-
+ 88632 < set_slot id=0 state=299 slot=45 item=-
+ 88632 > close_window {"windowId":6}
+ 88632 < set_slot id=6 state=17 slot=0 item=-
+ 88632 < window_items id=6 state=18 n=46 carried=35x1 first10=-,35x1,35x1,35x1,-,946x1,-,-,35x1,-
+ 88632 < set_slot id=0 state=300 slot=45 item=-
+ 88632 < window_items id=6 state=19 n=46 carried=35x1 first10=-,35x1,35x1,35x1,-,946x1,-,-,35x1,-
+ 88632 < set_slot id=0 state=301 slot=45 item=-
+ 88632 < window_items id=6 state=20 n=46 carried=- first10=-,35x1,35x1,35x1,-,946x1,-,-,35x1,-
+ 88632 < set_slot id=0 state=302 slot=45 item=-
+ 88632 < window_items id=6 state=21 n=46 carried=- first10=-,35x1,35x1,35x1,-,946x1,-,-,35x1,-
+ 88632 < set_slot id=0 state=303 slot=45 item=-
+ 88632 < window_items id=6 state=22 n=46 carried=- first10=-,35x1,35x1,35x1,-,946x1,-,-,35x1,-
+ 88632 < set_slot id=0 state=304 slot=45 item=-
+ 88632 < window_items id=6 state=23 n=46 carried=35x1 first10=-,35x1,35x1,35x1,-,946x1,-,-,35x1,-
+ 88632 < set_slot id=0 state=305 slot=45 item=-
+ 88632 < window_items id=6 state=24 n=46 carried=35x1 first10=-,35x1,35x1,35x1,-,946x1,-,-,35x1,-
+ 88632 < set_slot id=0 state=306 slot=45 item=-
+ 88632 < set_player_inventory slot=0 item=35x1
+ 88632 < set_player_inventory slot=0 item=35x2
+ 88632 < set_player_inventory slot=0 item=35x3
+ 88632 < set_player_inventory slot=0 item=35x4
+ 88632 < set_player_inventory slot=1 item=946x3
+ 88632 < set_player_inventory slot=0 item=35x5
+ 88636 < set_slot id=0 state=307 slot=36 item=35x5
+ 88636 < set_slot id=0 state=308 slot=37 item=946x3
+ 93339 < set_slot id=0 state=309 slot=36 item=-
+ 93339 < set_slot id=0 state=310 slot=37 item=-
+ 93339 < set_slot id=0 state=311 slot=38 item=-
+ 93339 < set_slot id=0 state=312 slot=0 item=-
+ 94088 < set_slot id=0 state=313 slot=36 item=35x9
+ 94188 < set_slot id=0 state=314 slot=37 item=134x1
+---- 0 furnace x1 (table)
+ 94744 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+ 94745 < open_window id=7 type=12
+ 94745 < window_items id=7 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+ 94745 < set_slot id=0 state=315 slot=45 item=-
+ 94745 > window_click id=7 state=315 slot=37 btn=0 mode=0 changed=1 cursor=35
+ 94745 > window_click id=7 state=315 slot=1 btn=1 mode=0 changed=1 cursor=35
+ 94745 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94746 < window_items id=7 state=2 n=46 carried=35x9 first10=-,-,-,-,-,-,-,-,-,-
+ 94746 < set_slot id=0 state=316 slot=45 item=-
+ 94746 > window_click id=7 state=316 slot=2 btn=1 mode=0 changed=1 cursor=35
+ 94746 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94746 < set_slot id=7 state=3 slot=0 item=-
+ 94746 < window_items id=7 state=4 n=46 carried=35x8 first10=-,35x1,-,-,-,-,-,-,-,-
+ 94746 < set_slot id=0 state=317 slot=45 item=-
+ 94746 < window_items id=7 state=5 n=46 carried=35x8 first10=-,35x1,-,-,-,-,-,-,-,-
+ 94746 < set_slot id=0 state=318 slot=45 item=-
+ 94746 > window_click id=7 state=318 slot=3 btn=1 mode=0 changed=1 cursor=35
+ 94746 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94746 < set_slot id=7 state=6 slot=0 item=-
+ 94746 < window_items id=7 state=7 n=46 carried=35x7 first10=-,35x1,35x1,-,-,-,-,-,-,-
+ 94746 < set_slot id=0 state=319 slot=45 item=-
+ 94746 < window_items id=7 state=8 n=46 carried=35x7 first10=-,35x1,35x1,-,-,-,-,-,-,-
+ 94746 < set_slot id=0 state=320 slot=45 item=-
+ 94746 > window_click id=7 state=320 slot=4 btn=1 mode=0 changed=1 cursor=35
+ 94746 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94747 < set_slot id=7 state=9 slot=0 item=288x6
+ 94747 < window_items id=7 state=10 n=46 carried=35x6 first10=288x6,35x1,35x1,35x1,-,-,-,-,-,-
+ 94747 < set_slot id=0 state=321 slot=45 item=-
+ 94747 < window_items id=7 state=11 n=46 carried=35x6 first10=288x6,35x1,35x1,35x1,-,-,-,-,-,-
+ 94747 < set_slot id=0 state=322 slot=45 item=-
+ 94747 > window_click id=7 state=322 slot=6 btn=1 mode=0 changed=1 cursor=35
+ 94747 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94747 < set_slot id=7 state=12 slot=0 item=-
+ 94747 < window_items id=7 state=13 n=46 carried=35x5 first10=-,35x1,35x1,35x1,35x1,-,-,-,-,-
+ 94747 < set_slot id=0 state=323 slot=45 item=-
+ 94747 < window_items id=7 state=14 n=46 carried=35x5 first10=-,35x1,35x1,35x1,35x1,-,-,-,-,-
+ 94747 < set_slot id=0 state=324 slot=45 item=-
+ 94747 > window_click id=7 state=324 slot=7 btn=1 mode=0 changed=1 cursor=35
+ 94747 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94747 < set_slot id=7 state=15 slot=0 item=-
+ 94747 < window_items id=7 state=16 n=46 carried=35x4 first10=-,35x1,35x1,35x1,35x1,-,35x1,-,-,-
+ 94747 < set_slot id=0 state=325 slot=45 item=-
+ 94747 < window_items id=7 state=17 n=46 carried=35x4 first10=-,35x1,35x1,35x1,35x1,-,35x1,-,-,-
+ 94747 < set_slot id=0 state=326 slot=45 item=-
+ 94747 > window_click id=7 state=326 slot=8 btn=1 mode=0 changed=1 cursor=35
+ 94747 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94748 < set_slot id=7 state=18 slot=0 item=-
+ 94748 < window_items id=7 state=19 n=46 carried=35x3 first10=-,35x1,35x1,35x1,35x1,-,35x1,35x1,-,-
+ 94748 < set_slot id=0 state=327 slot=45 item=-
+ 94748 < window_items id=7 state=20 n=46 carried=35x3 first10=-,35x1,35x1,35x1,35x1,-,35x1,35x1,-,-
+ 94748 < set_slot id=0 state=328 slot=45 item=-
+ 94748 < set_slot id=7 state=21 slot=0 item=-
+ 94748 < window_items id=7 state=22 n=46 carried=35x2 first10=-,35x1,35x1,35x1,35x1,-,35x1,35x1,35x1,-
+ 94748 < set_slot id=0 state=329 slot=45 item=-
+ 94748 > window_click id=7 state=329 slot=9 btn=1 mode=0 changed=1 cursor=35
+ 94748 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=35
+ 94748 < window_items id=7 state=23 n=46 carried=35x2 first10=-,35x1,35x1,35x1,35x1,-,35x1,35x1,35x1,-
+ 94748 < set_slot id=0 state=330 slot=45 item=-
+ 94748 > window_click id=7 state=330 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 94748 > window_click id=7 state=330 slot=0 btn=0 mode=0 changed=1 cursor=334
+ 94748 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=334
+ 94749 < set_slot id=7 state=24 slot=0 item=334x1
+ 94749 < window_items id=7 state=25 n=46 carried=35x1 first10=334x1,35x1,35x1,35x1,35x1,-,35x1,35x1,35x1,35x1
+ 94749 < set_slot id=0 state=331 slot=45 item=-
+ 94749 > window_click id=7 state=331 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 94749 > window_click id=7 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+ 94749 < window_items id=7 state=26 n=46 carried=35x1 first10=334x1,35x1,35x1,35x1,35x1,-,35x1,35x1,35x1,35x1
+ 94749 < set_slot id=0 state=332 slot=45 item=-
+ 94749 < window_items id=7 state=27 n=46 carried=- first10=334x1,35x1,35x1,35x1,35x1,-,35x1,35x1,35x1,35x1
+ 94749 < set_slot id=0 state=333 slot=45 item=-
+ 94749 > close_window {"windowId":7}
+ 94749 < set_slot id=7 state=28 slot=0 item=-
+ 94749 < set_slot id=7 state=29 slot=0 item=-
+ 94749 < set_slot id=7 state=30 slot=0 item=-
+ 94749 < set_slot id=7 state=31 slot=0 item=-
+ 94749 < set_slot id=7 state=32 slot=0 item=288x6
+ 94750 < set_slot id=7 state=33 slot=0 item=-
+ 94750 < set_slot id=7 state=34 slot=0 item=-
+ 94750 < set_slot id=7 state=35 slot=0 item=-
+ 94750 < window_items id=7 state=36 n=46 carried=334x1 first10=-,-,-,-,-,-,-,-,-,-
+ 94750 < set_slot id=0 state=334 slot=45 item=-
+ 94750 < window_items id=7 state=37 n=46 carried=334x1 first10=-,-,-,-,-,-,-,-,-,-
+ 94750 < set_slot id=0 state=335 slot=45 item=-
+ 94750 < window_items id=7 state=38 n=46 carried=334x1 first10=-,-,-,-,-,-,-,-,-,-
+ 94750 < set_slot id=0 state=336 slot=45 item=-
+ 94750 < window_items id=7 state=39 n=46 carried=35x1 first10=-,-,-,-,-,-,-,-,-,-
+ 94750 < set_slot id=0 state=337 slot=45 item=-
+ 94750 < window_items id=7 state=40 n=46 carried=35x1 first10=-,-,-,-,-,-,-,-,-,-
+ 94750 < set_slot id=0 state=338 slot=45 item=-
+ 94750 < set_player_inventory slot=0 item=35x1
+ 94788 < set_slot id=0 state=339 slot=36 item=35x1
+ 99486 < set_slot id=0 state=340 slot=9 item=-
+ 99486 < set_slot id=0 state=341 slot=36 item=-
+ 99486 < set_slot id=0 state=342 slot=37 item=-
+ 99486 < set_slot id=0 state=343 slot=0 item=-
+100188 < set_slot id=0 state=344 slot=36 item=36x9
+100287 < set_slot id=0 state=345 slot=37 item=946x1
+---- 0 chest x1 (table)
+101837 > block_place {"location":{"x":2,"y":-60,"z":0},"direction":1,"hand":0,"cursorX":0.5,"cursorY":0.5,"cursorZ":0.5,"insideBlock":false,"sequence":0,"worldBorderHit":false}
+101837 < open_window id=8 type=12
+101838 < window_items id=8 state=1 n=46 carried=- first10=-,-,-,-,-,-,-,-,-,-
+101838 < set_slot id=0 state=346 slot=45 item=-
+101838 > window_click id=8 state=346 slot=37 btn=0 mode=0 changed=1 cursor=36
+101838 > window_click id=8 state=346 slot=1 btn=1 mode=0 changed=1 cursor=36
+101838 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101838 < window_items id=8 state=2 n=46 carried=36x9 first10=-,-,-,-,-,-,-,-,-,-
+101838 < set_slot id=0 state=347 slot=45 item=-
+101838 > window_click id=8 state=347 slot=2 btn=1 mode=0 changed=1 cursor=36
+101838 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101838 < set_slot id=8 state=3 slot=0 item=751x1
+101838 < window_items id=8 state=4 n=46 carried=36x8 first10=751x1,36x1,-,-,-,-,-,-,-,-
+101838 < set_slot id=0 state=348 slot=45 item=-
+101838 < window_items id=8 state=5 n=46 carried=36x8 first10=751x1,36x1,-,-,-,-,-,-,-,-
+101838 < set_slot id=0 state=349 slot=45 item=-
+101838 > window_click id=8 state=349 slot=3 btn=1 mode=0 changed=1 cursor=36
+101838 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101839 < set_slot id=8 state=6 slot=0 item=767x1
+101839 < window_items id=8 state=7 n=46 carried=36x7 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+101839 < set_slot id=0 state=350 slot=45 item=-
+101839 < window_items id=8 state=8 n=46 carried=36x7 first10=767x1,36x1,36x1,-,-,-,-,-,-,-
+101839 < set_slot id=0 state=351 slot=45 item=-
+101839 > window_click id=8 state=351 slot=4 btn=1 mode=0 changed=1 cursor=36
+101839 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101839 < set_slot id=8 state=9 slot=0 item=270x6
+101839 < window_items id=8 state=10 n=46 carried=36x6 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+101839 < set_slot id=0 state=352 slot=45 item=-
+101839 < window_items id=8 state=11 n=46 carried=36x6 first10=270x6,36x1,36x1,36x1,-,-,-,-,-,-
+101839 < set_slot id=0 state=353 slot=45 item=-
+101839 > window_click id=8 state=353 slot=6 btn=1 mode=0 changed=1 cursor=36
+101839 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101839 < set_slot id=8 state=12 slot=0 item=-
+101839 < window_items id=8 state=13 n=46 carried=36x5 first10=-,36x1,36x1,36x1,36x1,-,-,-,-,-
+101839 < set_slot id=0 state=354 slot=45 item=-
+101839 < window_items id=8 state=14 n=46 carried=36x5 first10=-,36x1,36x1,36x1,36x1,-,-,-,-,-
+101839 < set_slot id=0 state=355 slot=45 item=-
+101839 > window_click id=8 state=355 slot=7 btn=1 mode=0 changed=1 cursor=36
+101839 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101839 < set_slot id=8 state=15 slot=0 item=-
+101839 < window_items id=8 state=16 n=46 carried=36x4 first10=-,36x1,36x1,36x1,36x1,-,36x1,-,-,-
+101839 < set_slot id=0 state=356 slot=45 item=-
+101839 < window_items id=8 state=17 n=46 carried=36x4 first10=-,36x1,36x1,36x1,36x1,-,36x1,-,-,-
+101839 > window_click id=8 state=17 slot=8 btn=1 mode=0 changed=1 cursor=36
+101839 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101839 < set_slot id=0 state=357 slot=45 item=-
+101839 < set_slot id=8 state=18 slot=0 item=-
+101839 < window_items id=8 state=19 n=46 carried=36x3 first10=-,36x1,36x1,36x1,36x1,-,36x1,36x1,-,-
+101839 < set_slot id=0 state=358 slot=45 item=-
+101839 > window_click id=8 state=358 slot=9 btn=1 mode=0 changed=1 cursor=36
+101839 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=36
+101839 < window_items id=8 state=20 n=46 carried=36x3 first10=-,36x1,36x1,36x1,36x1,-,36x1,36x1,-,-
+101839 < set_slot id=0 state=359 slot=45 item=-
+101840 > window_click id=8 state=359 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+101840 > window_click id=8 state=359 slot=0 btn=0 mode=0 changed=1 cursor=331
+101840 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor=331
+101840 < set_slot id=8 state=21 slot=0 item=-
+101840 < window_items id=8 state=22 n=46 carried=36x2 first10=-,36x1,36x1,36x1,36x1,-,36x1,36x1,36x1,-
+101840 < set_slot id=0 state=360 slot=45 item=-
+101840 > window_click id=8 state=360 slot=10 btn=0 mode=0 changed=1 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+101840 > window_click id=8 state=-1 slot=-999 btn=2 mode=5 changed=0 cursor={"itemCount":0,"components":[],"removeComponents":[]}
+101840 < window_items id=8 state=23 n=46 carried=36x2 first10=-,36x1,36x1,36x1,36x1,-,36x1,36x1,36x1,-
+101840 < set_slot id=0 state=361 slot=45 item=-
+101840 < set_slot id=8 state=24 slot=0 item=331x1
+101840 < window_items id=8 state=25 n=46 carried=36x1 first10=331x1,36x1,36x1,36x1,36x1,-,36x1,36x1,36x1,36x1
+101840 < set_slot id=0 state=362 slot=45 item=-
+101840 < window_items id=8 state=26 n=46 carried=36x1 first10=331x1,36x1,36x1,36x1,36x1,-,36x1,36x1,36x1,36x1
+101840 < set_slot id=0 state=363 slot=45 item=-
+101840 > close_window {"windowId":8}
+101840 < window_items id=8 state=27 n=46 carried=- first10=331x1,36x1,36x1,36x1,36x1,-,36x1,36x1,36x1,36x1
+101840 < set_slot id=0 state=364 slot=45 item=-
+101840 < set_slot id=8 state=28 slot=0 item=-
+101840 < set_slot id=8 state=29 slot=0 item=-
+101841 < set_slot id=8 state=30 slot=0 item=863x1
+101841 < set_slot id=8 state=31 slot=0 item=-
+101841 < set_slot id=8 state=32 slot=0 item=270x6
+101841 < set_slot id=8 state=33 slot=0 item=767x1
+101841 < set_slot id=8 state=34 slot=0 item=751x1
+101841 < set_slot id=8 state=35 slot=0 item=-
+101841 < window_items id=8 state=36 n=46 carried=331x1 first10=-,-,-,-,-,-,-,-,-,-
+101841 < set_slot id=0 state=365 slot=45 item=-
+101841 < window_items id=8 state=37 n=46 carried=331x1 first10=-,-,-,-,-,-,-,-,-,-
+101841 < set_slot id=0 state=366 slot=45 item=-
+101841 < window_items id=8 state=38 n=46 carried=331x1 first10=-,-,-,-,-,-,-,-,-,-
+101841 < set_slot id=0 state=367 slot=45 item=-
+101841 < window_items id=8 state=39 n=46 carried=36x1 first10=-,-,-,-,-,-,-,-,-,-
+101841 < set_slot id=0 state=368 slot=45 item=-
+101841 < window_items id=8 state=40 n=46 carried=36x1 first10=-,-,-,-,-,-,-,-,-,-
+101841 < set_slot id=0 state=369 slot=45 item=-
+101841 < set_player_inventory slot=0 item=36x1
+101887 < set_slot id=0 state=370 slot=36 item=36x1

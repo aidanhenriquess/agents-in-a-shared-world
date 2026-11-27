@@ -1,0 +1,254 @@
+{
+ "pass": 24,
+ "total": 24,
+ "checks": [
+  {
+   "id": "X1",
+   "what": "a player's whispered '!inventory #h6' is not run by agent_02",
+   "ok": true,
+   "detail": {
+    "inventory_runs_B": 0
+   }
+  },
+  {
+   "id": "X2",
+   "what": "a chat line during !stay(15) stops nothing and starts no model call",
+   "ok": true,
+   "detail": {
+    "stay_result": "Action output:\nStayed for 15.05 seconds.\n",
+    "stay_cmd_t": 1795607541.805,
+    "t_queued": 1795607526.617,
+    "calls_A_during": 0
+   }
+  },
+  {
+   "id": "X2",
+   "what": "#h7 reaches agent_01 in a queued block after the action",
+   "ok": true,
+   "detail": {
+    "first_after_s": 0
+   }
+  },
+  {
+   "id": "X3",
+   "what": "crafting a wooden_pickaxe at a crafting table works (craft fix path)",
+   "ok": true,
+   "detail": {
+    "craft": "Action output:\nPlaced crafting_table at (7, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table block. Inventory change: crafting_table x1.\n",
+    "inventory": "\nINVENTORY\n- crafting_table: 1\n- wooden_pickaxe: 1\nWEARING: Nothing\n"
+   }
+  },
+  {
+   "id": "X4",
+   "what": "!travelTo reaches the target; !goToPlayer reaches Steve",
+   "ok": true,
+   "detail": {
+    "travel": "Action output:\ntravelTo: success. Reached 8.5, -60, 14.5 (distance 1.2).\n",
+    "pos_after_travel": {
+     "x": 8.5,
+     "y": -60,
+     "z": 13.31
+    },
+    "goToPlayer": "Action output:\nYou have reached Steve.\n",
+    "pos_after_goto": {
+     "x": 4.49,
+     "y": -60,
+     "z": -4.03
+    },
+    "steve": {
+     "x": 4.5,
+     "y": -60,
+     "z": -6.5
+    }
+   }
+  },
+  {
+   "id": "P",
+   "what": "agent_01: 84 distinct system prompts: no removed/hidden command, no persona word, no '(optional'",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "P",
+   "what": "agent_01: every remaining 'bot' word in system prompts (listed)",
+   "ok": true,
+   "detail": [
+    "- Bot player: agent_02"
+   ]
+  },
+  {
+   "id": "P",
+   "what": "agent_01: queued-block header in history is only 'Messages since your last turn:'",
+   "ok": true,
+   "detail": [
+    "Messages since your last turn:"
+   ]
+  },
+  {
+   "id": "Q16b",
+   "what": "agent_01: 0 user turns that are a chat line",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q16b",
+   "what": "agent_01: decisions by source",
+   "ok": true,
+   "detail": {
+    "self": 88
+   }
+  },
+  {
+   "id": "Q16b",
+   "what": "agent_01: chat_in routes",
+   "ok": true,
+   "detail": {
+    "queue:agent:chat": 86,
+    "queue:player:chat": 5,
+    "queue:player:whisper": 1,
+    "queue:agent:whisper": 1
+   }
+  },
+  {
+   "id": "Q10/11",
+   "what": "agent_01: modes_init (every start)",
+   "ok": true,
+   "detail": [
+    {
+     "started_off": [
+      "item_collecting",
+      "elbow_room"
+     ],
+     "unstuck": true,
+     "self_defense": true
+    },
+    {
+     "started_off": [
+      "item_collecting",
+      "elbow_room"
+     ],
+     "unstuck": true,
+     "self_defense": true
+    }
+   ]
+  },
+  {
+   "id": "P",
+   "what": "agent_02: 85 distinct system prompts: no removed/hidden command, no persona word, no '(optional'",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "P",
+   "what": "agent_02: every remaining 'bot' word in system prompts (listed)",
+   "ok": true,
+   "detail": [
+    "- Bot player: agent_01"
+   ]
+  },
+  {
+   "id": "P",
+   "what": "agent_02: queued-block header in history is only 'Messages since your last turn:'",
+   "ok": true,
+   "detail": [
+    "Messages since your last turn:"
+   ]
+  },
+  {
+   "id": "Q16b",
+   "what": "agent_02: 0 user turns that are a chat line",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q16b",
+   "what": "agent_02: decisions by source",
+   "ok": true,
+   "detail": {
+    "self": 87
+   }
+  },
+  {
+   "id": "Q16b",
+   "what": "agent_02: chat_in routes",
+   "ok": true,
+   "detail": {
+    "queue:agent:chat": 85,
+    "queue:player:chat": 5,
+    "queue:player:whisper": 1
+   }
+  },
+  {
+   "id": "Q10/11",
+   "what": "agent_02: modes_init (every start)",
+   "ok": true,
+   "detail": [
+    {
+     "started_off": [
+      "item_collecting",
+      "elbow_room"
+     ],
+     "unstuck": true,
+     "self_defense": true
+    }
+   ]
+  },
+  {
+   "id": "Q16b",
+   "what": "every Steve line (7 sends) reaches each recipient's prompt",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q13",
+   "what": "server chat: 172 agent lines, none scripted",
+   "ok": true,
+   "detail": {
+    "sample": [
+     "<agent_02>  !stats",
+     "<agent_01>  !stats",
+     "<agent_02>  !stats",
+     "<agent_01>  !stats",
+     "<agent_02>  !stats",
+     "<agent_01>  !stats"
+    ],
+    "scripted": []
+   }
+  },
+  {
+   "id": "Q13",
+   "what": "scripted_line events (operators log)",
+   "ok": true,
+   "detail": [
+    "agent_01:spawn:Hello world! I am agent_01",
+    "agent_01:mode:Fighting zombie!",
+    "agent_01:typed_command_reply:*ADMIN used stats*",
+    "agent_01:typed_command_reply:\nSTATS\n- Position: x: 0.50, y: -60.00, z",
+    "agent_01:clean_kill:Exiting.",
+    "agent_02:spawn:Hello world! I am agent_02",
+    "agent_02:mode:Picking up item!",
+    "agent_02:mode:Fighting zombie!",
+    "agent_02:stfu:Shutting up.",
+    "agent_02:self_prompt_stopped:Agent did not use command in the last 3 "
+   ]
+  },
+  {
+   "id": "noLLM",
+   "what": "no :1234 in the Mindcraft console; stub served every call",
+   "ok": true,
+   "detail": {
+    "chat": 177,
+    "memory": 54,
+    "embeddings": 498,
+    "other": 0,
+    "aborted": 2
+   }
+  },
+  {
+   "id": "server",
+   "what": "Paper exit code 0",
+   "ok": true,
+   "detail": 0
+  }
+ ]
+}

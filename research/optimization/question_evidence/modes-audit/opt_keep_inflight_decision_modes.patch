@@ -1,0 +1,17 @@
+--- opt_a/src/agent/modes.js	2026-11-23 21:08:19
++++ opt_b/src/agent/modes.js	2026-11-23 21:08:19
+@@ -305,9 +305,12 @@
+ ];
+ 
+ async function execute(mode, agent, func, timeout=-1) {
+-    if (agent.self_prompter.isActive())
+-        agent.self_prompter.stopLoop();
+     let interrupted_action = agent.actions.currentActionLabel;
++    // Stop the self-prompt loop only when the mode interrupts a running action. When the agent is idle
++    // (usually waiting for the model), the reply being generated is kept: handleMessage waits for this
++    // mode action to finish and then runs it, instead of discarding it.
++    if (agent.self_prompter.isActive() && interrupted_action)
++        agent.self_prompter.stopLoop();
+     benchLog('mode_activation', { mode: mode.name, interrupted_action: interrupted_action || null });
+     mode.active = true;
+     let code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {

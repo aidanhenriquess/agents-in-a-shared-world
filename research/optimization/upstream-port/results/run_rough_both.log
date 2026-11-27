@@ -1,0 +1,45 @@
+connected cond=both halfWidth=0.30000001192092896 cornerFix=true upstream=true
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 300, 2, 'timeout=60' ] }
+executing code...
+
+[both] rough_ext #0 OK  21.1s corr=2 cmd_ms=7879 | Action output: travelTo: success. Reached 832, -60, 300 (distance 0.7).
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 300, 2, 'timeout=60' ] }
+executing code...
+
+[both] rough_ext #1 OK  19.5s corr=1 cmd_ms=8498 | Action output: travelTo: success. Reached 832, -60, 300 (distance 1.8).
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 300, 2, 'timeout=60' ] }
+executing code...
+
+[both] rough_ext #2 OK  13.9s corr=1 cmd_ms=6973 | Action output: travelTo: success. Reached 832, -60, 300 (distance 1.6).
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 300, 2, 'timeout=60' ] }
+executing code...
+
+[both] rough_ext #3 OK  18.1s corr=1 cmd_ms=7196 | Action output: travelTo: success. Reached 832, -60, 300 (distance 0.9).
+parsed command: { commandName: '!travelTo', args: [ 832, -60, 300, 2, 'timeout=60' ] }
+executing code...
+
+[both] rough_ext #4 OK  15.2s corr=1 cmd_ms=8425 | Action output: travelTo: success. Reached 832, -60, 300 (distance 0.8).
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 300, 2 ] }
+executing code...
+
+[both] rough_old #0 OK  16.8s corr=2 cmd_ms=7564 | Action output: Found non-destructive path. You have reached at 882, -60, 300.
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 300, 2 ] }
+executing code...
+
+[both] rough_old #1 OK  13.9s corr=1 cmd_ms=6754 | Action output: Found non-destructive path. You have reached at 882, -60, 300.
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 300, 2 ] }
+executing code...
+
+[both] rough_old #2 OK  18.0s corr=1 cmd_ms=6999 | Action output: Found non-destructive path. You have reached at 882, -60, 300.
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 300, 2 ] }
+executing code...
+
+[both] rough_old #3 OK  14.8s corr=1 cmd_ms=7864 | Action output: Found non-destructive path. You have reached at 882, -60, 300.
+parsed command: { commandName: '!goToCoordinates', args: [ 882, -60, 300, 2 ] }
+executing code...
+
+[both] rough_old #4 OK  15.3s corr=1 cmd_ms=8331 | Action output: Found non-destructive path. You have reached at 882, -60, 300.
+
+SUMMARY
+both:rough_ext               5/5 ok  median 18.1s  dug 0
+both:rough_old               5/5 ok  median 15.3s  dug 0

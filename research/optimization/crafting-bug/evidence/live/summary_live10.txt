@@ -1,0 +1,61 @@
+| kind | before: item made / told right / "undefined" / median ms | middle: item made / told right / "undefined" / median ms | after: item made / told right / "undefined" / median ms |
+|---|---|---|---|
+| planks | 14/20 / 9/20 / 7 / 3 | 17/20 / 13/20 / 3 / 3 | 20/20 / 20/20 / 0 / 380 |
+| sticks | 11/20 / 14/20 / 4 / 4 | 16/20 / 17/20 / 1 / 4 | 20/20 / 20/20 / 0 / 335 |
+| crafting_table | 9/10 / 5/10 / 5 / 3 | 7/10 / 6/10 / 4 / 5 | 10/10 / 10/10 / 0 / 280 |
+| wooden_pickaxe | 7/60 / 2/60 / 55 / 637 | 60/60 / 46/60 / 14 / 654 | 60/60 / 60/60 / 0 / 859 |
+| stone_pickaxe | 1/10 / 0/10 / 10 / 18 | 10/10 / 7/10 / 3 / 33 | 10/10 / 10/10 / 0 / 384 |
+| furnace | 10/10 / 0/10 / 10 / 748 | 10/10 / 8/10 / 2 / 731 | 10/10 / 10/10 / 0 / 503 |
+| chest | 10/10 / 0/10 / 10 / 481 | 10/10 / 8/10 / 2 / 470 | 10/10 / 10/10 / 0 / 468 |
+| **all** | **62/140** / **30/140** / 101 /  | **130/140** / **105/140** / 29 /  | **140/140** / **140/140** / 0 /  |
+
+Per variant:
+| variant | before: made / told right | middle: made / told right | after: made / told right |
+|---|---|---|---|
+| planks x1 | 10/10 / 7/10 | 10/10 / 8/10 | 10/10 / 10/10 |
+| planks x3 | 4/10 / 2/10 | 7/10 / 5/10 | 10/10 / 10/10 |
+| sticks x1 | 7/10 / 6/10 | 9/10 / 9/10 | 10/10 / 10/10 |
+| sticks x2 | 4/10 / 8/10 | 7/10 / 8/10 | 10/10 / 10/10 |
+| crafting_table x1 | 9/10 / 5/10 | 7/10 / 6/10 | 10/10 / 10/10 |
+| wooden_pickaxe x1 (table) | 2/10 / 0/10 | 10/10 / 7/10 | 10/10 / 10/10 |
+| wooden_pickaxe x2 (table) | 1/10 / 1/10 | 10/10 / 10/10 | 10/10 / 10/10 |
+| wooden_pickaxe x1 (split stacks) | 0/10 / 0/10 | 10/10 / 8/10 | 10/10 / 10/10 |
+| wooden_pickaxe x1 (table pre-opened) | 1/10 / 0/10 | 10/10 / 8/10 | 10/10 / 10/10 |
+| wooden_pickaxe x1 (table 7 away) | 2/10 / 0/10 | 10/10 / 6/10 | 10/10 / 10/10 |
+| stone_pickaxe x1 (table) | 1/10 / 0/10 | 10/10 / 7/10 | 10/10 / 10/10 |
+| furnace x1 (table) | 10/10 / 0/10 | 10/10 / 8/10 | 10/10 / 10/10 |
+| chest x1 (table) | 10/10 / 0/10 | 10/10 / 8/10 | 10/10 / 10/10 |
+| wooden_pickaxe x1 (carried table) | 1/10 / 1/10 | 10/10 / 7/10 | 10/10 / 10/10 |
+
+Client inventory != server 5 s after the craft:
+- before: 0 of 140; harness errors: 0 []
+- middle: 0 of 140; harness errors: 0 []
+- after: 0 of 140; harness errors: 0 []
+
+Distinct result texts (first 160 chars):
+- before:
+  - 55x `Successfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe.`
+  - 16x `Successfully crafted stick, you now have N stick.`
+  - 13x `Successfully crafted oak_planks, you now have N oak_planks.`
+  - 10x `Successfully crafted stone_pickaxe, you now have undefined stone_pickaxe.`
+  - 10x `Successfully crafted furnace, you now have undefined furnace.`
+  - 10x `Successfully crafted chest, you now have undefined chest.`
+  - 7x `Successfully crafted oak_planks, you now have undefined oak_planks.`
+  - 5x `Successfully crafted crafting_table, you now have undefined crafting_table.`
+- middle:
+  - 46x `Successfully crafted wooden_pickaxe, you now have N wooden_pickaxe.`
+  - 19x `Successfully crafted stick, you now have N stick.`
+  - 17x `Successfully crafted oak_planks, you now have N oak_planks.`
+  - 14x `Successfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe.`
+  - 8x `Successfully crafted chest, you now have N chest.`
+  - 8x `Successfully crafted furnace, you now have N furnace.`
+  - 7x `Successfully crafted stone_pickaxe, you now have N stone_pickaxe.`
+  - 6x `Successfully crafted crafting_table, you now have N crafting_table.`
+- after:
+  - 60x `Successfully crafted wooden_pickaxe, you now have N wooden_pickaxe.`
+  - 20x `Successfully crafted oak_planks, you now have N oak_planks.`
+  - 20x `Successfully crafted stick, you now have N stick.`
+  - 10x `Successfully crafted crafting_table, you now have N crafting_table.`
+  - 10x `Successfully crafted stone_pickaxe, you now have N stone_pickaxe.`
+  - 10x `Successfully crafted furnace, you now have N furnace.`
+  - 10x `Successfully crafted chest, you now have N chest.`

@@ -1,0 +1,237 @@
+{
+ "process_exits": [],
+ "process_restarts": [],
+ "agent_01": {
+  "events": {
+   "agent_start": 1,
+   "embedding_cache": 1,
+   "self_prompt_start": 1,
+   "self_prompt_kept": 5,
+   "mode_activation": 7,
+   "action_start": 39,
+   "action_end": 39,
+   "llm_call": 81,
+   "decision": 61,
+   "command_result": 59,
+   "docs_retrieved": 55,
+   "memory_summary_done": 20,
+   "response_discarded": 1
+  },
+  "agent_start": 1,
+  "clean_kill": [],
+  "pids": [
+   76708
+  ],
+  "commands": 59,
+  "commands_without_text": [
+   [
+    "!startConversation",
+    null
+   ]
+  ],
+  "mode_activations": [
+   [
+    "elbow_room",
+    null
+   ],
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ],
+   [
+    "torch_placing",
+    null
+   ],
+   [
+    "item_collecting",
+    null
+   ],
+   [
+    "self_defense",
+    "action:travelTo"
+   ],
+   [
+    "torch_placing",
+    null
+   ],
+   [
+    "torch_placing",
+    null
+   ]
+  ],
+  "mode_interrupted_commands": [
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ],
+   [
+    "self_defense",
+    "action:travelTo"
+   ]
+  ],
+  "decisions": 61,
+  "decisions_unknown_command": [
+   "!collectBlock"
+  ],
+  "discarded": [
+   "aborted_in_flight"
+  ]
+ },
+ "agent_02": {
+  "events": {
+   "agent_start": 1,
+   "embedding_cache": 1,
+   "self_prompt_start": 1,
+   "llm_call": 38,
+   "decision": 30,
+   "command_result": 27,
+   "docs_retrieved": 28,
+   "memory_summary_done": 8,
+   "response_discarded": 3,
+   "self_prompt_kept": 1,
+   "mode_activation": 1,
+   "action_start": 1,
+   "action_end": 1
+  },
+  "agent_start": 1,
+  "clean_kill": [],
+  "pids": [
+   76709
+  ],
+  "commands": 27,
+  "commands_without_text": [],
+  "mode_activations": [
+   [
+    "item_collecting",
+    null
+   ]
+  ],
+  "mode_interrupted_commands": [],
+  "decisions": 30,
+  "decisions_unknown_command": [],
+  "discarded": [
+   "aborted_in_flight",
+   "aborted_in_flight",
+   "aborted_in_flight"
+  ]
+ },
+ "schema": {
+  "action_end": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "action_start": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "agent_process_exit": {
+   "state": "same fields",
+   "missing_now": null,
+   "new_now": []
+  },
+  "agent_process_restart": {
+   "state": "same fields",
+   "missing_now": null,
+   "new_now": []
+  },
+  "agent_start": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "clean_kill": {
+   "state": "same fields",
+   "missing_now": null,
+   "new_now": []
+  },
+  "command_result": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "decision": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "docs_retrieved": {
+   "state": "fields differ",
+   "missing_now": [],
+   "new_now": [
+    "agent",
+    "event",
+    "names",
+    "pid",
+    "seq",
+    "t_wall"
+   ]
+  },
+  "embedding_cache": {
+   "state": "fields differ",
+   "missing_now": [],
+   "new_now": [
+    "agent",
+    "disk_hits",
+    "event",
+    "file",
+    "loaded",
+    "misses",
+    "pid",
+    "saved",
+    "seq",
+    "sha256",
+    "sha256_at_load",
+    "t_wall"
+   ]
+  },
+  "llm_call": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "memory_summary_done": {
+   "state": "fields differ",
+   "missing_now": [],
+   "new_now": [
+    "agent",
+    "event",
+    "gate_wait_s",
+    "latency_s",
+    "pid",
+    "seq",
+    "t_wall",
+    "turns"
+   ]
+  },
+  "mode_activation": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "response_discarded": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "self_prompt_kept": {
+   "state": "fields differ",
+   "missing_now": [],
+   "new_now": [
+    "action",
+    "agent",
+    "event",
+    "pid",
+    "reason",
+    "seq",
+    "t_wall"
+   ]
+  },
+  "self_prompt_start": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  }
+ }
+}

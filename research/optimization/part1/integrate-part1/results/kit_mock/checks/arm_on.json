@@ -1,0 +1,184 @@
+{
+ "settings_overrides": {
+  "minecraft_version": "1.21.11",
+  "host": "localhost",
+  "port": 25565,
+  "auth": "offline",
+  "base_profile": "assistant",
+  "load_memory": false,
+  "init_message": "",
+  "only_chat_with": [],
+  "allow_insecure_coding": false,
+  "allow_vision": false,
+  "speak": false,
+  "render_bot_view": false,
+  "auto_open_ui": false,
+  "log_all_prompts": false,
+  "extended_commands": true,
+  "craft_fix": true
+ },
+ "sub_settings": {
+  "extended_commands": true,
+  "background_summaries": true,
+  "balanced_examples": true,
+  "chat_routing": "queue",
+  "command_docs_layout": "compact",
+  "command_docs_retrieved": 3,
+  "craft_fix": true,
+  "elbow_room_off": true,
+  "embedding_cache": true,
+  "fast_torch_check": true,
+  "flow_fixes": true,
+  "goto_default_movements": true,
+  "item_collecting_off": true,
+  "llm_request_timeout_s": 1800,
+  "movement_fixes": true,
+  "neutral_persona": true,
+  "run_player_chat_commands": false,
+  "scripted_chat_off": true,
+  "scripted_lines_to_log": true,
+  "summary_max_in_flight": 2,
+  "unstuck_progress": true,
+  "upstream_fixes": true
+ },
+ "gates": {
+  "hiddenCommandNames": [
+   "!newAction"
+  ],
+  "chatRouting": "queue",
+  "chatQueueInUse": true,
+  "conversationPathOn": false,
+  "scriptedLinesToLog": true,
+  "runPlayerChatCommands": false,
+  "typedCommandRepliesToLog": true,
+  "flowFixesEnabled": true,
+  "startOffModes": [
+   "item_collecting",
+   "elbow_room"
+  ],
+  "scriptedChatOff": true,
+  "narrateModesInChat": false,
+  "unstuckProgressEnabled": true,
+  "neutralPersonaOn": true,
+  "balancedExamplesOn": true,
+  "promptContentInfo": {
+   "persona": "neutral",
+   "conversation_examples": "balanced",
+   "persona_file": "profiles/defaults/extended/neutral_persona.json",
+   "persona_sha256": "e89a280b4b69559690251a703e935917fe3a12cd9d7fc47c6773d48d65c5c31c",
+   "conversation_examples_file": "profiles/defaults/extended/conversation_examples_balanced.json",
+   "conversation_examples_sha256": "80dd99ce1e5f2ae64e80ae2ae52fc691cd14e3741ff61342d4d67b4008215dc4",
+   "conversation_examples_count": 29
+  },
+  "extendedOn": true,
+  "backgroundSummariesOn": true,
+  "summaryMaxInFlight": 2,
+  "summaryChunkCaps": {
+   "maxChunkTurns": 10,
+   "maxChunkChars": 8000
+  },
+  "embeddingCacheOn": true,
+  "requestTimeoutMs": 1800000,
+  "craftFixEnabled": true,
+  "movementFixesEnabled": true,
+  "fastTorchCheckEnabled": true,
+  "upstreamFixesEnabled": true
+ },
+ "gates_differing_from_flag_off_reference": {
+  "backgroundSummariesOn": [
+   true,
+   false
+  ],
+  "balancedExamplesOn": [
+   true,
+   false
+  ],
+  "chatQueueInUse": [
+   true,
+   false
+  ],
+  "chatRouting": [
+   "queue",
+   "stock"
+  ],
+  "conversationPathOn": [
+   false,
+   true
+  ],
+  "craftFixEnabled": [
+   true,
+   false
+  ],
+  "embeddingCacheOn": [
+   true,
+   false
+  ],
+  "extendedOn": [
+   true,
+   false
+  ],
+  "fastTorchCheckEnabled": [
+   true,
+   false
+  ],
+  "flowFixesEnabled": [
+   true,
+   false
+  ],
+  "movementFixesEnabled": [
+   true,
+   false
+  ],
+  "narrateModesInChat": [
+   false,
+   true
+  ],
+  "neutralPersonaOn": [
+   true,
+   false
+  ],
+  "promptContentInfo": [
+   {
+    "persona": "neutral",
+    "conversation_examples": "balanced",
+    "persona_file": "profiles/defaults/extended/neutral_persona.json",
+    "persona_sha256": "e89a280b4b69559690251a703e935917fe3a12cd9d7fc47c6773d48d65c5c31c",
+    "conversation_examples_file": "profiles/defaults/extended/conversation_examples_balanced.json",
+    "conversation_examples_sha256": "80dd99ce1e5f2ae64e80ae2ae52fc691cd14e3741ff61342d4d67b4008215dc4",
+    "conversation_examples_count": 29
+   },
+   {
+    "persona": "profile",
+    "conversation_examples": "profile"
+   }
+  ],
+  "scriptedChatOff": [
+   true,
+   false
+  ],
+  "scriptedLinesToLog": [
+   true,
+   false
+  ],
+  "startOffModes": [
+   [
+    "item_collecting",
+    "elbow_room"
+   ],
+   []
+  ],
+  "typedCommandRepliesToLog": [
+   true,
+   false
+  ],
+  "unstuckProgressEnabled": [
+   true,
+   false
+  ],
+  "upstreamFixesEnabled": [
+   true,
+   false
+  ]
+ },
+ "error": null
+}

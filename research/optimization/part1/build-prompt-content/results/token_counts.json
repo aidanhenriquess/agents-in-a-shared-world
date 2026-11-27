@@ -1,0 +1,231 @@
+{
+ "rows": [
+  {
+   "model": "qwen36",
+   "tree": "before",
+   "template_tokens": 205,
+   "docs_tokens": 2875,
+   "examples_selected": {
+    "qwen36:median:typical": 235,
+    "qwen36:full_median:typical": 239,
+    "qwen36:full_p90:typical": 218,
+    "qwen36:full_p90:rich": 218,
+    "qwen36:empty:typical": 117
+   },
+   "full_chat": {
+    "qwen36:median:typical": 3973,
+    "qwen36:full_median:typical": 4103,
+    "qwen36:full_p90:typical": 4159,
+    "qwen36:full_p90:rich": 4281,
+    "qwen36:empty:typical": 3562
+   },
+   "system_only": {
+    "qwen36:median:typical": 3696,
+    "qwen36:full_median:typical": 3700,
+    "qwen36:full_p90:typical": 3679,
+    "qwen36:full_p90:rich": 3801,
+    "qwen36:empty:typical": 3504
+   },
+   "prefix_tokens": {
+    "qwen36:median:typical": 2913,
+    "qwen36:full_median:typical": 2913,
+    "qwen36:full_p90:typical": 2913,
+    "qwen36:full_p90:rich": 2913,
+    "qwen36:empty:typical": 2913
+   }
+  },
+  {
+   "model": "qwen36",
+   "tree": "mine",
+   "template_tokens": 169,
+   "docs_tokens": 2845,
+   "examples_selected": {
+    "qwen36:median:typical": 158,
+    "qwen36:full_median:typical": 256,
+    "qwen36:full_p90:typical": 256,
+    "qwen36:full_p90:rich": 256,
+    "qwen36:empty:typical": 108
+   },
+   "full_chat": {
+    "qwen36:median:typical": 3830,
+    "qwen36:full_median:typical": 4054,
+    "qwen36:full_p90:typical": 4131,
+    "qwen36:full_p90:rich": 4253,
+    "qwen36:empty:typical": 3487
+   },
+   "system_only": {
+    "qwen36:median:typical": 3553,
+    "qwen36:full_median:typical": 3651,
+    "qwen36:full_p90:typical": 3651,
+    "qwen36:full_p90:rich": 3773,
+    "qwen36:empty:typical": 3429
+   },
+   "prefix_tokens": {
+    "qwen36:median:typical": 2880,
+    "qwen36:full_median:typical": 2880,
+    "qwen36:full_p90:typical": 2880,
+    "qwen36:full_p90:rich": 2880,
+    "qwen36:empty:typical": 2880
+   }
+  },
+  {
+   "model": "qwen36",
+   "tree": "now",
+   "template_tokens": 169,
+   "docs_tokens": 2845,
+   "examples_selected": {
+    "qwen36:median:typical": 158,
+    "qwen36:full_median:typical": 256,
+    "qwen36:full_p90:typical": 256,
+    "qwen36:full_p90:rich": 256,
+    "qwen36:empty:typical": 108
+   },
+   "full_chat": {
+    "qwen36:median:typical": 3830,
+    "qwen36:full_median:typical": 4054,
+    "qwen36:full_p90:typical": 4131,
+    "qwen36:full_p90:rich": 4253,
+    "qwen36:empty:typical": 3487
+   },
+   "system_only": {
+    "qwen36:median:typical": 3553,
+    "qwen36:full_median:typical": 3651,
+    "qwen36:full_p90:typical": 3651,
+    "qwen36:full_p90:rich": 3773,
+    "qwen36:empty:typical": 3429
+   },
+   "prefix_tokens": {
+    "qwen36:median:typical": 2880,
+    "qwen36:full_median:typical": 2880,
+    "qwen36:full_p90:typical": 2880,
+    "qwen36:full_p90:rich": 2880,
+    "qwen36:empty:typical": 2880
+   }
+  },
+  {
+   "model": "andy42",
+   "tree": "before",
+   "template_tokens": 201,
+   "docs_tokens": 2875,
+   "examples_selected": {
+    "andy42:median:typical": 386,
+    "andy42:full_median:typical": 239,
+    "andy42:full_p90:typical": 235,
+    "andy42:full_p90:rich": 235,
+    "andy42:empty:typical": 117
+   },
+   "full_chat": {
+    "andy42:median:typical": 4039,
+    "andy42:full_median:typical": 4081,
+    "andy42:full_p90:typical": 4145,
+    "andy42:full_p90:rich": 4282,
+    "andy42:empty:typical": 3543
+   },
+   "system_only": {
+    "andy42:median:typical": 3828,
+    "andy42:full_median:typical": 3681,
+    "andy42:full_p90:typical": 3677,
+    "andy42:full_p90:rich": 3814,
+    "andy42:empty:typical": 3485
+   },
+   "prefix_tokens": {
+    "andy42:median:typical": 35,
+    "andy42:full_median:typical": 35,
+    "andy42:full_p90:typical": 35,
+    "andy42:full_p90:rich": 35,
+    "andy42:empty:typical": 35
+   }
+  },
+  {
+   "model": "andy42",
+   "tree": "mine",
+   "template_tokens": 165,
+   "docs_tokens": 2845,
+   "examples_selected": {
+    "andy42:median:typical": 256,
+    "andy42:full_median:typical": 256,
+    "andy42:full_p90:typical": 250,
+    "andy42:full_p90:rich": 250,
+    "andy42:empty:typical": 108
+   },
+   "full_chat": {
+    "andy42:median:typical": 3843,
+    "andy42:full_median:typical": 4032,
+    "andy42:full_p90:typical": 4094,
+    "andy42:full_p90:rich": 4231,
+    "andy42:empty:typical": 3468
+   },
+   "system_only": {
+    "andy42:median:typical": 3632,
+    "andy42:full_median:typical": 3632,
+    "andy42:full_p90:typical": 3626,
+    "andy42:full_p90:rich": 3763,
+    "andy42:empty:typical": 3410
+   },
+   "prefix_tokens": {
+    "andy42:median:typical": 32,
+    "andy42:full_median:typical": 32,
+    "andy42:full_p90:typical": 32,
+    "andy42:full_p90:rich": 32,
+    "andy42:empty:typical": 32
+   }
+  },
+  {
+   "model": "andy42",
+   "tree": "now",
+   "template_tokens": 165,
+   "docs_tokens": 2845,
+   "examples_selected": {
+    "andy42:median:typical": 256,
+    "andy42:full_median:typical": 256,
+    "andy42:full_p90:typical": 250,
+    "andy42:full_p90:rich": 250,
+    "andy42:empty:typical": 108
+   },
+   "full_chat": {
+    "andy42:median:typical": 3843,
+    "andy42:full_median:typical": 4032,
+    "andy42:full_p90:typical": 4094,
+    "andy42:full_p90:rich": 4231,
+    "andy42:empty:typical": 3468
+   },
+   "system_only": {
+    "andy42:median:typical": 3632,
+    "andy42:full_median:typical": 3632,
+    "andy42:full_p90:typical": 3626,
+    "andy42:full_p90:rich": 3763,
+    "andy42:empty:typical": 3410
+   },
+   "prefix_tokens": {
+    "andy42:median:typical": 32,
+    "andy42:full_median:typical": 32,
+    "andy42:full_p90:typical": 32,
+    "andy42:full_p90:rich": 32,
+    "andy42:empty:typical": 32
+   }
+  }
+ ],
+ "pools": {
+  "old (_default.json, 29)": {
+   "n": 29,
+   "pool_tokens": 2093,
+   "pair_mean": 163,
+   "pair_min": 85,
+   "pair_max": 410
+  },
+  "draft (question_evidence)": {
+   "n": 29,
+   "pool_tokens": 2099,
+   "pair_mean": 164,
+   "pair_min": 59,
+   "pair_max": 254
+  },
+  "built (result lines corrected)": {
+   "n": 29,
+   "pool_tokens": 2277,
+   "pair_mean": 176,
+   "pair_min": 66,
+   "pair_max": 283
+  }
+ }
+}

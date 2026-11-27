@@ -1,0 +1,17 @@
+Live test 2 (2026-11-23 21:02-21:04, Paper 1.21.11 build 132, port 25747, flat world, mineflayer 4.39.0, one bot,
+skills.craftRecipe from the post-Tier-1 snapshot; inventory set with /clear + /give, 2.5 s wait before and 3 s after each craft).
+Script: scripts/craft_test2.mjs. The run ended in round 4 when a slime killed the bot (crafting_table missing -> mineflayer threw
+"Recipe requires craftingTable, but one was not supplied").
+
+2x2 crafts from a clean inventory (stick from 2 oak_planks, oak_planks from 1 oak_log, crafting_table from 4 oak_planks):
+  12/12 gave the requested item. The log line read "you now have undefined X" in 8/12 (count read before the slot update arrived).
+3x3 craft (wooden_pickaxe from exactly 3 oak_planks + 2 stick, crafting_table placed by the skill):
+  0/4 gave a pickaxe. Every time the skill logged "Successfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe."
+  and the inventory was unchanged (3 oak_planks, 2 stick; the table was picked up again).
+
+Live test 1 (craft_live_test1.json, back-to-back crafts 1.5 s apart, 3 rounds):
+  round 0: pickaxe "Successfully crafted ... undefined"; all 10 oak_planks gone, no pickaxe.
+  round 1: crafting 4 oak_planks from 4 logs used 2 logs and produced an oak_button; craft stick reported success, no sticks arrived.
+  round 2: pickaxe obtained, but 4 sticks consumed (recipe needs 2).
+Matches the bench logs: 58 of 173 !inventory results (34%) list oak_button although no agent ever asked for one;
+all 49 "Successfully crafted wooden_pickaxe" results say "undefined"; 27 "!equip wooden_pickaxe" calls then fail.

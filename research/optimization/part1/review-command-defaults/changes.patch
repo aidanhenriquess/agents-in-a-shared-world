@@ -1,0 +1,248 @@
+--- a/src/agent/library/ext/G2-blocks-building.js
++++ b/src/agent/library/ext/G2-blocks-building.js
+@@ -846,7 +846,14 @@
+         if (rb && !isReplaceableName(rb.name)) { chosen = p; break; }
+     }
+     if (!chosen) return fail(`nothing to place against at ${fmtPos(target)} (needs a block on the ${plans.map(p => p.ref).join('/')} side)`);
+-    if (occupied) { const stop = await clearTarget(); if (stop) return stop; }
++    if (occupied) {
++        const stop = await clearTarget();
++        if (stop) return stop;
++        // The break equips the best tool, which can move the placement item to another slot (mineflayer's equip reads
++        // item.slot), so the item is looked up again before it is equipped.
++        item = findItem(bot, itemName);
++        if (!item) return fail(`no ${itemName} in inventory`, { noItem: true });
++    }
+ 
+     const reach = await ensureReach(bot, target);
+     if (!reach.ok) return fail(`${fmtPos(target)} is ${reach.reason}`, { unreachable: true });
+--- a/src/mindcraft/public/settings_spec.json
++++ b/src/mindcraft/public/settings_spec.json
+@@ -205,32 +205,32 @@
+     },
+     "fast_torch_check": {
+         "type": "object",
+-        "description": "torch_placing checks the inventory and the block at the feet before its block searches; same result, less CPU (research/optimization/merge-followups.md). FOLLOW",
++        "description": "torch_placing checks the inventory and the block at the feet before its block searches; same result, less CPU (research/optimization/merge-followups.md). null (default) = follow extended_commands; true or false = always on or off.",
+         "default": null
+     },
+     "item_collecting_off": {
+         "type": "object",
+-        "description": "item_collecting starts off whatever the profile's modes say; !setMode can turn it on (QUESTIONS.md Q10). FOLLOW",
++        "description": "item_collecting starts off whatever the profile's modes say; !setMode can turn it on (QUESTIONS.md Q10). null (default) = follow extended_commands; true or false = always on or off.",
+         "default": null
+     },
+     "elbow_room_off": {
+         "type": "object",
+-        "description": "elbow_room starts off whatever the profile's modes say; !setMode can turn it on (QUESTIONS.md Q11). FOLLOW",
++        "description": "elbow_room starts off whatever the profile's modes say; !setMode can turn it on (QUESTIONS.md Q11). null (default) = follow extended_commands; true or false = always on or off.",
+         "default": null
+     },
+     "scripted_chat_off": {
+         "type": "object",
+-        "description": "Mode lines ('Picking up item!') go only to the agent's own behaviour log, not to public chat (QUESTIONS.md Q13). FOLLOW",
++        "description": "Mode lines ('Picking up item!') go to the agent's behaviour log and the operators' log (console, bench log, web UI), not to public chat (QUESTIONS.md Q13). null (default) = follow extended_commands; true or false = always on or off.",
+         "default": null
+     },
+     "scripted_lines_to_log": {
+         "type": "object",
+-        "description": "Lines the agent code writes (the spawn line, 'Exiting.'/'Restarting.', the self-prompter's stop line, and with chat_routing queue the replies to a command typed in the web UI) go to the agent's log, not to public chat (QUESTIONS.md Q13). FOLLOW",
++        "description": "Lines the agent code writes (the spawn line, 'Exiting.'/'Restarting.', the self-prompter's stop line, and with chat_routing queue the replies to a command typed in the web UI) go to the agent's log, not to public chat (QUESTIONS.md Q13). null (default) = follow extended_commands; true or false = always on or off.",
+         "default": null
+     },
+     "goto_default_movements": {
+         "type": "object",
+-        "description": "The old goToGoal uses library-default movements (digging and placing allowed), with no first search that avoids digging (QUESTIONS.md Q8). FOLLOW",
++        "description": "The old goToGoal uses library-default movements (digging and placing allowed), with no first search that avoids digging (QUESTIONS.md Q8). null (default) = follow extended_commands; true or false = always on or off.",
+         "default": null
+     },
+     "chat_routing": {
+@@ -242,5 +242,15 @@
+         "type": "boolean",
+         "description": "chat_routing queue only: a player's chat or whisper with a !command runs it at once and its replies are chatted, as before (QUESTIONS.md Q50, open).",
+         "default": false
++    },
++    "neutral_persona": {
++        "type": "object",
++        "description": "The conversing prompt gets the persona texts of profiles/defaults/extended/neutral_persona.json in place of the profile's (QUESTIONS.md Q5). null (default) = follow extended_commands; true or false = always on or off.",
++        "default": null
++    },
++    "balanced_examples": {
++        "type": "object",
++        "description": "The conversation examples of profiles/defaults/extended/conversation_examples_balanced.json replace the profile's (QUESTIONS.md Q7). Only with extended_commands, since they call extended commands. null (default) or true = on with extended_commands; false = the profile's examples.",
++        "default": null
+     }
+ }
+\ No newline at end of file
+--- a/tests/ext_part1_command_defaults_review.test.js
++++ b/tests/ext_part1_command_defaults_review.test.js
+@@ -0,0 +1,169 @@
++// Review of the Part 1 command-defaults build (research/optimization/part1/review-command-defaults.md):
++//   Q22: settings_spec.json covers every follow switch the source gates read (not only the ones settings.js documents),
++//        including neutral_persona / balanced_examples (part1/build-prompt-content.md), and has no placeholder text.
++//   Q28: replace=true places the item it found before the break even when the break's tool equip moved that item to
++//        another slot (mineflayer equip reads item.slot).
++// Run: node --test tests/ext_part1_command_defaults_review.test.js
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync, readdirSync, statSync } from 'node:fs';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import Vec3 from 'vec3';
++
++import settings from '../src/agent/settings.js';
++
++Object.assign(settings, { minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline', extended_commands: true });
++const g2 = await import('../src/agent/library/ext/G2-blocks-building.js');
++
++const ROOT = fileURLToPath(new URL('..', import.meta.url));
++const SPEC = JSON.parse(readFileSync(join(ROOT, 'src/mindcraft/public/settings_spec.json'), 'utf8'));
++
++// ---------------------------------------------------------------------------
++// Q22
++// ---------------------------------------------------------------------------
++function jsFiles(dir) {
++    const out = [];
++    for (const name of readdirSync(dir)) {
++        const p = join(dir, name);
++        if (statSync(p).isDirectory()) out.push(...jsFiles(p));
++        else if (name.endsWith('.js')) out.push(p);
++    }
++    return out;
++}
++
++// Every settings key a gate reads as "a boolean wins, otherwise follow extended_commands": the pattern
++// `typeof s?.key === 'boolean'` and modes.js's followsExtended(s, 'key') / START_OFF_MODES.
++function followKeysInSource() {
++    const keys = new Set();
++    for (const file of jsFiles(join(ROOT, 'src'))) {
++        const text = readFileSync(file, 'utf8');
++        for (const m of text.matchAll(/typeof s\?\.([a-z_]+) === 'boolean'/g)) keys.add(m[1]);
++        for (const m of text.matchAll(/followsExtended\(s, '([a-z_]+)'\)/g)) keys.add(m[1]);
++        const startOff = text.match(/START_OFF_MODES = Object\.freeze\(\{([^}]*)\}\)/);
++        if (startOff) for (const m of startOff[1].matchAll(/:\s*'([a-z_]+)'/g)) keys.add(m[1]);
++    }
++    return [...keys].sort();
++}
++
++test('Q22 review: every follow switch read by a gate in src/ is in the spec as {type: object, default: null}', () => {
++    const keys = followKeysInSource();
++    // the scan finds the known gates (a guard against a pattern that silently matches nothing)
++    for (const k of ['movement_fixes', 'flow_fixes', 'unstuck_progress', 'upstream_fixes', 'craft_fix', 'fast_torch_check',
++        'item_collecting_off', 'elbow_room_off', 'scripted_chat_off', 'scripted_lines_to_log', 'goto_default_movements',
++        'neutral_persona', 'balanced_examples'])
++        assert.ok(keys.includes(k), `the source scan finds ${k}`);
++    for (const k of keys) {
++        assert.ok(k in SPEC, `settings_spec.json has no "${k}" (a web-UI agent would lose it)`);
++        assert.equal(SPEC[k].type, 'object', `${k}: "object" so the UI sends null/true/false, not a forced checkbox value`);
++        assert.equal(SPEC[k].default, null, `${k}: null follows extended_commands`);
++    }
++});
++
++test('Q22 review: spec descriptions are complete (no placeholder), and every null-default key says what null means', () => {
++    for (const [k, cfg] of Object.entries(SPEC)) {
++        assert.equal(typeof cfg.description, 'string', k);
++        assert.doesNotMatch(cfg.description, /\b(FOLLOW|TODO|TBD|XXX)\b/, `${k} description has placeholder text`);
++        if (cfg.default === null) assert.match(cfg.description, /\bnull\b/, `${k} description says what null means`);
++    }
++});
++
++test('Q22 review: neutral_persona and balanced_examples from the web UI follow extended_commands; an explicit false wins', async () => {
++    const { neutralPersonaOn, balancedExamplesOn } = await import('../src/models/ext/prompt_content.js');
++    // mindserver.js create-agent: missing keys get the spec default, keys not in the spec are deleted
++    const fromUi = (sent) => {
++        const s = { ...sent };
++        for (const k in SPEC) if (!(k in s) && !SPEC[k].required) s[k] = SPEC[k].default;
++        for (const k in s) if (!(k in SPEC)) delete s[k];
++        return JSON.parse(JSON.stringify(s));
++    };
++    const on = fromUi({ profile: { name: 'a' }, extended_commands: true });
++    assert.equal(on.neutral_persona, null);
++    assert.equal(on.balanced_examples, null);
++    assert.equal(neutralPersonaOn(on), true);
++    assert.equal(balancedExamplesOn(on), true);
++    const off = fromUi({ profile: { name: 'b' } });
++    assert.equal(neutralPersonaOn(off), false);
++    assert.equal(balancedExamplesOn(off), false);
++    const forcedOff = fromUi({ profile: { name: 'c' }, extended_commands: true, neutral_persona: false, balanced_examples: false });
++    assert.equal(neutralPersonaOn(forcedOff), false);
++    assert.equal(balancedExamplesOn(forcedOff), false);
++    // the UI's text field: "true"/"false" are parsed as JSON; balanced_examples stays off without the flag
++    const typed = fromUi({ profile: { name: 'd' }, neutral_persona: JSON.parse('true'), balanced_examples: JSON.parse('true') });
++    assert.equal(neutralPersonaOn(typed), true);
++    assert.equal(balancedExamplesOn(typed), false);
++});
++
++// ---------------------------------------------------------------------------
++// Q28: the tool equip of the break moves the placement item (mineflayer: equip reads item.slot)
++// ---------------------------------------------------------------------------
++const key = (x, y, z) => `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
++const REGISTRY = {
++    blocksByName: { air: { states: [], boundingBox: 'empty' }, stone: { states: [], boundingBox: 'block' }, dirt: { states: [], boundingBox: 'block' } },
++    itemsByName: { dirt: {}, stone: {} },
++};
++
++// A slot-accurate inventory: items() returns the objects in slots 9-44 with their .slot, equip(item) selects or moves
++// by item.slot as mineflayer does, and the tool equip of the break swaps the pickaxe into the selected hotbar slot
++// (mineflayer's LRU slot when the hotbar is full). `staleObjects` replaces every moved stack with a new object, as a
++// server window update can; the old object then keeps its old .slot.
++function slotBot({ staleObjects }) {
++    const world = new Map([['1,64,1', 'stone']]);
++    const slots = new Array(46).fill(null);
++    const put = (i, name, count) => { slots[i] = name ? { name, count, type: 1, slot: i } : null; };
++    for (let i = 36; i <= 44; i++) put(i, i === 36 ? 'dirt' : 'stone', 1);   // a full hotbar, dirt selected
++    put(9, 'diamond_pickaxe', 1);
++    let quick = 0;
++    const move = (from, to) => {
++        const a = slots[from], b = slots[to];
++        if (staleObjects) { put(to, a?.name, a?.count); put(from, b?.name, b?.count); }
++        else { slots[to] = a; slots[from] = b; if (a) a.slot = to; if (b) b.slot = from; }
++    };
++    const bot = {
++        registry: REGISTRY, entity: { position: new Vec3(0.5, 64, 0.5) }, output: '', interrupt_code: false,
++        game: { gameMode: 'survival' }, modes: { isOn: () => false }, entities: {},
++        get heldItem() { return slots[36 + quick]; },
++        inventory: { slots, items: () => slots.slice(9, 45).filter(Boolean) },
++        blockAt(v) {
++            const name = world.get(key(v.x, v.y, v.z)) ?? (Math.floor(v.y) === 63 ? 'stone' : 'air');
++            return { name, position: new Vec3(Math.floor(v.x), Math.floor(v.y), Math.floor(v.z)), diggable: true,
++                canHarvest: () => true, getProperties: () => ({}) };
++        },
++        tool: { async equipForBlock() { move(9, 36 + quick); } },
++        digTime: () => 100,
++        async dig(block) { world.set(key(block.position.x, block.position.y, block.position.z), 'air'); },
++        async equip(item) {
++            const src = item.slot;
++            if (src === 36 + quick) return;                       // mineflayer: "don't need to do anything"
++            if (src >= 36 && src <= 44) { quick = src - 36; return; }
++            move(src, 36 + quick);
++        },
++        setControlState() {}, async waitForTicks() {}, async look() {}, async lookAt() {},
++        async _placeBlockWithOptions(ref, face) {
++            const dest = ref.position.plus(face);
++            const held = bot.heldItem;
++            if (!held || !REGISTRY.blocksByName[held.name]) throw new Error(`cannot place ${held?.name ?? 'nothing'}`);
++            world.set(key(dest.x, dest.y, dest.z), held.name);
++            held.count -= 1;
++        },
++    };
++    return { bot, world };
++}
++
++for (const staleObjects of [false, true]) {
++    test(`Q28 review: replace=true places the found item after the break moved it (${staleObjects ? 'new slot objects' : 'moved slot objects'})`, async () => {
++        const { bot, world } = slotBot({ staleObjects });
++        const r = await g2.placeBlockAt(bot, 'dirt', 1, 64, 1, 'auto', 'replace=true');
++        assert.equal(r.success, true, r.message);
++        assert.equal(r.message, 'broke stone, then placed dirt at (1, 64, 1)');
++        assert.equal(world.get('1,64,1'), 'dirt');
++    });
++}
++
++test('Q28 review: the placement item is gone after the break: the result says so, after "broke X, then"', async () => {
++    const { bot } = slotBot({ staleObjects: true });
++    bot.tool.equipForBlock = async () => { bot.inventory.slots[36] = null; };   // e.g. the stack was taken meanwhile
++    const r = await g2.placeBlockAt(bot, 'dirt', 1, 64, 1, 'auto', 'replace=true');
++    assert.equal(r.success, false);
++    assert.equal(r.message, 'broke stone, then no dirt in inventory');
++});

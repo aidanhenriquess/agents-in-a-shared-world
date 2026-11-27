@@ -1,0 +1,145 @@
+[03:29:44] ### OVERNIGHT KIT 2026-11-25 03:29:44 (MOCK - not real measurements)
+[03:29:44] plan 'core' (MOCK): 7 steps -> <SCRATCH>/opt/integrate-part1/kit/mock_run
+[03:29:44]   live trials: warm-up 0.3 min + measure 1.2 min each; latency sims: 12 min each (warm-up 3 min)
+[03:29:44]   step                                  est      ends
+[03:29:44]   B-qwen36-K2-on                           4m35s   ~03:34
+[03:29:44]   B-qwen36-K2-off                          4m35s   ~03:38
+[03:29:44]   B-qwen36-K2-off_fixes                    4m35s   ~03:43
+[03:29:44]   B-andy42-K2-off_fixes                    4m35s   ~03:48
+[03:29:44]   B-andy42-K2-off                          4m35s   ~03:52
+[03:29:44]   B-andy42-K2-on                           4m35s   ~03:57
+[03:29:44]   analysis                                 1m00s   ~03:58
+[03:29:44]   total ~28m29s, ends ~Wed 03:58
+[03:29:44]   arm on        extended_commands=true; sub-settings on: background_summaries, balanced_examples, craft_fix, elbow_room_off, embedding_cache, fast_torch_check, flow_fixes, goto_default_movements, item_collecting_off, movement_fixes, neutral_persona, scripted_chat_off, scripted_lines_to_log, unstuck_progress, upstream_fixes; chat_routing=queue
+[03:29:44]   arm off       extended_commands=false; sub-settings on: none; chat_routing=stock
+[03:29:44]   arm off_fixes extended_commands=false; sub-settings on: craft_fix, movement_fixes, unstuck_progress, upstream_fixes; chat_routing=stock
+[03:29:44] tree: freezing <BENCH>/mindcraft-ce -> <SCRATCH>/opt/integrate-part1/kit/mock_run/tree (node_modules linked, bots/ data left out)
+[03:29:44] server: copying Paper files from <SCRATCH>/opt/integrate-part1/kit/paper_src -> <SCRATCH>/opt/integrate-part1/kit/mock_run/server_work (no worlds, no logs)
+[03:29:44] preflight:
+[03:29:44]   [OK] python: <BENCH>/.venv/bin/python
+[03:29:44]   [OK] node: v22.16.0
+[03:29:45]   [OK] java: /opt/homebrew/opt/openjdk@21/bin/java
+[03:29:45]   [OK] lms CLI: <BENCH>/research/optimization/overnight/mock/fake_lms (MOCK)
+[03:29:45]   [OK] LM Studio server (MOCK): http://127.0.0.1:18698/v1 answers; loaded now: []
+[03:29:45]   [OK] disk free: 31 GB (swap and worlds need room)
+[03:29:45]   [WARN] swap in use: 11.6 GB - restart the Mac first (PRE_RUN_CHECKLIST step 1); the summary flags runs that start with swap
+[03:29:45]   [OK] power: AC
+[03:29:45]   [WARN] sleep: caffeinate keeps the Mac out of idle sleep, but closing the lid still sleeps it. Keep the lid open, or run `sudo pmset -a disablesleep 1` before and `sudo pmset -a disablesleep 0` after the night. Steps hit by a sleep are marked in kit_log.txt
+[03:29:45]   [OK] port 25675: free
+[03:29:45]   [OK] port 8097: free
+[03:29:45]   [OK] clean world: <BENCH>/server/clean_world
+[03:29:45]   [OK] bench hooks in tree: <SCRATCH>/opt/integrate-part1/kit/mock_run/tree
+[03:29:45]   [OK] extended_commands setting in tree
+[03:29:45]   [OK] flag-off command/skill docs identical to pre-Tier-1 baseline: yes
+[03:29:46]   arm on: sub-settings on: ['background_summaries', 'balanced_examples', 'craft_fix', 'elbow_room_off', 'embedding_cache', 'extended_commands', 'fast_torch_check', 'flow_fixes', 'goto_default_movements', 'item_collecting_off', 'movement_fixes', 'neutral_persona', 'scripted_chat_off', 'scripted_lines_to_log', 'unstuck_progress', 'upstream_fixes']; gates differing from flag-off: ['backgroundSummariesOn', 'balancedExamplesOn', 'chatQueueInUse', 'chatRouting', 'conversationPathOn', 'craftFixEnabled', 'embeddingCacheOn', 'extendedOn', 'fastTorchCheckEnabled', 'flowFixesEnabled', 'movementFixesEnabled', 'narrateModesInChat', 'neutralPersonaOn', 'promptContentInfo', 'scriptedChatOff', 'scriptedLinesToLog', 'startOffModes', 'typedCommandRepliesToLog', 'unstuckProgressEnabled', 'upstreamFixesEnabled']
+[03:29:47]   arm off: sub-settings on: none; gates differing from flag-off: none
+[03:29:47]   [OK] OFF arm is a pure baseline: yes: extended_commands false and every switch of its family off; gates equal the flag-off reference; no other new setting on; docs with these settings equal the pre-Tier-1 docs
+[03:29:48]   arm off_fixes: sub-settings on: ['craft_fix', 'movement_fixes', 'unstuck_progress', 'upstream_fixes']; gates differing from flag-off: ['craftFixEnabled', 'movementFixesEnabled', 'unstuckProgressEnabled', 'upstreamFixesEnabled']
+[03:29:48] ### START B-qwen36-K2-on (attempt 1, est 4m35s) 2026-11-25 03:29:48
+[03:29:48]   lms unload --all -> rc 0: No models to unload (mock).
+[03:29:48]   lms load qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y -> rc 0: Model loaded successfully (mock): bench-qwen36 (mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16), context 16384, parallel 10
+[03:29:48]   lms load text-embedding-nomic-embed-text-v1.5 -y -> rc 0: Model loaded successfully (mock): text-embedding-nomic-embed-text-v1.5 (nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf), context 2048, parallel -
+[03:29:48] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py lmstudio_check --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/check_qwen36.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms -- --model qwen36
+[03:29:49]     | [1] server http://127.0.0.1:18698/v1: reachable
+[03:29:49]     | [2] warm-up request…
+[03:29:51]     | [3] 4 concurrent: wall 1.2s (= 1.96x single); finish times 0.9-1.2s (spread 0.45x single); output 267 -> 562 tok/s aggregate (x2.11)
+[03:29:51]     | [4] 10 concurrent real Mindcraft prompts (~3k tokens each)…
+[03:29:53]   cool-down 5s
+[03:29:58] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py stage_b --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/B-qwen36-K2-on.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --server-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/server_work --profiles-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms --allow-battery -- --model qwen36 --k 2 --warmup 18 --measure 72 --label on
+[03:29:58]     | run folder: <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/qwen36_K2_on
+[03:30:08]     | server ready
+[03:30:08]     | mindcraft started with 2 agents; warm-up 18s, measure 72s (ends ~03:31)
+[03:30:10]     |   [03:30:10] warm-up: 0 LLM calls so far
+[03:31:10]     |   [03:31:10] measure: 30 LLM calls so far
+[03:31:40]     | done: ok. results in <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/qwen36_K2_on
+[03:31:40]   health qwen36_K2_on: ok (40 ok requests in the measured window, none without a model)
+[03:31:40]   lms unload --all -> rc 0: Unloaded (mock): bench-qwen36, text-embedding-nomic-embed-text-v1.5
+[03:31:45] ### DONE B-qwen36-K2-on in 1m52s - ok (40 ok requests in the measured window, none without a model)
+[03:31:45] ### START B-qwen36-K2-off (attempt 1, est 4m35s) 2026-11-25 03:31:45
+[03:31:45]   lms unload --all -> rc 0: No models to unload (mock).
+[03:31:46]   lms load qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y -> rc 0: Model loaded successfully (mock): bench-qwen36 (mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16), context 16384, parallel 10
+[03:31:46]   lms load text-embedding-nomic-embed-text-v1.5 -y -> rc 0: Model loaded successfully (mock): text-embedding-nomic-embed-text-v1.5 (nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf), context 2048, parallel -
+[03:31:46]   cool-down 5s
+[03:31:51] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py stage_b --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/B-qwen36-K2-off.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --server-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/server_work --profiles-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms --allow-battery -- --model qwen36 --k 2 --warmup 18 --measure 72 --label off
+[03:31:52]     | run folder: <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/qwen36_K2_off
+[03:31:59]     | server ready
+[03:31:59]     | mindcraft started with 2 agents; warm-up 18s, measure 72s (ends ~03:33)
+[03:32:01]     |   [03:32:01] warm-up: 0 LLM calls so far
+[03:33:01]     |   [03:33:01] measure: 24 LLM calls so far
+[03:33:31]     | done: ok. results in <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/qwen36_K2_off
+[03:33:31]   health qwen36_K2_off: ok (27 ok requests in the measured window, none without a model)
+[03:33:31]   lms unload --all -> rc 0: Unloaded (mock): bench-qwen36, text-embedding-nomic-embed-text-v1.5
+[03:33:36] ### DONE B-qwen36-K2-off in 1m45s - ok (27 ok requests in the measured window, none without a model)
+[03:33:36] ### START B-qwen36-K2-off_fixes (attempt 1, est 4m35s) 2026-11-25 03:33:36
+[03:33:36]   lms unload --all -> rc 0: No models to unload (mock).
+[03:33:36]   lms load qwen3.6-35b-a3b-mlx --identifier bench-qwen36 --context-length 16384 --gpu max --parallel 10 -y -> rc 0: Model loaded successfully (mock): bench-qwen36 (mc-bench/Qwen3.6-35B-A3B-MLX-4bit-fp16), context 16384, parallel 10
+[03:33:37]   lms load text-embedding-nomic-embed-text-v1.5 -y -> rc 0: Model loaded successfully (mock): text-embedding-nomic-embed-text-v1.5 (nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf), context 2048, parallel -
+[03:33:37]   cool-down 5s
+[03:33:42] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py stage_b --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/B-qwen36-K2-off_fixes.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --server-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/server_work --profiles-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms --allow-battery -- --model qwen36 --k 2 --warmup 18 --measure 72 --label off_fixes
+[03:33:42]     | run folder: <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/qwen36_K2_off_fixes
+[03:33:50]     | server ready
+[03:33:50]     | mindcraft started with 2 agents; warm-up 18s, measure 72s (ends ~03:35)
+[03:33:52]     |   [03:33:52] warm-up: 0 LLM calls so far
+[03:34:52]     |   [03:34:52] measure: 33 LLM calls so far
+[03:35:22]     | done: ok. results in <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/qwen36_K2_off_fixes
+[03:35:22]   health qwen36_K2_off_fixes: ok (48 ok requests in the measured window, none without a model)
+[03:35:22]   lms unload --all -> rc 0: Unloaded (mock): bench-qwen36, text-embedding-nomic-embed-text-v1.5
+[03:35:27] ### DONE B-qwen36-K2-off_fixes in 1m46s - ok (48 ok requests in the measured window, none without a model)
+[03:35:27] ### START B-andy42-K2-off_fixes (attempt 1, est 4m35s) 2026-11-25 03:35:27
+[03:35:27]   lms unload --all -> rc 0: No models to unload (mock).
+[03:35:27]   lms load andy-4.2 --identifier bench-andy42 --context-length 163840 --gpu max --parallel 10 -y -> rc 0: Model loaded successfully (mock): bench-andy42 (Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf), context 163840, parallel 10
+[03:35:28]   lms load text-embedding-nomic-embed-text-v1.5 -y -> rc 0: Model loaded successfully (mock): text-embedding-nomic-embed-text-v1.5 (nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf), context 2048, parallel -
+[03:35:28] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py lmstudio_check --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/check_andy42.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms -- --model andy42
+[03:35:28]     | [1] server http://127.0.0.1:18698/v1: reachable
+[03:35:28]     | [2] warm-up request…
+[03:35:30]     | [3] 4 concurrent: wall 1.1s (= 3.52x single); finish times 0.4-1.1s (spread 2.31x single); output 255 -> 504 tok/s aggregate (x1.98)
+[03:35:30]     | [4] 10 concurrent real Mindcraft prompts (~3k tokens each)…
+[03:35:32] WARNING: lmstudio_check andy42 reported a problem (rc 2); see logs/lmstudio_check_*.log. Continuing.
+[03:35:32]   cool-down 5s
+[03:35:37] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py stage_b --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/B-andy42-K2-off_fixes.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --server-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/server_work --profiles-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms --allow-battery -- --model andy42 --k 2 --warmup 18 --measure 72 --label off_fixes
+[03:35:37]     | run folder: <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/andy42_K2_off_fixes
+[03:35:45]     | server ready
+[03:35:45]     | mindcraft started with 2 agents; warm-up 18s, measure 72s (ends ~03:37)
+[03:35:47]     |   [03:35:47] warm-up: 0 LLM calls so far
+[03:36:47]     |   [03:36:47] measure: 35 LLM calls so far
+[03:37:17]     | done: ok. results in <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/andy42_K2_off_fixes
+[03:37:17]   health andy42_K2_off_fixes: ok (48 ok requests in the measured window, none without a model)
+[03:37:17]   lms unload --all -> rc 0: Unloaded (mock): bench-andy42, text-embedding-nomic-embed-text-v1.5
+[03:37:22] ### DONE B-andy42-K2-off_fixes in 1m50s - ok (48 ok requests in the measured window, none without a model)
+[03:37:22] ### START B-andy42-K2-off (attempt 1, est 4m35s) 2026-11-25 03:37:22
+[03:37:22]   lms unload --all -> rc 0: No models to unload (mock).
+[03:37:22]   lms load andy-4.2 --identifier bench-andy42 --context-length 163840 --gpu max --parallel 10 -y -> rc 0: Model loaded successfully (mock): bench-andy42 (Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf), context 163840, parallel 10
+[03:37:23]   lms load text-embedding-nomic-embed-text-v1.5 -y -> rc 0: Model loaded successfully (mock): text-embedding-nomic-embed-text-v1.5 (nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf), context 2048, parallel -
+[03:37:23]   cool-down 5s
+[03:37:28] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py stage_b --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/B-andy42-K2-off.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --server-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/server_work --profiles-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms --allow-battery -- --model andy42 --k 2 --warmup 18 --measure 72 --label off
+[03:37:28]     | run folder: <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/andy42_K2_off
+[03:37:36]     | server ready
+[03:37:36]     | mindcraft started with 2 agents; warm-up 18s, measure 72s (ends ~03:39)
+[03:37:38]     |   [03:37:38] warm-up: 0 LLM calls so far
+[03:38:38]     |   [03:38:38] measure: 29 LLM calls so far
+[03:39:08]     | done: ok. results in <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/andy42_K2_off
+[03:39:08]   health andy42_K2_off: ok (35 ok requests in the measured window, none without a model)
+[03:39:08]   lms unload --all -> rc 0: Unloaded (mock): bench-andy42, text-embedding-nomic-embed-text-v1.5
+[03:39:13] ### DONE B-andy42-K2-off in 1m46s - ok (35 ok requests in the measured window, none without a model)
+[03:39:13] ### START B-andy42-K2-on (attempt 1, est 4m35s) 2026-11-25 03:39:13
+[03:39:13]   lms unload --all -> rc 0: No models to unload (mock).
+[03:39:13]   lms load andy-4.2 --identifier bench-andy42 --context-length 163840 --gpu max --parallel 10 -y -> rc 0: Model loaded successfully (mock): bench-andy42 (Mindcraft-CE/Andy-4.2-GGUF/andy-4.2.q8_0.gguf), context 163840, parallel 10
+[03:39:14]   lms load text-embedding-nomic-embed-text-v1.5 -y -> rc 0: Model loaded successfully (mock): text-embedding-nomic-embed-text-v1.5 (nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf), context 2048, parallel -
+[03:39:14]   cool-down 5s
+[03:39:19] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/bench_wrappers.py stage_b --cfg <SCRATCH>/opt/integrate-part1/kit/mock_run/configs/B-andy42-K2-on.json --out-root <SCRATCH>/opt/integrate-part1/kit/mock_run --server-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/server_work --profiles-dir <SCRATCH>/opt/integrate-part1/kit/mock_run/profiles/bench --lms-bin <BENCH>/research/optimization/overnight/mock/fake_lms --allow-battery -- --model andy42 --k 2 --warmup 18 --measure 72 --label on
+[03:39:19]     | run folder: <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/andy42_K2_on
+[03:39:27]     | server ready
+[03:39:27]     | mindcraft started with 2 agents; warm-up 18s, measure 72s (ends ~03:40)
+[03:39:29]     |   [03:39:29] warm-up: 0 LLM calls so far
+[03:40:29]     |   [03:40:29] measure: 30 LLM calls so far
+[03:40:58]     | done: ok. results in <SCRATCH>/opt/integrate-part1/kit/mock_run/stageB/andy42_K2_on
+[03:40:59]   health andy42_K2_on: ok (44 ok requests in the measured window, none without a model)
+[03:40:59]   lms unload --all -> rc 0: Unloaded (mock): bench-andy42, text-embedding-nomic-embed-text-v1.5
+[03:41:04] ### DONE B-andy42-K2-on in 1m45s - ok (44 ok requests in the measured window, none without a model)
+[03:41:04] ### WRAP-UP: stopping leftovers, unloading models, building the comparison table
+[03:41:04]   lms unload --all -> rc 0: No models to unload (mock).
+[03:41:04] $ <BENCH>/.venv/bin/python <BENCH>/research/optimization/overnight/analyze.py <SCRATCH>/opt/integrate-part1/kit/mock_run
+[03:41:04] ### DONE analysis - rc 0; <SCRATCH>/opt/integrate-part1/kit/mock_run/comparison.md
+[03:41:04] ### ALL DONE in 11m20s. failed steps: none; skipped: none; warnings: 3. Results: <SCRATCH>/opt/integrate-part1/kit/mock_run/comparison.md
+overnight.py exit code: 0
+{"chat":321,"embeddings":1258,"done":318,"aborted":3,"errors":0,"crashed":0,"active":0,"queued":0,"loaded":[]}

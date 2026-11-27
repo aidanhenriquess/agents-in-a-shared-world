@@ -1,0 +1,161 @@
+--- a/settings.js	2026-11-23 18:24:04
++++ b/settings.js	2026-11-23 22:12:43
+@@ -46,11 +46,13 @@
+     "code_timeout_mins": -1, // minutes code is allowed to run. -1 for no timeout
+     "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
+     "extended_commands": false, // adds the Tier 1 extended command set, event/message logs and memory store; see research/function_catalog/selection.md
++    "chat_routing": "queue", // extended_commands only. "queue": public chat and whispers (players and agents alike) are shown before the next model call, none starts one. "mention": a whisper or a message containing the agent's name starts a model call (rate-limited below). "players": as first built (players' messages start a model call, agents' are queued)
++    "chat_wake_min_interval_s": 120, // chat_routing "mention" only: at most one chat-started model call per agent per this many seconds
+ 
+     "max_messages": 15, // max number of messages to keep in context
+     "num_examples": 2, // number of examples to give to the model
+     "max_commands": -1, // max number of commands that can be used in consecutive responses. -1 for no limit
+-    "show_command_syntax": "full", // "full", "shortened", or "none"
++    "show_command_syntax": "full", // "full", "shortened", "none", or "silent" (no chat from command responses; !sendMessage and replies without a command still go to chat)
+     "narrate_behavior": true, // chat simple automatic actions ('Picking up item!')
+     "chat_bot_messages": true, // publicly chat messages to other bots
+ 
+--- a/src/agent/agent.js	2026-11-23 19:26:20
++++ b/src/agent/agent.js	2026-11-23 22:12:43
+@@ -192,6 +192,9 @@
+ 
+ 		this.respondFunc = respondFunc;
+ 
++        if (settings.extended_commands === true && (settings.chat_routing ?? 'queue') !== 'players') {
++            this._setupChatRouting(ignore_messages);
++        } else {
+         this.bot.on('whisper', respondFunc);
+         
+         this.bot.on('chat', (username, message) => {
+@@ -220,6 +223,7 @@
+                     this._queuePeerMessage('whisper', username, message);
+             });
+         }
++        } // chat_routing 'players' (as first built) or extended_commands off
+ 
+         // Set up auto-eat
+         this.bot.autoEat.setOpts({
+@@ -362,6 +366,14 @@
+             max_responses = 1; // force only respond to this message, then let self-prompting take over
+         for (let i=0; i<max_responses; i++) {
+             if (checkInterrupt()) break;
++            if (i > 0 && settings.extended_commands === true) {
++                // Messages queued while the previous model call or command ran are shown before this call.
++                // (A self-prompt loop whose commands all return text never starts a new handleMessage, so
++                // flushing only above would hold queued messages until the loop happens to restart.)
++                const peer_log = this._flushPeerMessages();
++                if (peer_log.length > 0)
++                    await this.history.add('system', peer_log);
++            }
+             let history = this.history.getHistory();
+             let res = await this.prompter.promptConvo(history);
+ 
+@@ -405,6 +417,10 @@
+                         chat_message = `${pre_message}  ${chat_message}`;
+                     this.routeResponse(source, chat_message);
+                 }
++                else if (settings.show_command_syntax === "silent") {
++                    // nothing from a command response goes to chat; only !sendMessage and replies without a
++                    // command do (keeps other agents' message queues free of narration and command echoes)
++                }
+                 else {
+                     // no command at all
+                     let pre_message = res.substring(0, res.indexOf(command_name)).trim();
+@@ -632,6 +648,46 @@
+         if (!this.ext) return;
+         try { this.ext.messages?.detach(); } catch (err) { /* shutting down */ }
+         try { this.ext.events?.detach(); } catch (err) { /* shutting down */ }
++    }
++
++    /**
++     * extended_commands only. Routes in-game public chat and whispers the same way for players and agents
++     * (settings.chat_routing):
++     *   'queue'   (default) every message is queued and shown before this agent's next model call;
++     *             no message starts a model call.
++     *   'mention' a whisper to this agent, or a public message containing its name, starts a model call
++     *             (at most one per settings.chat_wake_min_interval_s); everything else is queued.
++     * Messages of an open !startConversation conversation arrive through the MindServer instead.
++     * The MindServer UI ('send-message') still calls respondFunc directly.
++     */
++    _setupChatRouting(ignore_messages) {
++        const routing = settings.chat_routing ?? 'queue';
++        const minGapMs = Math.max(0, Number(settings.chat_wake_min_interval_s ?? 120)) * 1000;
++        const nameRe = new RegExp(`(^|[^A-Za-z0-9_])${this.name}([^A-Za-z0-9_]|$)`, 'i');
++        this._lastChatWake = 0;
++        const route = (channel, username, message) => {
++            if (!message || username === this.name) return;
++            if (settings.only_chat_with.length > 0 && !settings.only_chat_with.includes(username)) return;
++            if (ignore_messages.some((m) => String(message).startsWith(m))) return;
++            if (convoManager.isOtherAgent(username) && convoManager.inConversation(username)) return;
++            let wake = false;
++            if (routing === 'mention' && (channel === 'whisper' || nameRe.test(String(message)))) {
++                const now = Date.now();
++                if (now - this._lastChatWake >= minGapMs) {
++                    this._lastChatWake = now;
++                    wake = true;
++                }
++            }
++            benchLog('chat_in', { channel, from: username, from_agent: convoManager.isOtherAgent(username), route: wake ? 'wake' : 'queue' });
++            if (wake) {
++                this.shut_up = false;
++                this.handleMessage(username, String(message));
++            } else {
++                this._queuePeerMessage(channel, username, message);
++            }
++        };
++        this.bot.on('chat', (username, message) => route('chat', username, message));
++        this.bot.on('whisper', (username, message) => route('whisper', username, message));
+     }
+ 
+     _queuePeerMessage(channel, username, message) {
+@@ -655,7 +711,7 @@
+             return `[${m.channel}] ${m.username}: ${text}`;
+         });
+         const skipped = queued.length - shown.length;
+-        let out = 'Messages from other agents since your last turn:\n' + shown.join('\n');
++        let out = 'Messages since your last turn:\n' + shown.join('\n');
+         if (skipped > 0)
+             out += `\n(${skipped} earlier message${skipped === 1 ? '' : 's'} not shown; use !readMessageLog for all.)`;
+         return out;
+--- a/src/agent/commands/legacy_overrides.js	2026-11-23 21:11:31
++++ b/src/agent/commands/legacy_overrides.js	2026-11-23 21:12:20
+@@ -7,14 +7,17 @@
+ //   typing one gives the normal unknown-command result). Their replacements are !attackEntity
+ //   (players and mobs alike) and !placeBlockAt. The skills they called (skills.attackNearest,
+ //   skills.attackEntity, skills.placeBlock) stay, because modes and the coder call skills directly.
+-// - !startConversation and !endConversation keep working (they run the agent-to-agent conversation
+-//   system in ../conversation.js), but get mechanics-only descriptions instead of "(FOR OTHER BOTS ONLY)".
++// - [draft, pending Q17] !startConversation and !endConversation are removed as well (see REMOVED_COMMANDS);
++//   if Q17 keeps them instead, drop them from REMOVED_COMMANDS and the mechanics-only descriptions below apply.
+ // - Conversation examples that call a removed command are rewritten to the replacement command
+ //   (mapRemovedCommandsInExamples, used by src/models/prompter.js). No new example content is written.
+ //
+ // The definitions in actions.js are never modified: overrides are applied to copies.
+ 
+-export const REMOVED_COMMANDS = Object.freeze(['!attackPlayer', '!attack', '!placeHere']);
++// !startConversation / !endConversation (QUESTIONS.md Q17, evidence: research/optimization/question_evidence/chat-dynamics.md):
++// removed with the flag on; !sendMessage plus the per-call message queue replace them. conversation.js stays for flag-off
++// runs and for tasks (tasks.js calls !startConversation through executeCommand, which then reports the command as unknown).
++export const REMOVED_COMMANDS = Object.freeze(['!attackPlayer', '!attack', '!placeHere', '!startConversation', '!endConversation']);
+ 
+ // Mechanics of the descriptions below (checked against the code):
+ // - only names of other agents are accepted: actions.js !startConversation -> convoManager.isOtherAgent
+@@ -65,7 +68,7 @@
+ 
+ // One string argument in double or single quotes; anything else (no parentheses, other arguments)
+ // leaves the quoted groups undefined and the call counts as not mappable.
+-const REMOVED_CALL_REGEX = /!(attackPlayer|attack|placeHere)\b(?:\(\s*(?:"([^"]*)"|'([^'"]*)')\s*\))?/g;
++const REMOVED_CALL_REGEX = /!(attackPlayer|attack|placeHere|startConversation|endConversation)\b(?:\(\s*(?:"([^"]*)"|'([^'"]*)')\s*\))?/g;
+ 
+ const CALL_MAPPERS = {
+     attack: (target) => `!attackEntity("${target}", 0, ${ATTACK_ENTITY_MAX_SECONDS})`,
+@@ -73,6 +76,9 @@
+     // !placeHere placed at the agent's current position. !placeBlockAt needs coordinates, which an
+     // example does not have, so an example that uses !placeHere cannot be rewritten mechanically.
+     placeHere: null,
++    // no mechanical replacement: an example that opens or ends a conversation is left out
++    startConversation: null,
++    endConversation: null,
+ };
+ 
+ /**

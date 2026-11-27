@@ -1,0 +1,14 @@
+# heavy per-night material (frozen Mindcraft tree, Paper copy, final worlds, bot memory); logs, CSV/JSONL and
+# comparison.md stay visible
+runs/*/tree/
+runs/*/server_work/
+runs/**/world_final/
+runs/**/bots/
+runs/**/cwd/
+__pycache__/
+# the same heavy material inside mock-validation folders (validate_api_mock.sh copies a whole night layout there)
+validation/**/tree/
+validation/**/server_work/
+validation/**/world_final/
+validation/**/bots/
+validation/**/cwd/

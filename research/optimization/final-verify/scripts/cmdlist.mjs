@@ -1,0 +1,21 @@
+import path from 'path'; import fs from 'fs'; import { pathToFileURL } from 'url';
+globalThis.fetch = async (u) => { throw new Error('network blocked'); };
+const [root, ext, out] = process.argv.slice(2);
+const u = p => pathToFileURL(path.join(root, p)).href;
+const BENCH = '<BENCH>';
+const cfg = JSON.parse(fs.readFileSync(BENCH + '/bench.config.json', 'utf8'));
+const rs = (await import(u('settings.js'))).default;
+const { setSettings } = await import(u('src/agent/settings.js'));
+setSettings({ ...rs, ...cfg.mindcraft.settings_overrides, extended_commands: ext === 'true' });
+const cmd = await import(u('src/agent/commands/index.js'));
+const agent = { blocked_actions: rs.blocked_actions || [] };
+const docs = cmd.getCommandDocs(agent);
+const all = cmd.getCommandNames ? cmd.getCommandNames() : null;
+const exists = (all || []).filter(n => cmd.commandExists(n) && !agent.blocked_actions.includes(n));
+const res = { docs, names_in_docs: [...new Set(docs.match(/!\w+/g))], exists, all };
+// all command objects (description, params) for neutrality review
+const list = (cmd.commandList || []).map(c => ({ name: c.name, description: c.description, params: c.params }));
+res.commandList = list;
+fs.writeFileSync(out, JSON.stringify(res, null, 1));
+console.log('docs chars', docs.length, 'names in docs', res.names_in_docs.length, 'exists', exists.length, 'all', all && all.length, 'commandList', list.length);
+process.exit(0);

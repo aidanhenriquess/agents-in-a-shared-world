@@ -1,0 +1,383 @@
+Subject: mindcraft-ce agent-system 6a1ce8b: progress-based unstuck, no process kill (gated on unstuck_progress)
+Patch 5 of 5 (upstream-port). Apply in order from the REPO root with git apply.
+
+diff --git a/src/agent/modes.js b/src/agent/modes.js
+--- a/src/agent/modes.js
++++ b/src/agent/modes.js
+@@ -4,6 +4,7 @@
+ import * as mc from '../utils/mcdata.js';
+ import settings from './settings.js'
+ import convoManager from './conversation.js';
++import { ProgressTracker, unstuckProgressEnabled, UNSTUCK_RECOVERY } from './progress.js';
+ 
+ async function say(agent, message) {
+     agent.bot.modes.behavior_log += message + '\n';
+@@ -101,6 +102,7 @@
+         max_stuck_time: 20,
+         prev_dig_block: null,
+         update: async function (agent) {
++            if (unstuckProgressEnabled()) return progressUnstuck(this, agent);
+             if (agent.isIdle()) { 
+                 this.prev_location = null;
+                 this.stuck_time = 0;
+@@ -136,6 +138,7 @@
+             this.prev_location = null;
+             this.stuck_time = 0;
+             this.prev_dig_block = null;
++            this.tracker = null; // unstuck_progress: time spent paused is not time without progress
+         }
+     },
+     {
+@@ -303,6 +306,49 @@
+         update: function (agent) { /* do nothing */ }
+     }
+ ];
++
++// unstuck_progress (defaults to extended_commands): the unstuck mode of mindcraft-ce `agent-system`
++// (src/agent/modes.js and src/agent/progress.js, commit 6a1ce8b). "Stuck" means no progress, as the
++// ProgressTracker counts it, for max_stuck_time seconds. The bot then moves UNSTUCK_RECOVERY.distance (3)
++// blocks away for at most UNSTUCK_RECOVERY.limitMs (15 s) and the process keeps running. The flag-off mode
++// above instead kills the process when moveAway(5) takes more than 10 s, and the restart loses the conversation.
++
++function progressUnstuck(mode, agent) {
++    if (agent.isIdle()) {
++        mode.tracker = null;
++        mode.tracked_fn = null;
++        return;
++    }
++    const bot = agent.bot;
++    // A new action starts with a new tracker (agent-system resets it in runAction).
++    if (!mode.tracker || mode.tracked_fn !== agent.actions.currentActionFn) {
++        mode.tracker = new ProgressTracker();
++        mode.tracked_fn = agent.actions.currentActionFn;
++    }
++    mode.tracker.observe(bot);
++    if (mode.tracker.healthy(mode.max_stuck_time * 1000)) return;
++    mode.tracker = null;
++    say(agent, 'I\'m stuck!').catch(() => {});
++    const { distance, limitMs } = UNSTUCK_RECOVERY;
++    execute(mode, agent, async () => {
++        let timer = null;
++        const limit = new Promise(resolve => { timer = setTimeout(() => resolve('limit'), limitMs); });
++        const outcome = await Promise.race([
++            skills.moveAway(bot, distance).then(() => 'moved', () => 'failed'),
++            limit,
++        ]);
++        clearTimeout(timer);
++        if (outcome === 'moved') {
++            await say(agent, 'I\'m free.');
++            return;
++        }
++        try { bot.pathfinder.setGoal(null); bot.pathfinder.stop(); } catch (_) { /* ignore */ }
++        bot.clearControlStates();
++        await say(agent, outcome === 'limit'
++            ? `Could not move ${distance} blocks away within ${limitMs / 1000} s.`
++            : `Could not move ${distance} blocks away.`);
++    }).catch(err => console.warn('unstuck recovery failed:', err?.message ?? err));
++}
+ 
+ async function execute(mode, agent, func, timeout=-1) {
+     if (agent.self_prompter.isActive())
+diff --git a/src/agent/progress.js b/src/agent/progress.js
+new file mode 100644
+--- /dev/null
++++ b/src/agent/progress.js
+@@ -0,0 +1,59 @@
++// Progress-based "stuck" check for the unstuck mode, ported from mindcraft-ce `agent-system`
++// (src/agent/progress.js, commit 6a1ce8b). Used only when unstuckProgressEnabled() is true.
++//
++// An action is making progress while the bot reaches block cells it has not stood in during the last
++// 2 minutes, or while it digs a block whose expected dig time (bot.digTime) has not run out. Digging may
++// stand still; travel must reach new ground rather than circle between the same cells.
++import settings from './settings.js';
++
++// settings.unstuck_progress (boolean) wins; otherwise it follows settings.extended_commands.
++export function unstuckProgressEnabled(s = settings) {
++    if (typeof s?.unstuck_progress === 'boolean') return s.unstuck_progress;
++    return s?.extended_commands === true;
++}
++
++// What the unstuck mode does once there is no progress (agent-system: moveAway(bot, 3) in an action with a
++// 0.25 minute timeout). An object so tests can shorten the limit.
++export const UNSTUCK_RECOVERY = { distance: 3, limitMs: 15000 };
++
++const REVISIT_AFTER_MS = 120000; // a cell counts as new again after this long
++const MAX_CELLS = 2048;
++const MAX_DIG_MS = 300000;
++const DIG_GRACE_MS = 5000;
++
++export class ProgressTracker {
++    constructor(now = Date.now) { this.now = now; this.reset(); }
++
++    reset() {
++        this.updatedAt = this.now();
++        this.message = '';
++        this.dig = null;
++        this.visited = new Map();
++    }
++
++    report(message) { this.updatedAt = this.now(); this.message = message; }
++
++    observe(bot) {
++        const now = this.now();
++        const block = bot.targetDigBlock;
++        const key = block?.position?.toString();
++        if (key && key !== this.dig?.key) {
++            let duration;
++            try { duration = bot.digTime(block); } catch (_) { duration = 0; }
++            this.dig = { key, until: now + Math.min(Number.isFinite(duration) ? duration : 0, MAX_DIG_MS) + DIG_GRACE_MS };
++            this.report(`Mining ${block.name}`);
++        } else if (!key) this.dig = null;
++        const p = bot.entity?.position;
++        if (!p) return;
++        const cell = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
++        if (!this.visited.has(cell) || now - this.visited.get(cell) > REVISIT_AFTER_MS) {
++            this.visited.set(cell, now);
++            this.updatedAt = now;
++        }
++        if (this.visited.size > MAX_CELLS) this.visited.delete(this.visited.keys().next().value);
++    }
++
++    healthy(withinMs = 20000) {
++        return this.now() - this.updatedAt < withinMs || Boolean(this.dig && this.now() < this.dig.until);
++    }
++}
+diff --git a/tests/upstream_unstuck_progress.test.js b/tests/upstream_unstuck_progress.test.js
+new file mode 100644
+--- /dev/null
++++ b/tests/upstream_unstuck_progress.test.js
+@@ -0,0 +1,234 @@
++// Port of the unstuck mode of mindcraft-ce `agent-system` (src/agent/progress.js, src/agent/modes.js):
++// "stuck" means no progress (no new block cell, no dig in progress) for max_stuck_time seconds; the bot then
++// moves 3 blocks away for at most 15 s and the process is never killed. Only with unstuck_progress on
++// (default: follows extended_commands). With it off the old mode runs: moveAway(5) and a kill after 10 s.
++import test, { mock } from 'node:test';
++import assert from 'node:assert/strict';
++import minecraftData from 'minecraft-data';
++import { Vec3 } from 'vec3';
++import rootSettings from '../settings.js';
++import { setSettings } from '../src/agent/settings.js';
++import { ProgressTracker, unstuckProgressEnabled, UNSTUCK_RECOVERY } from '../src/agent/progress.js';
++import { initModes } from '../src/agent/modes.js';
++import { ActionManager } from '../src/agent/action_manager.js';
++import { initBot } from '../src/utils/mcdata.js';
++
++const VERSION = '1.21.11';
++const MODES_OFF = { self_preservation: false, unstuck: true, cowardice: false, self_defense: false, hunting: false,
++    item_collecting: false, torch_placing: false, elbow_room: false, idle_staring: false, cheat: false };
++
++function useSettings(extra) {
++    setSettings({ ...rootSettings, minecraft_version: VERSION, host: '127.0.0.1', port: 1, auth: 'offline',
++        narrate_behavior: false, ...extra });
++}
++
++let loaded = false;
++function loadGameData() {
++    if (loaded) return;
++    useSettings({});
++    const bot = initBot('GameData');
++    bot.on('error', () => {});
++    bot.emit('login');
++    bot.end();
++    loaded = true;
++}
++
++const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
++async function until(check, ms = 5000) {
++    const end = Date.now() + ms;
++    while (!check()) {
++        if (Date.now() > end) throw new Error('condition not met in time');
++        await sleep(20);
++    }
++}
++
++// ---------------------------------------------------------------------------
++// Gate and tracker
++// ---------------------------------------------------------------------------
++test('unstuckProgressEnabled follows extended_commands unless unstuck_progress is a boolean', () => {
++    assert.equal(unstuckProgressEnabled({}), false);
++    assert.equal(unstuckProgressEnabled(null), false);
++    assert.equal(unstuckProgressEnabled({ extended_commands: true }), true);
++    assert.equal(unstuckProgressEnabled({ extended_commands: 'true' }), false);
++    assert.equal(unstuckProgressEnabled({ extended_commands: true, unstuck_progress: false }), false);
++    assert.equal(unstuckProgressEnabled({ extended_commands: false, unstuck_progress: true }), true);
++});
++
++test('slow digging in one place is progress; walking between the same cells is not (agent-system test)', () => {
++    let now = 0;
++    const progress = new ProgressTracker(() => now);
++    const bot = { entity: { position: new Vec3(0, 64, 0) },
++        targetDigBlock: { name: 'obsidian', position: new Vec3(0, 63, 0) }, digTime: () => 75000 };
++    progress.observe(bot);
++    now = 45000; progress.observe(bot);
++    assert.equal(progress.healthy(), true);
++    now = 81000; progress.observe(bot);
++    assert.equal(progress.healthy(), false);
++    bot.targetDigBlock = null;
++    progress.reset();
++    for (now = 82000; now < 112000; now += 1000) { bot.entity.position.x = now % 2000 ? 0 : 1; progress.observe(bot); }
++    assert.equal(progress.healthy(), false);
++});
++
++test('reaching new cells keeps an action healthy; standing still for 20 s does not', () => {
++    let now = 0;
++    const progress = new ProgressTracker(() => now);
++    const bot = { entity: { position: new Vec3(0.5, 64, 0.5) }, targetDigBlock: null, digTime: () => 0 };
++    for (let i = 0; i < 30; i++) { now += 1000; bot.entity.position.x += 1; progress.observe(bot); }
++    assert.equal(progress.healthy(), true);
++    now += 19000; progress.observe(bot);
++    assert.equal(progress.healthy(), true);
++    now += 2000; progress.observe(bot);
++    assert.equal(progress.healthy(), false);
++    // A cell last seen more than 2 minutes ago counts as new again.
++    now += 121000; bot.entity.position.x = 0.5; progress.observe(bot);
++    assert.equal(progress.healthy(), true);
++});
++
++test('a dig whose time cannot be read is still bounded', () => {
++    let now = 0;
++    const progress = new ProgressTracker(() => now);
++    const bot = { entity: { position: new Vec3(0, 64, 0) }, targetDigBlock: { name: 'stone', position: new Vec3(1, 64, 0) },
++        digTime: () => { throw new Error('no tool data'); } };
++    progress.observe(bot);
++    now = 26000; progress.observe(bot);
++    assert.equal(progress.healthy(), false);
++});
++
++// ---------------------------------------------------------------------------
++// The mode, end to end through ActionManager, with a pathfinder that never arrives
++// ---------------------------------------------------------------------------
++function stuckAgent() {
++    const goals = [];
++    let rejectGoto = null;
++    const bot = {
++        registry: minecraftData(VERSION), version: VERSION, game: { minY: -64, gameMode: 'survival' },
++        username: 'Andy', entity: { position: new Vec3(0.5, 64, 0.5), effects: {} }, entities: {},
++        inventory: { items: () => [], slots: [] }, output: '', interrupt_code: false,
++        targetDigBlock: null, digTime: () => 0,
++        blockAt: (p) => ({ name: 'stone', position: p }),
++        emit() {}, stopDigging() {}, clearControlStates() { bot.controlsCleared = (bot.controlsCleared || 0) + 1; },
++        collectBlock: { cancelTask() {} }, pvp: { stop() {} },
++        pathfinder: {
++            *getPathFromTo() { yield { result: { status: 'noPath', path: [] } }; },
++            getPathTo() { return { status: 'noPath', path: [] }; },
++            setMovements() {},
++            goto(goal) { goals.push(goal); return new Promise((_, reject) => { rejectGoto = reject; }); },
++            setGoal(goal) { if (goal === null && rejectGoto) { rejectGoto(new Error('GoalChanged')); rejectGoto = null; } },
++            stop() { if (rejectGoto) { rejectGoto(new Error('PathStopped')); rejectGoto = null; } },
++        },
++    };
++    const record = { kills: [], messages: [] };
++    const agent = {
++        name: 'Andy', bot, shut_up: true,
++        prompter: { getInitModes: () => MODES_OFF },
++        self_prompter: { isActive: () => false, stopLoop() {} },
++        history: { add() {} },
++        isIdle: () => !agent.actions.executing,
++        clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
++        requestInterrupt() { bot.interrupt_code = true; bot.pathfinder.stop(); },
++        cleanKill(msg) { record.kills.push(msg); },
++        handleMessage(role, msg) { record.messages.push([role, msg]); },
++        openChat() {},
++    };
++    agent.actions = new ActionManager(agent);
++    initModes(agent);
++    return { agent, bot, goals, record };
++}
++
++// Starts an action that runs until it is interrupted, like a collect that stands at an unreachable block.
++function startStuckAction(agent) {
++    agent.actions.runAction('action:collectBlocks', async () => {
++        while (!agent.bot.interrupt_code) await sleep(20);
++    });
++}
++
++test('flag on: no progress for 20 s moves the bot 3 blocks away, gives up after the limit, and never kills', async () => {
++    loadGameData();
++    useSettings({ extended_commands: true });
++    const saved = { ...UNSTUCK_RECOVERY };
++    UNSTUCK_RECOVERY.limitMs = 300;
++    mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
++    const quiet = console.log;
++    console.log = () => {};
++    try {
++        const { agent, bot, goals, record } = stuckAgent();
++        startStuckAction(agent);
++        await until(() => agent.actions.executing);
++        await agent.bot.modes.update();               // tracker starts
++        mock.timers.tick(19000);
++        await agent.bot.modes.update();
++        assert.equal(agent.actions.currentActionLabel, 'action:collectBlocks', 'not stuck before 20 s');
++        mock.timers.tick(2000);
++        await agent.bot.modes.update();               // 21 s with no new cell
++        await until(() => goals.length > 0);
++        assert.equal(agent.actions.currentActionLabel, 'mode:unstuck');
++        assert.equal(goals[0].goal.rangeSq, 9, 'moveAway(3)');
++        await until(() => record.messages.length > 0);
++        assert.deepEqual(record.kills, []);
++        const [role, msg] = record.messages[0];
++        assert.equal(role, 'system');
++        assert.match(msg, /Your previous action 'action:collectBlocks' was interrupted by unstuck\./);
++        assert.match(msg, /I'm stuck!\nCould not move 3 blocks away within 0\.3 s\./);
++        assert.ok(bot.controlsCleared >= 1);
++        assert.equal(agent.actions.executing, false);
++        await sleep(200);
++        assert.deepEqual(record.kills, [], 'still no kill afterwards');
++    } finally {
++        console.log = quiet;
++        mock.timers.reset();
++        Object.assign(UNSTUCK_RECOVERY, saved);
++    }
++});
++
++test('flag on: digging that takes its expected time is not "stuck"', async () => {
++    loadGameData();
++    useSettings({ extended_commands: true });
++    mock.timers.enable({ apis: ['Date'], now: 2_000_000 });
++    const quiet = console.log;
++    console.log = () => {};
++    try {
++        const { agent, bot, goals } = stuckAgent();
++        bot.targetDigBlock = { name: 'obsidian', position: new Vec3(1, 64, 0) };
++        bot.digTime = () => 60000;
++        startStuckAction(agent);
++        await until(() => agent.actions.executing);
++        await agent.bot.modes.update();
++        for (let i = 0; i < 6; i++) { mock.timers.tick(10000); await agent.bot.modes.update(); }
++        await sleep(50);
++        assert.equal(goals.length, 0, 'no move while the 60 s dig is within its time');
++        assert.equal(agent.actions.currentActionLabel, 'action:collectBlocks');
++        agent.requestInterrupt();
++        await until(() => !agent.actions.executing);
++    } finally {
++        console.log = quiet;
++        mock.timers.reset();
++    }
++});
++
++test('flag off: the old mode still runs: moveAway(5) and the kill 10 s later', { timeout: 30000 }, async () => {
++    loadGameData();
++    useSettings({ extended_commands: false });
++    mock.timers.enable({ apis: ['Date'], now: 3_000_000 });
++    const quiet = console.log, quietErr = console.error;
++    console.log = () => {};
++    console.error = () => {};
++    try {
++        const { agent, goals, record } = stuckAgent();
++        startStuckAction(agent);
++        await until(() => agent.actions.executing);
++        await agent.bot.modes.update();
++        mock.timers.tick(21000);
++        await agent.bot.modes.update();
++        await until(() => goals.length > 0);
++        assert.equal(goals[0].goal.rangeSq, 25, 'moveAway(5)');
++        await until(() => record.kills.length > 0, 15000);
++        assert.deepEqual(record.kills, ["Got stuck and couldn't get unstuck"]);
++        agent.requestInterrupt();
++        await until(() => !agent.actions.executing);
++    } finally {
++        console.log = quiet;
++        console.error = quietErr;
++        mock.timers.reset();
++    }
++});

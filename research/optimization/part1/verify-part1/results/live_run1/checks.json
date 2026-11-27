@@ -1,0 +1,568 @@
+{
+ "passed": 52,
+ "total": 52,
+ "checks": [
+  {
+   "id": "Q1",
+   "item": "bench settings_overrides used: extended_commands true",
+   "ok": true,
+   "detail": {
+    "extended_commands": true
+   }
+  },
+  {
+   "id": "Q5",
+   "item": "agent_01: neutral intro and rules in every system prompt (static_first)",
+   "ok": true,
+   "detail": {
+    "prompts": 84,
+    "intro": "You are a Minecraft player who can chat, see, move, mine, build, and interact with the world by using commands."
+   }
+  },
+  {
+   "id": "Q5",
+   "item": "agent_01: no persona words",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q5",
+   "item": "agent_01: one static prefix before the goal line",
+   "ok": true,
+   "detail": {
+    "distinct": 1,
+    "chars": [
+     9829
+    ]
+   }
+  },
+  {
+   "id": "Q7",
+   "item": "agent_01: every example shown is from the balanced set",
+   "ok": true,
+   "detail": {
+    "blocks": 168,
+    "bad": []
+   }
+  },
+  {
+   "id": "Q17/Q18",
+   "item": "agent_01: no removed or hidden command in any system prompt",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q23",
+   "item": "agent_01: no \"(optional\" wording in system prompts",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q13",
+   "item": "agent_01: no mode or scripted line in any prompt (system or history)",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q5",
+   "item": "agent_02: neutral intro and rules in every system prompt (default order)",
+   "ok": true,
+   "detail": {
+    "prompts": 85,
+    "intro": "You are a Minecraft player named agent_02 who can chat, see, move, mine, build, and interact with the world by using commands."
+   }
+  },
+  {
+   "id": "Q5",
+   "item": "agent_02: no persona words",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q5",
+   "item": "agent_02: one static prefix before the goal line",
+   "ok": true,
+   "detail": {
+    "distinct": 1,
+    "chars": [
+     127
+    ]
+   }
+  },
+  {
+   "id": "Q7",
+   "item": "agent_02: every example shown is from the balanced set",
+   "ok": true,
+   "detail": {
+    "blocks": 170,
+    "bad": []
+   }
+  },
+  {
+   "id": "Q17/Q18",
+   "item": "agent_02: no removed or hidden command in any system prompt",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q23",
+   "item": "agent_02: no \"(optional\" wording in system prompts",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q13",
+   "item": "agent_02: no mode or scripted line in any prompt (system or history)",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q17",
+   "item": "!startConversation / !endConversation do not exist",
+   "ok": true,
+   "detail": {
+    "start": "SYSTEM: Command !startConversation does not exist.",
+    "end": "SYSTEM: Command !endConversation does not exist.\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+   }
+  },
+  {
+   "id": "Q18",
+   "item": "!newAction does not exist (coding off)",
+   "ok": true,
+   "detail": "SYSTEM: Command !newAction does not exist.\n\nMessages since your last turn:\n[chat] agent_02: !stats"
+  },
+  {
+   "id": "Q9",
+   "item": "!searchDocs(\"digDown\") shows the neutral description",
+   "ok": true,
+   "detail": [
+    "Commands matching \"digDown\":\n!digDown: Dig straight down. Stops early at lava or water within two blocks below, or above a drop of 4+ blocks.\nParams:\ndistance: (number) Number of blocks to dig down.",
+    "Commands matching \"findEntities\":\n!findEntities: List entities (players, mobs, items, vehicles) within radius blocks, nearest first: id, type, name, position, distance and state (baby, tamed, owner, sitting, custom name,"
+   ]
+  },
+  {
+   "id": "Q23",
+   "item": "!searchDocs(\"findEntities\") shows \"(default 16)\"",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q9",
+   "item": "creative-mode !inventory prints the neutral line",
+   "ok": true,
+   "detail": "\nINVENTORY\n- dirt: 3\n(Gamemode: creative. Placing or using items does not reduce their count.)\nWEARING: Nothing\n"
+  },
+  {
+   "id": "Q24",
+   "item": "!getCraftingPlan(\"stick\") runs with the quantity left out",
+   "ok": true,
+   "detail": "\nYou are missing the following items:\n- 1 oak_log\n\nOnce you have these items, here's your crafting plan:\n\nCraft 1 oak_log -> 4 oak_planks\nCraft 2 oak_planks -> 4 stick\nNote: Any varient of wood can be"
+  },
+  {
+   "id": "Q45",
+   "item": "!inventory lists worn armor once (under WEARING); a carried spare counts",
+   "ok": true,
+   "detail": "\nINVENTORY\n- iron_helmet: 1\nWEARING: \nHead: iron_helmet\nFeet: iron_boots\n"
+  },
+  {
+   "id": "Q45",
+   "item": "!getCraftingPlan counts only the carried helmet",
+   "ok": true,
+   "detail": "\nYou already have 1 iron_helmet in your inventory. If you need to craft more,\nYou are missing the following items:\n- 5 iron_ingot\n\nOnce you have these items, here's your crafting plan:\n\nCraft 5 iron_i"
+  },
+  {
+   "id": "Q26",
+   "item": "!breakBlocksInRegion leaves the drops by default",
+   "ok": true,
+   "detail": {
+    "default_result": "Action output:\nBreaking 3 blocks in (2, -60, 2)-(4, -60, 2).\nBroke 2 of 3 matching blocks. Inventory change: none.\n",
+    "items_on_ground_after_default": "passed. Count: 2",
+    "pickup_result": "Action output:\nBreaking 3 blocks in (2, -60, 3)-(4, -60, 3).\nBroke 3 of 3 matching blocks. Inventory change: dirt x3.\n",
+    "items_on_ground_after_pickup": "failed"
+   }
+  },
+  {
+   "id": "Q26",
+   "item": "pickup=true collects the drops",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q28",
+   "item": "!placeBlockAt without replace: occupied",
+   "ok": true,
+   "detail": "Action output:\nFailed: (1, -60, -3) is occupied by stone.\n"
+  },
+  {
+   "id": "Q28",
+   "item": "!placeBlockAt replace=true breaks then places",
+   "ok": true,
+   "detail": "Action output:\nBroke stone (no drop: no tool that harvests it), then placed oak_planks at (1, -60, -3).\n"
+  },
+  {
+   "id": "Q32",
+   "item": "chestLidMove: own open lists no player; Steve's open lists Steve; the recording bot is never listed",
+   "ok": true,
+   "detail": [
+    "2s chestLidMove chest closed at -4,-60,0; players near: Steve 1.5m (2 times)",
+    "4s chestLidMove chest open viewers=1 at -4,-60,0; players near: Steve 1.5m",
+    "10s chestLidMove chest closed at -4,-60,0; players near: none",
+    "10s chestLidMove chest open viewers=1 at -4,-60,0; players near: none",
+    "11s windowClose chest at -4,-60,0",
+    "11s windowOpen chest at -4,-60,0"
+   ]
+  },
+  {
+   "id": "Q23",
+   "item": "!findEntities(\"cow\") uses radius 16: the cow at 10 m, not the one at 25 m",
+   "ok": true,
+   "detail": "1 entity within 16 blocks:\n- [12] cow at 18.5, -60, 0.5 (10m)"
+  },
+  {
+   "id": "Q41",
+   "item": "crafting result reads the count after the craft",
+   "ok": true,
+   "detail": "Action output:\nSuccessfully crafted oak_planks, you now have 4 oak_planks.\n"
+  },
+  {
+   "id": "Q10/Q11",
+   "item": "agent_01: item_collecting and elbow_room start off (modes_init)",
+   "ok": true,
+   "detail": {
+    "started_off": [
+     "item_collecting",
+     "elbow_room"
+    ],
+    "scripted_chat_off": true
+   }
+  },
+  {
+   "id": "Q10/Q11",
+   "item": "agent_02: item_collecting and elbow_room start off (modes_init)",
+   "ok": true,
+   "detail": {
+    "started_off": [
+     "item_collecting",
+     "elbow_room"
+    ],
+    "scripted_chat_off": true
+   }
+  },
+  {
+   "id": "Q10",
+   "item": "dropped items 4 blocks away are not picked up (mode off)",
+   "ok": true,
+   "detail": {
+    "items_after_20s_off": "passed. Count: 1",
+    "activations_off": 0,
+    "items_after_setMode_on": "failed",
+    "activations_on": 1,
+    "inventory_after": "\nINVENTORY\n- cobblestone: 8\nWEARING: Nothing\n"
+   }
+  },
+  {
+   "id": "Q10",
+   "item": "!setMode(\"item_collecting\", true) turns it back on",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q11",
+   "item": "a player standing on agent_02 for 20 s does not move it",
+   "ok": true,
+   "detail": {
+    "pos_before": {
+     "x": 8.5,
+     "y": -60,
+     "z": 0.5
+    },
+    "pos_after": {
+     "x": 8.5,
+     "y": -60,
+     "z": 0.5
+    },
+    "moved": 0,
+    "activations": 0,
+    "decisions_during": 4
+   }
+  },
+  {
+   "id": "Q13",
+   "item": "\"Fighting zombie!\" goes to the operators' log (scripted_line kind mode) when self_defense fights",
+   "ok": true,
+   "detail": {
+    "activations": [
+     "self_defense"
+    ],
+    "lines": [
+     "Fighting zombie!"
+    ]
+   }
+  },
+  {
+   "id": "Q13",
+   "item": "no mode line or scripted line in public chat (player view and server chat log)",
+   "ok": true,
+   "detail": {
+    "agent_lines_seen_by_player": 244,
+    "server_chat_lines": 172,
+    "scripted": []
+   }
+  },
+  {
+   "id": "Q13",
+   "item": "scripted lines logged: spawn (both), clean_kill + typed_command_reply (agent_01), stfu + self_prompt_stopped (agent_02)",
+   "ok": true,
+   "detail": {
+    "agent_01": [
+     "spawn",
+     "mode",
+     "typed_command_reply",
+     "clean_kill"
+    ],
+    "agent_02": [
+     "spawn",
+     "mode",
+     "stfu",
+     "self_prompt_stopped"
+    ]
+   }
+  },
+  {
+   "id": "Q8",
+   "item": "!goToCoordinates goes through the dirt wall (no detour search)",
+   "ok": true,
+   "detail": {
+    "result": "Action output:\nYou have reached at 0.5, -60, 10.5.\n",
+    "seconds": 3.4,
+    "end_pos": {
+     "x": 0.5,
+     "y": -60,
+     "z": 9.37
+    },
+    "wall_blocks": 120,
+    "wall_blocks_broken": 2
+   }
+  },
+  {
+   "id": "Q16b",
+   "item": "agent_01: every model call is self-prompted (no decision started by a message)",
+   "ok": true,
+   "detail": {
+    "decisions": 88,
+    "not_self": []
+   }
+  },
+  {
+   "id": "Q16b",
+   "item": "agent_01: no chat message arrives as its own \"name: text\" turn",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q16b",
+   "item": "agent_02: every model call is self-prompted (no decision started by a message)",
+   "ok": true,
+   "detail": {
+    "decisions": 87,
+    "not_self": []
+   }
+  },
+  {
+   "id": "Q16b",
+   "item": "agent_02: no chat message arrives as its own \"name: text\" turn",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "Q16b",
+   "item": "every chat line and whisper (player and agents) is shown to its recipient in a \"Messages since your last turn:\" block",
+   "ok": true,
+   "detail": [
+    {
+     "to": "agent_01",
+     "line": "[chat] Steve: hello everyone #h1",
+     "t": 1795607478.6,
+     "shown_after_s": 1,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_02",
+     "line": "[chat] Steve: hello everyone #h1",
+     "t": 1795607478.6,
+     "shown_after_s": 2,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_01",
+     "line": "[whisper] Steve: psst agent_01 #h2",
+     "t": 1795607486.603,
+     "shown_after_s": 1.3,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_01",
+     "line": "[chat] Steve: !stop #h3",
+     "t": 1795607506.609,
+     "shown_after_s": 0.9,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_02",
+     "line": "[chat] Steve: !stop #h3",
+     "t": 1795607506.609,
+     "shown_after_s": 1.8,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_02",
+     "line": "[whisper] Steve: !inventory #h6",
+     "t": 1795607516.612,
+     "shown_after_s": 4.2,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_01",
+     "line": "[chat] Steve: during action #h7",
+     "t": 1795607529.924,
+     "shown_after_s": 11.9,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_02",
+     "line": "[chat] Steve: during action #h7",
+     "t": 1795607529.924,
+     "shown_after_s": 3.3,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_01",
+     "line": "[chat] Steve: wake up #h4",
+     "t": 1795607573.639,
+     "shown_after_s": 1.3,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_02",
+     "line": "[chat] Steve: wake up #h4",
+     "t": 1795607573.639,
+     "shown_after_s": 4.1,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_01",
+     "line": "[chat] Steve: after restart #h5",
+     "t": 1795607663.823,
+     "shown_after_s": 1.4,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_02",
+     "line": "[chat] Steve: after restart #h5",
+     "t": 1795607663.823,
+     "shown_after_s": 1,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_01",
+     "line": "[whisper] agent_02: note from agent_02 #b1",
+     "t": 1795607492.988,
+     "shown_after_s": 2.1,
+     "in_queued_block": true
+    },
+    {
+     "to": "agent_02",
+     "line": "[chat] agent_01: public from agent_01 #a1",
+     "t": 1795607492.044,
+     "shown_after_s": 3.9,
+     "in_queued_block": true
+    }
+   ]
+  },
+  {
+   "id": "Q16b",
+   "item": "no request was aborted before the shutdown (nothing cancels a call)",
+   "ok": true,
+   "detail": {
+    "before_end": 0,
+    "all": 2
+   }
+  },
+  {
+   "id": "Q16b",
+   "item": "the old agents-only header never appears",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "Q16b",
+   "item": "a player's typed \"!stop #h3\" is queued as text, not run",
+   "ok": true,
+   "detail": {
+    "stop_results": 0
+   }
+  },
+  {
+   "id": "Q16b",
+   "item": "!stfu ends at the next queued message (shut_up_ended)",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "id": "restart",
+   "item": "!restart: agent_01 exited (clean_kill) and a new process started; Steve saw it in game again",
+   "ok": true,
+   "detail": {
+    "clean_kill": "Killing agent process...",
+    "restarted": true,
+    "seen_back": true
+   }
+  },
+  {
+   "id": "bench",
+   "item": "new bench events present: modes_init, chat_in, chat_queue_shown, scripted_line, shut_up_ended",
+   "ok": true,
+   "detail": [
+    "action_end",
+    "action_start",
+    "agent_start",
+    "chat_in",
+    "chat_queue_shown",
+    "clean_kill",
+    "command_result",
+    "decision",
+    "docs_retrieved",
+    "embedding_cache",
+    "init_message_skipped",
+    "llm_call",
+    "memory_summary_done",
+    "mode_activation",
+    "modes_init",
+    "scripted_line",
+    "self_prompt_kept",
+    "self_prompt_restart",
+    "self_prompt_start",
+    "self_prompt_stopped",
+    "shut_up_ended"
+   ]
+  },
+  {
+   "id": "noLLM",
+   "item": "no request to LM Studio (port 1234); every model call went to the stub",
+   "ok": true,
+   "detail": {
+    "chat": 177,
+    "memory": 54,
+    "embeddings": 498,
+    "other": 0,
+    "aborted": 2
+   }
+  },
+  {
+   "id": "server",
+   "item": "Paper stopped with exit code 0",
+   "ok": true,
+   "detail": 0
+  }
+ ]
+}

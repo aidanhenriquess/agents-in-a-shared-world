@@ -1,0 +1,78 @@
+{
+ "process_exits": [],
+ "process_restarts": [],
+ "agent_01": {
+  "events": {
+   "agent_start": 1,
+   "embedding_cache": 1,
+   "self_prompt_start": 1,
+   "self_prompt_kept": 1,
+   "mode_activation": 3,
+   "action_start": 9,
+   "action_end": 9,
+   "llm_call": 18,
+   "decision": 14,
+   "command_result": 14,
+   "docs_retrieved": 11,
+   "memory_summary_done": 4
+  },
+  "agent_start": 1,
+  "clean_kill": [],
+  "pids": [
+   77392
+  ],
+  "commands": 14,
+  "commands_without_text": [],
+  "mode_activations": [
+   [
+    "elbow_room",
+    null
+   ],
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ],
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ]
+  ],
+  "mode_interrupted_commands": [
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ],
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ]
+  ],
+  "decisions": 14,
+  "decisions_unknown_command": [],
+  "discarded": []
+ },
+ "agent_02": {
+  "events": {
+   "agent_start": 1,
+   "embedding_cache": 1,
+   "self_prompt_start": 1,
+   "llm_call": 14,
+   "decision": 12,
+   "command_result": 12,
+   "docs_retrieved": 10,
+   "memory_summary_done": 2
+  },
+  "agent_start": 1,
+  "clean_kill": [],
+  "pids": [
+   77393
+  ],
+  "commands": 12,
+  "commands_without_text": [],
+  "mode_activations": [],
+  "mode_interrupted_commands": [],
+  "decisions": 12,
+  "decisions_unknown_command": [],
+  "discarded": []
+ }
+}

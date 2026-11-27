@@ -10,6 +10,15 @@ optionally sets /tick rate, starts sysmon + spark TPS sampling, starts Mindcraft
 runs warm-up + measure, stops Mindcraft, then `save-all flush` + `stop`, and MOVES the final world and the bots'
 memory folders into the run folder. Output: results/raw/stageB/<model>_K<k>[_tick<r>][_<label>]/
 Nothing is deleted.
+
+run_meta.json records every condition of the run (common/conditions.py; QUESTIONS.md Q20): the effective Mindcraft
+settings (settings.js defaults + bench overrides) with the effective value of every extended_commands sub-setting and
+of the tree's gate functions, the prompts/examples/modes the profiles give, the model and its LM Studio load flags,
+the world, a condition_id, the code (git state, a content hash of the Mindcraft tree at start and at end, dependency
+versions, bench file hashes) with a code_id, the profiles' sha256 (copies in profiles_used/), and the shared
+embedding cache before and after. --condition adds a free-text label. Preflight refuses profiles that no longer match
+what setup/gen_profiles.py would write (e.g. a stale static_first prompt copy), and a --capture-prompts run while
+stage_a/templates/<model>/ still holds templates (move them to stage_a/templates_archive/ first).
 """
 from __future__ import annotations
 
@@ -26,10 +35,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
 from benchlib import (CLEAN_WORLD_DIR, LIVE_DIR, PROFILES_DIR, RAW, ROOT, WORLD_DIRS, git_commit,  # noqa: E402
-                      git_short_patch_hash, java_major, lms_ps, lmstudio_models, load_config, node_version,
-                      now_stamp, on_ac_power, resolve_java, start_caffeinate, unique_dir, write_json)
+                      git_short_patch_hash, java_major, lms_ps, lms_ps_json, lms_run, lmstudio_models, load_config,
+                      node_version, now_stamp, on_ac_power, resolve_java, start_caffeinate, unique_dir, write_json)
+import conditions  # noqa: E402  (common/conditions.py: run_meta condition record)
 from paper import PaperServer, TpsSampler  # noqa: E402
 from sysmon import SysMon  # noqa: E402
+
+RECORDS_CONDITIONS = True  # the overnight kit checks this before adding its own run_meta fields
 
 
 def port_free(port: int) -> bool:
@@ -85,6 +97,7 @@ def main() -> int:
     ap.add_argument("--tick-rate", type=float, default=None)
     ap.add_argument("--capture-prompts", type=int, default=0, help="dump first N full prompts per agent (for Stage A templates)")
     ap.add_argument("--label", default="")
+    ap.add_argument("--condition", default="", help="free-text label of the experimental condition (run_meta condition_label)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
@@ -135,8 +148,29 @@ def main() -> int:
         problems.append(f"another bench model is also loaded ({other}); unload it so only one model is resident")
     if on_ac_power() is False:
         problems.append("running on battery — plug in power")
+    # static_first profiles carry a frozen copy of the conversing prompt, default-order ones inherit the tree's
+    # _default.json: a prompt edit (or a modes change in bench.config.json) reaches them only after gen_profiles.py
+    if all(Path(p).exists() for p in profiles) and (mc_dir / "profiles" / "defaults" / "_default.json").exists():
+        problems += conditions.profile_problems(cfg, a.model, mc_dir, profiles)
+    # a capture adds files to stage_a/templates/<model>/; templates already there may come from another setup (those
+    # from before 2026-11-25 are the old setup), and Stage A would then mix both
+    tpl_dest = ROOT / "stage_a" / "templates" / a.model
+    old_tpl = sorted(tpl_dest.glob("*.json")) if a.capture_prompts and tpl_dest.is_dir() else []
+    if old_tpl:
+        problems.append(f"{tpl_dest} already has {len(old_tpl)} templates; move them to "
+                        f"stage_a/templates_archive/<a new folder>/ before capturing (never delete them), so Stage A "
+                        "does not mix prompts of different setups")
 
+    settings = dict(mc["settings_overrides"])
+    settings["port"] = int(srv_cfg["properties"]["server-port"])
+    settings["mindserver_port"] = int(mc["mindserver_port"])
+    # the environment Mindcraft gets (main.js also reads PROFILES etc. from it), for the run record
+    record_env = {**os.environ, "PROFILES": json.dumps(profiles)}
     print(json.dumps(plan, indent=2))
+    if a.dry_run and (mc_dir / "settings.js").exists():
+        eff = conditions.effective_settings(mc_dir, settings, record_env)
+        print("effective sub-settings: " + json.dumps(eff.get("sub_settings") or eff.get("error")))
+        print("gates on: " + json.dumps(eff.get("gates_on")))
     if problems:
         print("\nPREFLIGHT PROBLEMS:\n  - " + "\n  - ".join(problems))
         if not a.dry_run:
@@ -165,9 +199,6 @@ def main() -> int:
         if (CLEAN_WORLD_DIR / d).exists():
             shutil.copytree(CLEAN_WORLD_DIR / d, LIVE_DIR / d)
 
-    settings = dict(mc["settings_overrides"])
-    settings["port"] = int(srv_cfg["properties"]["server-port"])
-    settings["mindserver_port"] = int(mc["mindserver_port"])
     meta = {
         "plan": plan, "started": time.time(), "config_snapshot": cfg,
         "mindcraft_commit": git_commit(mc_dir), "bench_patch_sha256_16": git_short_patch_hash(),
@@ -175,6 +206,13 @@ def main() -> int:
         "self_prompt": mc["self_prompt"], "keep_alive": mc["keep_alive"],
         "lmstudio_models": snap, "lms_ps": lms_ps(), "concurrency_setting_as_recorded": lm.get("concurrency_setting_as_recorded"),
     }
+    try:  # every condition of the run (recording must never stop a run)
+        meta.update(conditions.collect_conditions(
+            cfg, a.model, mc_dir, settings, profiles, label=a.condition, bench_root=ROOT, tick_rate=tick_rate,
+            env=record_env, lms_ps_json=lms_ps_json, lms_run=lms_run))
+        meta["profiles_used"] = conditions.keep_profile_copies(profiles, run_dir / "profiles_used")
+    except Exception as e:  # noqa: BLE001
+        meta["conditions_error"] = f"{type(e).__name__}: {e}"
     write_json(run_dir / "run_meta.json", meta)
 
     server = PaperServer(LIVE_DIR, java, srv_cfg["paper_jar"], srv_cfg["xms"], srv_cfg["xmx"], run_dir / "server_console.log")
@@ -260,6 +298,11 @@ def main() -> int:
                 bots_out.mkdir(exist_ok=True)
                 shutil.move(str(bd), str(bots_out / nm))
         meta.update({"t_end": time.time(), "status": status, "server_exit_code": rc})
+        try:  # other work may edit the tree while a run is going: record whether the code changed under the run
+            meta.update(conditions.code_at_end(meta, mc_dir))
+            meta["embedding_cache_at_end"] = conditions.embedding_cache_state(mc_dir, record_env)
+        except Exception as e:  # noqa: BLE001
+            meta["code_at_end"] = {"error": f"{type(e).__name__}: {e}"}
         write_json(run_dir / "run_meta.json", meta)
         if caff:
             caff.terminate()

@@ -1,0 +1,15 @@
+const mem = (l) => { global.gc && global.gc(); const m = process.memoryUsage(); console.log(l.padEnd(28), 'rss', (m.rss/2**20).toFixed(0), 'heap', (m.heapUsed/2**20).toFixed(0), 'ext', (m.external/2**20).toFixed(0), 'cpu_ms', (process.cpuUsage().user/1000).toFixed(0)); };
+const MC = process.argv[2];
+mem('bare');
+const { createRequire } = await import('module');
+const require = createRequire(MC + '/package.json');
+require('mineflayer'); mem('mineflayer');
+const md = require('minecraft-data'); mem('minecraft-data (module)');
+const d = md('1.21.11'); mem('minecraft-data 1.21.11');
+require('mineflayer-pathfinder'); require('mineflayer-pvp'); require('mineflayer-collectblock'); mem('pathfinder/pvp/collectblock');
+await import(MC + '/src/agent/settings.js');
+const { setSettings } = await import(MC + '/src/agent/settings.js');
+setSettings({ ...(await import(MC + '/settings.js')).default, minecraft_version: '1.21.11' });
+await import(MC + '/src/utils/mcdata.js'); mem('mcdata.js');
+await import(MC + '/src/agent/agent.js'); mem('agent.js graph');
+const os = require('os');

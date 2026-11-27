@@ -1,0 +1,3 @@
+signature lines 82 calls parsed OK 100 failed 2
+  FAIL !searchForBlock("oak_log", 1) -> Error: Param 'search_range' must be an element of [10, 512).
+  FAIL !searchForEntity("oak_log", 1) -> Error: Param 'search_range' must be an element of [32, 512).

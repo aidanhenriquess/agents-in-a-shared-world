@@ -1,0 +1,11 @@
+mine_qwen36_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+mine_qwen36_absent.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+mine_andy42_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+mine_andy42_absent.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+repo_qwen36_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+repo_qwen36_absent.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+repo_andy42_false.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+repo_andy42_absent.json: requests=24/24 identical_requests=True docs=True convo=True bot_responder=True
+flag-off docs (pre) == baseline_pre_tier1 docs
+flag-off docs (mine) == baseline_pre_tier1 docs
+flag-off docs (repo) == baseline_pre_tier1 docs

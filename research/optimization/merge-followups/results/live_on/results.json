@@ -1,0 +1,693 @@
+[
+  {
+    "group": "craft",
+    "message": "oak_planks x1 #0",
+    "pass": true,
+    "out": "236 ms: Successfully crafted oak_planks, you now have 4 oak_planks.",
+    "ms": 236
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x2 #1",
+    "pass": true,
+    "out": "337 ms: Successfully crafted oak_planks, you now have 8 oak_planks.",
+    "ms": 337
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x3 #2",
+    "pass": true,
+    "out": "408 ms: Successfully crafted oak_planks, you now have 12 oak_planks.",
+    "ms": 408
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x1 #3",
+    "pass": true,
+    "out": "232 ms: Successfully crafted oak_planks, you now have 4 oak_planks.",
+    "ms": 232
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x2 #4",
+    "pass": true,
+    "out": "312 ms: Successfully crafted oak_planks, you now have 8 oak_planks.",
+    "ms": 312
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x3 #5",
+    "pass": true,
+    "out": "403 ms: Successfully crafted oak_planks, you now have 12 oak_planks.",
+    "ms": 403
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x1 #6",
+    "pass": true,
+    "out": "216 ms: Successfully crafted oak_planks, you now have 4 oak_planks.",
+    "ms": 216
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x2 #7",
+    "pass": true,
+    "out": "311 ms: Successfully crafted oak_planks, you now have 8 oak_planks.",
+    "ms": 311
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x3 #8",
+    "pass": true,
+    "out": "412 ms: Successfully crafted oak_planks, you now have 12 oak_planks.",
+    "ms": 412
+  },
+  {
+    "group": "craft",
+    "message": "oak_planks x1 #9",
+    "pass": true,
+    "out": "214 ms: Successfully crafted oak_planks, you now have 4 oak_planks.",
+    "ms": 214
+  },
+  {
+    "group": "craft",
+    "message": "stick x1 #0",
+    "pass": true,
+    "out": "248 ms: Successfully crafted stick, you now have 4 stick.",
+    "ms": 248
+  },
+  {
+    "group": "craft",
+    "message": "stick x2 #1",
+    "pass": true,
+    "out": "369 ms: Successfully crafted stick, you now have 8 stick.",
+    "ms": 369
+  },
+  {
+    "group": "craft",
+    "message": "stick x3 #2",
+    "pass": true,
+    "out": "471 ms: Successfully crafted stick, you now have 12 stick.",
+    "ms": 471
+  },
+  {
+    "group": "craft",
+    "message": "stick x1 #3",
+    "pass": true,
+    "out": "248 ms: Successfully crafted stick, you now have 4 stick.",
+    "ms": 248
+  },
+  {
+    "group": "craft",
+    "message": "stick x2 #4",
+    "pass": true,
+    "out": "372 ms: Successfully crafted stick, you now have 8 stick.",
+    "ms": 372
+  },
+  {
+    "group": "craft",
+    "message": "stick x3 #5",
+    "pass": true,
+    "out": "485 ms: Successfully crafted stick, you now have 12 stick.",
+    "ms": 485
+  },
+  {
+    "group": "craft",
+    "message": "stick x1 #6",
+    "pass": true,
+    "out": "242 ms: Successfully crafted stick, you now have 4 stick.",
+    "ms": 242
+  },
+  {
+    "group": "craft",
+    "message": "stick x2 #7",
+    "pass": true,
+    "out": "358 ms: Successfully crafted stick, you now have 8 stick.",
+    "ms": 358
+  },
+  {
+    "group": "craft",
+    "message": "stick x3 #8",
+    "pass": true,
+    "out": "465 ms: Successfully crafted stick, you now have 12 stick.",
+    "ms": 465
+  },
+  {
+    "group": "craft",
+    "message": "stick x1 #9",
+    "pass": true,
+    "out": "237 ms: Successfully crafted stick, you now have 4 stick.",
+    "ms": 237
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #0",
+    "pass": true,
+    "out": "294 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 294
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #1",
+    "pass": true,
+    "out": "283 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 283
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #2",
+    "pass": true,
+    "out": "301 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 301
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #3",
+    "pass": true,
+    "out": "308 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 308
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #4",
+    "pass": true,
+    "out": "287 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 287
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #5",
+    "pass": true,
+    "out": "290 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 290
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #6",
+    "pass": true,
+    "out": "301 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 301
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #7",
+    "pass": true,
+    "out": "286 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 286
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #8",
+    "pass": true,
+    "out": "291 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 291
+  },
+  {
+    "group": "craft",
+    "message": "crafting_table x1 #9",
+    "pass": true,
+    "out": "284 ms: Successfully crafted crafting_table, you now have 1 crafting_table.",
+    "ms": 284
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #0",
+    "pass": true,
+    "out": "442 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 442
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #1",
+    "pass": true,
+    "out": "718 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 718
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #2",
+    "pass": true,
+    "out": "1049 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1049
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #3",
+    "pass": true,
+    "out": "1105 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1105
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #4",
+    "pass": true,
+    "out": "1122 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1122
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #5",
+    "pass": true,
+    "out": "1048 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1048
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #6",
+    "pass": true,
+    "out": "1026 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1026
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #7",
+    "pass": true,
+    "out": "1039 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1039
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #8",
+    "pass": true,
+    "out": "1076 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1076
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (table) x1 #9",
+    "pass": true,
+    "out": "1059 ms: Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+    "ms": 1059
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #0",
+    "pass": true,
+    "out": "1030 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1030
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #1",
+    "pass": true,
+    "out": "1069 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1069
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #2",
+    "pass": true,
+    "out": "1122 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1122
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #3",
+    "pass": true,
+    "out": "1027 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1027
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #4",
+    "pass": true,
+    "out": "1041 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1041
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #5",
+    "pass": true,
+    "out": "1061 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1061
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #6",
+    "pass": true,
+    "out": "1012 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1012
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #7",
+    "pass": true,
+    "out": "1096 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1096
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #8",
+    "pass": true,
+    "out": "1076 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1076
+  },
+  {
+    "group": "craft",
+    "message": "stone_pickaxe (table) x1 #9",
+    "pass": true,
+    "out": "1052 ms: Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+    "ms": 1052
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #0",
+    "pass": true,
+    "out": "1267 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1267
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #1",
+    "pass": true,
+    "out": "1139 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1139
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #2",
+    "pass": true,
+    "out": "1105 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1105
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #3",
+    "pass": true,
+    "out": "1243 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1243
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #4",
+    "pass": true,
+    "out": "1134 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1134
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #5",
+    "pass": true,
+    "out": "1094 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1094
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #6",
+    "pass": true,
+    "out": "1135 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1135
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #7",
+    "pass": true,
+    "out": "1234 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1234
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #8",
+    "pass": true,
+    "out": "1132 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1132
+  },
+  {
+    "group": "craft",
+    "message": "furnace (table) x1 #9",
+    "pass": true,
+    "out": "1121 ms: Successfully crafted furnace, you now have 1 furnace.",
+    "ms": 1121
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #0",
+    "pass": true,
+    "out": "1153 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1153
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #1",
+    "pass": true,
+    "out": "1103 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1103
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #2",
+    "pass": true,
+    "out": "1192 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1192
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #3",
+    "pass": true,
+    "out": "1174 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1174
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #4",
+    "pass": true,
+    "out": "1184 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1184
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #5",
+    "pass": true,
+    "out": "1185 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1185
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #6",
+    "pass": true,
+    "out": "1107 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1107
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #7",
+    "pass": true,
+    "out": "1166 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1166
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #8",
+    "pass": true,
+    "out": "1137 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1137
+  },
+  {
+    "group": "craft",
+    "message": "chest (table) x1 #9",
+    "pass": true,
+    "out": "1133 ms: Successfully crafted chest, you now have 1 chest.",
+    "ms": 1133
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (carried table) x1 #0",
+    "pass": true,
+    "out": "5925 ms: Collected 1 crafting_table block. Inventory change: crafting_table x1.",
+    "ms": 5925
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (carried table) x1 #1",
+    "pass": true,
+    "out": "5422 ms: Collected 1 crafting_table block. Inventory change: crafting_table x1.",
+    "ms": 5422
+  },
+  {
+    "group": "craft",
+    "message": "wooden_pickaxe (carried table) x1 #2",
+    "pass": true,
+    "out": "5386 ms: Collected 1 crafting_table block. Inventory change: crafting_table x1.",
+    "ms": 5386
+  },
+  {
+    "group": "smelt",
+    "message": "raw_iron x2: no restart, 2 iron_ingot, client == server at return and 2 s later",
+    "pass": true,
+    "out": "21363 ms; kills []; Action output:\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nSuccessfully smelted raw_iron, got 2 iron_ingot.\nclient {\"iron_ingot\":2} server {\"iron_ingot\":2}"
+  },
+  {
+    "group": "smelt",
+    "message": "beef x2: no restart, 2 cooked_beef, client == server at return and 2 s later",
+    "pass": true,
+    "out": "20557 ms; kills []; Action output:\nUsing coal as fuel.\nAdded 1 coal to furnace fuel.\nSuccessfully smelted beef, got 2 cooked_beef.\nclient {\"cooked_beef\":2,\"coal\":1} server {\"cooked_beef\":2,\"coal\":1}"
+  },
+  {
+    "group": "pathcheck",
+    "message": "cup #0: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pass": true,
+    "out": "3748 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3000.",
+    "ms": 3748,
+    "dug": 0,
+    "mode": "nondestructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "cup #1: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pass": true,
+    "out": "3717 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3040.",
+    "ms": 3717,
+    "dug": 0,
+    "mode": "nondestructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "cup #2: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pass": true,
+    "out": "3717 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3080.",
+    "ms": 3717,
+    "dug": 0,
+    "mode": "nondestructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "cup #3: !goToCoordinates walks round (non-destructive path, 0 blocks dug)",
+    "pass": true,
+    "out": "3702 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3070, -60, 3120.",
+    "ms": 3702,
+    "dug": 0,
+    "mode": "nondestructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "wall detour #0: walks round the 30-block wall",
+    "pass": true,
+    "out": "3871 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3128, -60, 3000.",
+    "ms": 3871,
+    "dug": 0,
+    "mode": "nondestructive",
+    "corrections": 0
+  },
+  {
+    "group": "pathcheck",
+    "message": "wall detour #1: walks round the 30-block wall",
+    "pass": true,
+    "out": "4676 ms, mode nondestructive, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3128, -60, 3050.",
+    "ms": 4676,
+    "dug": 0,
+    "mode": "nondestructive",
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !goToCoordinates #0: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2749 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3009.",
+    "ms": 2749,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !travelTo #0: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2758 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3009 (distance 0.7).",
+    "ms": 2758,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !goToCoordinates #1: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2797 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3029.",
+    "ms": 2797,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !travelTo #1: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2801 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3029 (distance 0.7).",
+    "ms": 2801,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !goToCoordinates #2: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2766 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3049.",
+    "ms": 2766,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !travelTo #2: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2775 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3049 (distance 0.7).",
+    "ms": 2775,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !goToCoordinates #3: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2766 ms, dug 0, corrections 0: Action output: Found non-destructive path. You have reached at 3206, -60, 3069.",
+    "ms": 2766,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "corners",
+    "message": "tunnel !travelTo #3: through 4 inside corners, no snag",
+    "pass": true,
+    "out": "2807 ms, dug 0, corrections 0: Action output: travelTo: success. Reached 3226, -60, 3069 (distance 0.7).",
+    "ms": 2807,
+    "dug": 0,
+    "corrections": 0
+  },
+  {
+    "group": "torch",
+    "message": "torch_placing places the same torches with the fast check as with the original order",
+    "pass": true,
+    "out": "{\"fast\":{\"open_ground\":1,\"torch_3_away\":1,\"moved_12\":2,\"no_torch_left\":2,\"searches_in_5s_without_torch\":0,\"placed\":[\"(2940, -60, 3000)\",\"(2952, -60, 3000)\"]},\"original\":{\"open_ground\":1,\"torch_3_away\":1,\"moved_12\":2,\"no_torch_left\":2,\"searches_in_5s_without_torch\":34,\"placed\":[\"(2880, -60, 3000)\",\"(2892, -60, 3000)\"]}}"
+  },
+  {
+    "group": "torch",
+    "message": "with no torch in the inventory the fast check runs no block search (original: two per modes tick)",
+    "pass": true,
+    "out": "fast 0, original 34 searches in 5 s"
+  },
+  {
+    "group": "torch",
+    "message": "shouldPlaceTorch cost per call with no torch in the inventory (microseconds)",
+    "pass": true,
+    "out": "{\"original\":[6643,6645.2],\"fast\":[0.2,0.2]}"
+  },
+  {
+    "group": "viewer",
+    "message": "render_bot_view: prismarine-viewer is imported on demand and serves the bot view",
+    "pass": true,
+    "out": "HTTP 200 after 524 ms"
+  },
+  {
+    "group": "viewer",
+    "message": "viewer port closed again",
+    "pass": true,
+    "out": ""
+  },
+  {
+    "group": "viewer",
+    "message": "allow_vision: the camera module is imported on demand and !lookAtPosition captures an image",
+    "pass": true,
+    "out": "camera \"ready\" after 775 ms; lookAtPosition: \"Looking at coordinate 2872, -60, 3000\\nImage analysis: \\\"stub image description\\nNo block in center view\\\"\"; screenshots [\"screenshot_2026-11-24T15-37-35-908Z.jpg\"]"
+  }
+]

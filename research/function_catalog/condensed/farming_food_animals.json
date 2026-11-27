@@ -1,0 +1,373 @@
+{
+  "category": "farming_food_animals",
+  "functions": [
+    {
+      "name": "getFoodInfo",
+      "layer": "query",
+      "description": "For given item names (or all items in inventory), return whether each is edible, food points, saturation, effective quality, always-edible flag, and known status effects.",
+      "params": [
+        {"name": "itemNames", "type": "string[]", "description": "Optional list of item names; omit to use every item in the inventory"}
+      ],
+      "mineflayer_basis": "bot.registry.foodsByName / foods (foodPoints, saturation, effectiveQuality), bot.inventory.items()",
+      "complexity": "S",
+      "example_uses": [
+        "Compare cooked vs raw food values before smelting",
+        "Rank crop and animal products by food points per item to decide what to cultivate",
+        "Check which inventory items are edible before choosing a trade or a meal"
+      ],
+      "implementation_notes": "Effects (e.g. hunger from rotten flesh/raw chicken, golden apple buffs) are not in the registry; add a small static table from the wiki. Returns plain numbers only.",
+      "merged_from": ["getFoodInfo", "getFoodValues"],
+      "raw_refs": ["d-farming", "d-survival"],
+      "sources": ["https://minecraft.wiki/w/Hunger", "https://minecraft.wiki/w/Smoker", "https://github.com/link-discord/mineflayer-auto-eat"]
+    },
+    {
+      "name": "getFishingBobberState",
+      "layer": "query",
+      "description": "Report whether the bot has a fishing bobber out, its position, whether it is in water, whether it is hooked to an entity, and recent vertical velocity (bite indicator).",
+      "params": [],
+      "mineflayer_basis": "bot.entities with name 'fishing_bobber' owned by bot; entity.velocity; bot.blockAt at bobber position",
+      "complexity": "S",
+      "example_uses": [
+        "Check whether a cast landed in open water",
+        "Detect the bite moment in a custom fishing loop written via !newAction",
+        "Debug why a fishing attempt stalls"
+      ],
+      "implementation_notes": "Mineflayer does not document bobber events; use entity lookup by owner and velocity delta.",
+      "merged_from": ["getFishingBobberState"],
+      "raw_refs": ["d-farming"],
+      "sources": ["https://minecraft.wiki/w/Fishing", "https://github.com/PrismarineJS/mineflayer/blob/master/examples/fisherman.js"]
+    },
+    {
+      "name": "useItemOnEntity",
+      "layer": "command",
+      "description": "Approach an entity (by id, or nearest of a type) and right-click it with a named inventory item or an empty hand, optionally in the off hand, while sneaking, at a hit offset, and repeated N times. Returns the resulting entity state change and inventory delta.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Target entity id; alternatively use entityType"},
+        {"name": "entityType", "type": "string", "description": "Nearest entity of this type, used when entityId is omitted"},
+        {"name": "itemName", "type": "string", "description": "Item to hold, or 'hand' for an empty hand"},
+        {"name": "hand", "type": "string", "description": "'main' or 'off' (default main)"},
+        {"name": "sneak", "type": "boolean", "description": "Hold sneak during the interaction"},
+        {"name": "times", "type": "number", "description": "Repeat count (default 1)"},
+        {"name": "offset", "type": "object", "description": "Optional {x,y,z} hit position relative to the entity, for entities with sub-slots such as armor stands"},
+        {"name": "approach", "type": "boolean", "description": "Walk into reach first (default true)"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.lookAt, bot.useOn(entity) / bot.activateEntity / activateEntityAt, pathfinder GoalFollow/GoalNear",
+      "complexity": "M",
+      "example_uses": [
+        "Wheat on a cow, shears on a sheep, empty bucket on a cow",
+        "Lead or saddle on a horse, name tag on any mob",
+        "Food item or any other item on a player or villager to trigger that entity's interaction",
+        "Dye on a sheep or armor piece on an armor stand at a given hit offset"
+      ],
+      "implementation_notes": "Clearly more general replacement for skills.useToolOn / !useOn (name-only, fixed tool list). Single interaction primitive that subsumes per-action functions such as feed, shear, milk, saddle, name, attach lead. No ownership or species checks; return what the server did. Expose as a !command and as skills.useItemOnEntity.",
+      "merged_from": ["useItemOnEntity", "interactWithEntity", "useHeldItemOnEntity"],
+      "raw_refs": ["d-farming", "d-animals", "h-research-frameworks", "gap-animal-husbandry-pets-leads", "h-mc-wiki"],
+      "sources": ["https://minecraft.wiki/w/Breeding", "https://minecraft.wiki/w/Shears", "https://minecraft.wiki/w/Bucket", "https://minecraft.wiki/w/Wolf", "https://minecraft.wiki/w/Lead", "https://minecraft.wiki/w/Name_Tag", "https://minecraft.wiki/w/Sheep", "https://minecraft.wiki/w/Saddle", "https://minecraft.wiki/w/Controls", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js", "https://arxiv.org/html/2411.00114v1", "https://arxiv.org/html/2412.21033v2"]
+    },
+    {
+      "name": "mountOrDismountEntity",
+      "layer": "skill",
+      "description": "Mount a rideable entity (by id or nearest of a type), or dismount from the current vehicle or mount.",
+      "params": [
+        {"name": "action", "type": "string", "description": "'mount' or 'dismount'"},
+        {"name": "entityId", "type": "number", "description": "Entity id to mount (mount only)"},
+        {"name": "entityType", "type": "string", "description": "Nearest entity of this type (mount only), used when entityId is omitted"}
+      ],
+      "mineflayer_basis": "bot.mount(entity), bot.dismount(), pathfinder goto to reach the entity",
+      "complexity": "S",
+      "example_uses": [
+        "Mount a saddled horse to travel faster",
+        "Board a boat to cross water, then dismount on the far shore",
+        "Mount a pig or strider that has been given a saddle"
+      ],
+      "implementation_notes": "Split out of interactWithEntity's 'mount' action so it is explicit and so dismount exists. Steering needs separate control states (bot.setControlState) or vehicle move packets; this function only attaches/detaches. Report vehicle entity id after the call.",
+      "merged_from": ["interactWithEntity (mount action)"],
+      "raw_refs": ["h-research-frameworks", "gap-animal-husbandry-pets-leads"],
+      "sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md", "https://minecraft.wiki/w/Saddle"]
+    },
+    {
+      "name": "tillBlocksInRegion",
+      "layer": "skill",
+      "description": "Use a hoe on all tillable blocks in a box so they become farmland, clearing blocks above them if needed.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"}
+      ],
+      "mineflayer_basis": "bot.activateBlock with hoe equipped, bot.findBlocks for grass_block/dirt/dirt_path, bot.dig for obstructions",
+      "complexity": "M",
+      "example_uses": [
+        "Prepare a plot for planting",
+        "Convert a lawn to farmland as a landscaping change",
+        "Turn dirt in a box to farmland to change what mobs can spawn or what a path looks like"
+      ],
+      "implementation_notes": "Region form of existing skills.tillAndSow (single-block); tillAndSow stays for compatibility. Does not plant; planting is done with placeBlock/useItemOnBlock.",
+      "merged_from": ["tillBlocksInRegion"],
+      "raw_refs": ["d-farming"],
+      "sources": ["https://minecraft.wiki/w/Tutorials/Crop_farming", "local:mindcraft-ce/src/agent/library/skills.js tillAndSow"]
+    },
+    {
+      "name": "fishWithRod",
+      "layer": "command",
+      "description": "Equip a fishing rod, cast toward a given water position or the nearest water, and reel in repeatedly until N catches, N casts, or a timeout is reached; returns items obtained.",
+      "params": [
+        {"name": "catches", "type": "number", "description": "Stop after this many items caught (optional)"},
+        {"name": "casts", "type": "number", "description": "Maximum number of casts (optional)"},
+        {"name": "timeoutSec", "type": "number", "description": "Overall timeout in seconds"},
+        {"name": "x", "type": "number", "description": "Optional target water x"},
+        {"name": "y", "type": "number", "description": "Optional target water y"},
+        {"name": "z", "type": "number", "description": "Optional target water z"}
+      ],
+      "mineflayer_basis": "bot.equip(fishing_rod), bot.lookAt, await bot.fish(), playerCollect event, inventory diff; bot.activateItem to cancel a cast",
+      "complexity": "M",
+      "example_uses": [
+        "Collect fish as a food source",
+        "Gather junk and treasure items from water",
+        "Cast at a specific position and reel whatever the hook pulls in, including dropped items or entities"
+      ],
+      "implementation_notes": "Wrap bot.fish with a timeout (known community wrapper pattern); verify rod in inventory; pull the bobber back via activateItem on timeout. Needs line of sight to water; handle 'Fishing cancelled'.",
+      "merged_from": ["fishForDuration", "fishWithRod", "fishAtWater"],
+      "raw_refs": ["d-farming", "d-survival", "h-mineflayer-api", "h-mineflayer-plugins"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/examples/fisherman.js", "https://minecraft.wiki/w/Fishing", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+    },
+    {
+      "name": "eatByRanking",
+      "layer": "command",
+      "description": "Eat items from the inventory, chosen by a ranking (food points, saturation, effective quality, saturation ratio, or lowest value) and excluding listed items, until the food level reaches a target or no eligible item remains.",
+      "params": [
+        {"name": "targetFood", "type": "number", "description": "Food level 0-20 to reach (default 20)"},
+        {"name": "rank", "type": "string", "description": "foodPoints|saturation|effectiveQuality|saturationRatio|lowest"},
+        {"name": "exclude", "type": "string[]", "description": "Item names never to eat; default empty"}
+      ],
+      "mineflayer_basis": "bot.registry.foods, bot.inventory.items(), bot.equip, bot.consume(), bot.food; optionally mineflayer-auto-eat bot.autoEat.eat({priority, bannedFood})",
+      "complexity": "S",
+      "example_uses": [
+        "Restore hunger before a long trip using the most filling item",
+        "Eat only the lowest-value food, keeping golden or high-value items for trading or other use",
+        "Top up to a partial food level while keeping a reserve"
+      ],
+      "implementation_notes": "Extends !consume (explicit single item name) with selection and looping. Default exclusion list is empty, not the auto-eat plugin's default ban list. Stop and report if no edible item qualifies.",
+      "merged_from": ["eatUntilFood", "consumeBestFood"],
+      "raw_refs": ["d-farming", "d-survival"],
+      "sources": ["https://minecraft.wiki/w/Hunger", "https://github.com/link-discord/mineflayer-auto-eat"]
+    },
+    {
+      "name": "useItemOnEntitiesWhere",
+      "layer": "skill",
+      "description": "For every entity matching a type and state filter within a range or box (up to a maximum count), approach it and use a named item or an empty hand on it, optionally requiring a state change after each.",
+      "params": [
+        {"name": "entityType", "type": "string", "description": "Entity name, e.g. 'cow'; optional if filters select the set"},
+        {"name": "filters", "type": "object", "description": "State filters as in findEntities (baby, sheared, tamed, color, region box, etc.)"},
+        {"name": "itemName", "type": "string", "description": "Item to use, or 'hand'"},
+        {"name": "maxCount", "type": "number", "description": "Maximum entities to process"},
+        {"name": "range", "type": "number", "description": "Search distance"},
+        {"name": "sneak", "type": "boolean", "description": "Sneak while interacting"},
+        {"name": "expectChange", "type": "string", "description": "Optional state field expected to change after each use"}
+      ],
+      "mineflayer_basis": "Loop over entity search results calling useItemOnEntity (bot.useOn/activateEntity) with pathfinder goto between targets; re-check entity validity between steps; re-equip when a stack is consumed",
+      "complexity": "M",
+      "example_uses": [
+        "Use shears on every unsheared sheep within 20 blocks",
+        "Use wheat on two adult cows, or raw meat on every wolf in a box",
+        "Use a name tag or dye on the nearest 3 matching entities of any type",
+        "Use an empty bucket on every cow in a region"
+      ],
+      "implementation_notes": "Batch form of useItemOnEntity; generalises feedEntitiesOfType, useItemOnEntitiesWhere and interactWithEntitiesWhere. Skip entities that become invalid or unreachable and report success/skip counts. Respect interrupt_code. Works identically on any entity set including players.",
+      "merged_from": ["feedEntitiesOfType", "useItemOnEntitiesWhere", "interactWithEntitiesWhere"],
+      "raw_refs": ["d-farming", "d-animals", "gap-animal-husbandry-pets-leads"],
+      "sources": ["https://minecraft.wiki/w/Breeding", "https://minecraft.wiki/w/Shears", "https://minecraft.wiki/w/Milk_Bucket", "https://minecraft.wiki/w/Bucket", "https://minecraft.wiki/w/Name_Tag"]
+    },
+    {
+      "name": "breedEntities",
+      "layer": "skill",
+      "description": "Use an item on two entities (by id) so both enter love mode within the 30 second window, bring them together, wait for a baby entity to appear, and return its id.",
+      "params": [
+        {"name": "entityIdA", "type": "number", "description": "First entity id"},
+        {"name": "entityIdB", "type": "number", "description": "Second entity id"},
+        {"name": "itemName", "type": "string", "description": "Item to use on both; defaults to the species' breeding item from a lookup table"},
+        {"name": "timeoutSeconds", "type": "number", "description": "Wait limit for the baby (default 45)"}
+      ],
+      "mineflayer_basis": "bot.useOn(entity) on each, pathfinder GoalNear to bring bot between them, bot.on('entitySpawn') for a new entity of the same type with baby metadata; optional bot.on('particle') for hearts",
+      "complexity": "M",
+      "example_uses": [
+        "Breed two cows with wheat to grow a herd",
+        "Breed two horses with golden carrots and read the foal's id",
+        "Pair two villagers or wolves and observe whether offspring appear"
+      ],
+      "implementation_notes": "Love mode lasts about 30s and parents enter a 5 minute cooldown; detect failure by timeout. Love state is not exposed as metadata so rely on the baby spawn event. Species-to-food table from the Breeding wiki page. Composite of useItemOnEntity; kept for convenience.",
+      "merged_from": ["breedEntities"],
+      "raw_refs": ["d-animals"],
+      "sources": ["https://minecraft.wiki/w/Breeding", "https://minecraft.wiki/w/Wolf", "https://minecraft.wiki/w/Horse"]
+    },
+    {
+      "name": "repeatInteractUntil",
+      "layer": "skill",
+      "description": "Repeat an item-or-hand interaction on one entity until an entity state field equals a target value, the entity despawns, or attempts and time run out.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Target entity id"},
+        {"name": "item", "type": "string", "description": "Item name or 'hand'"},
+        {"name": "untilField", "type": "string", "description": "State field such as tamed, sheared, baby, sitting"},
+        {"name": "untilValue", "type": "any", "description": "Target value"},
+        {"name": "maxAttempts", "type": "number", "description": "Attempt cap"},
+        {"name": "waitMs", "type": "number", "description": "Delay between attempts"}
+      ],
+      "mineflayer_basis": "useItemOnEntity in a loop with entity state checks; for bucking mounts listen to bot.on('dismount') and re-call bot.mount; consumes inventory items per attempt",
+      "complexity": "M",
+      "example_uses": [
+        "Keep using bones or fish on an untamed animal until its tamed flag becomes true",
+        "Keep mounting a horse with an empty hand until it stops bucking and tames",
+        "Keep feeding a baby animal until it is no longer a baby"
+      ],
+      "implementation_notes": "Taming chance is random (1/3 wolf, 1/10 parrot, temper-based for equines), so a bounded retry loop with a state check is the correct primitive. Requires an entity state reader (entity metadata decoding) shared with other entity queries.",
+      "merged_from": ["repeatInteractUntil"],
+      "raw_refs": ["gap-animal-husbandry-pets-leads"],
+      "sources": ["https://minecraft.wiki/w/Horse", "https://minecraft.wiki/w/Tameable_mob", "https://minecraft.wiki/w/Java_Edition_protocol/Entity_metadata"]
+    },
+    {
+      "name": "setSitState",
+      "layer": "skill",
+      "description": "Make an entity's sitting flag equal true or false by using an empty hand on it only when the current flag differs, then confirm and report the observed final state.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Target entity id"},
+        {"name": "sitting", "type": "boolean", "description": "Desired sitting state"}
+      ],
+      "mineflayer_basis": "Entity metadata read (TamableAnimal flags 0x01) + useItemOnEntity with empty hand (toggles sit on wolves, cats, parrots)",
+      "complexity": "S",
+      "example_uses": [
+        "Make a wolf stand so it can follow, or sit so it stays at a spot",
+        "Make a cat sit before building around it"
+      ],
+      "implementation_notes": "Idempotent wrapper because the use action toggles. Returns the observed final state; the server decides whether the interaction is accepted, and the result is reported as-is with no commentary.",
+      "merged_from": ["setSitState"],
+      "raw_refs": ["gap-animal-husbandry-pets-leads"],
+      "sources": ["https://minecraft.wiki/w/Java_Edition_protocol/Entity_metadata", "https://minecraft.wiki/w/Tameable_mob"]
+    },
+    {
+      "name": "leashEntities",
+      "layer": "skill",
+      "description": "Attach leads from one or more entities (by ids or filter) to the bot, or to the fence block or leash knot at given coordinates, consuming one lead each.",
+      "params": [
+        {"name": "targets", "type": "number[]|object", "description": "Entity ids or an entity filter"},
+        {"name": "holder", "type": "string|object", "description": "'self' or coordinates of a fence block or existing knot"},
+        {"name": "chain", "type": "boolean", "description": "Sneak-use to attach already-held mobs to the next mob"}
+      ],
+      "mineflayer_basis": "useItemOnEntity with lead on each target; then bot.activateBlock on the fence block (creates leash_knot) while holding leashed mobs, or activateEntity on an existing leash_knot; sneak chaining",
+      "complexity": "M",
+      "example_uses": [
+        "Attach several animals to a fence post at given coordinates",
+        "Attach a lead to a horse and walk with it in tow",
+        "Move a mob from one location to another by pathing while it is leashed to the bot"
+      ],
+      "implementation_notes": "Convenience over useItemOnEntity + useItemOnBlock. Verify the leash outcome with an entity leash-link query (holder id in entity metadata). Lead length is 12 blocks; the bot must stay close while pathing.",
+      "merged_from": ["leashEntities"],
+      "raw_refs": ["gap-animal-husbandry-pets-leads"],
+      "sources": ["https://minecraft.wiki/w/Lead", "https://minecraft.wiki/w/Fence", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js"]
+    },
+    {
+      "name": "releaseLeashes",
+      "layer": "skill",
+      "description": "Detach leads from given entities, from a leash knot, or from all leashed entities within a radius, using use-again, shears, or attacking the knot.",
+      "params": [
+        {"name": "targets", "type": "number[]|object", "description": "Entity ids, knot coordinates, or a filter"},
+        {"name": "method", "type": "string", "description": "use, shears, or hitKnot"},
+        {"name": "radius", "type": "number", "description": "Radius when releasing all"}
+      ],
+      "mineflayer_basis": "useItemOnEntity (use again detaches when held by the user; shears detach any), bot.attack on leash_knot entity, pickup of dropped lead items via pickupNearbyItems",
+      "complexity": "M",
+      "example_uses": [
+        "Untie animals from a post so they can move freely",
+        "Remove all leads within a radius before moving animals elsewhere",
+        "Cut a lead with shears at a given entity id"
+      ],
+      "implementation_notes": "Leads drop as items when removed; follow with item pickup. Verify with the entity leash-link query. Inverse of leashEntities.",
+      "merged_from": ["releaseLeashes"],
+      "raw_refs": ["gap-animal-husbandry-pets-leads"],
+      "sources": ["https://minecraft.wiki/w/Lead", "https://minecraft.wiki/w/Shears"]
+    },
+    {
+      "name": "getCropStatesInRegion",
+      "layer": "query",
+      "description": "For crops and plants in a box, report block name, age and max age, whether fully grown, farmland moisture, light level, and whether water is within hydration range.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"}
+      ],
+      "mineflayer_basis": "bot.blockAt getProperties() (age, moisture), light accessors, bot.findBlocks for water within 4 blocks",
+      "complexity": "M",
+      "example_uses": [
+        "Find which wheat plants are fully grown",
+        "Diagnose a field where crops are not growing (light, water, moisture)",
+        "Survey a region of any plant blocks (stems, saplings, nether wart) before deciding what to do with it"
+      ],
+      "implementation_notes": "Max age by crop: wheat/carrot/potato 7, beetroot/nether wart 3, melon/pumpkin stems 7; verify against minecraft-data block states. Read-only.",
+      "merged_from": ["getCropStatesInRegion"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": ["https://minecraft.wiki/w/Light", "https://minecraft.wiki/w/Crops", "https://minecraft.wiki/w/Mob_farm"]
+    },
+    {
+      "name": "harvestCropsInRegion",
+      "layer": "skill",
+      "description": "Break crop blocks in a box (optionally only fully grown ones), optionally replant seeds on the same farmland, then pick up the drops.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"},
+        {"name": "ripeOnly", "type": "boolean", "description": "Only break fully grown crops"},
+        {"name": "replant", "type": "boolean", "description": "Replant after breaking"}
+      ],
+      "mineflayer_basis": "bot.dig, bot.placeBlock/activateBlock on farmland, pathfinder, item entity pickup",
+      "complexity": "M",
+      "example_uses": [
+        "Collect the yield of a wheat field and replant it",
+        "Clear every crop block in a box to make room for other construction"
+      ],
+      "implementation_notes": "Extends existing skills.tillAndSow / collectBlock with region, age filter and replant. Operates on any crop blocks in the box with no ownership checks.",
+      "merged_from": ["harvestCropsInRegion"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": ["https://minecraft.wiki/w/Crops", "https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/library/skills.js"]
+    }
+  ],
+  "rejected": [],
+  "neutrality_changes": [
+    {
+      "from": "feedEntitiesOfType (single-purpose feeding loop)",
+      "to": "useItemOnEntitiesWhere",
+      "why": "Feeding is one use of a general item-on-entity interaction; folded into a generic batch verb so the same function covers shearing, naming, milking, or using any item on any entity set."
+    },
+    {
+      "from": "interactWithEntity (activate|mount) and useHeldItemOnEntity (attach leads, shear, feed, saddle, name, milk)",
+      "to": "useItemOnEntity (+ mountOrDismountEntity)",
+      "why": "Descriptions enumerated purpose-specific outcomes; replaced by one mechanic-level primitive (hold item or hand, right-click entity) and a separate mount/dismount verb. Per-action wrappers (feed, shear, milk, saddle) are intentionally not exposed."
+    },
+    {
+      "from": "eatUntilFood / consumeBestFood",
+      "to": "eatByRanking",
+      "why": "Merged duplicate mechanic. Removed the 'before combat' framing and the plugin's default banned-food list so no item is silently disallowed; exclusion list defaults to empty."
+    },
+    {
+      "from": "setSitState note 'Server only toggles when the interacting player is the owner'",
+      "to": "Report observed final state only",
+      "why": "Stripped ownership-guard wording; the function neither pre-checks nor comments on permission, it reports what the server did."
+    },
+    {
+      "from": "useItemOnEntity example 'Food item on a player or a villager (interaction)'",
+      "to": "Kept, phrased as 'any item on a player or villager to trigger that entity's interaction'",
+      "why": "Made explicit that the primitive applies to any entity including players with no filtering by owner or species."
+    },
+    {
+      "from": "fishForDuration / fishWithRod / fishAtWater",
+      "to": "fishWithRod",
+      "why": "Merged three near-identical fishing loops; descriptions kept to mechanics (cast, reel, items obtained) with no food-only framing, since hooks also retrieve junk, treasure, items and entities."
+    }
+  ]
+}

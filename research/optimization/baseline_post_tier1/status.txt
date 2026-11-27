@@ -1,0 +1,27 @@
+ M settings.js
+ M src/agent/action_manager.js
+ M src/agent/agent.js
+ M src/agent/coder.js
+ M src/agent/commands/index.js
+ M src/agent/history.js
+ M src/agent/library/index.js
+ M src/agent/modes.js
+ M src/agent/self_prompter.js
+ M src/models/lmstudio.js
+ M src/models/prompter.js
+ M src/process/agent_process.js
+?? src/agent/commands/arg_utils.js
+?? src/agent/commands/ext/
+?? src/agent/ext/
+?? src/agent/library/ext/
+?? src/bench/
+?? tests/ext_G1-movement.test.js
+?? tests/ext_G2-blocks-building.test.js
+?? tests/ext_G3-use-combat-equip.test.js
+?? tests/ext_G4-items-containers.test.js
+?? tests/ext_G5-perception.test.js
+?? tests/ext_G6-memory-comm-meta.test.js
+?? tests/ext_event_memory.test.js
+?? tests/ext_message_log.test.js
+?? tests/ext_parser.test.js
+?? tests/ext_parser_flag_off.test.js

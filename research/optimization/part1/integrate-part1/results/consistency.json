@@ -1,0 +1,162 @@
+{
+ "checks": {
+  "docs.compact_has_index": {
+   "ok": true,
+   "detail": {
+    "core_lines": 32,
+    "index_names": 47
+   }
+  },
+  "docs.core_list_no_gone": {
+   "ok": true,
+   "detail": []
+  },
+  "docs.core_list_all_exist": {
+   "ok": true,
+   "detail": []
+  },
+  "docs.compact_text_no_gone": {
+   "ok": true,
+   "detail": []
+  },
+  "docs.every_command_listed": {
+   "ok": true,
+   "detail": []
+  },
+  "docs.no_unknown_listed": {
+   "ok": true,
+   "detail": []
+  },
+  "docs.full_no_gone": {
+   "ok": true,
+   "detail": []
+  },
+  "commands.gone_not_parsed": {
+   "ok": true,
+   "detail": [
+    "!attackPlayer",
+    "!attack",
+    "!placeHere",
+    "!startConversation",
+    "!endConversation",
+    "!newAction"
+   ]
+  },
+  "examples.all_calls_parse": {
+   "ok": true,
+   "detail": {
+    "calls": 45,
+    "bad": []
+   }
+  },
+  "examples.prompter_keeps_all": {
+   "ok": true,
+   "detail": {
+    "used": 29,
+    "file": 29
+   }
+  },
+  "attack_mapping.signature": {
+   "ok": true,
+   "detail": [
+    "target",
+    "stopAtOwnHealth",
+    "maxSeconds"
+   ]
+  },
+  "attack_mapping.parses": {
+   "ok": true,
+   "detail": {
+    "mapped": [
+     "!attackEntity(\"zombie\", 0, 600)",
+     "!attackEntity(\"joe\", 0, 600)"
+    ],
+    "parsed": [
+     {
+      "commandName": "!attackEntity",
+      "args": [
+       "zombie",
+       0,
+       600
+      ]
+     },
+     {
+      "commandName": "!attackEntity",
+      "args": [
+       "joe",
+       0,
+       600
+      ]
+     }
+    ]
+   }
+  },
+  "attack_mapping.max_in_domain": {
+   "ok": true,
+   "detail": {
+    "domain": [
+     1,
+     600,
+     "[]"
+    ]
+   }
+  },
+  "queue_header.examples_equal_code": {
+   "ok": true,
+   "detail": {
+    "blocks": 3,
+    "header": "Messages since your last turn:",
+    "bad": []
+   }
+  },
+  "queue_header.no_as_built_header": {
+   "ok": true,
+   "detail": null
+  },
+  "prompt.no_gone_names": {
+   "ok": true,
+   "detail": []
+  },
+  "prompt.no_optional_word": {
+   "ok": true,
+   "detail": null
+  }
+ },
+ "fail": [],
+ "counts": {
+  "commands": 79,
+  "core": 32,
+  "index": 47,
+  "gone": [
+   "!attackPlayer",
+   "!attack",
+   "!placeHere",
+   "!startConversation",
+   "!endConversation",
+   "!newAction"
+  ]
+ },
+ "attackEntity": {
+  "params": [
+   "target",
+   "stopAtOwnHealth",
+   "maxSeconds"
+  ],
+  "info": {
+   "required": [
+    "target"
+   ],
+   "optional": [
+    {
+     "name": "stopAtOwnHealth",
+     "default": 0
+    },
+    {
+     "name": "maxSeconds",
+     "default": 30
+    }
+   ]
+  }
+ },
+ "prompt_chars": 10876
+}

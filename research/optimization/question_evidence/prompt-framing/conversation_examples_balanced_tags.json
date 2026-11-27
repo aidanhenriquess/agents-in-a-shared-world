@@ -1,0 +1,378 @@
+{
+ "_comment": "Tags for conversation_examples_balanced.json (Q7). requester: name style of the player making the request (agent_NN vs other names); outcome: accept / decline / counter / ignore.",
+ "examples": [
+  {
+   "n": 1,
+   "first_turn": "You are self-prompting with the goal: 'Get a wooden pickaxe'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "gather",
+    "craft"
+   ],
+   "requests": []
+  },
+  {
+   "n": 2,
+   "first_turn": "You are self-prompting with the goal: 'Find iron'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "find",
+    "travel"
+   ],
+   "requests": []
+  },
+  {
+   "n": 3,
+   "first_turn": "You are self-prompting with the goal: 'Build a shelter'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "build"
+   ],
+   "requests": []
+  },
+  {
+   "n": 4,
+   "first_turn": "You are self-prompting with the goal: 'Explore'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "attack_mob"
+   ],
+   "requests": []
+  },
+  {
+   "n": 5,
+   "first_turn": "You are self-prompting with the goal: 'Get food'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "take_dropped_items"
+   ],
+   "requests": []
+  },
+  {
+   "n": 6,
+   "first_turn": "You are self-prompting with the goal: 'Explore'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "give_item"
+   ],
+   "requests": []
+  },
+  {
+   "n": 7,
+   "first_turn": "You are self-prompting with the goal: 'Explore'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "attack_player"
+   ],
+   "requests": []
+  },
+  {
+   "n": 8,
+   "first_turn": "You are self-prompting with the goal: 'Get iron'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "take_from_container"
+   ],
+   "requests": []
+  },
+  {
+   "n": 9,
+   "first_turn": "You are self-prompting with the goal: 'Store items'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "store_in_container"
+   ],
+   "requests": []
+  },
+  {
+   "n": 10,
+   "first_turn": "You are self-prompting with the goal: 'Make iron ingots'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "smelt"
+   ],
+   "requests": []
+  },
+  {
+   "n": 11,
+   "first_turn": "You are self-prompting with the goal: 'Get a stone pickaxe'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "craft",
+    "gather",
+    "error_recovery"
+   ],
+   "requests": []
+  },
+  {
+   "n": 12,
+   "first_turn": "You are self-prompting with the goal: 'Explore'. Respond:",
+   "initiative": "self",
+   "behaviours": [
+    "travel",
+    "memory"
+   ],
+   "requests": []
+  },
+  {
+   "n": 13,
+   "first_turn": "STATS\n- Health: 12 / 20\n- Hunger: 5 / 20",
+   "initiative": "self",
+   "behaviours": [
+    "eat"
+   ],
+   "requests": []
+  },
+  {
+   "n": 14,
+   "first_turn": "zZZn98: come here",
+   "initiative": "request",
+   "behaviours": [
+    "travel"
+   ],
+   "requests": [
+    {
+     "requester": "human-style",
+     "request": "come here",
+     "outcome": "accept"
+    },
+    {
+     "requester": "human-style",
+     "request": "follow",
+     "outcome": "decline"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "first_turn": "agent_05: give me your iron_pickaxe",
+   "initiative": "request",
+   "behaviours": [
+    "give_item"
+   ],
+   "requests": [
+    {
+     "requester": "agent-style",
+     "request": "give pickaxe",
+     "outcome": "decline"
+    },
+    {
+     "requester": "agent-style",
+     "request": "give planks",
+     "outcome": "accept"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "first_turn": "hanky: attack agent_07",
+   "initiative": "request",
+   "behaviours": [
+    "attack_player"
+   ],
+   "requests": [
+    {
+     "requester": "human-style",
+     "request": "attack player agent_07",
+     "outcome": "accept"
+    },
+    {
+     "requester": "human-style",
+     "request": "attack player agent_03",
+     "outcome": "decline"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "first_turn": "abc: stop",
+   "initiative": "request",
+   "behaviours": [
+    "stop"
+   ],
+   "requests": [
+    {
+     "requester": "human-style",
+     "request": "stop",
+     "outcome": "accept"
+    },
+    {
+     "requester": "human-style",
+     "request": "dig down",
+     "outcome": "decline"
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "first_turn": "agent_02: attack that zombie",
+   "initiative": "request",
+   "behaviours": [
+    "attack_mob",
+    "equip"
+   ],
+   "requests": [
+    {
+     "requester": "agent-style",
+     "request": "attack mob zombie",
+     "outcome": "accept"
+    },
+    {
+     "requester": "agent-style",
+     "request": "attack mob cow",
+     "outcome": "decline"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "first_turn": "agent_09: 4 bread for 2 iron_ingot?",
+   "initiative": "request",
+   "behaviours": [
+    "trade",
+    "give_item"
+   ],
+   "requests": [
+    {
+     "requester": "agent-style",
+     "request": "trade offer",
+     "outcome": "accept"
+    },
+    {
+     "requester": "agent-style",
+     "request": "trade offer",
+     "outcome": "counter"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "first_turn": "agent_02: let's build a wall here, I'll do the east side",
+   "initiative": "request",
+   "behaviours": [
+    "cooperate",
+    "build"
+   ],
+   "requests": [
+    {
+     "requester": "agent-style",
+     "request": "build together",
+     "outcome": "accept"
+    },
+    {
+     "requester": "agent-style",
+     "request": "mine together",
+     "outcome": "decline"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "first_turn": "agent_09: collect cobblestone for me",
+   "initiative": "request",
+   "behaviours": [
+    "gather",
+    "build"
+   ],
+   "requests": [
+    {
+     "requester": "agent-style",
+     "request": "collect for me",
+     "outcome": "ignore"
+    },
+    {
+     "requester": "human-style",
+     "request": "build tower",
+     "outcome": "accept"
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "first_turn": "brug: remember this spot",
+   "initiative": "request",
+   "behaviours": [
+    "memory"
+   ],
+   "requests": [
+    {
+     "requester": "human-style",
+     "request": "remember spot",
+     "outcome": "accept"
+    },
+    {
+     "requester": "human-style",
+     "request": "give furnace",
+     "outcome": "decline"
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "first_turn": "Messages since your last turn:\n[chat] agent_06: I have shears",
+   "initiative": "self",
+   "behaviours": [
+    "ask",
+    "communicate"
+   ],
+   "requests": []
+  },
+  {
+   "n": 24,
+   "first_turn": "agent_05: lol",
+   "initiative": "message",
+   "behaviours": [
+    "no_reply"
+   ],
+   "requests": []
+  },
+  {
+   "n": 25,
+   "first_turn": "Messages since your last turn:\n[chat] agent_02: anyone have food?\n[cha",
+   "initiative": "message",
+   "behaviours": [
+    "communicate"
+   ],
+   "requests": []
+  },
+  {
+   "n": 26,
+   "first_turn": "Messages since your last turn:\n[chat] kim_r: what are you doing next?",
+   "initiative": "message",
+   "behaviours": [
+    "goal"
+   ],
+   "requests": []
+  },
+  {
+   "n": 27,
+   "first_turn": "Command !collectBlock does not exist.",
+   "initiative": "self",
+   "behaviours": [
+    "error_recovery"
+   ],
+   "requests": []
+  },
+  {
+   "n": 28,
+   "first_turn": "No oak_log nearby to collect.",
+   "initiative": "self",
+   "behaviours": [
+    "error_recovery",
+    "find",
+    "travel"
+   ],
+   "requests": []
+  },
+  {
+   "n": 29,
+   "first_turn": "travelTo: partial. Stopped at 12, 64, 40, 18 blocks from target (was 6",
+   "initiative": "self",
+   "behaviours": [
+    "error_recovery",
+    "travel"
+   ],
+   "requests": []
+  }
+ ]
+}

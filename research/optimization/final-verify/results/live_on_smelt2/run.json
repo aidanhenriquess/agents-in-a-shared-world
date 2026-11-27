@@ -1,0 +1,202 @@
+{
+ "ext": "true",
+ "repo": "<BENCH>/mindcraft-ce",
+ "settings": {
+  "minecraft_version": "1.21.11",
+  "host": "127.0.0.1",
+  "port": 25643,
+  "auth": "offline",
+  "base_profile": "assistant",
+  "load_memory": false,
+  "init_message": "",
+  "only_chat_with": [],
+  "allow_insecure_coding": false,
+  "allow_vision": false,
+  "speak": false,
+  "render_bot_view": false,
+  "auto_open_ui": false,
+  "log_all_prompts": false,
+  "mindserver_port": 18652,
+  "extended_commands": true
+ },
+ "stub_stats": {
+  "chat": 34,
+  "embeddings": 272,
+  "other": 0
+ },
+ "confirmed": {
+  "agent_01": 13,
+  "agent_02": 11
+ },
+ "served": [
+  {
+   "t": 1795536739157,
+   "agent": "agent_02",
+   "step": 0,
+   "cmd": "[a2-00] !stats"
+  },
+  {
+   "t": 1795536739613,
+   "agent": "agent_01",
+   "step": 0,
+   "cmd": "[a1-00] !stats"
+  },
+  {
+   "t": 1795536741854,
+   "agent": "agent_01",
+   "step": 1,
+   "cmd": "[a1-01] !smeltItem(\"raw_iron\", 3)"
+  },
+  {
+   "t": 1795536741855,
+   "agent": "agent_02",
+   "step": 1,
+   "cmd": "[a2-01] !inventory"
+  },
+  {
+   "t": 1795536756854,
+   "agent": "agent_02",
+   "step": 2,
+   "cmd": "[a2-02] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536768907,
+   "agent": "agent_02",
+   "step": 3,
+   "cmd": "[a2-03] !stats"
+  },
+  {
+   "t": 1795536774365,
+   "agent": "agent_01",
+   "step": 2,
+   "cmd": "[a1-02] !inventory"
+  },
+  {
+   "t": 1795536777527,
+   "agent": "agent_01",
+   "step": 3,
+   "cmd": "[a1-03] !putInContainerAt(2, -60, 4, \"iron_ingot\", \"2\")"
+  },
+  {
+   "t": 1795536780373,
+   "agent": "agent_01",
+   "step": 4,
+   "cmd": "[a1-04] !inspectContainerAt(2, -60, 4)"
+  },
+  {
+   "t": 1795536780954,
+   "agent": "agent_02",
+   "step": 4,
+   "cmd": "[a2-04] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536783370,
+   "agent": "agent_01",
+   "step": 5,
+   "cmd": "[a1-05] !takeFromContainerAt(2, -60, 4, \"iron_ingot\", \"1\")"
+  },
+  {
+   "t": 1795536786380,
+   "agent": "agent_01",
+   "step": 6,
+   "cmd": "[a1-06] !getEventLog(\"items,containers\", 120, 0, 10)"
+  },
+  {
+   "t": 1795536791648,
+   "agent": "agent_01",
+   "step": 7,
+   "cmd": "[a1-07] !collectBlocks(\"iron_ore\", 3)"
+  },
+  {
+   "t": 1795536793010,
+   "agent": "agent_02",
+   "step": 5,
+   "cmd": "[a2-05] !stats"
+  },
+  {
+   "t": 1795536805053,
+   "agent": "agent_02",
+   "step": 6,
+   "cmd": "[a2-06] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536817095,
+   "agent": "agent_02",
+   "step": 7,
+   "cmd": "[a2-07] !stats"
+  },
+  {
+   "t": 1795536825419,
+   "agent": "agent_01",
+   "step": 8,
+   "cmd": "[a1-08] !inventory"
+  },
+  {
+   "t": 1795536829130,
+   "agent": "agent_02",
+   "step": 8,
+   "cmd": "[a2-08] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536830676,
+   "agent": "agent_01",
+   "step": 9,
+   "cmd": "[a1-09] !collectBlocks(\"iron_ore\", 3)"
+  },
+  {
+   "t": 1795536841165,
+   "agent": "agent_02",
+   "step": 9,
+   "cmd": "[a2-09] !stats"
+  },
+  {
+   "t": 1795536853207,
+   "agent": "agent_02",
+   "step": 10,
+   "cmd": "[a2-10] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536861336,
+   "agent": "agent_01",
+   "step": 10,
+   "cmd": "[a1-10] !inventory"
+  },
+  {
+   "t": 1795536864339,
+   "agent": "agent_01",
+   "step": 11,
+   "cmd": "[a1-11] !stats"
+  },
+  {
+   "t": 1795536865252,
+   "agent": "agent_02",
+   "step": 11,
+   "cmd": "[a2-11] !stats"
+  },
+  {
+   "t": 1795536870340,
+   "agent": "agent_01",
+   "step": 12,
+   "cmd": "[a1-12] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536873388,
+   "agent": "agent_01",
+   "step": 13,
+   "cmd": "[a1-13] !stats"
+  },
+  {
+   "t": 1795536876444,
+   "agent": "agent_01",
+   "step": 14,
+   "cmd": "[a1-14] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536877302,
+   "agent": "agent_02",
+   "step": 12,
+   "cmd": "[a2-12] !readMessageLog(5, \"*\")"
+  }
+ ],
+ "wall_s": 170.982
+}

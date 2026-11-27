@@ -1,0 +1,655 @@
+{
+  "category": "building_placement",
+  "functions": [
+    {
+      "name": "placeBlockAt",
+      "layer": "command",
+      "description": "Place a block item at x,y,z with optional state control: resulting facing, half (top/bottom), axis, which neighbour face to click against, cursor offset on that face, look direction, and sneak state. Returns the block state actually placed.",
+      "params": [
+        {"name": "blockType", "type": "string", "description": "Block or item name in inventory"},
+        {"name": "x", "type": "number", "description": "Target x"},
+        {"name": "y", "type": "number", "description": "Target y"},
+        {"name": "z", "type": "number", "description": "Target z"},
+        {"name": "facing", "type": "string?", "description": "north|south|east|west|up|down, desired value of the facing property"},
+        {"name": "half", "type": "string?", "description": "top|bottom (stairs, slabs, trapdoors)"},
+        {"name": "axis", "type": "string?", "description": "x|y|z for logs/pillars"},
+        {"name": "againstFace", "type": "string?", "description": "Face of the neighbouring reference block to click (up|down|north|south|east|west)"},
+        {"name": "cursorX", "type": "number?", "description": "0-1 click offset on the clicked face (horizontal)"},
+        {"name": "cursorY", "type": "number?", "description": "0-1 click offset on the clicked face (vertical)"},
+        {"name": "lookDirection", "type": "string?", "description": "Direction the bot looks while placing (affects facing of hoppers, droppers, furnaces, pistons, etc.)"},
+        {"name": "sneak", "type": "boolean?", "description": "Hold sneak while placing (needed against interactable reference blocks such as chests or crafting tables)"}
+      ],
+      "mineflayer_basis": "bot.placeBlock(referenceBlock, faceVector) after bot.lookAt(faceCenter, true); mineflayer-builder bot._placeBlockWithOptions(ref, face, {half, delta}) for half/cursor; bot.setControlState('sneak'); pathfinder goals.GoalPlaceBlock for positioning; facingData inversion table; bot.blockAt(pos).getProperties() to read back state.",
+      "complexity": "M",
+      "example_uses": [
+        "Place an upside-down stair facing east to form a roof edge",
+        "Place a hopper whose output faces a chest below it, sneaking so the chest is not opened",
+        "Place a lever on the side of a wall block, or a torch on the ground",
+        "Place a log with axis=x to lay a horizontal beam",
+        "Click the upper half of a block's side to make a top-half slab"
+      ],
+      "implementation_notes": "Clearly more general replacement for skills.placeBlock / !placeHere (coarse placeOn string, nearest-free placement) and absorbs the exact-reference-face primitive (placeBlockAgainst) and orientation placement (placeBlockOriented). Also exposed as a skills.* wrapper so !newAction code can call it. Compute the reference face from (facing, half, axis) with Build.getPossibleDirections-style rules; look at the face point offset by the cursor delta (y 0.75 for top half) so the server derives the state. Read the placed block's properties back and report any mismatch with the request. Keep existing placeBlock for backward compat. Survival only: no /setblock.",
+      "merged_from": ["placeBlockAt", "placeBlockAgainst", "placeBlockOriented", "placeItemOnReferenceBlock"],
+      "raw_refs": ["d-building", "h-research-frameworks", "d-containers", "gap-redstone-automation-logistics", "h-voyager-odyssey"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-builder",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer-pathfinder/master/lib/goals.js",
+        "https://minecraft.wiki/w/Block_states",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/generic_place.js",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/placeItem.js",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/primitiveAPIs.js",
+        "https://minecraft.wiki/w/Hopper",
+        "https://minecraft.wiki/w/Piston",
+        "https://arxiv.org/html/2412.21033v2",
+        "https://arxiv.org/html/2411.00114v1"
+      ]
+    },
+    {
+      "name": "placeBlocks",
+      "layer": "command",
+      "description": "Place a list of blocks, each with its own coordinates and optional state, in supported-first, nearest-first order. Returns per-entry result (placed, skipped, failed with reason).",
+      "params": [
+        {"name": "placements", "type": "array", "description": "[{block,x,y,z,facing?,half?,axis?}] entries"},
+        {"name": "order", "type": "string?", "description": "auto|bottom_up|nearest|as_given"},
+        {"name": "onMissing", "type": "string?", "description": "skip|stop when an item is missing"}
+      ],
+      "mineflayer_basis": "Loop over bot.placeBlock via placeBlockAt; ordering per mineflayer-builder Build.getAvailableActions (distance sort, requires a placed neighbour); pathfinder goals.GoalPlaceBlock; bot.equip per block type.",
+      "complexity": "M",
+      "example_uses": [
+        "Place an arbitrary pattern of blocks designed by the model (a rune, a house frame)",
+        "Place the coordinates returned by computeShapePositions",
+        "Put torches at every coordinate in a list of dark cells",
+        "Restore a region from a snapshot diff"
+      ],
+      "implementation_notes": "Core composable layer under fillRegion, placeBlockLine, buildFromBlueprint. A single-block-type bulk call is just placements sharing one block. Build a dependency graph: a position becomes placeable once a neighbour face exists; retry deferred ones. Cap list size (e.g. 4096).",
+      "merged_from": ["placeBlocks", "placeBlocksAt", "placeBlockAtPositions"],
+      "raw_refs": ["d-building", "d-terrain", "d-survival"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-builder",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/placeItem.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder"
+      ]
+    },
+    {
+      "name": "fillRegion",
+      "layer": "command",
+      "description": "Fill a box between two corners with a block. Modes: solid, hollow (shell, inside cleared), outline (shell, inside untouched), keep (air only), replace (break cells matching a filter and place the block, or air to just clear them). Optional face subset of the shell.",
+      "params": [
+        {"name": "blockType", "type": "string", "description": "Block to place (air to only break)"},
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"},
+        {"name": "mode", "type": "string?", "description": "solid|hollow|outline|keep|replace"},
+        {"name": "filter", "type": "string[]?", "description": "Block names to replace (mode=replace; empty = all non-air)"},
+        {"name": "faces", "type": "string?", "description": "all|floor|ceiling|walls|north|south|east|west subset of the shell"}
+      ],
+      "mineflayer_basis": "placeBlocks over computed positions; bot.dig for replace/clear (with pathfinder GoalNear/GoalPlaceBlock); bot.blockAt for filter and existing-block checks.",
+      "complexity": "L",
+      "example_uses": [
+        "Lay a floor, four walls and a roof with hollow mode then faces=ceiling",
+        "Fill a trench or pit with dirt (keep mode) to level ground",
+        "Replace all cobblestone in a box with stone_bricks",
+        "Replace a single block at one coordinate (both corners equal)",
+        "Clear a box down to air to excavate a room"
+      ],
+      "implementation_notes": "No region primitive exists today. Mirror vanilla /fill semantics (hollow/outline need size>=3 per axis else behave as solid) but run in survival with real digging and placing; never uses /fill or /setblock. Order bottom-up and reachable-first; reuse placeBlocks. Walls, floors and roofs are face subsets, so no separate wall/floor functions. Report counts placed/skipped/missing material and stop gracefully when items run out. Region shapes other than boxes are covered by computeShapePositions + placeBlocks. The air-target replace mode is the general region-clear; any dedicated mining-category region break function should share the implementation.",
+      "merged_from": ["fillRegion", "placeBlocksInRegion", "replaceBlocksInRegion", "replaceBlockAt"],
+      "raw_refs": ["d-building", "d-terrain", "h-mineflayer-plugins", "h-research-frameworks", "d-mining", "gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://minecraft.wiki/w/Commands/fill",
+        "https://github.com/PrismarineJS/mineflayer-builder",
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/library/skills.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://mindcraft-minecollab.github.io",
+        "https://arxiv.org/html/2412.21033v2"
+      ]
+    },
+    {
+      "name": "placeBlockLine",
+      "layer": "skill",
+      "description": "Place a block at every cell along a straight (3D Bresenham) line between two points, optionally with thickness.",
+      "params": [
+        {"name": "blockType", "type": "string", "description": "Block to place"},
+        {"name": "x1", "type": "number", "description": "Start x"},
+        {"name": "y1", "type": "number", "description": "Start y"},
+        {"name": "z1", "type": "number", "description": "Start z"},
+        {"name": "x2", "type": "number", "description": "End x"},
+        {"name": "y2", "type": "number", "description": "End y"},
+        {"name": "z2", "type": "number", "description": "End z"},
+        {"name": "thickness", "type": "number?", "description": "Extra cells around the line"}
+      ],
+      "mineflayer_basis": "computeShapePositions('line') + placeBlocks / bot.placeBlock",
+      "complexity": "S",
+      "example_uses": [
+        "Build a diagonal staircase edge or sloped roof ridge",
+        "Draw a straight path or fence line across terrain",
+        "Lay a row of blocks along a wall"
+      ],
+      "implementation_notes": "Thin wrapper over placeBlocks; high-frequency convenience.",
+      "merged_from": ["placeBlockLine"],
+      "raw_refs": ["d-building"],
+      "sources": [
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/placeItem.js",
+        "https://github.com/PrismarineJS/mineflayer-builder"
+      ]
+    },
+    {
+      "name": "computeShapePositions",
+      "layer": "query",
+      "description": "Return the list of integer coordinates for a geometric shape (line, circle, ring, sphere, dome, cylinder, cone, pyramid, stairs, box shell) with given center, size, and orientation.",
+      "params": [
+        {"name": "shape", "type": "string", "description": "line|circle|ring|sphere|dome|cylinder|cone|pyramid|stairs|box"},
+        {"name": "cx", "type": "number", "description": "Center/start x"},
+        {"name": "cy", "type": "number", "description": "Center/start y"},
+        {"name": "cz", "type": "number", "description": "Center/start z"},
+        {"name": "size", "type": "object", "description": "Shape-specific dims e.g. {radius,height} or {dx,dy,dz}"},
+        {"name": "hollow", "type": "boolean?", "description": "Shell only"},
+        {"name": "axis", "type": "string?", "description": "Orientation axis"}
+      ],
+      "mineflayer_basis": "Pure JS geometry (no bot API); result consumed by placeBlocks or by any per-position operation (dig, use item); prismarine-schematic Schematic.setBlock can render it.",
+      "complexity": "M",
+      "example_uses": [
+        "Generate a dome of coordinates then place glass on it",
+        "Generate a circle of coordinates to dig a round pit",
+        "Generate sphere coordinates to count blocks of a given type inside them"
+      ],
+      "implementation_notes": "Pure function so the model need not hand-roll geometry; cap output size (e.g. 4096). Composes with placeBlocks and any per-position operation.",
+      "merged_from": ["computeShapePositions"],
+      "raw_refs": ["d-building"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-schematic",
+        "https://github.com/PrismarineJS/mineflayer-builder"
+      ]
+    },
+    {
+      "name": "cloneRegion",
+      "layer": "skill",
+      "description": "Reproduce the blocks of a source box at a destination, with mask (all, non-air only, or one block type), optional rotation (0/90/180/270), mirror, and a move mode that clears the source afterwards.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Source corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Source corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Source corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Source corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Source corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Source corner 2 z"},
+        {"name": "dx", "type": "number", "description": "Destination min x"},
+        {"name": "dy", "type": "number", "description": "Destination min y"},
+        {"name": "dz", "type": "number", "description": "Destination min z"},
+        {"name": "mask", "type": "string?", "description": "replace|masked|filtered:<block>"},
+        {"name": "rotation", "type": "number?", "description": "Degrees about y"},
+        {"name": "mirror", "type": "string?", "description": "none|x|z"},
+        {"name": "move", "type": "boolean?", "description": "Clear the source afterwards"},
+        {"name": "dryRun", "type": "boolean?", "description": "Return the material list only"}
+      ],
+      "mineflayer_basis": "captureRegionAsBlueprint (bot.blockAt over region + prismarine-schematic Schematic) followed by buildFromBlueprint; semantics follow vanilla /clone masks and modes but executed with real breaking/placing.",
+      "complexity": "L",
+      "example_uses": [
+        "Copy a room design to a second location",
+        "Relocate a structure (move mode) to a new site",
+        "Mirror a wall pattern to the opposite side"
+      ],
+      "implementation_notes": "Consumes items for all non-air blocks in survival (move mode can reuse mined drops). Provide dryRun that returns the material list only. Composition of capture + build; kept as a convenience.",
+      "merged_from": ["cloneRegion"],
+      "raw_refs": ["d-building"],
+      "sources": [
+        "https://minecraft.wiki/w/Commands/clone",
+        "https://github.com/PrismarineJS/prismarine-schematic",
+        "https://github.com/PrismarineJS/mineflayer-builder"
+      ]
+    },
+    {
+      "name": "captureRegionAsBlueprint",
+      "layer": "skill",
+      "description": "Scan a box (including block states) and save it under a name as a blueprint (Sponge .schem) for later placement or comparison.",
+      "params": [
+        {"name": "name", "type": "string", "description": "Blueprint name"},
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"}
+      ],
+      "mineflayer_basis": "bot.blockAt(pos) with block.stateId over region; prismarine-schematic Schematic (palette/blocks/size/offset) and schematic.write() to a file.",
+      "complexity": "M",
+      "example_uses": [
+        "Save a structure so it can be built again elsewhere",
+        "Snapshot a region before a modification to compare afterwards"
+      ],
+      "implementation_notes": "Schematic.copy needs a prismarine-world; for a live bot iterate bot.blockAt (chunks must be loaded; walk or use bot.waitForChunksToLoad). Persist in the bot's memory dir. Block entities (chests, signs) not captured.",
+      "merged_from": ["captureRegionAsBlueprint"],
+      "raw_refs": ["d-building"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-schematic",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "buildFromBlueprint",
+      "layer": "command",
+      "description": "Place the contents of a named blueprint, or an inline list of {dx,dy,dz,block,properties} entries, at an origin with rotation, mirror, and mode (missing cells only, replace all, include air cells). Supports before/after ordering so supports precede attachments.",
+      "params": [
+        {"name": "name", "type": "string?", "description": "Blueprint name (omit when passing blocks inline)"},
+        {"name": "blocks", "type": "object[]?", "description": "Inline entries {dx,dy,dz,block,properties?}, placed in the given order"},
+        {"name": "x", "type": "number", "description": "Origin x"},
+        {"name": "y", "type": "number", "description": "Origin y"},
+        {"name": "z", "type": "number", "description": "Origin z"},
+        {"name": "rotation", "type": "number?", "description": "0|90|180|270"},
+        {"name": "mirror", "type": "string?", "description": "none|x|z"},
+        {"name": "mode", "type": "string?", "description": "missing_only|replace_all|include_air"},
+        {"name": "pauseOnMissing", "type": "boolean?", "description": "Stop when material runs out"}
+      ],
+      "mineflayer_basis": "mineflayer-builder bot.builder.build(new Build(schematic, bot.world, origin)) with prismarine-schematic Schematic.read, or a placeBlockAt loop for inline lists; GoalPlaceBlock.",
+      "complexity": "L",
+      "example_uses": [
+        "Construct a premade cottage schematic at a chosen spot",
+        "Rebuild a captured structure after it has changed",
+        "Place an inline ordered block pattern where placement order matters",
+        "Lay out a farm or machine template at a new origin"
+      ],
+      "implementation_notes": "mineflayer-builder is WIP and assumes creative/op for items; in survival implement as a loop with inventory checks, falling back to placeBlocks. Build.updateActions diffs world vs schematic so repeating the call resumes work. Rotation requires remapping facing/axis properties. Default order: supports before attachments, redstone components last, using placeBlockAt for each.",
+      "merged_from": ["buildFromBlueprint", "buildSchematic", "placeBlockPattern"],
+      "raw_refs": ["d-building", "gap-redstone-automation-logistics", "h-mineflayer-plugins", "gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-builder",
+        "https://github.com/PrismarineJS/prismarine-schematic",
+        "https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/library/skills.js",
+        "https://minecraft.wiki/w/Redstone_circuits"
+      ]
+    },
+    {
+      "name": "compareRegionToBlueprint",
+      "layer": "query",
+      "description": "Compare a box in the world against a named blueprint or inline block list at an origin and report which cells match, which are missing, which differ, optionally restricted to one layer (y level), with the material shortfall.",
+      "params": [
+        {"name": "name", "type": "string", "description": "Blueprint name (or inline block list)"},
+        {"name": "x", "type": "number", "description": "Origin x"},
+        {"name": "y", "type": "number", "description": "Origin y"},
+        {"name": "z", "type": "number", "description": "Origin z"},
+        {"name": "rotation", "type": "number?", "description": "0|90|180|270"},
+        {"name": "mirror", "type": "string?", "description": "none|x|z"},
+        {"name": "levelNum", "type": "int?", "description": "Layer index to check; omit for the whole blueprint"}
+      ],
+      "mineflayer_basis": "bot.blockAt / bot.findBlock over the target positions, plus bot.inventory.count for missing materials; Build.updateActions-style diff.",
+      "complexity": "M",
+      "example_uses": [
+        "Check how much of a planned build is complete",
+        "List the material shortfall for the next layer",
+        "Detect which cells of a captured region have changed since the snapshot"
+      ],
+      "implementation_notes": "Generalises Mindcraft-CE !checkBlueprint / !checkBlueprintLevel (agent.task.blueprint.explain()/explainLevel()), which are tied to a task-attached structure. Here the spec is an explicit blueprint, so it works for any region and any agent.",
+      "merged_from": ["getStructureProgress"],
+      "raw_refs": ["h-mindcraft-forks"],
+      "sources": [
+        "https://github.com/mindcraft-ce/mindcraft-ce/blob/develop/src/agent/commands/queries.js"
+      ]
+    },
+    {
+      "name": "getPlacementOptions",
+      "layer": "query",
+      "description": "For a target position, report whether it is replaceable, which neighbouring faces can serve as a reference to place against, whether entities occupy it, and distance/line-of-sight from the bot.",
+      "params": [
+        {"name": "x", "type": "number", "description": "x"},
+        {"name": "y", "type": "number", "description": "y"},
+        {"name": "z", "type": "number", "description": "z"},
+        {"name": "blockType", "type": "string?", "description": "Evaluate for this block's orientation rules"}
+      ],
+      "mineflayer_basis": "bot.blockAt for neighbours, block.shapes / boundingBox; mineflayer-builder Build.getPossibleDirections; GoalPlaceBlock face/LOS logic; bot.entities filtered by bounding box; bot.canSeeBlock.",
+      "complexity": "M",
+      "example_uses": [
+        "Diagnose why a placement keeps failing (floating position, entity in the way)",
+        "Choose scaffolding positions to reach a high target"
+      ],
+      "implementation_notes": "Addresses the recurring 'cannot place floating block' failure by reporting which cells are supportable.",
+      "merged_from": ["getPlacementOptions"],
+      "raw_refs": ["d-building"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-builder",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer-pathfinder/master/lib/goals.js",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/placeItem.js"
+      ]
+    },
+    {
+      "name": "pillarUp",
+      "layer": "skill",
+      "description": "Gain height by jumping and placing a chosen block beneath the bot repeatedly, for a number of blocks or until a target y.",
+      "params": [
+        {"name": "blockType", "type": "string", "description": "Block to place under self"},
+        {"name": "height", "type": "number", "description": "Blocks to ascend, or target y"},
+        {"name": "removeAfter", "type": "boolean?", "description": "Remove the pillar on the way down"}
+      ],
+      "mineflayer_basis": "bot.setControlState('jump', true), bot.look(yaw, -Math.PI/2, true), bot.placeBlock(bot.blockAt(pos.offset(0,-1,0)), new Vec3(0,1,0)); pathfinder Movements.allow1by1towers.",
+      "complexity": "M",
+      "example_uses": [
+        "Reach a ceiling item or high building spot",
+        "Climb out of a hole or over a cliff",
+        "Raise a lookout platform"
+      ],
+      "implementation_notes": "Explicit, deterministic version of the pathfinder implicit 1x1 towers. Complements digDown. Stop if inventory runs out or head is blocked.",
+      "merged_from": ["pillarUp", "towerUp", "stackBlocksUnderSelf"],
+      "raw_refs": ["d-movement", "d-building", "d-survival"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer-pathfinder/master/lib/goals.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Tutorials/Scaffolding",
+        "https://minecraft.wiki/w/Damage"
+      ]
+    },
+    {
+      "name": "bridgeTo",
+      "layer": "skill",
+      "description": "Place a walkway of a chosen block from the current position toward a target coordinate, extending blocks ahead while moving, across air, fluid, or gaps; optional width.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Target x"},
+        {"name": "y", "type": "number", "description": "Target y"},
+        {"name": "z", "type": "number", "description": "Target z"},
+        {"name": "blockType", "type": "string", "description": "Block to place"},
+        {"name": "width", "type": "number?", "description": "Walkway width"}
+      ],
+      "mineflayer_basis": "sneak (bot.setControlState) + bot.placeBlock on previous block, backward sneak-walk bridging, or pathfinder Movements.scafoldingBlocks with allow1by1towers; bot.lookAt.",
+      "complexity": "M",
+      "example_uses": [
+        "Cross a lava lake or ravine",
+        "Build a walkway between two towers",
+        "Extend a platform outward over water"
+      ],
+      "implementation_notes": "Sneak to avoid falling off edges; stop if inventory runs out; fall back on pathfinder with scaffolding enabled if the straight line is blocked.",
+      "merged_from": ["bridgeTo", "bridgeToPosition"],
+      "raw_refs": ["d-movement", "d-building", "d-terrain"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://minecraft.wiki/w/Tutorials/Scaffolding",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer-pathfinder/master/lib/goals.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "buildRamp",
+      "layer": "skill",
+      "description": "Place a sloped run of blocks or stairs between two elevations along a direction, with optional width.",
+      "params": [
+        {"name": "start", "type": "object", "description": "{x,y,z} start"},
+        {"name": "end", "type": "object", "description": "{x,y,z} end"},
+        {"name": "block", "type": "string", "description": "Block or stair type"},
+        {"name": "width", "type": "number?", "description": "Ramp width"}
+      ],
+      "mineflayer_basis": "bot.placeBlock with faceVector, stair orientation via lookAt and half/facing placement (placeBlockAt)",
+      "complexity": "M",
+      "example_uses": [
+        "Make a slope up a cliff face",
+        "Build a descending slope into a pit",
+        "Create stepped access to a raised platform"
+      ],
+      "implementation_notes": "Can reuse bridgeTo internals; stair orientation requires facing the climb direction when placing. Equivalent composition: computeShapePositions('stairs') + placeBlocks.",
+      "merged_from": ["buildRamp"],
+      "raw_refs": ["d-terrain"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "useItemOnBlock",
+      "layer": "command",
+      "description": "Equip an item and use it against a block face at given coordinates, optionally at a cursor offset or while sneaking. The item and the target block determine the effect (buckets, flint and steel, hoes/axes/shovels, bone meal, dye, honeycomb, shears, spawn eggs, boat/minecart, eye of ender, tools). Returns what changed at the target.",
+      "params": [
+        {"name": "itemName", "type": "string", "description": "Item to use"},
+        {"name": "x", "type": "number", "description": "Block x"},
+        {"name": "y", "type": "number", "description": "Block y"},
+        {"name": "z", "type": "number", "description": "Block z"},
+        {"name": "face", "type": "string?", "description": "up|down|north|south|east|west (default up)"},
+        {"name": "cursorX", "type": "number?", "description": "0-1 click offset on the face"},
+        {"name": "cursorY", "type": "number?", "description": "0-1 click offset on the face"},
+        {"name": "sneak", "type": "boolean?", "description": "Sneak while using"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.lookAt(point, true), bot.activateBlock(block, direction, cursorPos) with held item or bot.activateItem()/deactivateItem; pathfinder GoalLookAtBlock.",
+      "complexity": "M",
+      "example_uses": [
+        "Empty a bucket of water at a coordinate, or scoop a source block into an empty bucket",
+        "Strip a log with an axe or till dirt with a hoe",
+        "Apply bone meal to a crop block",
+        "Light a nether portal frame block with flint and steel",
+        "Apply honeycomb to a sign"
+      ],
+      "implementation_notes": "More general replacement for !useOn / skills.useToolOn (entity or nearest-block-name targeted) and for the bucket fill/empty case: uses explicit coordinates and face. Water and lava are currently only reachable via placeBlock('water'); this makes bucket behaviour explicit. The same call is exposed as a skills.* wrapper. Fluid flow and other side effects are game mechanics and are not guarded.",
+      "merged_from": ["useItemAt", "useItemOnBlock", "fillOrEmptyBucketAt"],
+      "raw_refs": ["d-movement", "d-building", "h-research-frameworks"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Bucket",
+        "https://minecraft.wiki/w/Boat",
+        "https://minecraft.wiki/w/Nether_portal",
+        "https://minecraft.wiki/w/Sign",
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/library/skills.js",
+        "https://arxiv.org/html/2411.00114v1",
+        "https://github.com/cocacola-lab/MineLand"
+      ]
+    },
+    {
+      "name": "useItemOnBlocksInRegion",
+      "layer": "skill",
+      "description": "Apply an item to every block in a box matching a name/state filter, pathing into reach as needed.",
+      "params": [
+        {"name": "itemName", "type": "string", "description": "Item to use"},
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"},
+        {"name": "blockNames", "type": "string[]", "description": "Target block names"},
+        {"name": "stateFilter", "type": "object?", "description": "Optional block state filter"}
+      ],
+      "mineflayer_basis": "bot.findBlocks within box, pathfinder GoalNear, bot.activateBlock loop (useItemOnBlock)",
+      "complexity": "M",
+      "example_uses": [
+        "Bone meal every immature crop in a plot",
+        "Use a hoe on all dirt in a rectangle",
+        "Fill bottles from every cauldron in an area"
+      ],
+      "implementation_notes": "Composes block search by state with useItemOnBlock; sort by path distance.",
+      "merged_from": ["useItemOnBlocksInRegion"],
+      "raw_refs": ["d-farming"],
+      "sources": [
+        "https://minecraft.wiki/w/Bone_Meal",
+        "https://minecraft.wiki/w/Tutorials/Crop_farming"
+      ]
+    },
+    {
+      "name": "placeItemOnTopOfBlocksInRegion",
+      "layer": "skill",
+      "description": "Place an item (seed, sapling, flower, torch, rail, etc.) on the top face of each block matching a filter in a box, with optional grid spacing.",
+      "params": [
+        {"name": "itemName", "type": "string", "description": "Item to place"},
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"},
+        {"name": "supportBlocks", "type": "string[]", "description": "Allowed support block names"},
+        {"name": "spacing", "type": "number?", "description": "Step between placements, default 1"}
+      ],
+      "mineflayer_basis": "bot.placeBlock(reference, Vec3(0,1,0)) or activateBlock; pathfinder",
+      "complexity": "M",
+      "example_uses": [
+        "Plant wheat seeds on all farmland",
+        "Place torches every 3 blocks on a floor",
+        "Place sugar cane on sand beside water, saplings on grass"
+      ],
+      "implementation_notes": "Batch generalisation of placeBlock keyed on support block type; skips occupied tops.",
+      "merged_from": ["placeItemOnTopOfBlocksInRegion"],
+      "raw_refs": ["d-farming"],
+      "sources": [
+        "https://minecraft.wiki/w/Tutorials/Crop_farming",
+        "https://minecraft.wiki/w/Sugar_Cane"
+      ]
+    },
+    {
+      "name": "placeEntityOnFace",
+      "layer": "skill",
+      "description": "Place an entity-spawning item (item frame, glow item frame, painting, armor stand, boat, minecart, end crystal) against a face of the block at x,y,z and return the spawned entity.",
+      "params": [
+        {"name": "itemName", "type": "string", "description": "Entity item name"},
+        {"name": "x", "type": "number", "description": "Reference block x"},
+        {"name": "y", "type": "number", "description": "Reference block y"},
+        {"name": "z", "type": "number", "description": "Reference block z"},
+        {"name": "face", "type": "string?", "description": "Face of the reference block (default up)"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.placeEntity(referenceBlock, faceVector) -> Entity; bot.activateEntity / activateEntityAt to put items in frames or armor stands.",
+      "complexity": "S",
+      "example_uses": [
+        "Hang an item frame on a wall and put an item in it",
+        "Place a boat on water to cross a river",
+        "Place a minecart on a rail",
+        "Place an armor stand on the floor as a display"
+      ],
+      "implementation_notes": "bot.placeBlock cannot place entity items; mineflayer exposes bot.placeEntity (verify it exists in the mineflayer version pinned by Mindcraft-CE; fall back to activateBlock with the item held). Returns the entity id for follow-up entity interaction.",
+      "merged_from": ["placeEntityOnFace", "placeEntityItem", "placeEntityAt", "placeEntityOnBlock"],
+      "raw_refs": ["d-building", "d-containers", "d-villagers", "gap-redstone-automation-logistics", "d-terrain"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Item_Frame",
+        "https://minecraft.wiki/w/Armor_Stand",
+        "https://minecraft.wiki/w/Rail",
+        "https://minecraft.wiki/w/Explosion"
+      ]
+    },
+    {
+      "name": "placeSignWithText",
+      "layer": "command",
+      "description": "Place a sign or hanging sign item against a specific block face at a coordinate and write its text in one step.",
+      "params": [
+        {"name": "x", "type": "int", "description": "x of the block to attach to"},
+        {"name": "y", "type": "int", "description": "y"},
+        {"name": "z", "type": "int", "description": "z"},
+        {"name": "face", "type": "string", "description": "up, down, north, south, east, west"},
+        {"name": "lines", "type": "string", "description": "Up to 4 lines separated by '|'"},
+        {"name": "signItem", "type": "string", "description": "Sign item name, e.g. oak_sign, oak_hanging_sign"}
+      ],
+      "mineflayer_basis": "bot.equip(signItem); bot.placeBlock(refBlock, faceVector); await 'signOpen'; bot.updateSign",
+      "complexity": "M",
+      "example_uses": [
+        "Place a sign on a wall next to a door with a short text",
+        "Place a sign on top of a block in a field to leave coordinates",
+        "Hang a hanging sign under a beam"
+      ],
+      "implementation_notes": "skills.placeBlock does not handle the sign editor; this wraps place + signOpen + updateSign. Sneak when attaching to interactable blocks (chests).",
+      "merged_from": ["placeSignWithText"],
+      "raw_refs": ["d-communication"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/blocks.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Sign"
+      ]
+    },
+    {
+      "name": "setSignText",
+      "layer": "skill",
+      "description": "Set the text of the existing sign at x,y,z to up to four lines.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Sign x"},
+        {"name": "y", "type": "number", "description": "Sign y"},
+        {"name": "z", "type": "number", "description": "Sign z"},
+        {"name": "lines", "type": "string[]", "description": "Up to four text lines"},
+        {"name": "side", "type": "string?", "description": "front|back"}
+      ],
+      "mineflayer_basis": "bot.updateSign (mineflayer core); may need signOpen event handling first",
+      "complexity": "S",
+      "example_uses": [
+        "Label a storage area with its contents",
+        "Post coordinates of a landmark for other agents to read",
+        "Mark a route at a waypoint"
+      ],
+      "implementation_notes": "Sign must be in range; waxed signs cannot be edited (game mechanic, report result).",
+      "merged_from": ["writeSignAt", "setSignText"],
+      "raw_refs": ["h-mineflayer-api", "h-mc-wiki", "h-mineflayer-plugins"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Java_Edition_1.21"
+      ]
+    },
+    {
+      "name": "placeBlocksOnFacesOf",
+      "layer": "skill",
+      "description": "Place a block on each chosen face (up, down, north, south, east, west) of the cell at coordinates, or of the cell the bot occupies.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Center cell x"},
+        {"name": "y", "type": "number", "description": "Center cell y"},
+        {"name": "z", "type": "number", "description": "Center cell z"},
+        {"name": "faces", "type": "array", "description": "Faces to fill"},
+        {"name": "blockName", "type": "string", "description": "Block to place"}
+      ],
+      "mineflayer_basis": "bot.placeBlock(referenceBlock, faceVector), bot.equip, pathfinder",
+      "complexity": "M",
+      "example_uses": [
+        "Enclose a 1x1 cell on all six sides",
+        "Cap the open side of a 1x1 shaft",
+        "Place a block on each side of a fluid cell to stop it spreading"
+      ],
+      "implementation_notes": "Skips cells already occupied; reports which positions were placed. Convenience over computeShapePositions('box') + placeBlocks.",
+      "merged_from": ["placeBlocksOnFacesOf"],
+      "raw_refs": ["d-survival"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "name": "setBlockAtPosition",
+      "reason": "Relies on the /setblock server command, which needs op/cheats and bypasses survival rules (no inventory cost, no reach/placement constraints). Real placement and breaking are already covered by placeBlockAt, placeBlocks and fillRegion (mode=replace with block=air to clear).",
+      "raw_refs": ["h-voyager-odyssey"]
+    }
+  ],
+  "neutrality_changes": [
+    {
+      "from": "placeBlockPattern example: 'Place a T of iron blocks then a pumpkin last' (sources: Iron Golem, Bell wiki pages)",
+      "to": "Merged into buildFromBlueprint; example replaced by 'Place an inline ordered block pattern where placement order matters'",
+      "why": "The example tied a general ordered-placement mechanic to one specific scenario; generalised to mechanics."
+    },
+    {
+      "from": "placeBlocksOnFacesOf examples: 'Wall in a sleeping spot', 'Cover a lava neighbour cell', 'Build a 1x1 shaft cap' (sources: Mob spawning, Damage wiki pages)",
+      "to": "'Enclose a 1x1 cell on all six sides', 'Cap the open side of a 1x1 shaft', 'Place a block on each side of a fluid cell to stop it spreading'",
+      "why": "Original examples framed the function around protective/safety intent; rewritten in pure geometry/block terms."
+    },
+    {
+      "from": "stackBlocksUnderSelf / pillarUp / towerUp examples and sources citing the 'Damage' page",
+      "to": "pillarUp with neutral examples (reach ceiling item, climb out of hole, raise platform)",
+      "why": "Removed escape/safety framing; merged three duplicates into one vertical-placement mechanic."
+    },
+    {
+      "from": "getStructureProgress (task-specific, reads agent.task.blueprint)",
+      "to": "compareRegionToBlueprint(name, origin, rotation, mirror, levelNum)",
+      "why": "Name and behaviour renamed to a mechanic (diff a region against a blueprint) instead of a task/goal framing; works on any region."
+    },
+    {
+      "from": "cloneRegion / captureRegionAsBlueprint / buildFromBlueprint / fillRegion neutrality notes ('regardless of who made it', 'does not read ownership')",
+      "to": "Removed from descriptions; functions simply operate on whatever coordinates are given",
+      "why": "Neutrality commentary about ownership is nudging text; functions neither check nor mention ownership."
+    },
+    {
+      "from": "replaceBlockAt example 'Swap a workstation to change what a villager claims' (and Job_site/Trading sources)",
+      "to": "Merged into fillRegion (mode=replace, single-cell box) with the example 'Replace a single block at one coordinate'",
+      "why": "Single-purpose villager-manipulation example removed; folded a one-cell replace into the general region operation."
+    },
+    {
+      "from": "placeSignWithText example 'Place a sign ... to mark a spot' and 'label a container' style examples, face option 'top/bottom'",
+      "to": "Neutral examples (short text next to a door, coordinates on top of a block, hanging sign under a beam); face values aligned to up/down",
+      "why": "Aligned face vocabulary with the other placement functions and removed purpose-implying wording."
+    },
+    {
+      "from": "fillRegion optional cheat mode 'bot.chat(/fill ...)'",
+      "to": "Survival-only execution via real break and place",
+      "why": "Op/cheat path removed for feasibility and so that all agents act under the same survival rules."
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+
+--- [Q28x] hotbar 0-8 and slot 9 before
+{"slots":["oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","diamond_pickaxe"],"held":"oak_planks","quickBarSlot":0}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 6, -60, -4, 'auto', 'replace=true' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 6, -60, -4, "auto", "replace=true")  args=["oak_planks",6,-60,-4,"auto","replace=true"] [1801ms] (0, -60, 0) -> (4, -60, -2)
+Broke stone, then placed oak_planks at (6, -60, -4).
+CHECK {"block":"oak_planks","held":"oak_planks","planks":8,"slots":["diamond_pickaxe","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks",null]}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 6, -60, -6, 'auto', 'replace=true' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 6, -60, -6, "auto", "replace=true")  args=["oak_planks",6,-60,-6,"auto","replace=true"] [8529ms] (4, -60, -2) -> (5, -60, -4)
+Broke stone (no drop: no tool that harvests it), then placed oak_planks at (6, -60, -6).
+CHECK {"block":"oak_planks","drops":[]}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 8, -60, -4, 'auto', 'replace=true' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 8, -60, -4, "auto", "replace=true")  args=["oak_planks",8,-60,-4,"auto","replace=true"] [2361ms] (5, -60, -4) -> (5, -60, -4)
+Broke stone, then placed oak_planks at (8, -60, -4).
+CHECK {"cell":"oak_planks","above":"sand","above2":"air"}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 10, -60, -4, 'auto', 'replace' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 10, -60, -4, "auto", "replace")  args=["oak_planks",10,-60,-4,"auto","replace"] [2099ms] (5, -60, -4) -> (8, -60, -5)
+Broke dirt, then placed oak_planks at (10, -60, -4).
+CHECK "oak_planks"
+parsed command: { commandName: '!travelTo', args: [ 0, -60, 0, 0, '' ] }
+
+=== [Q28x] !travelTo(0, -60, 0, 0)  args=[0,-60,0,0,""] [1848ms] (8, -60, -5) -> (0, -60, 0)
+travelTo: success. Reached 0, -60, 0 (distance 0.7).

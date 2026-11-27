@@ -1,0 +1,25 @@
+{
+  "settings_json": {
+    "minecraft_version": "1.21.11",
+    "host": "127.0.0.1",
+    "port": 25621,
+    "auth": "offline",
+    "base_profile": "assistant",
+    "load_memory": false,
+    "init_message": "",
+    "only_chat_with": [],
+    "allow_insecure_coding": false,
+    "allow_vision": false,
+    "speak": false,
+    "render_bot_view": false,
+    "auto_open_ui": false,
+    "log_all_prompts": false,
+    "mindserver_port": 8121,
+    "extended_commands": true
+  },
+  "profile": "<SCRATCH>/opt/playtest-post/agent_01_stub.json",
+  "self_prompt": "You are a player in this Minecraft world. Play the game.",
+  "t_start": 1795509107.3679738,
+  "note": "stub model provider (src/models/stub.js in scratch copy); replies typed by Claude acting as the model; embeddings unavailable -> word-overlap example selection; code = copy of snap_post_integrate",
+  "pid": 31723
+}

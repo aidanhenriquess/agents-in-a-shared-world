@@ -1,0 +1,61 @@
+== 0001-upstream-fixes-gate-module.patch
+  src/agent/action_manager.js hunk 1 @@ -1,4 +1,5 @@ adds=1 OK
+  src/agent/agent.js hunk 1 @@ -21,6 +21,7 @@ adds=1 OK
+  src/agent/commands/queries.js hunk 1 @@ -4,6 +4,7 @@ adds=1 OK
+  src/agent/library/skills.js hunk 1 @@ -3,6 +3,7 @@ adds=1 OK
+  src/agent/library/world.js hunk 1 @@ -1,5 +1,6 @@ adds=1 OK
+  src/utils/mcdata.js hunk 1 @@ -1,5 +1,6 @@ adds=1 OK
+  src/utils/upstream_fixes.js hunk 1 @@ -0,0 +1,91 @@ adds=83 OK
+== 0002-pathfinder-no-diagonal-corner-cuts.patch
+  src/utils/mcdata.js hunk 1 @@ -164,6 +164,8 @@ adds=2 OK
+  tests/upstream_corner_fix.test.js hunk 1 @@ -0,0 +1,183 @@ adds=169 OK
+== 0003-goToGoal-full-path-search.patch
+  src/agent/library/skills.js hunk 1 @@ -1075,6 +1075,9 @@ adds=2 OK
+  src/agent/library/skills.js hunk 2 @@ -1088,7 +1091,26 @@ adds=20 OK
+  tests/upstream_path_search.test.js hunk 1 @@ -0,0 +1,178 @@ adds=164 OK
+== 0004-failure-text-and-crash-fixes.patch
+  src/agent/action_manager.js hunk 1 @@ -145,10 +145,16 @@ adds=10 DIFF
+      absent : let message = upstreamFixesEnabled()
+      absent : ? this.getBotOutputSummary() +
+      absent : 'Error: ' + err + '\n'
+      absent : : this.getBotOutputSummary() +
+      out-of-order : '!!Code threw exception!!\n' +
+  src/agent/agent.js hunk 1 @@ -106,10 +106,10 @@ adds=4 OK removed-still-present=1
+      still-present-removed: else
+  src/agent/commands/queries.js hunk 1 @@ -199,7 +199,8 @@ adds=2 OK
+  src/agent/library/skills.js hunk 1 @@ -44,8 +44,11 @@ adds=4 OK
+  src/agent/library/skills.js hunk 2 @@ -64,7 +67,28 @@ adds=22 DIFF
+      out-of-order : if (!pos) {
+      out-of-order : log(bot, `Could not find a free space to place a crafting table for ${itemName}.`);
+      absent : if (!await placeBlock(bot, 'crafting_table', pos.x, pos.y, pos.z)) {
+      out-of-order : log(bot, `Could not place a crafting table for ${itemName}.`);
+      out-of-order : craftingTable = world.getNearestBlock(bot, 'crafting_table', craftingTableRange);
+      out-of-order : if (!craftingTable) {
+  src/agent/library/skills.js hunk 3 @@ -784,7 +808,11 @@ adds=5 OK
+  src/agent/library/skills.js hunk 4 @@ -1011,14 +1039,17 @@ adds=5 OK
+  src/agent/library/skills.js hunk 5 @@ -1336,7 +1367,8 @@ adds=2 OK
+  src/agent/library/skills.js hunk 6 @@ -1360,7 +1392,8 @@ adds=2 OK
+  src/agent/library/skills.js hunk 7 @@ -1573,7 +1606,8 @@ adds=2 OK
+  src/agent/library/skills.js hunk 8 @@ -1712,7 +1746,8 @@ adds=2 OK
+  src/agent/library/skills.js hunk 9 @@ -1733,7 +1768,7 @@ adds=1 OK
+  src/agent/library/skills.js hunk 10 @@ -2010,7 +2045,12 @@ adds=6 OK
+  src/agent/library/world.js hunk 1 @@ -53,7 +53,8 @@ adds=2 OK removed-still-present=1
+      still-present-removed: if (!block) block = {name: 'air'};
+  src/agent/library/world.js hunk 2 @@ -101,6 +102,8 @@ adds=2 OK
+  src/agent/library/world.js hunk 3 @@ -252,7 +255,8 @@ adds=2 OK
+  src/agent/library/world.js hunk 4 @@ -428,5 +432,9 @@ adds=4 OK
+  tests/upstream_text_and_crash_fixes.test.js hunk 1 @@ -0,0 +1,317 @@ adds=294 OK
+== 0005-unstuck-progress-no-kill.patch
+  src/agent/modes.js hunk 1 @@ -4,6 +4,7 @@ adds=1 DIFF
+      absent : import { ProgressTracker, unstuckProgressEnabled, UNSTUCK_RECOVERY } from './progress.js';
+  src/agent/modes.js hunk 2 @@ -101,6 +102,7 @@ adds=1 OK
+  src/agent/modes.js hunk 3 @@ -136,6 +138,7 @@ adds=1 OK
+  src/agent/modes.js hunk 4 @@ -303,6 +306,49 @@ adds=41 OK
+  src/agent/progress.js hunk 1 @@ -0,0 +1,59 @@ adds=51 OK
+  tests/upstream_unstuck_progress.test.js hunk 1 @@ -0,0 +1,234 @@ adds=221 OK
+== crafting-bug.patch
+  src/agent/library/skills.js hunk 1 @@ -3,6 +3,7 @@ adds=1 DIFF
+      absent : import { craftFixEnabled, craftAndReport } from '../../utils/craft_fix.js';
+  src/agent/library/skills.js hunk 2 @@ -99,6 +100,17 @@ adds=10 OK
+  src/utils/craft_fix.js hunk 1 @@ -0,0 +1,277 @@ adds=260 OK
+  tests/craft_fix.test.js hunk 1 @@ -0,0 +1,466 @@ adds=439 OK

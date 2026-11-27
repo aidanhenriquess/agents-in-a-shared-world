@@ -1,0 +1,284 @@
+parsed command: { commandName: '!findEntities', args: [ 'cow', 16, '' ] }
+
+=== [Q23] !findEntities("cow")  args=["cow",16,""] [2ms] (0, -60, 0) -> (0, -60, 0)
+1 entity within 16 blocks:
+- [67] cow at 10.5, -60, 0.5 (10m)
+parsed command: { commandName: '!findEntities', args: [ 'cow', 32, '' ] }
+
+=== [Q23] !findEntities("cow", 32)  args=["cow",32,""] [0ms] (0, -60, 0) -> (0, -60, 0)
+2 entities within 32 blocks:
+- [67] cow at 10.5, -60, 0.5 (10m)
+- [71] cow at 0.5, -60, 20.5 (20m)
+parsed command: { commandName: '!findBlocks', args: [ 'gold_block', 16, 10, '' ] }
+
+=== [Q23] !findBlocks("gold_block")  args=["gold_block",16,10,""] [52ms] (0, -60, 0) -> (0, -60, 0)
+10 block(s) within 16 blocks, nearest first:
+- gold_block at -3, -60, -3 (4.3m)
+- gold_block at -4, -60, -3 (5m)
+- gold_block at -5, -60, -3 (5.9m)
+- gold_block at -6, -60, -3 (6.7m)
+- gold_block at -7, -60, -3 (7.6m)
+- gold_block at -8, -60, -3 (8.6m)
+- gold_block at -9, -60, -3 (9.5m)
+- gold_block at -10, -60, -3 (10.5m)
+- gold_block at -11, -60, -3 (11.4m)
+- gold_block at -12, -60, -3 (12.4m)
+parsed command: { commandName: '!findBlocks', args: [ 'gold_block', 24, 20, '' ] }
+
+=== [Q23] !findBlocks("gold_block", 24, 20)  args=["gold_block",24,20,""] [19ms] (0, -60, 0) -> (0, -60, 0)
+13 block(s) within 24 blocks, nearest first:
+- gold_block at -3, -60, -3 (4.3m)
+- gold_block at -4, -60, -3 (5m)
+- gold_block at -5, -60, -3 (5.9m)
+- gold_block at -6, -60, -3 (6.7m)
+- gold_block at -7, -60, -3 (7.6m)
+- gold_block at -8, -60, -3 (8.6m)
+- gold_block at -9, -60, -3 (9.5m)
+- gold_block at -10, -60, -3 (10.5m)
+- gold_block at -11, -60, -3 (11.4m)
+- gold_block at -12, -60, -3 (12.4m)
+- gold_block at -13, -60, -3 (13.4m)
+- gold_block at -14, -60, -3 (14.3m)
+- gold_block at -20, -60, 0 (20m)
+parsed command: { commandName: '!equipToSlot', args: [ 'iron_sword', 'hand' ] }
+
+=== [Q23] !equipToSlot("iron_sword", "hand")  args=["iron_sword","hand"] [2ms] (0, -60, 0) -> (0, -60, 0)
+iron_sword is already in hand.
+parsed command: { commandName: '!attackEntity', args: [ 'zombie', 0, 30 ] }
+
+=== [Q23] !attackEntity("zombie")  args=["zombie",0,30] [3727ms] (0, -60, 0) -> (2, -60, 2)
+Stopped attacking zombie (id 83): target gone. Hits registered: 4. Time: 3.2s. Own health: 20. Target: zombie (id 83) died.
+CHECK {"zombiesLeft":0,"health":20}
+parsed command: { commandName: '!tossItem', args: [ 'dirt', '2', 'here' ] }
+
+=== [Q23] !tossItem("dirt", "2")  args=["dirt","2","here"] [503ms] (2, -60, 2) -> (2, -60, 2)
+Dropped 2 dirt (2 items).
+CHECK {"dirtBefore":5,"dirtAfter":3,"dirtOnGround":[{"name":"dirt","count":2,"at":"(4, -60, 4)"}]}
+parsed command: { commandName: '!collectDroppedItems', args: [ 'oak_sapling', 16 ] }
+
+=== [Q23] !collectDroppedItems("oak_sapling")  args=["oak_sapling",16] [1474ms] (2, -60, 2) -> (6, -60, 0)
+Collected 3 oak_sapling within 16 blocks (1 item entities approached).
+CHECK {"saplingsBefore":0,"saplingsAfter":3,"stillOnGround":[{"name":"oak_sapling","count":2,"at":"(-22, -60, 0)"}]}
+parsed command: { commandName: '!travelTo', args: [ 0, -60, 0, 0, '' ] }
+
+=== [Q23] !travelTo(0, -60, 0, 0)  args=[0,-60,0,0,""] [1046ms] (6, -60, 0) -> (0, -60, 0)
+travelTo: success. Reached 0, -60, 0 (distance 0.7).
+parsed command: { commandName: '!getCraftingPlan', args: [ 'stick', 1 ] }
+
+=== [Q24] !getCraftingPlan("stick")  args=["stick",1] [1ms] (0, -60, 0) -> (0, -60, 0)
+You are missing the following items:
+- 1 oak_log
+
+Once you have these items, here's your crafting plan:
+
+Craft 1 oak_log -> 4 oak_planks
+Craft 2 oak_planks -> 4 stick
+Note: Any varient of wood can be used for this recipe.
+parsed command: { commandName: '!getCraftingPlan', args: [ 'stick', 3 ] }
+
+=== [Q24] !getCraftingPlan("stick", 3)  args=["stick",3] [0ms] (0, -60, 0) -> (0, -60, 0)
+You are missing the following items:
+- 1 oak_log
+
+Once you have these items, here's your crafting plan:
+
+Craft 1 oak_log -> 4 oak_planks
+Craft 2 oak_planks -> 4 stick
+Note: Any varient of wood can be used for this recipe.
+parsed command: {
+  commandName: '!breakBlocksInRegion',
+  args: [ 3, -60, -6, 5, -60, -6, 'stone', '' ]
+}
+
+=== [Q26] !breakBlocksInRegion(3, -60, -6, 5, -60, -6, "stone")  args=[3,-60,-6,5,-60,-6,"stone",""] [2323ms] (0, -60, 0) -> (2, -60, -4)
+Breaking 3 blocks in (3, -60, -6)-(5, -60, -6).
+Broke 3 of 3 matching blocks. Inventory change: none.
+CHECK {"cobbleBefore":0,"cobbleAfter":0,"blocks":["air","air","air"],"dropsLeft":[{"name":"cobblestone","count":1,"at":"(2, -60, -7)"},{"name":"cobblestone","count":1,"at":"(4, -60, -6)"},{"name":"cobblestone","count":1,"at":"(5, -60, -6)"}]}
+parsed command: {
+  commandName: '!breakBlocksInRegion',
+  args: [ 3, -60, 8, 5, -60, 8, 'stone', 'pickup=true' ]
+}
+
+=== [Q26] !breakBlocksInRegion(3, -60, 8, 5, -60, 8, "stone", "pickup=true")  args=[3,-60,8,5,-60,8,"stone","pickup=true"] [4732ms] (2, -60, -4) -> (6, -60, 9)
+Breaking 3 blocks in (3, -60, 8)-(5, -60, 8).
+Broke 3 of 3 matching blocks. Inventory change: cobblestone x3.
+CHECK {"cobbleBefore":0,"cobbleAfter":3,"blocks":["air","air","air"],"dropsLeft":[]}
+parsed command: { commandName: '!travelTo', args: [ 0, -60, 0, 0, '' ] }
+
+=== [Q26] !travelTo(0, -60, 0, 0)  args=[0,-60,0,0,""] [2091ms] (6, -60, 9) -> (0, -60, 0)
+travelTo: success. Reached 0, -60, 0 (distance 0.7).
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 2, -60, 2, 'auto', '' ]
+}
+
+=== [Q28] !placeBlockAt("oak_planks", 2, -60, 2)  args=["oak_planks",2,-60,2,"auto",""] [502ms] (0, -60, 0) -> (0, -60, 0)
+Failed: (2, -60, 2) is occupied by stone.
+CHECK "stone"
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 2, -60, 2, 'auto', 'replace=false' ]
+}
+
+=== [Q28] !placeBlockAt("oak_planks", 2, -60, 2, "auto", "replace=false")  args=["oak_planks",2,-60,2,"auto","replace=false"] [501ms] (0, -60, 0) -> (0, -60, 0)
+Failed: (2, -60, 2) is occupied by stone.
+CHECK "stone"
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 2, -60, 2, 'auto', 'replace=true' ]
+}
+
+=== [Q28] !placeBlockAt("oak_planks", 2, -60, 2, "auto", "replace=true")  args=["oak_planks",2,-60,2,"auto","replace=true"] [862ms] (0, -60, 0) -> (0, -60, 0)
+Broke stone, then placed oak_planks at (2, -60, 2).
+CHECK {"block":"oak_planks","planksBefore":8,"planksAfter":7,"cobbleDrop":[{"name":"cobblestone","count":1,"at":"(3, -60, 2)"}]}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 2, -60, 2, 'auto', 'replace=true' ]
+}
+
+=== [Q28] !placeBlockAt("oak_planks", 2, -60, 2, "auto", "replace=true")  args=["oak_planks",2,-60,2,"auto","replace=true"] [503ms] (0, -60, 0) -> (0, -60, 0)
+Oak_planks already at (2, -60, 2).
+CHECK "oak_planks"
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'glass', 2, -60, -2, 'auto', 'replace=true' ]
+}
+
+=== [Q28] !placeBlockAt("glass", 2, -60, -2, "auto", "replace=true")  args=["glass",2,-60,-2,"auto","replace=true"] [502ms] (0, -60, 0) -> (0, -60, 0)
+Failed: no glass in inventory.
+CHECK "stone"
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', -2, -60, 2, 'auto', 'replace=true' ]
+}
+
+=== [Q28] !placeBlockAt("oak_planks", -2, -60, 2, "auto", "replace=true")  args=["oak_planks",-2,-60,2,"auto","replace=true"] [503ms] (0, -60, 0) -> (0, -60, 0)
+Failed: could not break bedrock at (-2, -60, 2): unbreakable.
+CHECK "bedrock"
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 0, -60, 6, 'auto', 'replace=true' ]
+}
+
+=== [Q28] !placeBlockAt("oak_planks", 0, -60, 6, "auto", "replace=true")  args=["oak_planks",0,-60,6,"auto","replace=true"] [1875ms] (0, -60, 0) -> (0, -60, 3)
+Broke dirt, then placed oak_planks at (0, -60, 6).
+CHECK "oak_planks"
+
+--- [Q28x] hotbar 0-8 and slot 9 before
+{"slots":["oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","diamond_pickaxe"],"held":"oak_planks","quickBarSlot":0}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 6, -60, -4, 'auto', 'replace=true' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 6, -60, -4, "auto", "replace=true")  args=["oak_planks",6,-60,-4,"auto","replace=true"] [2081ms] (0, -60, 3) -> (4, -60, -2)
+Broke stone, then placed oak_planks at (6, -60, -4).
+CHECK {"block":"oak_planks","held":"oak_planks","planks":8,"slots":["diamond_pickaxe","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks","oak_planks",null]}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 6, -60, -6, 'auto', 'replace=true' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 6, -60, -6, "auto", "replace=true")  args=["oak_planks",6,-60,-6,"auto","replace=true"] [8538ms] (4, -60, -2) -> (5, -60, -4)
+Broke stone (no drop: no tool that harvests it), then placed oak_planks at (6, -60, -6).
+CHECK {"block":"oak_planks","drops":[]}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 8, -60, -4, 'auto', 'replace=true' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 8, -60, -4, "auto", "replace=true")  args=["oak_planks",8,-60,-4,"auto","replace=true"] [2360ms] (5, -60, -4) -> (5, -60, -4)
+Broke stone, then placed oak_planks at (8, -60, -4).
+CHECK {"cell":"oak_planks","above":"sand","above2":"air"}
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'oak_planks', 10, -60, -4, 'auto', 'replace' ]
+}
+
+=== [Q28x] !placeBlockAt("oak_planks", 10, -60, -4, "auto", "replace")  args=["oak_planks",10,-60,-4,"auto","replace"] [2082ms] (5, -60, -4) -> (8, -60, -5)
+Broke dirt, then placed oak_planks at (10, -60, -4).
+CHECK "oak_planks"
+parsed command: { commandName: '!travelTo', args: [ 0, -60, 0, 0, '' ] }
+
+=== [Q28x] !travelTo(0, -60, 0, 0)  args=[0,-60,0,0,""] [2127ms] (8, -60, -5) -> (0, -60, 0)
+travelTo: success. Reached 0, -60, 0 (distance 0.9).
+parsed command: { commandName: '!travelTo', args: [ 0, -60, 1, 0, '' ] }
+
+=== [Q32] !travelTo(0, -60, 1, 0)  args=[0,-60,1,0,""] [198ms] (0, -60, 0) -> (0, -60, 1)
+travelTo: success. Reached 0, -60, 1 (distance 0.6).
+parsed command: { commandName: '!inspectContainerAt', args: [ 0, -60, 3 ] }
+
+=== [Q32] !inspectContainerAt(0, -60, 3)  args=[0,-60,3] [318ms] (0, -60, 1) -> (0, -60, 1)
+chest at (0, -60, 3): 1/27 slots used.
+- slot 0: 2 apple
+(26 empty slots not listed)
+parsed command: {
+  commandName: '!getEventLog',
+  args: [ 'containers', 120, 0, 15, 'self' ]
+}
+
+=== [Q32] !getEventLog("containers", 120)  args=["containers",120,0,15,"self"] [3ms] (0, -60, 1) -> (0, -60, 1)
+Events, newest first (last 2m, kinds=containers; 6 of 6 lines):
+1s chestLidMove chest closed at 0,-60,3; players near: OtherBot 1.5m
+2s chestLidMove chest open viewers=1 at 0,-60,3; players near: OtherBot 1.5m
+7s chestLidMove chest closed at 0,-60,3; players near: none (2 times)
+7s chestLidMove chest open viewers=1 at 0,-60,3; players near: none
+7s windowClose chest at 0,-60,3
+7s windowOpen chest at 0,-60,3
+
+--- [Q32] raw chestLidMove entries (newest first)
+[{"open":false,"viewers":0,"nearbyPlayers":[{"name":"OtherBot","distance":1.5}]},{"open":true,"viewers":1,"nearbyPlayers":[{"name":"OtherBot","distance":1.5}]},{"open":false,"viewers":0,"nearbyPlayers":[]},{"open":false,"viewers":0,"nearbyPlayers":[]},{"open":true,"viewers":1,"nearbyPlayers":[]}]
+
+--- [Q45] slots 5-8 and the spare helmet
+{"head":"iron_helmet","torso":null,"legs":null,"feet":"iron_boots","carriedHelmets":1}
+parsed command: { commandName: '!inventory', args: [] }
+
+=== [Q45] !inventory  args=[] [0ms] (0, -60, 1) -> (0, -60, 1)
+INVENTORY
+- oak_planks: 1
+- diamond_pickaxe: 1
+- iron_helmet: 1
+- iron_ingot: 5
+WEARING: 
+Head: iron_helmet
+Feet: iron_boots
+parsed command: { commandName: '!getCraftingPlan', args: [ 'iron_helmet', 1 ] }
+
+=== [Q45] !getCraftingPlan("iron_helmet")  args=["iron_helmet",1] [0ms] (0, -60, 1) -> (0, -60, 1)
+You already have 1 iron_helmet in your inventory. If you need to craft more,
+You have all items required to craft this item!
+Here's your crafting plan:
+
+Craft 5 iron_ingot -> 1 iron_helmet
+
+--- [Q45] getInventoryCounts (upstream_fixes follows extended_commands = on)
+{"oak_planks":1,"diamond_pickaxe":1,"iron_helmet":1,"iron_ingot":5}
+
+--- [Q45] getInventoryCounts with upstream_fixes=false (the old count)
+{"iron_helmet":2,"iron_boots":1,"oak_planks":1,"diamond_pickaxe":1,"iron_ingot":5}
+parsed command: { commandName: '!inventory', args: [] }
+
+=== [Q45] !inventory  args=[] [0ms] (0, -60, 1) -> (0, -60, 1)
+INVENTORY
+- iron_helmet: 2
+- iron_boots: 1
+- oak_planks: 1
+- diamond_pickaxe: 1
+- iron_ingot: 5
+WEARING: 
+Head: iron_helmet
+Feet: iron_boots
+
+--- [Q45x] getInventoryCounts (fix on)
+{"oak_log":2,"torch":5}
+parsed command: { commandName: '!inventory', args: [] }
+
+=== [Q45x] !inventory  args=[] [0ms] (0, -60, 1) -> (0, -60, 1)
+INVENTORY
+- oak_log: 2
+- torch: 5
+WEARING: 
+Torso: iron_chestplate
+
+--- [Q45x] getInventoryCounts with upstream_fixes=false
+{"iron_chestplate":1,"oak_log":2,"torch":5}

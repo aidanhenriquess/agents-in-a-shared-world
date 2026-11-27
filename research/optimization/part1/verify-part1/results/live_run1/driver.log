@@ -1,0 +1,52 @@
+[0.4] stub listening 18676
+[10.9] Paper ready on 25676
+[12.1] mindcraft started pid 51098
+[14.3] == step agents_in_game
+[35.9] == step commands_a
+[35.9] queue agent_01 ["!startConversation(\"agent_02\", \"hi\")","!endConversation(\"agent_02\")","!newAction(\"build a house\")","!searchDocs(\"digDown\", 1)","!searchDocs(\"findEntities\", 1)","!getCraftingPlan(\"stick\")"]
+[50.9] == step creative_inventory
+[52.8] queue agent_02 ["!inventory"]
+[53.4] == step armor
+[55.5] queue agent_01 ["!inventory","!getCraftingPlan(\"iron_helmet\")"]
+[57.1] == step blocks
+[58.8] queue agent_01 ["!breakBlocksInRegion(2, -60, 2, 4, -60, 2, \"dirt\")"]
+[63.4] queue agent_01 ["!breakBlocksInRegion(2, -60, 3, 4, -60, 3, \"dirt\", \"pickup=true\")"]
+[68.9] queue agent_01 ["!placeBlockAt(\"oak_planks\", 1, -60, -3)"]
+[69.2] queue agent_01 ["!placeBlockAt(\"oak_planks\", 1, -60, -3, \"auto\", \"replace=true\")"]
+[79.0] == step chest
+[80.4] queue agent_01 ["!inspectContainerAt(-4, -60, 0)"]
+[91.4] queue agent_01 ["!getEventLog(\"containers\")"]
+[91.9] == step find_entities
+[93.7] queue agent_02 ["!findEntities(\"cow\")"]
+[94.1] == step items
+[114.9] queue agent_02 ["!setMode(\"item_collecting\", true)"]
+[127.3] queue agent_02 ["!setMode(\"item_collecting\", false)","!inventory"]
+[127.6] == step elbow_room
+[149.9] == step zombie
+[175.6] == step wall
+[178.4] queue agent_01 ["!goToCoordinates(0.5, -60, 10.5, 1)"]
+[182.6] == step craft
+[184.4] queue agent_02 ["!craftRecipe(\"oak_planks\", 1)"]
+[185.0] == step chat
+[201.0] queue agent_02 ["!sendMessage(\"agent_01\", \"note from agent_02 #b1\")"]
+[201.0] queue agent_01 ["!sendMessage(\"all\", \"public from agent_01 #a1\")"]
+[223.0] == step chat_end
+[223.0] == step x1_whisper_cmd
+[233.0] == step x2_long_action
+[233.0] queue agent_01 ["!stay(15)"]
+[248.4] == step x3_craft_table
+[250.7] queue agent_02 ["!craftRecipe(\"wooden_pickaxe\", 1)","!inventory"]
+[256.2] == step x4_move
+[256.2] queue agent_02 ["!travelTo(8.5, -60, 14.5, 1)","!goToPlayer(\"Steve\", 2)"]
+[265.7] == step ui_command
+[271.7] == step stfu
+[271.7] queue agent_02 ["!stfu"]
+[295.0] == step no_command
+[295.0] queue agent_02 ["just looking around","still looking","nothing to do here","standing here"]
+[320.0] == step restart
+[320.0] queue agent_01 ["!restart"]
+[385.2] == step end
+[405.3] mindcraft did not exit on SIGINT; SIGKILL group
+[406.3] mindcraft exit null SIGINT
+[407.3] server exit code 0
+[407.3] done {"chat":177,"memory":54,"embeddings":498,"other":0,"aborted":2}

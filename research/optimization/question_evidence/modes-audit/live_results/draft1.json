@@ -1,0 +1,1717 @@
+{
+ "run": "draft1",
+ "variant": "draft",
+ "scenarios": {
+  "baseline_idle_40s": {
+   "t0": 1795496889.883,
+   "t1": 1795496929.883,
+   "dur_s": 40,
+   "agent_01": {
+    "mode_activations": {},
+    "llm_calls": 4,
+    "decisions": 4,
+    "executed": 4,
+    "dropped_or_pending": 0,
+    "command_results": 4,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      1.6,
+      "decision",
+      "!stats"
+     ],
+     [
+      1.6,
+      "command_result",
+      "!stats"
+     ],
+     [
+      11.7,
+      "decision",
+      "!stats"
+     ],
+     [
+      11.7,
+      "command_result",
+      "!stats"
+     ],
+     [
+      21.7,
+      "decision",
+      "!stats"
+     ],
+     [
+      21.7,
+      "command_result",
+      "!stats"
+     ],
+     [
+      31.8,
+      "decision",
+      "!stats"
+     ],
+     [
+      31.8,
+      "command_result",
+      "!stats"
+     ]
+    ]
+   },
+   "chat": [
+    "1.6s <agent_01>  !stats",
+    "5.4s <agent_02> Looking around. ",
+    "11.7s <agent_01>  !stats",
+    "15.4s <agent_02>  !stats",
+    "21.7s <agent_01>  !stats",
+    "23.5s <agent_02> Looking around. ",
+    "31.8s <agent_01>  !stats",
+    "33.5s <agent_02>  !stats"
+   ]
+  },
+  "Q15_zombie_attacks": {
+   "hp_start": 20,
+   "hp_series": [
+    [
+     3,
+     20
+    ],
+    [
+     5,
+     20
+    ],
+    [
+     8,
+     20
+    ],
+    [
+     10,
+     18.5
+    ],
+    [
+     13,
+     20
+    ],
+    [
+     16,
+     20
+    ],
+    [
+     18,
+     20
+    ],
+    [
+     21,
+     20
+    ],
+    [
+     24,
+     20
+    ],
+    [
+     26,
+     20
+    ],
+    [
+     29,
+     20
+    ],
+    [
+     32,
+     20
+    ]
+   ],
+   "zombies_left": "Test failed",
+   "t0": 1795496930.642,
+   "t1": 1795496962.615,
+   "dur_s": 32,
+   "agent_01": {
+    "mode_activations": {
+     "retaliate_when_hit": 3
+    },
+    "llm_calls": 2,
+    "decisions": 2,
+    "executed": 1,
+    "dropped_or_pending": 1,
+    "command_results": 1,
+    "mode_actions": [
+     {
+      "label": "mode:retaliate_when_hit",
+      "dur": 4.744,
+      "interrupted": false,
+      "out": "Action output:\nFound non-destructive path.\nYou have reached at 4.360312722020694, -59.063760541677475, 0.5.\nFound non-destructive path.\nYou have reached at 6.373717055972813, -60, 0.5.\nFound non-destr"
+     },
+     {
+      "label": "mode:retaliate_when_hit",
+      "dur": 5.183,
+      "interrupted": false,
+      "out": "Action output:\nFound non-destructive path.\nYou have reached at 10.872029131973965, -59.03515856247807, 0.5.\nFound non-destructive path.\nYou have reached at 12.853040021584839, -60, 0.5.\nFound non-dest"
+     },
+     {
+      "label": "mode:retaliate_when_hit",
+      "dur": 4.865,
+      "interrupted": false,
+      "out": "Action output:\nFound non-destructive path.\nYou have reached at 18.229820684062577, -59.36401598435307, 0.5.\nFound non-destructive path.\nYou have reached at 20.51939631891899, -60, 0.5.\n"
+     }
+    ],
+    "kills": [],
+    "timeline": [
+     [
+      1.1,
+      "decision",
+      "!stats"
+     ],
+     [
+      1.1,
+      "command_result",
+      "!stats"
+     ],
+     [
+      3.4,
+      "mode_activation",
+      "retaliate_when_hit"
+     ],
+     [
+      3.4,
+      "action_start",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      8.1,
+      "action_end",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      10,
+      "mode_activation",
+      "retaliate_when_hit"
+     ],
+     [
+      10,
+      "action_start",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      11.1,
+      "decision",
+      "!stats"
+     ],
+     [
+      15.2,
+      "action_end",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      16.6,
+      "mode_activation",
+      "retaliate_when_hit"
+     ],
+     [
+      16.6,
+      "action_start",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      21.5,
+      "action_end",
+      "mode:retaliate_when_hit"
+     ]
+    ]
+   },
+   "agent_02": {
+    "mode_activations": {},
+    "llm_calls": 3,
+    "decisions": 3,
+    "executed": 1,
+    "dropped_or_pending": 0,
+    "command_results": 1,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      3.8,
+      "decision"
+     ],
+     [
+      13.8,
+      "decision",
+      "!stats"
+     ],
+     [
+      13.8,
+      "command_result",
+      "!stats"
+     ],
+     [
+      21.9,
+      "decision"
+     ]
+    ]
+   },
+   "chat": [
+    "1.1s <agent_01>  !stats",
+    "3.8s <agent_02> Looking around. ",
+    "13.8s <agent_02>  !stats",
+    "21.9s <agent_02> Looking around. "
+   ]
+  },
+  "Q15_zombie_noai_never_attacks": {
+   "zombie_alive_after_25s": "Test passed. Count: 1",
+   "agent_hp": 20,
+   "t0": 1795496966.221,
+   "t1": 1795496991.525,
+   "dur_s": 25,
+   "agent_01": {
+    "mode_activations": {},
+    "llm_calls": 3,
+    "decisions": 3,
+    "executed": 3,
+    "dropped_or_pending": 0,
+    "command_results": 3,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      1,
+      "decision",
+      "!stats"
+     ],
+     [
+      1,
+      "command_result",
+      "!stats"
+     ],
+     [
+      11,
+      "decision",
+      "!stats"
+     ],
+     [
+      11,
+      "command_result",
+      "!stats"
+     ],
+     [
+      24.1,
+      "decision",
+      "!stats"
+     ],
+     [
+      24.1,
+      "command_result",
+      "!stats"
+     ]
+    ]
+   },
+   "chat": [
+    "1s <agent_01>  !stats",
+    "5.4s <agent_02> Looking around. ",
+    "11s <agent_01>  !stats",
+    "18.4s <agent_02>  !stats",
+    "24.1s <agent_01>  !stats"
+   ]
+  },
+  "Q15_player_hits": {
+   "hp_start": 20,
+   "hits": 7,
+   "hp_series": [
+    [
+     2,
+     19
+    ],
+    [
+     3,
+     18
+    ],
+    [
+     5,
+     17
+    ],
+    [
+     7,
+     16
+    ],
+    [
+     8,
+     12.666667
+    ],
+    [
+     10,
+     8.833334
+    ],
+    [
+     12,
+     4.833334
+    ]
+   ],
+   "agent_pos_after": [
+    -18.345270414784636,
+    -60,
+    7.4985043686546415
+   ],
+   "t0": 1795496997.188,
+   "t1": 1795497020.902,
+   "dur_s": 24,
+   "agent_01": {
+    "mode_activations": {
+     "retaliate_when_hit": 1,
+     "escape_hazards": 1
+    },
+    "llm_calls": 1,
+    "decisions": 1,
+    "executed": 0,
+    "dropped_or_pending": 1,
+    "command_results": 0,
+    "mode_actions": [
+     {
+      "label": "mode:retaliate_when_hit",
+      "dur": 10.014,
+      "interrupted": true,
+      "out": ""
+     },
+     {
+      "label": "mode:escape_hazards",
+      "dur": 3.963,
+      "interrupted": false,
+      "out": "Action output:\nFound non-destructive path.\nMoved away from (0, -60, 0) to (-19, -60, 7).\n"
+     }
+    ],
+    "kills": [],
+    "timeline": [
+     [
+      0.1,
+      "mode_activation",
+      "retaliate_when_hit"
+     ],
+     [
+      0.1,
+      "action_start",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      3.1,
+      "decision",
+      "!stats"
+     ],
+     [
+      10,
+      "mode_activation",
+      "escape_hazards",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      10.1,
+      "action_end",
+      "mode:retaliate_when_hit",
+      "interrupted"
+     ],
+     [
+      10.3,
+      "action_start",
+      "mode:escape_hazards"
+     ],
+     [
+      14.3,
+      "action_end",
+      "mode:escape_hazards"
+     ]
+    ]
+   },
+   "agent_02": {
+    "mode_activations": {},
+    "llm_calls": 2,
+    "decisions": 2,
+    "executed": 1,
+    "dropped_or_pending": 0,
+    "command_results": 1,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      8.5,
+      "decision",
+      "!stats"
+     ],
+     [
+      8.5,
+      "command_result",
+      "!stats"
+     ],
+     [
+      16.6,
+      "decision"
+     ]
+    ]
+   },
+   "chat": [
+    "8.5s <agent_02>  !stats",
+    "16.6s <agent_02> Looking around. "
+   ]
+  },
+  "Q10_items_dropped_near_agent": {
+   "inv_series_t_cobble_diamond": [
+    [
+     4,
+     8,
+     2
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     10,
+     8,
+     2
+    ],
+    [
+     14,
+     8,
+     2
+    ],
+    [
+     17,
+     8,
+     2
+    ],
+    [
+     20,
+     8,
+     2
+    ],
+    [
+     24,
+     8,
+     2
+    ]
+   ],
+   "explicit_cmd_queued_at": 20,
+   "t0": 1795497028.129,
+   "t1": 1795497051.858,
+   "dur_s": 24,
+   "agent_01": {
+    "mode_activations": {},
+    "llm_calls": 2,
+    "decisions": 2,
+    "executed": 2,
+    "dropped_or_pending": 0,
+    "command_results": 2,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      8.5,
+      "decision",
+      "!stats"
+     ],
+     [
+      8.5,
+      "command_result",
+      "!stats"
+     ],
+     [
+      18.5,
+      "decision",
+      "!stats"
+     ],
+     [
+      18.5,
+      "command_result",
+      "!stats"
+     ]
+    ]
+   },
+   "chat": [
+    "6.7s <agent_02> Looking around. ",
+    "8.5s <agent_01>  !stats",
+    "18.5s <agent_01>  !stats",
+    "19.7s <agent_02>  !stats"
+   ]
+  },
+  "Q11_player_within_0.5": {
+   "agent_pos_after": [
+    0.5,
+    -60,
+    0.5
+   ],
+   "t0": 1795497057.765,
+   "t1": 1795497102.965,
+   "dur_s": 45,
+   "agent_01": {
+    "mode_activations": {},
+    "llm_calls": 5,
+    "decisions": 5,
+    "executed": 5,
+    "dropped_or_pending": 0,
+    "command_results": 5,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      1.9,
+      "decision",
+      "!collectDroppedItems"
+     ],
+     [
+      1.9,
+      "action_start",
+      "action:collectDroppedItems"
+     ],
+     [
+      1.9,
+      "action_end",
+      "action:collectDroppedItems"
+     ],
+     [
+      1.9,
+      "command_result",
+      "!collectDroppedItems"
+     ],
+     [
+      11.9,
+      "decision",
+      "!stats"
+     ],
+     [
+      11.9,
+      "command_result",
+      "!stats"
+     ],
+     [
+      22,
+      "decision",
+      "!stats"
+     ],
+     [
+      22,
+      "command_result",
+      "!stats"
+     ],
+     [
+      35.1,
+      "decision",
+      "!stats"
+     ],
+     [
+      35.1,
+      "command_result",
+      "!stats"
+     ],
+     [
+      45.1,
+      "decision",
+      "!stats"
+     ],
+     [
+      45.1,
+      "command_result",
+      "!stats"
+     ]
+    ]
+   },
+   "chat": [
+    "1.9s <agent_01>  !collectDroppedItems(\"*\", 16)",
+    "11.1s <agent_02>  !stats",
+    "11.9s <agent_01>  !stats",
+    "19.2s <agent_02> Looking around. ",
+    "22s <agent_01>  !stats",
+    "29.3s <agent_02>  !stats",
+    "35.1s <agent_01>  !stats",
+    "40.3s <agent_02> Looking around. ",
+    "45.1s <agent_01>  !stats"
+   ]
+  },
+  "Q11_two_agents_same_spot": {
+   "pos1": [
+    0.5,
+    -60,
+    0.5
+   ],
+   "pos2": [
+    0.5,
+    -60,
+    0.5
+   ],
+   "t0": 1795497115.119,
+   "t1": 1795497145.522,
+   "dur_s": 30,
+   "agent_01": {
+    "mode_activations": {},
+    "llm_calls": 2,
+    "decisions": 2,
+    "executed": 2,
+    "dropped_or_pending": 0,
+    "command_results": 2,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      10.8,
+      "decision",
+      "!stats"
+     ],
+     [
+      10.8,
+      "command_result",
+      "!stats"
+     ],
+     [
+      20.8,
+      "decision",
+      "!stats"
+     ],
+     [
+      20.8,
+      "command_result",
+      "!stats"
+     ]
+    ]
+   },
+   "agent_02": {
+    "mode_activations": {},
+    "llm_calls": 3,
+    "decisions": 3,
+    "executed": 1,
+    "dropped_or_pending": 0,
+    "command_results": 1,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      4,
+      "decision"
+     ],
+     [
+      14.1,
+      "decision",
+      "!stats"
+     ],
+     [
+      14.1,
+      "command_result",
+      "!stats"
+     ],
+     [
+      25.1,
+      "decision"
+     ]
+    ]
+   },
+   "chat": [
+    "4s <agent_02> Looking around. ",
+    "10.8s <agent_01>  !stats",
+    "14.1s <agent_02>  !stats",
+    "20.8s <agent_01>  !stats",
+    "25.1s <agent_02> Looking around. "
+   ]
+  },
+  "Q14_banned_food_only": {
+   "t_food_chicken_flesh_hp": [
+    [
+     4,
+     20,
+     8,
+     4,
+     20
+    ],
+    [
+     9,
+     14,
+     8,
+     4,
+     20
+    ],
+    [
+     13,
+     0,
+     8,
+     4,
+     20
+    ],
+    [
+     18,
+     0,
+     8,
+     4,
+     19
+    ],
+    [
+     22,
+     0,
+     8,
+     4,
+     18
+    ],
+    [
+     27,
+     0,
+     8,
+     4,
+     17
+    ],
+    [
+     32,
+     0,
+     8,
+     4,
+     16
+    ],
+    [
+     36,
+     0,
+     8,
+     4,
+     15
+    ],
+    [
+     41,
+     0,
+     8,
+     4,
+     13
+    ]
+   ],
+   "held_after": "slot 0: minecraft:chicken",
+   "t0": 1795497150.748,
+   "t1": 1795497192.504,
+   "dur_s": 42,
+   "agent_01": {
+    "mode_activations": {},
+    "llm_calls": 4,
+    "decisions": 4,
+    "executed": 4,
+    "dropped_or_pending": 0,
+    "command_results": 4,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      8.3,
+      "decision",
+      "!stats"
+     ],
+     [
+      8.3,
+      "command_result",
+      "!stats"
+     ],
+     [
+      18.3,
+      "decision",
+      "!stats"
+     ],
+     [
+      18.3,
+      "command_result",
+      "!stats"
+     ],
+     [
+      28.4,
+      "decision",
+      "!stats"
+     ],
+     [
+      28.4,
+      "command_result",
+      "!stats"
+     ],
+     [
+      41.4,
+      "decision",
+      "!stats"
+     ],
+     [
+      41.4,
+      "command_result",
+      "!stats"
+     ]
+    ]
+   },
+   "chat": [
+    "8.3s <agent_01>  !stats",
+    "10.5s <agent_02> Looking around. ",
+    "18.3s <agent_01>  !stats",
+    "20.6s <agent_02>  !stats",
+    "28.4s <agent_01>  !stats",
+    "31.6s <agent_02> Looking around. ",
+    "41.4s <agent_01>  !stats"
+   ]
+  },
+  "Q14_edible_food_during_action": {
+   "t_food_beef_held": [
+    [
+     3,
+     8,
+     3,
+     "slot 3: minecraft:cooked_beef"
+    ],
+    [
+     6,
+     16,
+     2,
+     "slot 0: minecraft:chicken"
+    ],
+    [
+     9,
+     16,
+     2,
+     "slot 0: minecraft:chicken"
+    ],
+    [
+     12,
+     16,
+     2,
+     "slot 0: minecraft:chicken"
+    ],
+    [
+     15,
+     16,
+     2,
+     "slot 0: minecraft:chicken"
+    ],
+    [
+     18,
+     16,
+     2,
+     "slot 0: minecraft:chicken"
+    ]
+   ],
+   "pos_after": [
+    18.318144894312567,
+    -60,
+    18.318129739080216
+   ],
+   "t0": 1795497203.509,
+   "t1": 1795497222.294,
+   "dur_s": 19,
+   "agent_01": {
+    "mode_activations": {},
+    "llm_calls": 1,
+    "decisions": 1,
+    "executed": 1,
+    "dropped_or_pending": 0,
+    "command_results": 1,
+    "mode_actions": [],
+    "kills": [],
+    "timeline": [
+     [
+      8.7,
+      "decision",
+      "!goToCoordinates"
+     ],
+     [
+      8.7,
+      "action_start",
+      "action:goToCoordinates"
+     ],
+     [
+      13.3,
+      "action_end",
+      "action:goToCoordinates"
+     ],
+     [
+      13.3,
+      "command_result",
+      "!goToCoordinates"
+     ]
+    ]
+   },
+   "chat": [
+    "0.1s <agent_02> Looking around. ",
+    "8.7s <agent_01>  !goToCoordinates(18, -60, 18, 1)",
+    "10.1s <agent_02>  !stats"
+   ]
+  },
+  "Q14_low_health_full_food": {
+   "hp_series": [
+    [
+     2,
+     18
+    ],
+    [
+     3,
+     20
+    ],
+    [
+     5,
+     20
+    ],
+    [
+     6,
+     20
+    ],
+    [
+     8,
+     20
+    ],
+    [
+     10,
+     20
+    ]
+   ],
+   "held_food_beef": [
+    [
+     9.8,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     10.7,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     11.6,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     12.5,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     13.4,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     14.3,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     15.2,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     16.1,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     17,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     17.9,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     18.8,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     19.7,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     20.6,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     21.5,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     22.4,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ],
+    [
+     23.3,
+     "slot 0: minecraft:iron_sword",
+     20,
+     4
+    ]
+   ],
+   "t0": 1795497226.605,
+   "t1": 1795497250.853,
+   "dur_s": 24,
+   "agent_01": {
+    "mode_activations": {
+     "retaliate_when_hit": 1
+    },
+    "llm_calls": 2,
+    "decisions": 2,
+    "executed": 1,
+    "dropped_or_pending": 1,
+    "command_results": 1,
+    "mode_actions": [
+     {
+      "label": "mode:retaliate_when_hit",
+      "dur": 11.515,
+      "interrupted": false,
+      "out": "Action output:\n"
+     }
+    ],
+    "kills": [],
+    "timeline": [
+     [
+      0.6,
+      "mode_activation",
+      "retaliate_when_hit"
+     ],
+     [
+      0.6,
+      "action_start",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      3.3,
+      "decision",
+      "!stats"
+     ],
+     [
+      12.1,
+      "action_end",
+      "mode:retaliate_when_hit"
+     ],
+     [
+      24.2,
+      "decision",
+      "!stats"
+     ],
+     [
+      24.2,
+      "command_result",
+      "!stats"
+     ]
+    ]
+   },
+   "chat": [
+    "8.1s <agent_02>  !stats",
+    "19.1s <agent_02> Looking around. ",
+    "24.2s <agent_01>  !stats"
+   ]
+  }
+ },
+ "modes": {
+  "agent_01": {
+   "self_preservation": true,
+   "unstuck": true,
+   "cowardice": false,
+   "self_defense": false,
+   "hunting": false,
+   "item_collecting": false,
+   "torch_placing": true,
+   "elbow_room": false,
+   "idle_staring": true,
+   "cheat": false,
+   "retaliate_when_hit": true
+  }
+ },
+ "extra_settings": {
+  "narrate_behavior": false
+ },
+ "agent_02_peer_messages_seen": [
+  {
+   "t": 1795496261.378,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496269.442,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496279.475,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496279.475,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496290.523,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496300.555,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496300.555,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496308.588,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496319.653,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496340.73,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496348.771,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496477.503,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Hello world! I am agent_01 \n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496485.535,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Hello world! I am agent_01 \n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496495.567,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Hello world! I am agent_01 \n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496495.567,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496503.598,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496516.636,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496516.636,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496524.68,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496537.712,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496537.712,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496545.748,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496558.782,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496558.782,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Picking up item! \n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496566.822,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Picking up item! \n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496579.86,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Picking up item! \n[chat] agent_01: Fighting zombie!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496579.86,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Picking up item!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496587.903,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Picking up item!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496600.936,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: Picking up item!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496600.936,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: I'm dying!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496608.975,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: I'm dying!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496622.025,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01: I'm dying!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496622.025,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01: Picking up item!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496630.07,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01: Picking up item!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496643.105,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01: Picking up item!\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496664.187,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496672.233,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496682.268,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496724.379,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496732.411,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496743.443,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496743.443,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496751.471,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496764.502,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496764.502,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496772.537,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496785.568,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496785.568,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496793.598,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496806.629,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496806.629,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !goToCoordinates(18, -60, 18, 1)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496814.664,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !goToCoordinates(18, -60, 18, 1)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496827.697,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !goToCoordinates(18, -60, 18, 1)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496827.697,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496897.306,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496905.341,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496915.371,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496915.371,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496926.403,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496936.436,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496936.436,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496944.523,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496955.563,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496976.629,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496984.668,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496997.7,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496997.7,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497005.736,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497018.768,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497039.832,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497047.865,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497060.902,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497060.902,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497068.936,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497079.027,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497079.027,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !collectDroppedItems(\"*\", 16)\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497090.069,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !collectDroppedItems(\"*\", 16)\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497100.104,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !collectDroppedItems(\"*\", 16)\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497100.104,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497111.137,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497121.174,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497121.174,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497132.209,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497142.252,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497142.252,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497153.289,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497163.322,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497163.322,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497174.35,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497184.536,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497184.536,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497195.568,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497205.599,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497205.599,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497216.63,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497226.662,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !stats\n[chat] agent_01:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497226.662,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !goToCoordinates(18, -60, 18, 1)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795497237.697,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_01:  !goToCoordinates(18, -60, 18, 1)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  }
+ ],
+ "agent_01_behavior_log_seen": [
+  {
+   "t": 1795496324.015,
+   "content": "SYSTEM: Recent behaviors log: \nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n(2 earlier messages not shown; use !readMessageLog for all.)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496334.054,
+   "content": "SYSTEM: Recent behaviors log: \nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n(2 earlier messages not shown; use !readMessageLog for all.)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496347.097,
+   "content": "SYSTEM: Recent behaviors log: \nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n(2 earlier messages not shown; use !readMessageLog for all.)\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496542.468,
+   "content": "SYSTEM: Recent behaviors log: \nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496571.378,
+   "content": "SYSTEM: Recent behaviors log: \nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496571.378,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496586.405,
+   "content": "SYSTEM: Recent behaviors log: \nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496586.405,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nFighting zombie!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496586.405,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496605.086,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496605.086,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496605.086,
+   "content": "SYSTEM: Recent behaviors log: \nI'm dying!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496615.121,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496615.121,
+   "content": "SYSTEM: Recent behaviors log: \nI'm dying!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496632.191,
+   "content": "SYSTEM: Recent behaviors log: \nI'm dying!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496632.191,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496642.222,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496692.634,
+   "content": "SYSTEM: Recent behaviors log: \nPicking up item!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496692.634,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496704.698,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496704.698,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496717.731,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496717.731,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496727.765,
+   "content": "SYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around.\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+  },
+  {
+   "t": 1795496957.223,
+   "content": "SYSTEM: Recent behaviors log: \nDamaged by zombie.\nHit by zombie; attacking zombie.\nDamaged by zombie.\nHit by zombie; attacking zombie.\nDamaged by zombie.\nHit by zombie; attacking zombie.\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n(1 earlier message not shown; use !readMessageLog for all.)\nSYSTEM: You are self-prompting with the goal: 'You are a pla"
+  },
+  {
+   "t": 1795496967.255,
+   "content": "SYSTEM: Recent behaviors log: \nDamaged by zombie.\nHit by zombie; attacking zombie.\nDamaged by zombie.\nHit by zombie; attacking zombie.\nDamaged by zombie.\nHit by zombie; attacking zombie.\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n(1 earlier message not shown; use !readMessageLog for all.)\nSYSTEM: You are self-prompting with the goal: 'You are a pla"
+  },
+  {
+   "t": 1795496980.289,
+   "content": "SYSTEM: Recent behaviors log: \nDamaged by zombie.\nHit by zombie; attacking zombie.\nDamaged by zombie.\nHit by zombie; attacking zombie.\nDamaged by zombie.\nHit by zombie; attacking zombie.\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n(1 earlier message not shown; use !readMessageLog for all.)\nSYSTEM: You are self-prompting with the goal: 'You are a pla"
+  },
+  {
+   "t": 1795497016.587,
+   "content": "SYSTEM: Recent behaviors log: \nDamaged by player_p1.\nHit by player_p1; attacking player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nI'm dying!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax:"
+  },
+  {
+   "t": 1795497026.618,
+   "content": "SYSTEM: Recent behaviors log: \nDamaged by player_p1.\nHit by player_p1; attacking player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nI'm dying!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax:"
+  },
+  {
+   "t": 1795497036.649,
+   "content": "SYSTEM: Recent behaviors log: \nDamaged by player_p1.\nHit by player_p1; attacking player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nI'm dying!\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\nSYSTEM: You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax:"
+  },
+  {
+   "t": 1795497240.756,
+   "content": "SYSTEM: Recent behaviors log: \nAte cooked_beef (auto_eat).\nAte cooked_beef (auto_eat).\nDamaged by player_p1.\nHit by player_p1; attacking player_p1.\nDamaged by player_p1.\nDamaged by player_p1.\nSYSTEM: Messages from other agents since your last turn:\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n[chat] agent_02: Looking around. \n[chat] agent_02:  !stats\n(14 earlier messages not shown; use !readMessageLog for all.)\nSYSTEM: You are self-prompting with the goal: 'You ar"
+  }
+ ],
+ "all_chat": [
+  "1795496879.2 <agent_02> Looking around. ",
+  "1795496881.5 <agent_01>  !stats",
+  "1795496887.2 <agent_02>  !stats",
+  "1795496891.5 <agent_01>  !stats",
+  "1795496895.3 <agent_02> Looking around. ",
+  "1795496901.6 <agent_01>  !stats",
+  "1795496905.3 <agent_02>  !stats",
+  "1795496911.6 <agent_01>  !stats",
+  "1795496913.3 <agent_02> Looking around. ",
+  "1795496921.7 <agent_01>  !stats",
+  "1795496923.4 <agent_02>  !stats",
+  "1795496931.7 <agent_01>  !stats",
+  "1795496934.4 <agent_02> Looking around. ",
+  "1795496944.5 <agent_02>  !stats",
+  "1795496952.5 <agent_02> Looking around. ",
+  "1795496963.6 <agent_02>  !stats",
+  "1795496967.2 <agent_01>  !stats",
+  "1795496971.6 <agent_02> Looking around. ",
+  "1795496977.3 <agent_01>  !stats",
+  "1795496984.6 <agent_02>  !stats",
+  "1795496990.3 <agent_01>  !stats",
+  "1795496992.7 <agent_02> Looking around. ",
+  "1795497005.7 <agent_02>  !stats",
+  "1795497013.7 <agent_02> Looking around. ",
+  "1795497026.6 <agent_01>  !stats",
+  "1795497026.8 <agent_02>  !stats",
+  "1795497034.8 <agent_02> Looking around. ",
+  "1795497036.6 <agent_01>  !stats",
+  "1795497046.7 <agent_01>  !stats",
+  "1795497047.8 <agent_02>  !stats",
+  "1795497055.9 <agent_02> Looking around. ",
+  "1795497059.7 <agent_01>  !collectDroppedItems(\"*\", 16)",
+  "1795497068.9 <agent_02>  !stats",
+  "1795497069.7 <agent_01>  !stats",
+  "1795497076.9 <agent_02> Looking around. ",
+  "1795497079.8 <agent_01>  !stats",
+  "1795497087.0 <agent_02>  !stats",
+  "1795497092.8 <agent_01>  !stats",
+  "1795497098.1 <agent_02> Looking around. ",
+  "1795497102.9 <agent_01>  !stats",
+  "1795497108.1 <agent_02>  !stats",
+  "1795497112.9 <agent_01>  !stats",
+  "1795497119.1 <agent_02> Looking around. ",
+  "1795497125.9 <agent_01>  !stats",
+  "1795497129.2 <agent_02>  !stats",
+  "1795497136.0 <agent_01>  !stats",
+  "1795497140.2 <agent_02> Looking around. ",
+  "1795497146.0 <agent_01>  !stats",
+  "1795497150.3 <agent_02>  !stats",
+  "1795497159.0 <agent_01>  !stats",
+  "1795497161.3 <agent_02> Looking around. ",
+  "1795497169.1 <agent_01>  !stats",
+  "1795497171.3 <agent_02>  !stats",
+  "1795497179.1 <agent_01>  !stats",
+  "1795497182.4 <agent_02> Looking around. ",
+  "1795497192.1 <agent_01>  !stats",
+  "1795497192.5 <agent_02>  !stats",
+  "1795497202.2 <agent_01>  !stats",
+  "1795497203.6 <agent_02> Looking around. ",
+  "1795497212.3 <agent_01>  !goToCoordinates(18, -60, 18, 1)",
+  "1795497213.6 <agent_02>  !stats",
+  "1795497224.6 <agent_02> Looking around. ",
+  "1795497234.7 <agent_02>  !stats",
+  "1795497245.7 <agent_02> Looking around. ",
+  "1795497250.8 <agent_01>  !stats"
+ ]
+}

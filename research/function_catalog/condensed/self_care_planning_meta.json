@@ -1,0 +1,934 @@
+{
+"category": "self_care_planning_meta",
+"functions": [
+{
+"name": "getSelfStatus",
+"layer": "query",
+"description": "Return the agent's own state: health, food, saturation, oxygen, XP level/points, armor points, active status effects (name, amplifier, remaining ticks), pose, in-fluid/on-ground flags, control states, sleeping state, dimension, game mode and difficulty. Optionally return the effect list of another entity by id.",
+"params": [
+{"name": "entityId", "type": "number", "description": "Optional entity id whose status effects to list (default self; only effects are returned for other entities)"}
+],
+"mineflayer_basis": "bot.health, bot.food, bot.foodSaturation, bot.oxygenLevel, bot.experience, bot.entity.effects, bot.entity.onGround, bot.entity.isInWater/isInLava, bot.controlState, bot.isSleeping, bot.game; bot.entities[id].effects",
+"complexity": "S",
+"example_uses": [
+"Check oxygen while underwater before continuing a dive",
+"Check Haste or Mining Fatigue before estimating dig times",
+"Check XP level before using an enchanting table",
+"Check Fire Resistance remaining before crossing lava"
+],
+"implementation_notes": "Extends !stats, which omits saturation, air, XP and effects. Map effect ids to names via registry. Return plain facts with no recommendations.",
+"merged_from": ["getActiveEffects", "getVitals", "getBodyStatus"],
+"raw_refs": ["d-mining", "d-survival", "gap-villager-npc-lifecycle", "d-farming", "d-perception"],
+"sources": ["https://minecraft.wiki/w/Hunger", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md", "https://minecraft.wiki/w/Mining", "https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/commands/queries.js"]
+},
+{
+"name": "estimateBreakTime",
+"layer": "query",
+"description": "Estimate total dig ticks, tool durability use and drop counts for breaking all blocks in a region (optionally filtered by block names) with the current inventory and effects.",
+"params": [
+{"name": "x1,y1,z1", "type": "number", "description": "first corner"},
+{"name": "x2,y2,z2", "type": "number", "description": "opposite corner"},
+{"name": "blockNames", "type": "string[]", "description": "optional block name filter"}
+],
+"mineflayer_basis": "bot.digTime per block with best tool, item.maxDurability, bot.entity.effects",
+"complexity": "S",
+"example_uses": [
+"Decide whether a quarry fits before nightfall",
+"Check whether pickaxe durability covers a tunnel",
+"Compare tools for clearing a forest area"
+],
+"implementation_notes": "Sum digTime across scanned blocks; flag blocks that cannot be harvested with held tools. Arithmetic only.",
+"merged_from": ["estimateBreakTime"],
+"raw_refs": ["d-mining"],
+"sources": ["https://minecraft.wiki/w/Mining", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+},
+{
+"name": "configureAutoEat",
+"layer": "command",
+"description": "Enable or disable automatic eating and set the food-level threshold, food priority and an excluded-foods list.",
+"params": [
+{"name": "enabled", "type": "boolean", "description": "Turn auto eating on/off"},
+{"name": "startAtFood", "type": "number", "description": "Food level at or below which to eat"},
+{"name": "priority", "type": "string", "description": "foodPoints, saturation, or effectiveQuality"},
+{"name": "bannedFood", "type": "string", "description": "Comma list of item names never auto-eaten"}
+],
+"mineflayer_basis": "mineflayer-auto-eat bot.autoEat.setOpts / enableAuto / disableAuto (already used in agent.js)",
+"complexity": "S",
+"example_uses": [
+"Exclude golden apples from auto-eat so they can be consumed manually for absorption",
+"Disable auto-eat during a timed action sequence",
+"Raise the threshold on a long trip"
+],
+"implementation_notes": "agent.js hardcodes setOpts at startup; expose it as a !command and as a skills.* function for generated code. Check the plugin's opts shape before wiring.",
+"merged_from": ["configureAutoEat", "setAutoEat"],
+"raw_refs": ["d-combat", "h-mineflayer-plugins"],
+"sources": ["mindcraft-ce/src/agent/agent.js", "https://github.com/link-discord/mineflayer-auto-eat", "https://minecraft.wiki/w/Golden_Apple"]
+},
+{
+"name": "wait",
+"layer": "command",
+"description": "Wait for a given number of seconds or exact game ticks, then continue.",
+"params": [
+{"name": "amount", "type": "number", "description": "Duration to wait"},
+{"name": "unit", "type": "string", "description": "'seconds' or 'ticks'"}
+],
+"mineflayer_basis": "bot.waitForTicks(ticks) for tick units; setTimeout-based skills.wait for seconds, checking bot.interrupt_code",
+"complexity": "S",
+"example_uses": [
+"Wait 5 seconds for a furnace to finish another cycle",
+"Wait 2 ticks between two button presses to test redstone timing",
+"Pause 30 seconds while another player is expected to arrive"
+],
+"implementation_notes": "Command-layer exposure of skills.wait plus an exact-tick mode (game ticks, not wall clock, since TPS varies). Must respect the interrupt flag by looping in short slices.",
+"merged_from": ["wait", "waitTicks"],
+"raw_refs": ["d-planning", "gap-redstone-automation-logistics"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://minecraft.wiki/w/Tick", "https://minecraft.wiki/w/Redstone_mechanics"]
+},
+{
+"name": "waitUntil",
+"layer": "command",
+"description": "Block until any (or all) of a list of conditions hold or a timeout passes. Condition kinds: time-of-day range or phase, weather state, world age, block at x,y,z matches name/state property, entity (by id or type/name) present, absent, or within a distance or field comparison (baby, health, sheared), item count comparison, vital (health/food/oxygen/xp) comparison, on-ground/in-water, item cooldown over, chat message matching pattern or sender, player online/offline, position within range of coordinates. Optional wakeOn conditions end the wait early; the result reports which condition fired and elapsed time.",
+"params": [
+{"name": "conditions", "type": "object[]", "description": "List of {kind, ...args} condition objects"},
+{"name": "mode", "type": "string", "description": "'any' or 'all'"},
+{"name": "timeoutSeconds", "type": "number", "description": "Maximum wait"},
+{"name": "wakeOn", "type": "object[]", "description": "Optional conditions that end the wait early"}
+],
+"mineflayer_basis": "Event-driven evaluation on bot 'time', 'weatherUpdate', 'blockUpdate:(x,y,z)', 'entitySpawn'/'entityGone', 'playerJoined'/'playerLeft', 'health', 'physicsTick', bot.awaitMessage / addChatPattern; polling fallback via bot.waitForTicks",
+"complexity": "L",
+"example_uses": [
+"Wait until time of day >= 13000",
+"Wait until a block at given coordinates changes state, or 60 s pass",
+"Wait until a named player is within 10 blocks or sends a matching message",
+"Wait until food >= 18 or inventory holds 3 of an item",
+"Wait until a baby animal entity is no longer a baby"
+],
+"implementation_notes": "Single general evaluator that supersedes the per-domain wait variants; share the evaluator module with runIf, addTrigger and updatePlanStep auto-checks. Also export as a skills.* function for generated code. Poll interval and timeout must respect bot.interrupt_code; cap total wait length so the agent loop is not frozen.",
+"merged_from": ["waitUntil", "waitUntilBlockState", "waitUntilEntityCondition", "waitUntilGameTime", "waitUntilState", "waitForWorldCondition", "waitForEntityGone", "waitForBlockState", "waitUntilWorldState"],
+"raw_refs": ["d-planning", "gap-item-use-timing-and-1-21-features", "d-farming", "d-animals", "d-villagers", "d-survival", "d-exploration", "h-voyager-odyssey", "gap-redstone-automation-logistics", "gap-progression-and-world-rules"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/tutorial.md", "https://minecraft.wiki/w/Daylight_cycle", "https://minecraft.wiki/w/Tutorials/Crop_farming", "https://minecraft.wiki/w/Breeding", "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/waitForMobRemoved.js"]
+},
+{
+"name": "waitForEvent",
+"layer": "skill",
+"description": "Await a named mineflayer event (from a whitelist such as chestLidMove, pistonMove, entityDead, playerCollect, soundEffectHeard, diggingCompleted, blockUpdate:(x,y,z)) with an optional argument filter and timeout; resolves with the event arguments.",
+"params": [
+{"name": "eventName", "type": "string", "description": "Event name"},
+{"name": "filter", "type": "function", "description": "Predicate over event args"},
+{"name": "timeoutMs", "type": "number", "description": "Timeout in milliseconds"}
+],
+"mineflayer_basis": "bot.once(event, handler) wrapped in a Promise with timeout and listener cleanup via bot.removeListener",
+"complexity": "S",
+"example_uses": [
+"Wait for a chest lid open event at given coordinates",
+"Wait for the next entityDead event of a given entity type",
+"Wait for a note block sound event"
+],
+"implementation_notes": "Skill-layer building block for code authors; returns null on timeout. Also used internally by waitUntil.",
+"merged_from": ["waitForEvent"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/tutorial.md"]
+},
+{
+"name": "queueCommand",
+"layer": "command",
+"description": "Add a command string (for example '!collectBlocks(\"oak_log\", 5)') to an ordered task queue, optionally at a given index, with a label. The queue runs one task after another when the agent is idle.",
+"params": [
+{"name": "command", "type": "string", "description": "A !command with args"},
+{"name": "index", "type": "number", "description": "Position in queue (default end)"},
+{"name": "label", "type": "string", "description": "Optional name"},
+{"name": "continueOnFail", "type": "boolean", "description": "Proceed to the next task if this fails"}
+],
+"mineflayer_basis": "New TaskQueue class driven by ActionManager 'idle' event; executes via the existing command parser",
+"complexity": "M",
+"example_uses": [
+"Queue gather wood, craft planks, craft table in sequence",
+"Queue a series of goToCoordinates commands as a route",
+"Queue several give/take commands to run without per-step LLM calls"
+],
+"implementation_notes": "Validate command names against the registry but do not restrict which are queueable. Persist queue across restart in the bot memory file. Queue pauses during mode interrupts.",
+"merged_from": ["queueCommand"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+},
+{
+"name": "getQueue",
+"layer": "query",
+"description": "Return queued tasks with id, order, label, command text, status (pending/running/done/failed), enqueue time and the queue's run state.",
+"params": [],
+"mineflayer_basis": "Reads TaskQueue state (internal)",
+"complexity": "S",
+"example_uses": [
+"Check what remains before adding more tasks",
+"Review completed tasks and their failures after a long run"
+],
+"implementation_notes": "Include result snippets of finished tasks (truncate to 200 chars).",
+"merged_from": ["getQueue"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)"]
+},
+{
+"name": "editQueue",
+"layer": "command",
+"description": "Edit the task queue: remove a task by id or label, move a task to a new position, or set the queue state to run, pause or clear.",
+"params": [
+{"name": "op", "type": "string", "description": "'remove' | 'move' | 'run' | 'pause' | 'clear'"},
+{"name": "id", "type": "string", "description": "Task id or label (for remove/move)"},
+{"name": "newIndex", "type": "number", "description": "New position (for move)"}
+],
+"mineflayer_basis": "TaskQueue internal list mutation and run flag; ActionManager.stop()/cancelResume() when removing a running task or clearing",
+"complexity": "S",
+"example_uses": [
+"Drop a task that is no longer needed",
+"Move a quick task ahead of a long one",
+"Pause the queue to respond to a conversation, then run it again"
+],
+"implementation_notes": "Folds removeQueued, moveQueued and setQueueState into one op-based function. Removing a running task behaves like cancelAction. Pause lets the current task finish; !stop should pause (not clear) the queue by default; document the interaction.",
+"merged_from": ["removeQueued", "moveQueued", "setQueueState"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)"]
+},
+{
+"name": "repeatCommand",
+"layer": "command",
+"description": "Repeat a command a number of times or until a condition holds, waiting an interval between runs; optionally stop on first failure.",
+"params": [
+{"name": "command", "type": "string", "description": "A !command"},
+{"name": "times", "type": "number", "description": "Repeat count (omit for until-condition)"},
+{"name": "untilCondition", "type": "object", "description": "Condition object as in waitUntil"},
+{"name": "intervalSeconds", "type": "number", "description": "Delay between runs"},
+{"name": "stopOnFail", "type": "boolean", "description": "Abort on first failure"}
+],
+"mineflayer_basis": "Loop over the command executor using the waitUntil evaluator; checks bot.interrupt_code between iterations",
+"complexity": "M",
+"example_uses": [
+"Harvest a crop row every 60 seconds until inventory has 64 items",
+"Run a look/scan command every 10 seconds for 5 minutes",
+"Send the same chat message five times"
+],
+"implementation_notes": "ActionManager fast-loop detection (recent_action_counter) may trigger with tiny intervals; enforce a minimum interval of 1 s.",
+"merged_from": ["repeatCommand"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+},
+{
+"name": "addTrigger",
+"layer": "command",
+"description": "Register a rule: when a chosen event or condition occurs (time-of-day tick, delay elapsed, world age, entity appears in range, health below value, chat matches, block changes at coordinates, player joins/leaves, item count changes, weather changes), run a command or send a note-to-self message. Supports once/persistent, repeat period, cooldown, and queue or interrupt firing.",
+"params": [
+{"name": "on", "type": "object", "description": "Condition or {event, filter} or {timeOfDay} | {afterSeconds} | {worldAge}"},
+{"name": "command", "type": "string", "description": "Command to run (optional)"},
+{"name": "message", "type": "string", "description": "Message text delivered to self as a system message (optional)"},
+{"name": "once", "type": "boolean", "description": "Remove after first fire"},
+{"name": "repeatEveryTicks", "type": "number", "description": "Optional repeat period for time-based rules; 24000 for daily"},
+{"name": "cooldownSeconds", "type": "number", "description": "Minimum gap between fires"},
+{"name": "mode", "type": "string", "description": "'queue' (wait for idle) or 'interrupt'"}
+],
+"mineflayer_basis": "bot.on listeners (entitySpawn, health, blockUpdate:(x,y,z), playerJoined, playerLeft, chat via addChatPattern, weatherUpdate, time) with the condition evaluator shared with waitUntil; world age (bot.time.age) for time rules",
+"complexity": "L",
+"example_uses": [
+"When a block at given coordinates changes, go look at it",
+"When health < 8, run an eat command",
+"When a named player joins, send them a chat message",
+"At timeOfDay 12000 run a command, repeating every 24000 ticks",
+"Run a harvest command at given coordinates 10 minutes from now"
+],
+"implementation_notes": "User-definable analog of built-in modes. Folds scheduleCommand (time-based dispatch) into the same rule model. Use world age rather than wall clock. Cap number of active triggers and rate-limit to avoid action loops. Persist across restarts; clean up listeners on cancel.",
+"merged_from": ["addTrigger", "scheduleCommand"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/tutorial.md", "https://minecraft.wiki/w/Daylight_cycle"]
+},
+{
+"name": "cancelScheduled",
+"layer": "command",
+"description": "Cancel a scheduled item or trigger by id.",
+"params": [
+{"name": "id", "type": "string", "description": "Schedule/trigger id"}
+],
+"mineflayer_basis": "Remove from scheduler list; bot.removeListener for trigger listeners",
+"complexity": "S",
+"example_uses": [
+"Cancel a daily routine that is no longer wanted",
+"Remove a trigger that fires too often"
+],
+"implementation_notes": "Shares id namespace with getSchedule.",
+"merged_from": ["cancelScheduled"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/tutorial.md"]
+},
+{
+"name": "getSchedule",
+"layer": "query",
+"description": "List scheduled items and triggers with ids, conditions, next-fire time in ticks and seconds, fire counts, and last result.",
+"params": [],
+"mineflayer_basis": "Reads scheduler state; bot.time.age/timeOfDay for countdowns",
+"complexity": "S",
+"example_uses": [
+"Check what will fire at dusk",
+"Audit active triggers for overlapping conditions"
+],
+"implementation_notes": "Include countdown relative to current bot.time.",
+"merged_from": ["getSchedule"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+},
+{
+"name": "runIf",
+"layer": "command",
+"description": "Evaluate a condition once and run a 'then' command if true, otherwise an optional 'else' command.",
+"params": [
+{"name": "condition", "type": "object", "description": "Condition object as in waitUntil"},
+{"name": "thenCommand", "type": "string", "description": "Command if true"},
+{"name": "elseCommand", "type": "string", "description": "Command if false (optional)"}
+],
+"mineflayer_basis": "Shared condition evaluator reading bot.time, bot.inventory, bot.health/food, bot.blockAt, bot.entities",
+"complexity": "M",
+"example_uses": [
+"If inventory has < 5 of an item run a collect command, else a craft command",
+"If it is night go to given coordinates, else continue the current task"
+],
+"implementation_notes": "Enables branching in queued plans without writing JS. Nesting depth limit of 3.",
+"merged_from": ["runIf"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+},
+{
+"name": "suspendAction",
+"layer": "command",
+"description": "Pause the currently running action, store it (label and resumable command) on a suspended stack, and stop movement/digging so another action can run.",
+"params": [
+{"name": "label", "type": "string", "description": "Optional name for the suspended entry"}
+],
+"mineflayer_basis": "ActionManager.resume_func/resume_name generalised into a stack; bot.interrupt_code, bot.pathfinder.setGoal(null), bot.stopDigging(), bot.clearControlStates()",
+"complexity": "L",
+"example_uses": [
+"Suspend long mining to answer a conversation, then resume",
+"Suspend a build to refill materials"
+],
+"implementation_notes": "Only re-runnable commands can be resumed (stored as command string + args). Existing code has a single resume slot; generalise to a stack.",
+"merged_from": ["suspendAction"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)", "https://github.com/PrismarineJS/mineflayer-pathfinder"]
+},
+{
+"name": "resumeAction",
+"layer": "command",
+"description": "Resume a suspended action by id (default: most recent), re-running it from its command.",
+"params": [
+{"name": "id", "type": "string", "description": "Suspended entry id (optional)"}
+],
+"mineflayer_basis": "ActionManager._executeResume with stack lookup",
+"complexity": "M",
+"example_uses": [
+"Resume a suspended mining command",
+"Resume an earlier follow command"
+],
+"implementation_notes": "Resume re-evaluates from world state (idempotent commands like collectBlocks naturally continue).",
+"merged_from": ["resumeAction"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)"]
+},
+{
+"name": "cancelAction",
+"layer": "command",
+"description": "Cancel only the currently running action, leaving queue, schedule, triggers, plan and goal intact. Narrower than !stop.",
+"params": [
+{"name": "reason", "type": "string", "description": "Optional note stored in history"}
+],
+"mineflayer_basis": "ActionManager.stop() (interrupt_code, pathfinder.setGoal(null)) without cancelResume/queue clear",
+"complexity": "S",
+"example_uses": [
+"Abort a long walk and proceed with the next queued task",
+"Abort a wait and re-plan"
+],
+"implementation_notes": "Record in action history as cancelled.",
+"merged_from": ["cancelAction"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)", "https://github.com/PrismarineJS/mineflayer-pathfinder"]
+},
+{
+"name": "setActionTimeout",
+"layer": "command",
+"description": "Extend or shorten the time limit (minutes) of the currently running action, or set a default for future actions.",
+"params": [
+{"name": "minutes", "type": "number", "description": "New timeout"},
+{"name": "scope", "type": "string", "description": "'current' or 'default'"}
+],
+"mineflayer_basis": "ActionManager._startTimeout / clearTimeout re-arm",
+"complexity": "S",
+"example_uses": [
+"Allow a long travel more time",
+"Shorten the timeout for a quick probing task"
+],
+"implementation_notes": "Current default is 10 minutes; clamp to a sane maximum.",
+"merged_from": ["setActionTimeout"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)"]
+},
+{
+"name": "setPlan",
+"layer": "command",
+"description": "Define an ordered multi-step plan; each step has text, an optional command to run, and an optional completion condition checked automatically.",
+"params": [
+{"name": "steps", "type": "object[]", "description": "[{text, command?, doneWhen?}]"},
+{"name": "title", "type": "string", "description": "Plan name"},
+{"name": "autoRun", "type": "boolean", "description": "Enqueue step commands automatically"}
+],
+"mineflayer_basis": "Plan store (JSON) + shared condition evaluator over bot.inventory, bot.blockAt, bot.time, bot.entity.position",
+"complexity": "M",
+"example_uses": [
+"Plan: gather 20 logs, craft tools, travel to coordinates, place blocks",
+"Plan a chat-and-trade sequence with another player using chat and give commands"
+],
+"implementation_notes": "Extends single-string !goal into structured steps; plan summary injected into the prompt each turn. Persist in the memory file.",
+"merged_from": ["setPlan"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/MineDojo/Voyager", "https://github.com/kolbytn/mindcraft (src/agent/self_prompter.js)"]
+},
+{
+"name": "updatePlanStep",
+"layer": "command",
+"description": "Set a plan step's status (pending/active/done/failed/skipped) and attach a note; may add or remove steps.",
+"params": [
+{"name": "index", "type": "number", "description": "Step index"},
+{"name": "status", "type": "string", "description": "New status"},
+{"name": "note", "type": "string", "description": "Optional note"}
+],
+"mineflayer_basis": "Plan store mutation",
+"complexity": "S",
+"example_uses": [
+"Mark a step done after checking inventory",
+"Mark a step failed and add a replacement step"
+],
+"implementation_notes": "Self-verification bookkeeping analogous to the Voyager critic, performed by the agent.",
+"merged_from": ["updatePlanStep"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/MineDojo/Voyager"]
+},
+{
+"name": "getPlan",
+"layer": "query",
+"description": "Return the current plan with step statuses and auto-checked conditions, plus the goal stack and self-prompter state.",
+"params": [],
+"mineflayer_basis": "Reads plan store and SelfPrompter state (ACTIVE/PAUSED/STOPPED)",
+"complexity": "S",
+"example_uses": [
+"Check progress after an interruption",
+"Find the next unfinished step"
+],
+"implementation_notes": "Also surface in the main prompt state block.",
+"merged_from": ["getPlan"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/self_prompter.js)"]
+},
+{
+"name": "pushGoal",
+"layer": "command",
+"description": "Push a new goal text onto a goal stack, pausing the previous goal; the self-prompting loop now pursues the new goal.",
+"params": [
+{"name": "goal", "type": "string", "description": "Goal text"}
+],
+"mineflayer_basis": "SelfPrompter.setPromptPaused / start with a stack of prompts",
+"complexity": "M",
+"example_uses": [
+"Interrupt a building goal to pursue a short errand goal",
+"Switch to a conversation-driven goal temporarily"
+],
+"implementation_notes": "Generalises single-slot !goal; !goal remains as 'replace stack'.",
+"merged_from": ["pushGoal"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/self_prompter.js)"]
+},
+{
+"name": "popGoal",
+"layer": "command",
+"description": "Remove the top goal from the goal stack and resume the previous one.",
+"params": [],
+"mineflayer_basis": "SelfPrompter stack pop and restart",
+"complexity": "S",
+"example_uses": [
+"Finish a side goal and return to the main one",
+"Drop a goal that is no longer wanted"
+],
+"implementation_notes": "Complements !endGoal.",
+"merged_from": ["popGoal"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/self_prompter.js)"]
+},
+{
+"name": "getCurrentAction",
+"layer": "query",
+"description": "Report the running action's label, start time, elapsed time, time limit remaining, interrupt flag, progress counters of a running collection action (broken, requested, type, last message), suspended stack, and whether queue/self-prompter is active.",
+"params": [],
+"mineflayer_basis": "ActionManager fields (executing, currentActionLabel, timedout, resume_name) plus timers; 'mining_progress' event emitted on bot stored as agent state",
+"complexity": "S",
+"example_uses": [
+"Check how long a command has been running",
+"Poll a long collection's counts without blocking",
+"Decide whether to cancel a stuck action"
+],
+"implementation_notes": "Add start timestamp and timeout deadline fields to ActionManager. Progress counters exist only in the mindcraft-ce agent-system branch's mining.js; port the event if needed.",
+"merged_from": ["getCurrentAction", "getActionProgress"],
+"raw_refs": ["d-planning", "h-mindcraft-forks"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)", "https://github.com/mindcraft-ce/mindcraft-ce/blob/agent-system/src/agent/library/mining.js"]
+},
+{
+"name": "getActionHistory",
+"layer": "query",
+"description": "List the last N actions with label, source (command/mode/queue/trigger), outcome (success/failed/interrupted/timed out/cancelled), duration, and output excerpt.",
+"params": [
+{"name": "count", "type": "number", "description": "How many entries"},
+{"name": "filter", "type": "string", "description": "Optional outcome or label filter"}
+],
+"mineflayer_basis": "Ring buffer appended in ActionManager._executeAction (already records label, duration, interrupted, timedout)",
+"complexity": "S",
+"example_uses": [
+"Review why a plan step failed",
+"Detect repetitive failing loops"
+],
+"implementation_notes": "Keep an in-memory ring of 50.",
+"merged_from": ["getActionHistory"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)"]
+},
+{
+"name": "getInterruptLog",
+"layer": "query",
+"description": "Recent causes that interrupted or changed actions: mode triggers, damage events, forced moves/teleports, kicks/respawns, incoming chat, timeouts.",
+"params": [
+{"name": "sinceTicks", "type": "number", "description": "Look-back window"}
+],
+"mineflayer_basis": "Listeners on 'entityHurt', 'forcedMove', 'death', 'respawn', 'kicked', 'whisper'/'chat', and mode firings",
+"complexity": "M",
+"example_uses": [
+"Find out why a walk stopped",
+"See whether repeated damage occurred during a task"
+],
+"implementation_notes": "Log with world age tick stamps.",
+"merged_from": ["getInterruptLog"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://github.com/kolbytn/mindcraft (src/agent/modes.js)"]
+},
+{
+"name": "markCheckpoint",
+"layer": "command",
+"description": "Record a named snapshot of inventory counts, position, dimension, vitals, XP and world age.",
+"params": [
+{"name": "name", "type": "string", "description": "Checkpoint name"}
+],
+"mineflayer_basis": "bot.inventory.items(), bot.entity.position, bot.health/food, bot.experience, bot.time.age",
+"complexity": "S",
+"example_uses": [
+"Mark before a mining trip to measure gains",
+"Mark before entering an area to compare vitals later"
+],
+"implementation_notes": "Numeric snapshot for deltas; distinct from named places in !rememberHere.",
+"merged_from": ["markCheckpoint"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+},
+{
+"name": "diffCheckpoint",
+"layer": "query",
+"description": "Compare current state to a named checkpoint: inventory deltas by item, distance travelled, vital changes, XP change, elapsed ticks, and per-minute rates.",
+"params": [
+{"name": "name", "type": "string", "description": "Checkpoint name"}
+],
+"mineflayer_basis": "Same sources as markCheckpoint",
+"complexity": "S",
+"example_uses": [
+"Measure items gained during a task",
+"Verify inventory contents unchanged after crossing an area"
+],
+"implementation_notes": "Include rate = delta / elapsed minutes.",
+"merged_from": ["diffCheckpoint"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+},
+{
+"name": "runWithTimeout",
+"layer": "skill",
+"description": "Run an async function and abort/return a timeout result after N seconds.",
+"params": [
+{"name": "fn", "type": "function", "description": "Async function"},
+{"name": "seconds", "type": "number", "description": "Time limit"}
+],
+"mineflayer_basis": "Promise.race with timer; sets bot.interrupt_code on timeout and calls pathfinder.setGoal(null)",
+"complexity": "S",
+"example_uses": [
+"Limit a navigation attempt to 20 seconds",
+"Limit waiting for a chest event"
+],
+"implementation_notes": "Must also stop in-flight pathfinding to avoid dangling goals.",
+"merged_from": ["runWithTimeout"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/tutorial.md", "https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)"]
+},
+{
+"name": "retryUntil",
+"layer": "skill",
+"description": "Retry an async function until a predicate returns true or attempts are exhausted, with a delay between attempts.",
+"params": [
+{"name": "fn", "type": "function", "description": "Async function"},
+{"name": "predicate", "type": "function", "description": "Success test"},
+{"name": "attempts", "type": "number", "description": "Max attempts"},
+{"name": "delayMs", "type": "number", "description": "Delay between attempts"}
+],
+"mineflayer_basis": "Loop over bot.waitForTicks / setTimeout, checking bot.interrupt_code",
+"complexity": "S",
+"example_uses": [
+"Retry opening a container until it opens",
+"Retry placing a block until it exists at the target"
+],
+"implementation_notes": "Support exponential backoff option.",
+"merged_from": ["retryUntil"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/MineDojo/Voyager", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/tutorial.md"]
+},
+{
+"name": "runConcurrently",
+"layer": "skill",
+"description": "Run several async actions in parallel and resolve when all (or the first) finish, with handling of conflicting control states.",
+"params": [
+{"name": "fns", "type": "function[]", "description": "Async functions"},
+{"name": "mode", "type": "string", "description": "'all' or 'race'"}
+],
+"mineflayer_basis": "Promise.all / Promise.race; guards for shared bot.controlState and pathfinder goal",
+"complexity": "M",
+"example_uses": [
+"Consume food while walking",
+"Watch for an event while mining"
+],
+"implementation_notes": "Movement and digging cannot be parallelised safely; intended for waiting/monitoring plus one actuator.",
+"merged_from": ["runConcurrently"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/tutorial.md"]
+},
+{
+"name": "isInterrupted",
+"layer": "skill",
+"description": "Return true if a stop/interrupt has been requested, so custom loops can exit cleanly.",
+"params": [],
+"mineflayer_basis": "bot.interrupt_code (Mindcraft) checked by ActionManager.stop()",
+"complexity": "S",
+"example_uses": [
+"Exit a long while loop when a stop is requested",
+"Check between expensive steps in generated code"
+],
+"implementation_notes": "Mindcraft already checks interrupt_code inside skills; exposing it as a documented function makes it retrievable for generated code.",
+"merged_from": ["isInterrupted"],
+"raw_refs": ["d-planning"],
+"sources": ["https://github.com/kolbytn/mindcraft (src/agent/action_manager.js)"]
+},
+{
+"name": "performTimedSequence",
+"layer": "skill",
+"description": "Run an ordered list of tick-timed steps: set control state, look, equip, use, release, attack, wait, swap hands. Optional abort condition.",
+"params": [
+{"name": "steps", "type": "array", "description": "List of {type:'control'|'look'|'equip'|'use'|'release'|'attack'|'wait'|'swapHands', args..., ticks?}"},
+{"name": "abortOn", "type": "string", "description": "Optional condition that aborts the sequence, e.g. 'healthBelow:6'"}
+],
+"mineflayer_basis": "bot.setControlState, bot.look, bot.setQuickBarSlot, bot.activateItem, bot.deactivateItem, bot.attack, bot.waitForTicks, physicsTick event",
+"complexity": "L",
+"example_uses": [
+"Jump, wait 6 ticks, use a wind charge downward, then swing on descent",
+"Sprint-jump over a gap, then throw an ender pearl mid-air",
+"Raise a shield, wait 10 ticks, lower it, swing an axe",
+"Look up, then use a firework rocket while gliding"
+],
+"implementation_notes": "Primitive for momentum/timing sequences. Each step blocks on waitForTicks. Runs inside !newAction code as an array; a command form can take JSON. Report final state (position, velocity, health) after the last step.",
+"merged_from": ["performTimedSequence"],
+"raw_refs": ["gap-item-use-timing-and-1-21-features"],
+"sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://minecraft.wiki/w/Mace", "https://minecraft.wiki/w/Firework_Rocket"]
+},
+{
+"name": "noteToSelf",
+"layer": "command",
+"description": "Save a free-text note with an optional tag (for example a player name, place, or topic) to persistent memory, stamped with world day/time and position.",
+"params": [
+{"name": "tag", "type": "string", "description": "Optional tag"},
+{"name": "text", "type": "string", "description": "Note content"}
+],
+"mineflayer_basis": "No mineflayer API; extends agent.memory_bank (JSON persisted per agent) with a notes list",
+"complexity": "S",
+"example_uses": [
+"Record what a player said about a meeting place",
+"Record a count of items placed in a container",
+"Record a plan step to continue after restart"
+],
+"implementation_notes": "memory_bank only stores named places via !rememberHere. Add a notes array with timestamp (bot.time.day, timeOfDay) and position; cap size.",
+"merged_from": ["noteToSelf"],
+"raw_refs": ["d-communication"],
+"sources": ["https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/commands/actions.js"]
+},
+{
+"name": "recallNotes",
+"layer": "query",
+"description": "Return saved notes filtered by tag or a text search, newest first.",
+"params": [
+{"name": "tag", "type": "string", "description": "Optional tag filter"},
+{"name": "search", "type": "string", "description": "Optional text search"},
+{"name": "limit", "type": "number", "description": "Max notes"}
+],
+"mineflayer_basis": "No mineflayer API; reads the notes store in agent.memory_bank",
+"complexity": "S",
+"example_uses": [
+"Retrieve everything noted about a given player",
+"Search notes for a coordinate or item name",
+"List the most recent notes after a restart"
+],
+"implementation_notes": "Pair with noteToSelf; substring match is sufficient.",
+"merged_from": ["recallNotes"],
+"raw_refs": ["d-communication"],
+"sources": ["https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/commands/actions.js"]
+},
+{
+"name": "clearMemory",
+"layer": "command",
+"description": "Remove stored entries of a chosen memory category (places, notes, and any other agent-side stores), optionally restricted by tag.",
+"params": [
+{"name": "category", "type": "string", "description": "Category name or 'all'"},
+{"name": "tag", "type": "string", "description": "Optional tag to restrict deletion"}
+],
+"mineflayer_basis": "Agent-side stores (memory_bank and any added stores)",
+"complexity": "S",
+"example_uses": [
+"Reset stored container data after a server reset",
+"Discard stored trail data to reduce prompt/persist size"
+],
+"implementation_notes": "history.js clear() exists for turns/memory only; extend to the other stores. Distinct from !clearChat. Operates on agent-side data only.",
+"merged_from": ["clearMemory"],
+"raw_refs": ["d-memory"],
+"sources": ["https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/history.js"]
+},
+{
+"name": "getSleepConditions",
+"layer": "query",
+"description": "For a bed at coordinates, report as separate booleans whether time/weather permit sleeping, whether it is occupied, monster-category entities within the 8x5 box, dimension, and head-space obstruction.",
+"params": [
+{"name": "x", "type": "number", "description": "bed x"},
+{"name": "y", "type": "number", "description": "bed y"},
+{"name": "z", "type": "number", "description": "bed z"}
+],
+"mineflayer_basis": "bot.isABed, bot.blockAt, block metadata (occupied), bot.time, bot.thunderState, bot.entities filtered by type, bot.game.dimension",
+"complexity": "M",
+"example_uses": [
+"Diagnose why sleeping fails",
+"Pick which of several beds is usable now",
+"Check whether a bed is occupied"
+],
+"implementation_notes": "Return structured booleans per condition rather than a verdict.",
+"merged_from": ["getSleepConditions"],
+"raw_refs": ["d-survival"],
+"sources": ["https://minecraft.wiki/w/Bed", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+},
+{
+"name": "getSpawnInfo",
+"layer": "query",
+"description": "Return world spawn coordinates and last known personal respawn point (position, source block type).",
+"params": [],
+"mineflayer_basis": "bot.spawnPoint; track personal spawn by listening to system chat 'Respawn point set' after bed/anchor activation and bot.on('spawn'/'respawn')",
+"complexity": "M",
+"example_uses": [
+"Navigate back to the respawn location after a death",
+"Compare distance to world spawn versus own respawn point",
+"Decide where to place a bed"
+],
+"implementation_notes": "Protocol does not send personal spawn; maintain a tracked value in agent memory and mark unknown if never set.",
+"merged_from": ["getSpawnInfo"],
+"raw_refs": ["d-survival"],
+"sources": ["https://minecraft.wiki/w/Bed", "https://minecraft.wiki/w/Respawn_anchor", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+},
+{
+"name": "getRecentDamage",
+"layer": "query",
+"description": "List damage events in the last N seconds with amount, damage type and source entity if any.",
+"params": [
+{"name": "seconds", "type": "number", "description": "lookback window"}
+],
+"mineflayer_basis": "bot._client.on('damage_event') (1.20+ packet), bot.on('health'), bot.on('entityHurt')",
+"complexity": "M",
+"example_uses": [
+"Learn whether drowning, a fall or an entity caused health loss",
+"Report the cause of recent health loss in chat"
+],
+"implementation_notes": "Resolve source_type_id through registry damage_type; keep a ring buffer.",
+"merged_from": ["getRecentDamage"],
+"raw_refs": ["d-survival"],
+"sources": ["https://minecraft.wiki/w/Damage", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+},
+{
+"name": "sleepInBedAt",
+"layer": "command",
+"description": "Move to and lie in the bed block at given coordinates; reports the server result message.",
+"params": [
+{"name": "x", "type": "number", "description": "bed x"},
+{"name": "y", "type": "number", "description": "bed y"},
+{"name": "z", "type": "number", "description": "bed z"}
+],
+"mineflayer_basis": "bot.sleep(bedBlock) after pathfinder GoalGetToBlock; bot.isABed",
+"complexity": "S",
+"example_uses": [
+"Skip the night in a bed at the current base",
+"Lie in a specific bed at a remote location to set a respawn point"
+],
+"implementation_notes": "More general than !goToBed (which picks the nearest bed). Targets any bed block at the coordinates. On failure return the mineflayer error text.",
+"merged_from": ["sleepInBedAt", "sleepAt"],
+"raw_refs": ["d-survival", "gap-villager-npc-lifecycle", "h-research-frameworks"],
+"sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md", "https://minecraft.wiki/w/Bed", "https://arxiv.org/html/2411.00114v1"]
+},
+{
+"name": "wakeUp",
+"layer": "command",
+"description": "Leave the bed if currently sleeping.",
+"params": [],
+"mineflayer_basis": "bot.wake(), bot.isSleeping",
+"complexity": "S",
+"example_uses": [
+"Get out of bed when a condition changes",
+"Leave bed to respond to a message"
+],
+"implementation_notes": "No-op if not sleeping.",
+"merged_from": ["wakeUp"],
+"raw_refs": ["d-survival", "gap-villager-npc-lifecycle"],
+"sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+},
+{
+"name": "configureMode",
+"layer": "command",
+"description": "Read or set a mode's numeric/boolean parameters (for example flee health threshold, radii, cooldowns).",
+"params": [
+{"name": "mode", "type": "string", "description": "mode name"},
+{"name": "key", "type": "string", "description": "parameter"},
+{"name": "value", "type": "string", "description": "new value; omit to read"}
+],
+"mineflayer_basis": "Mindcraft modes.js parameters (self_preservation low-health threshold, cowardice and self_defense radii)",
+"complexity": "M",
+"example_uses": [
+"Change the health level at which the bot flees",
+"Widen the item collecting radius"
+],
+"implementation_notes": "Requires refactoring hard-coded thresholds into per-mode config; extends !setMode. Exposes existing constants rather than adding behaviour.",
+"merged_from": ["configureMode"],
+"raw_refs": ["d-survival"],
+"sources": ["https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/modes.js"]
+},
+{
+"name": "setClientSettings",
+"layer": "command",
+"description": "Change client settings reported to the server: view distance, chat visibility, and skin parts.",
+"params": [
+{"name": "viewDistance", "type": "number|string", "description": "Chunks (2-32) or 'tiny'|'short'|'normal'|'far'"},
+{"name": "chat", "type": "string", "description": "'enabled'|'commandsOnly'|'disabled'"}
+],
+"mineflayer_basis": "bot.setSettings(options), bot.settings (sends client settings packet)",
+"complexity": "S",
+"example_uses": [
+"Raise view distance before surveying a plain",
+"Lower view distance to reduce CPU load",
+"Set chat to commands only"
+],
+"implementation_notes": "Server caps view distance via server.properties/Paper config. Verify bot.setSettings exists in the installed mineflayer. Disabling chat affects receipt of player messages that Mindcraft relies on.",
+"merged_from": ["setClientSettings", "setViewSettings"],
+"raw_refs": ["gap-progression-and-world-rules", "d-exploration"],
+"sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+},
+{
+"name": "getAdvancements",
+"layer": "query",
+"description": "List advancements with completion state, optionally filtered by tab, state or text; with an id, return that advancement's title, description, parent, frame type, hidden flag and per-criterion done/remaining.",
+"params": [
+{"name": "state", "type": "string", "description": "'all' | 'completed' | 'incomplete'"},
+{"name": "tab", "type": "string|null", "description": "Root advancement namespace/tab such as 'minecraft:story'"},
+{"name": "text", "type": "string|null", "description": "Substring filter on title or id"},
+{"name": "id", "type": "string|null", "description": "Advancement resource location for detail view, e.g. 'minecraft:story/mine_stone'"}
+],
+"mineflayer_basis": "bot._client.on('advancements') accumulating advancementMapping, progressMapping, removedIds across incremental packets",
+"complexity": "M",
+"example_uses": [
+"See which Nether advancements remain",
+"Learn which criteria of a multi-part advancement are missing",
+"Count completed advancements per tab"
+],
+"implementation_notes": "No mineflayer API; the listener must be attached before login finishes since the full map is sent once. Hidden advancements appear only once visible/earned. Anonymous NBT titles must be flattened to text. Folds detail view into the same cache.",
+"merged_from": ["getAdvancements", "getAdvancementDetail"],
+"raw_refs": ["gap-progression-and-world-rules"],
+"sources": ["https://minecraft.wiki/w/Advancement", "https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.1/protocol.json"]
+},
+{
+"name": "getStatistics",
+"layer": "query",
+"description": "Request and read own statistic counters, filtered by category and name.",
+"params": [
+{"name": "category", "type": "string|null", "description": "mined, crafted, used, broken, picked_up, dropped, killed, killed_by, custom"},
+{"name": "name", "type": "string|null", "description": "Substring filter such as 'deaths' or 'stone'"}
+],
+"mineflayer_basis": "bot._client.write('client_command',{actionId:'request_stats'}) then bot._client.once('statistics'); map categoryId/statisticId via bot.registry",
+"complexity": "M",
+"example_uses": [
+"Read play_time and time_since_rest",
+"Read how many of an item type have been crafted",
+"Read deaths and mob_kills counts"
+],
+"implementation_notes": "Custom stat id list is version specific; resolve from registry or hard-code the vanilla 1.21 list. Stats never triggered are absent: report 0.",
+"merged_from": ["getStatistics"],
+"raw_refs": ["gap-progression-and-world-rules"],
+"sources": ["https://minecraft.wiki/w/Statistics", "https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.1/protocol.json"]
+},
+{
+"name": "previewDeathOutcome",
+"layer": "query",
+"description": "Compute which inventory stacks would drop or vanish and how much XP would drop on death under known rules.",
+"params": [],
+"mineflayer_basis": "bot.inventory.items() with enchantment data for vanishing curse, bot.experience.level, game rule keepInventory if known",
+"complexity": "S",
+"example_uses": [
+"Decide whether to store items in a container before entering an area",
+"Estimate XP loss at the current level",
+"Check which items would be destroyed rather than dropped"
+],
+"implementation_notes": "XP drop = min(level*7, 100). If keepInventory is unknown (not reliably exposed to clients), return both outcomes.",
+"merged_from": ["previewDeathOutcome"],
+"raw_refs": ["gap-progression-and-world-rules"],
+"sources": ["https://minecraft.wiki/w/Death", "https://minecraft.wiki/w/Game_rule"]
+},
+{
+"name": "searchSkillDocs",
+"layer": "query",
+"description": "Retrieve the top-k skill-library docs that match a natural-language query.",
+"params": [
+{"name": "query", "type": "string", "description": "Natural-language description of the capability needed"},
+{"name": "numResults", "type": "number", "description": "Number of docs to return (default 5)"}
+],
+"mineflayer_basis": "None. Internal retrieval over skill-library docs; exposes agent.prompter.skill_libary.getRelevantSkillDocs",
+"complexity": "S",
+"example_uses": [
+"Find the helper matching a goal before writing code",
+"Look up the arguments of a named skill"
+],
+"implementation_notes": "Exists as src/agent/commands/tools/searchSkills.js only in the agent-system branch, not develop. Not a mineflayer action.",
+"merged_from": ["searchSkillDocs"],
+"raw_refs": ["h-mindcraft-forks"],
+"sources": ["https://github.com/mindcraft-ce/mindcraft-ce/tree/agent-system"]
+}
+],
+"rejected": [
+{
+"name": "runServerCommand",
+"reason": "Raw slash-command passthrough; its main uses (/give, /setblock, /gamerule, /time set) are cheat/op-only and not implementable by a survival player agent on Paper, and it was not marked layer-appropriate. Non-op commands such as /msg are already reachable through chat.",
+"raw_refs": ["h-voyager-odyssey"]
+}
+],
+"neutrality_changes": [
+{"from": "getSleepConditions: 'hostile entities within the 8x5 box'", "to": "'monster-category entities within the 8x5 box'", "why": "Removed hostile-intent wording; the function reports a registry entity category as a mechanical fact."},
+{"from": "waitUntilBlockState implementation note: 'Should return early on health danger'", "to": "Removed; early exit is expressed via the optional neutral wakeOn conditions in waitUntil", "why": "Stripped a nudging safety guard from the description; callers choose their own abort conditions."},
+{"from": "waitUntilGameTime implementation note: 'allow interruption on damage'", "to": "'Poll interval and timeout must respect bot.interrupt_code' in waitUntil", "why": "Replaced a behaviour-steering clause with the existing generic interrupt mechanism."},
+{"from": "sleepAt / sleepInBedAt notes: 'Does not refuse other players' beds' and 'no ownership check'", "to": "'Targets any bed block at the coordinates'", "why": "Described the mechanic without framing ownership; no ownership guard exists or is advertised."},
+{"from": "scheduleCommand/addTrigger 'reminder' wording", "to": "'message delivered to self as a system message'", "why": "Neutral mechanic wording for self-addressed message."},
+{"from": "getRecentDamage example 'Tell another player what hurt the bot'", "to": "'Report the cause of recent health loss in chat'", "why": "Removed the implied social framing; the mechanic is a chat report of any content."},
+{"from": "removeQueued + moveQueued + setQueueState", "to": "editQueue(op, id, newIndex)", "why": "Folded three single-purpose list/flag edits into one general function."},
+{"from": "scheduleCommand + addTrigger", "to": "addTrigger with time-based or event-based 'on'", "why": "Folded two variants of condition-to-command binding into one general function."},
+{"from": "getActiveEffects + getVitals + getBodyStatus", "to": "getSelfStatus(entityId?)", "why": "Merged overlapping self-state readouts into one general query."},
+{"from": "getAdvancements + getAdvancementDetail", "to": "getAdvancements(..., id?)", "why": "Merged list and detail views sharing one packet cache."}
+]
+}

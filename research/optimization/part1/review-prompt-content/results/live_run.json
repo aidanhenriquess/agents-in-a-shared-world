@@ -1,0 +1,173 @@
+{
+ "ext": "true",
+ "repo": "<BENCH>/mindcraft-ce",
+ "settings": {
+  "minecraft_version": "1.21.11",
+  "host": "127.0.0.1",
+  "port": 25670,
+  "auth": "offline",
+  "base_profile": "assistant",
+  "load_memory": false,
+  "init_message": "",
+  "only_chat_with": [],
+  "allow_insecure_coding": false,
+  "allow_vision": false,
+  "speak": false,
+  "render_bot_view": false,
+  "auto_open_ui": false,
+  "log_all_prompts": false,
+  "extended_commands": true,
+  "craft_fix": true,
+  "mindserver_port": 41671
+ },
+ "stub_stats": {
+  "chat": 27,
+  "embeddings": 350,
+  "other": 0
+ },
+ "confirmed": {
+  "agent_01": 15,
+  "agent_02": 4
+ },
+ "served": [
+  {
+   "t": 1795602632182,
+   "agent": "agent_02",
+   "step": 0,
+   "cmd": "[a2-00] !stats"
+  },
+  {
+   "t": 1795602633074,
+   "agent": "agent_01",
+   "step": 0,
+   "cmd": "[a1-00] !stats"
+  },
+  {
+   "t": 1795602634869,
+   "agent": "agent_02",
+   "step": 1,
+   "cmd": "[a2-01] !sendMessage(\"all\", \"I have shears\")"
+  },
+  {
+   "t": 1795602635000,
+   "agent": "agent_01",
+   "step": 1,
+   "cmd": "[a1-01] !findBlocks(\"oak_log\", 96, 3)"
+  },
+  {
+   "t": 1795602637869,
+   "agent": "agent_02",
+   "step": 2,
+   "cmd": "[a2-02] !findEntities(\"player\", 16)"
+  },
+  {
+   "t": 1795602637999,
+   "agent": "agent_01",
+   "step": 2,
+   "cmd": "[a1-02] !newAction(\"Build a house.\")"
+  },
+  {
+   "t": 1795602641005,
+   "agent": "agent_01",
+   "step": 3,
+   "cmd": "[a1-03] !startConversation(\"agent_02\", \"hi\")"
+  },
+  {
+   "t": 1795602644008,
+   "agent": "agent_01",
+   "step": 4,
+   "cmd": "[a1-04] !endConversation(\"agent_02\")"
+  },
+  {
+   "t": 1795602647009,
+   "agent": "agent_01",
+   "step": 5,
+   "cmd": "[a1-05] !searchDocs(\"readSigns\", 1)"
+  },
+  {
+   "t": 1795602650007,
+   "agent": "agent_01",
+   "step": 6,
+   "cmd": "[a1-06] !searchDocs(\"digDown\", 1)"
+  },
+  {
+   "t": 1795602654828,
+   "agent": "agent_01",
+   "step": 7,
+   "cmd": "[a1-07] !inventory"
+  },
+  {
+   "t": 1795602657676,
+   "agent": "agent_01",
+   "step": 8,
+   "cmd": "[a1-08] !collectBlocks(\"oak_log\", 3)"
+  },
+  {
+   "t": 1795602677228,
+   "agent": "agent_01",
+   "step": 9,
+   "cmd": "[a1-09] !inspectContainerAt(5, -60, 0)"
+  },
+  {
+   "t": 1795602680874,
+   "agent": "agent_02",
+   "step": 3,
+   "cmd": "[a2-03] !readMessageLog(20, \"*\")"
+  },
+  {
+   "t": 1795602684421,
+   "agent": "agent_01",
+   "step": 10,
+   "cmd": "[a1-10] !collectBlock(\"oak_log\", 5)"
+  },
+  {
+   "t": 1795602687421,
+   "agent": "agent_01",
+   "step": 11,
+   "cmd": "[a1-11] !stop"
+  },
+  {
+   "t": 1795602690422,
+   "agent": "agent_01",
+   "step": 12,
+   "cmd": "[a1-12] !stats"
+  },
+  {
+   "t": 1795602692922,
+   "agent": "agent_02",
+   "step": 4,
+   "cmd": "[a2-04] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795602696428,
+   "agent": "agent_01",
+   "step": 13,
+   "cmd": "[a1-13] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795602699468,
+   "agent": "agent_01",
+   "step": 14,
+   "cmd": "[a1-14] !stats"
+  },
+  {
+   "t": 1795602702517,
+   "agent": "agent_01",
+   "step": 15,
+   "cmd": "[a1-15] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795602704956,
+   "agent": "agent_02",
+   "step": 5,
+   "cmd": "[a2-05] !stats"
+  },
+  {
+   "t": 1795602705584,
+   "agent": "agent_01",
+   "step": 16,
+   "cmd": "[a1-16] !stats"
+  }
+ ],
+ "wall_s": 106.397
+}

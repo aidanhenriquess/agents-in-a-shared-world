@@ -1,0 +1,586 @@
+{
+ "ext": "true",
+ "repo": "<BENCH>/mindcraft-ce",
+ "settings": {
+  "minecraft_version": "1.21.11",
+  "host": "127.0.0.1",
+  "port": 25643,
+  "auth": "offline",
+  "base_profile": "assistant",
+  "load_memory": false,
+  "init_message": "",
+  "only_chat_with": [],
+  "allow_insecure_coding": false,
+  "allow_vision": false,
+  "speak": false,
+  "render_bot_view": false,
+  "auto_open_ui": false,
+  "log_all_prompts": false,
+  "mindserver_port": 18652,
+  "extended_commands": true
+ },
+ "stub_stats": {
+  "chat": 121,
+  "embeddings": 420,
+  "other": 0
+ },
+ "confirmed": {
+  "agent_01": 58,
+  "agent_02": 26
+ },
+ "served": [
+  {
+   "t": 1795536169375,
+   "agent": "agent_02",
+   "step": 0,
+   "cmd": "[a2-00] !stats"
+  },
+  {
+   "t": 1795536169681,
+   "agent": "agent_01",
+   "step": 0,
+   "cmd": "[a1-00] !stats"
+  },
+  {
+   "t": 1795536172072,
+   "agent": "agent_02",
+   "step": 1,
+   "cmd": "[a2-01] !inventory"
+  },
+  {
+   "t": 1795536172073,
+   "agent": "agent_01",
+   "step": 1,
+   "cmd": "[a1-01] !inventory"
+  },
+  {
+   "t": 1795536175068,
+   "agent": "agent_02",
+   "step": 2,
+   "cmd": "[a2-02] !readMessageLog(10, \"*\")"
+  },
+  {
+   "t": 1795536175068,
+   "agent": "agent_01",
+   "step": 2,
+   "cmd": "[a1-02] !nearbyBlocks"
+  },
+  {
+   "t": 1795536180868,
+   "agent": "agent_01",
+   "step": 3,
+   "cmd": "[a1-03] !travelTo(14, -60, 0, 0)"
+  },
+  {
+   "t": 1795536183093,
+   "agent": "agent_01",
+   "step": 4,
+   "cmd": "[a1-04] !goToCoordinates(16, -60, 4, 0)"
+  },
+  {
+   "t": 1795536186092,
+   "agent": "agent_01",
+   "step": 5,
+   "cmd": "[a1-05] !digDown(2)"
+  },
+  {
+   "t": 1795536189095,
+   "agent": "agent_01",
+   "step": 6,
+   "cmd": "[a1-06] !goToSurface"
+  },
+  {
+   "t": 1795536190069,
+   "agent": "agent_02",
+   "step": 3,
+   "cmd": "[a2-03] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536195208,
+   "agent": "agent_01",
+   "step": 7,
+   "cmd": "[a1-07] !travelTo(38, -60, 6, 0, \"dig=false\")"
+  },
+  {
+   "t": 1795536197963,
+   "agent": "agent_01",
+   "step": 8,
+   "cmd": "[a1-08] !scanRegion(29, -60, -2, 37, -59, 7, \"air\")"
+  },
+  {
+   "t": 1795536201259,
+   "agent": "agent_01",
+   "step": 9,
+   "cmd": "[a1-09] !travelTo(5, -60, 9, 1)"
+  },
+  {
+   "t": 1795536202113,
+   "agent": "agent_02",
+   "step": 4,
+   "cmd": "[a2-04] !stats"
+  },
+  {
+   "t": 1795536207496,
+   "agent": "agent_01",
+   "step": 10,
+   "cmd": "[a1-10] !collectBlocks(\"oak_log\", 4)"
+  },
+  {
+   "t": 1795536214166,
+   "agent": "agent_02",
+   "step": 5,
+   "cmd": "[a2-05] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536226218,
+   "agent": "agent_02",
+   "step": 6,
+   "cmd": "[a2-06] !stats"
+  },
+  {
+   "t": 1795536238254,
+   "agent": "agent_02",
+   "step": 7,
+   "cmd": "[a2-07] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536248591,
+   "agent": "agent_01",
+   "step": 11,
+   "cmd": "[a1-11] !craftRecipe(\"oak_planks\", 3)"
+  },
+  {
+   "t": 1795536250299,
+   "agent": "agent_02",
+   "step": 8,
+   "cmd": "[a2-08] !stats"
+  },
+  {
+   "t": 1795536251598,
+   "agent": "agent_01",
+   "step": 12,
+   "cmd": "[a1-12] !craftRecipe(\"stick\", 1)"
+  },
+  {
+   "t": 1795536254599,
+   "agent": "agent_01",
+   "step": 13,
+   "cmd": "[a1-13] !craftRecipe(\"crafting_table\", 1)"
+  },
+  {
+   "t": 1795536257596,
+   "agent": "agent_01",
+   "step": 14,
+   "cmd": "[a1-14] !craftRecipe(\"wooden_pickaxe\", 1)"
+  },
+  {
+   "t": 1795536262353,
+   "agent": "agent_02",
+   "step": 9,
+   "cmd": "[a2-09] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536266377,
+   "agent": "agent_01",
+   "step": 15,
+   "cmd": "[a1-15] !getEventLog(\"*\", 120, 0, 10)"
+  },
+  {
+   "t": 1795536269519,
+   "agent": "agent_01",
+   "step": 16,
+   "cmd": "[a1-16] !collectBlocks(\"stone\", 11)"
+  },
+  {
+   "t": 1795536274401,
+   "agent": "agent_02",
+   "step": 10,
+   "cmd": "[a2-10] !stats"
+  },
+  {
+   "t": 1795536286449,
+   "agent": "agent_02",
+   "step": 11,
+   "cmd": "[a2-11] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536298501,
+   "agent": "agent_02",
+   "step": 12,
+   "cmd": "[a2-12] !stats"
+  },
+  {
+   "t": 1795536308465,
+   "agent": "agent_01",
+   "step": 17,
+   "cmd": "[a1-17] !craftRecipe(\"stone_pickaxe\", 1)"
+  },
+  {
+   "t": 1795536310545,
+   "agent": "agent_02",
+   "step": 13,
+   "cmd": "[a2-13] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536314273,
+   "agent": "agent_01",
+   "step": 18,
+   "cmd": "[a1-18] !craftRecipe(\"furnace\", 1)"
+  },
+  {
+   "t": 1795536320742,
+   "agent": "agent_01",
+   "step": 19,
+   "cmd": "[a1-19] !collectBlocks(\"iron_ore\", 2)"
+  },
+  {
+   "t": 1795536322590,
+   "agent": "agent_02",
+   "step": 14,
+   "cmd": "[a2-14] !stats"
+  },
+  {
+   "t": 1795536334646,
+   "agent": "agent_02",
+   "step": 15,
+   "cmd": "[a2-15] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536345798,
+   "agent": "agent_01",
+   "step": 20,
+   "cmd": "[a1-20] !smeltItem(\"raw_iron\", 2)"
+  },
+  {
+   "t": 1795536346682,
+   "agent": "agent_02",
+   "step": 16,
+   "cmd": "[a2-16] !stats"
+  },
+  {
+   "t": 1795536350527,
+   "agent": "agent_01",
+   "step": 21,
+   "cmd": "[a1-21] !inventory"
+  },
+  {
+   "t": 1795536353527,
+   "agent": "agent_01",
+   "step": 22,
+   "cmd": "[a1-22] !getEventLog(\"*\", 300, 0, 15)"
+  },
+  {
+   "t": 1795536356703,
+   "agent": "agent_01",
+   "step": 23,
+   "cmd": "[a1-23] !inspectContainerAt(8, -60, 20)"
+  },
+  {
+   "t": 1795536358734,
+   "agent": "agent_02",
+   "step": 17,
+   "cmd": "[a2-17] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536359553,
+   "agent": "agent_01",
+   "step": 24,
+   "cmd": "[a1-24] !takeFromContainerAt(8, -60, 20, \"bread\", \"2\")"
+  },
+  {
+   "t": 1795536362555,
+   "agent": "agent_01",
+   "step": 25,
+   "cmd": "[a1-25] !putInContainerAt(8, -60, 20, \"iron_ingot\", \"1\")"
+  },
+  {
+   "t": 1795536365556,
+   "agent": "agent_01",
+   "step": 26,
+   "cmd": "[a1-26] !viewChest"
+  },
+  {
+   "t": 1795536368546,
+   "agent": "agent_01",
+   "step": 27,
+   "cmd": "[a1-27] !takeFromChest(\"torch\", 4)"
+  },
+  {
+   "t": 1795536370766,
+   "agent": "agent_02",
+   "step": 18,
+   "cmd": "[a2-18] !stats"
+  },
+  {
+   "t": 1795536371563,
+   "agent": "agent_01",
+   "step": 28,
+   "cmd": "[a1-28] !findBlocks(\"furnace,crafting_table,chest\", 32, 6)"
+  },
+  {
+   "t": 1795536374563,
+   "agent": "agent_01",
+   "step": 29,
+   "cmd": "[a1-29] !sendMessage(\"agent_02\", \"agent_01 here: the chest at 8 -60 20 has bread\")"
+  },
+  {
+   "t": 1795536377561,
+   "agent": "agent_01",
+   "step": 30,
+   "cmd": "[a1-30] !startConversation(\"agent_02\", \"Hello agent_02, can you come to 8 -60 20?\")"
+  },
+  {
+   "t": 1795536382810,
+   "agent": "agent_02",
+   "step": 19,
+   "cmd": "[a2-19] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536389818,
+   "agent": "agent_02",
+   "step": 19,
+   "cmd": "[a2-19] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536400878,
+   "agent": "agent_01",
+   "step": 31,
+   "cmd": "[a1-31] !readMessageLog(10, \"*\")"
+  },
+  {
+   "t": 1795536401871,
+   "agent": "agent_02",
+   "step": 20,
+   "cmd": "[a2-20] !stats"
+  },
+  {
+   "t": 1795536403878,
+   "agent": "agent_01",
+   "step": 32,
+   "cmd": "[a1-32] !findEntities(\"*\", 32)"
+  },
+  {
+   "t": 1795536403885,
+   "agent": "agent_01",
+   "step": 31,
+   "cmd": "[a1-31] !readMessageLog(10, \"*\")"
+  },
+  {
+   "t": 1795536406883,
+   "agent": "agent_01",
+   "step": 33,
+   "cmd": "[a1-33] !blockInfo(8, -60, 20)"
+  },
+  {
+   "t": 1795536409886,
+   "agent": "agent_01",
+   "step": 34,
+   "cmd": "[a1-34] !rememberPlace(\"chest\", 8, -60, 20, \"bread and torches\")"
+  },
+  {
+   "t": 1795536411937,
+   "agent": "agent_02",
+   "step": 20,
+   "cmd": "[a2-20] !stats"
+  },
+  {
+   "t": 1795536412888,
+   "agent": "agent_01",
+   "step": 35,
+   "cmd": "[a1-35] !listPlaces"
+  },
+  {
+   "t": 1795536415886,
+   "agent": "agent_01",
+   "step": 36,
+   "cmd": "[a1-36] !writeNote(\"plan\", \"smelt more iron\")"
+  },
+  {
+   "t": 1795536416929,
+   "agent": "agent_02",
+   "step": 20,
+   "cmd": "[a2-20] !stats"
+  },
+  {
+   "t": 1795536418886,
+   "agent": "agent_01",
+   "step": 37,
+   "cmd": "[a1-37] !readNotes"
+  },
+  {
+   "t": 1795536421895,
+   "agent": "agent_01",
+   "step": 38,
+   "cmd": "[a1-38] !placeBlockAt(\"torch\", 12, -60, 20)"
+  },
+  {
+   "t": 1795536424875,
+   "agent": "agent_01",
+   "step": 39,
+   "cmd": "[a1-39] !breakBlockAt(12, -60, 20)"
+  },
+  {
+   "t": 1795536427896,
+   "agent": "agent_01",
+   "step": 40,
+   "cmd": "[a1-40] !collectDroppedItems(\"*\", 8)"
+  },
+  {
+   "t": 1795536428976,
+   "agent": "agent_02",
+   "step": 21,
+   "cmd": "[a2-21] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536430896,
+   "agent": "agent_01",
+   "step": 41,
+   "cmd": "[a1-41] !equipToSlot(\"iron_sword\", \"hand\")"
+  },
+  {
+   "t": 1795536433898,
+   "agent": "agent_01",
+   "step": 42,
+   "cmd": "[a1-42] !tossItem(\"bread\", \"1\", \"agent_02\")"
+  },
+  {
+   "t": 1795536436898,
+   "agent": "agent_01",
+   "step": 43,
+   "cmd": "[a1-43] !travelTo(0, -60, 50, 1)"
+  },
+  {
+   "t": 1795536441027,
+   "agent": "agent_02",
+   "step": 22,
+   "cmd": "[a2-22] !stats"
+  },
+  {
+   "t": 1795536446441,
+   "agent": "agent_01",
+   "step": 44,
+   "cmd": "[a1-44] !getEventLog(\"*\", 120, 0, 10)"
+  },
+  {
+   "t": 1795536449444,
+   "agent": "agent_01",
+   "step": 45,
+   "cmd": "[a1-45] !stats"
+  },
+  {
+   "t": 1795536452455,
+   "agent": "agent_01",
+   "step": 46,
+   "cmd": "[a1-46] !collectBlock(\"oak_log\", 1)"
+  },
+  {
+   "t": 1795536453066,
+   "agent": "agent_02",
+   "step": 23,
+   "cmd": "[a2-23] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536455456,
+   "agent": "agent_01",
+   "step": 47,
+   "cmd": "[a1-47] !craftRecipe('stick', 1)"
+  },
+  {
+   "t": 1795536458449,
+   "agent": "agent_01",
+   "step": 48,
+   "cmd": "[a1-48] !searchDocs(\"smelt\", 1)"
+  },
+  {
+   "t": 1795536461459,
+   "agent": "agent_01",
+   "step": 49,
+   "cmd": "[a1-49] !goToBed"
+  },
+  {
+   "t": 1795536464460,
+   "agent": "agent_01",
+   "step": 50,
+   "cmd": "[a1-50] !consume(\"bread\")"
+  },
+  {
+   "t": 1795536465118,
+   "agent": "agent_02",
+   "step": 24,
+   "cmd": "[a2-24] !stats"
+  },
+  {
+   "t": 1795536467453,
+   "agent": "agent_01",
+   "step": 51,
+   "cmd": "[a1-51] !attackEntity(\"zombie\", 5, 20)"
+  },
+  {
+   "t": 1795536470438,
+   "agent": "agent_01",
+   "step": 52,
+   "cmd": "[a1-52] !goToPlayer(\"agent_02\", 2)"
+  },
+  {
+   "t": 1795536473464,
+   "agent": "agent_01",
+   "step": 53,
+   "cmd": "[a1-53] !moveAway(6)"
+  },
+  {
+   "t": 1795536476453,
+   "agent": "agent_01",
+   "step": 54,
+   "cmd": "[a1-54] !entities"
+  },
+  {
+   "t": 1795536477150,
+   "agent": "agent_02",
+   "step": 25,
+   "cmd": "[a2-25] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536479458,
+   "agent": "agent_01",
+   "step": 55,
+   "cmd": "[a1-55] !craftable"
+  },
+  {
+   "t": 1795536482465,
+   "agent": "agent_01",
+   "step": 56,
+   "cmd": "[a1-56] !modes"
+  },
+  {
+   "t": 1795536488466,
+   "agent": "agent_01",
+   "step": 57,
+   "cmd": "[a1-57] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536489196,
+   "agent": "agent_02",
+   "step": 26,
+   "cmd": "[a2-26] !stats"
+  },
+  {
+   "t": 1795536491504,
+   "agent": "agent_01",
+   "step": 58,
+   "cmd": "[a1-58] !stats"
+  },
+  {
+   "t": 1795536494556,
+   "agent": "agent_01",
+   "step": 59,
+   "cmd": "[a1-59] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536501244,
+   "agent": "agent_02",
+   "step": 27,
+   "cmd": "[a2-27] !readMessageLog(5, \"*\")"
+  }
+ ],
+ "wall_s": 361.2
+}

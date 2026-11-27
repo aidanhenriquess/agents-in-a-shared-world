@@ -1,0 +1,144 @@
+--- a/src/agent/commands/actions.js
++++ b/src/agent/commands/actions.js
+@@ -1,6 +1,7 @@
+ import * as skills from '../library/skills.js';
+ import settings from '../settings.js';
+ import convoManager from '../conversation.js';
++import { flowFixesEnabled } from '../ext/flow_fixes.js';
+ 
+ 
+ function runAsAction (actionFn, resume = false, timeout = -1) {
+@@ -18,7 +19,7 @@
+         };
+         const code_return = await agent.actions.runAction(`action:${actionLabel}`, actionFnWithAgent, { timeout, resume });
+         if (code_return.interrupted && !code_return.timedout)
+-            return;
++            return flowFixesEnabled() ? (code_return.message || undefined) : undefined;
+         return code_return.message;
+     }
+ 
+--- a/src/agent/agent.js
++++ b/src/agent/agent.js
+@@ -5,7 +5,8 @@
+ import { Prompter } from '../models/prompter.js';
+ import { initModes } from './modes.js';
+ import { initBot } from '../utils/mcdata.js';
+-import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands } from './commands/index.js';
++import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands, getCommandNames } from './commands/index.js';
++import { flowFixesEnabled, closestCommandHint } from './ext/flow_fixes.js';
+ import { ActionManager } from './action_manager.js';
+ import { NPCContoller } from './npc/controller.js';
+ import { MemoryBank } from './memory_bank.js';
+@@ -399,7 +400,8 @@
+                 this.history.add(this.name, res);
+                 
+                 if (!commandExists(command_name)) {
+-                    this.history.add('system', `Command ${command_name} does not exist.`);
++                    const hint = flowFixesEnabled() ? closestCommandHint(command_name, getCommandNames().filter(n => commandExists(n) && !this.blocked_actions.includes(n))) : '';
++                    this.history.add('system', `Command ${command_name} does not exist.${hint}`);
+                     console.warn('Agent hallucinated command:', command_name)
+                     continue;
+                 }
+--- a/src/agent/commands/index.js
++++ b/src/agent/commands/index.js
+@@ -10,6 +10,7 @@
+ import * as extG6 from './ext/G6-memory-comm-meta.js';
+ import { REMOVED_COMMANDS, applyLegacyOverrides } from './legacy_overrides.js';
+ import { renderCompactDocs, formatCompactDoc, findMentionedCommands, resolveDocsOptions, RETRIEVED_HEADER } from './docs_layout.js';
++import { flowFixesEnabled, findCommandMatch, unreadableArgsText } from '../ext/flow_fixes.js';
+ 
+ let suppressNoDomainWarning = true;
+ 
+@@ -70,9 +71,12 @@
+ 
+ const commandRegex = /!(\w+)(?:\(((?:-?\d+(?:\.\d+)?|true|false|"[^"]*")(?:\s*,\s*(?:-?\d+(?:\.\d+)?|true|false|"[^"]*"))*)\))?/
+ const argRegex = /-?\d+(?:\.\d+)?|true|false|"[^"]*"/g;
++const matchCommand = (message) => flowFixesEnabled() ? findCommandMatch(message, commandRegex) : message.match(commandRegex);
+ 
++export function getCommandNames() { return commandList.map(c => c.name); }
++
+ export function containsCommand(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (commandMatch)
+         return "!" + commandMatch[1];
+     return null;
+@@ -137,8 +141,9 @@
+  * @returns {string | Object}
+  */
+ export function parseCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (!commandMatch) return `Command is incorrectly formatted`;
++    if (flowFixesEnabled()) { const e = unreadableArgsText(message, commandMatch); if (e) return e; }
+ 
+     const commandName = "!"+commandMatch[1];
+ 
+@@ -230,7 +235,7 @@
+ }
+ 
+ export function truncCommandMessage(message) {
+-    const commandMatch = message.match(commandRegex);
++    const commandMatch = matchCommand(message);
+     if (commandMatch) {
+         return message.substring(0, commandMatch.index + commandMatch[0].length);
+     }
+--- a/src/models/prompter.js
++++ b/src/models/prompter.js
+@@ -6,6 +6,7 @@
+ import { stringifyTurns } from '../utils/text.js';
+ import { getCommand } from '../agent/commands/index.js';
+ import { mapRemovedCommandsInExamples } from '../agent/commands/legacy_overrides.js';
++import { fixExampleCommandCallsInExamples } from '../agent/ext/flow_fixes.js';
+ import settings from '../agent/settings.js';
+ import { promises as fs } from 'fs';
+ import path from 'path';
+@@ -128,7 +129,7 @@
+             this.coding_examples = new Examples(this.embedding_model, settings.num_examples);
+             // extended_commands: example calls to removed old commands use their replacements (legacy_overrides.js)
+             const conversation_examples = settings.extended_commands === true
+-                ? mapRemovedCommandsInExamples(this.profile.conversation_examples)
++                ? fixExampleCommandCallsInExamples(mapRemovedCommandsInExamples(this.profile.conversation_examples))
+                 : this.profile.conversation_examples;
+ 
+             // Wait for both examples to load before proceeding
+--- a/tests/ext_legacy_overrides.test.js
++++ b/tests/ext_legacy_overrides.test.js
+@@ -3,6 +3,7 @@
+ // call a removed command use the replacement command (src/agent/commands/legacy_overrides.js).
+ // Flag-off behaviour: tests/ext_legacy_overrides_flag_off.test.js.
+ // Run: node --test tests/ext_legacy_overrides.test.js
++import { fixExampleCommandCallsInExamples } from '../src/agent/ext/flow_fixes.js';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'fs';
+@@ -221,7 +222,7 @@
+     const profile = defaultProfile();
+     const on = await loadExamples(profile.conversation_examples);
+     assert.notEqual(on, profile.conversation_examples);
+-    assert.deepEqual(on, mapRemovedCommandsInExamples(profile.conversation_examples));
++    assert.deepEqual(on, fixExampleCommandCallsInExamples(mapRemovedCommandsInExamples(profile.conversation_examples)));
+     assert.ok(!JSON.stringify(on).match(REMOVED_CALL));
+     settings.extended_commands = false;
+     try {
+--- a/tests/ext_parser.test.js
++++ b/tests/ext_parser.test.js
+@@ -197,12 +197,17 @@
+ 
+ test('generic malformed messages are unchanged', () => {
+     for (const msg of ['no command here', '!notARealCommand', '!notARealCommand("x")', '!stats()', '!stats',
+-        '!goal(\'single quoted\')', '!collectBlocks(oak_log, 3)', '!goToCoordinates(1, 2, 3)',
++        '!goToCoordinates(1, 2, 3)',
+         '!goToCoordinates(-1.5, 64, 2.25, 1)', '!stay(-1)', '!setMode("hunting", true)', '!setMode("hunting", "off")']) {
+         assert.deepEqual(parseCommandMessage(msg), legacyParseCommandMessage(msg), msg);
+     }
+ });
+ 
++test('flow fixes: unreadable argument lists are named as such', () => {
++    for (const msg of ['!goal(\'single quoted\')', '!collectBlocks(oak_log, 3)'])
++        assert.match(parseCommandMessage(msg), /^Could not read the arguments of !/, msg);
++});
++
+ test('spot checks of exact parse results', () => {
+     assert.deepEqual(parseCommandMessage('!collectBlocks("oak_log", 10)'), { commandName: '!collectBlocks', args: ['oak_log', 10] });
+     assert.deepEqual(parseCommandMessage('!craftRecipe("oak_plank", 4)'), { commandName: '!craftRecipe', args: ['oak_planks', 4] });

@@ -1,0 +1,712 @@
+--- a/settings.js
++++ b/settings.js
+@@ -51,7 +51,7 @@
+     "background_summaries": true, // only with extended_commands: memory summaries run in the background, one at a time per agent (turns that arrive meanwhile are summarized together), so a decision never waits for one; false = summaries as before
+     "summary_max_in_flight": 2, // only with extended_commands and background_summaries: memory summaries in flight at once across all agent processes on this machine (per LLM server URL), so conversation requests get the server first; 0 = no limit
+     "llm_request_timeout_s": 1800, // only with extended_commands, LM Studio chat requests: seconds before a request is given up. No 300 s header timeout underneath and no automatic resend of a timed-out request
+-    "embedding_cache": true, // only with extended_commands: embeddings of the example and skill-doc texts are saved in bots/<name>/embedding_cache.json and reused after a restart; false = embed them on every start as before
++    "embedding_cache": true, // only with extended_commands: embeddings of the example and skill-doc texts are saved in bots/_embedding_cache/ (one file per embedding model and server, shared by all agents, kept across runs; its sha256 is in the embedding_cache bench event) and reused by every later start; false = embed them on every start as before
+     // Optional fix switches, deliberately not set here: each one follows extended_commands unless it is set to true or false
+     // (for example in SETTINGS_JSON). Reports in research/optimization/.
+     //   "movement_fixes":   collision width, per-window click state ids, inventory re-sync, pathfinder step-up (movement.md)
+@@ -60,6 +60,8 @@
+     //   "unstuck_progress": progress-based unstuck mode with no process kill (upstream-port.md, patch 5)
+     //   "upstream_fixes":   ported mindcraft-ce fixes: full path search, diagonal corner check, failure texts (upstream-port.md)
+     //   "craft_fix":        crafting one click per server snapshot, counts read after the craft (crafting-bug.md)
++    //   "fast_torch_check": torch_placing checks the inventory and the block at the feet before its block searches; same
++    //                       result, less CPU (merge-followups.md)
+ 
+     "max_messages": 15, // max number of messages to keep in context
+     "summary_chunk_size": 5, // messages folded into the memory summary each time max_messages is reached (fewer summary calls when larger)
+--- a/src/agent/coder.js
++++ b/src/agent/coder.js
+@@ -7,10 +7,18 @@
+ import * as world from './library/world.js';
+ import { getSkillNamespaces } from './library/index.js';
+ import { Vec3 } from 'vec3';
+-import {ESLint} from "eslint";
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+ 
++// ESLint is needed only to lint generated code (!newAction); it is imported on first use instead of at agent start
++// (about 15 MB per agent process; runtime-footprint.md, patch 01). _ensureReady() loads it, and generateCode() awaits
++// that before lockdown(), so ESLint is evaluated before SES freezes the intrinsics, as it was when imported at the top.
++let eslintClass = null;
++function loadESLint() {
++    if (!eslintClass) eslintClass = import('eslint').then(m => m.ESLint);
++    return eslintClass;
++}
++
+ export class Coder {
+     constructor(agent) {
+         this.agent = agent;
+@@ -31,7 +39,7 @@
+ 
+     async _ensureReady() {
+         if (!this.ready)
+-            this.ready = this._loadTemplates();
++            this.ready = Promise.all([this._loadTemplates(), loadESLint()]);
+         await this.ready;
+     }
+ 
+@@ -133,6 +141,7 @@
+             return result;
+         }
+ 
++        const ESLint = await loadESLint();
+         const eslint = new ESLint();
+         const results = await eslint.lintText(code);
+         const codeLines = code.split('\n');
+--- a/src/agent/library/world.js
++++ b/src/agent/library/world.js
+@@ -1,6 +1,7 @@
+ import pf from 'mineflayer-pathfinder';
+ import * as mc from '../../utils/mcdata.js';
+ import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
++import { fastTorchCheckEnabled } from '../../utils/runtime_speedups.js';
+ 
+ 
+ export function getNearestFreeSpace(bot, size=1, distance=8) {
+@@ -410,6 +411,13 @@
+ 
+ export function shouldPlaceTorch(bot) {
+     if (!bot.modes.isOn('torch_placing') || bot.interrupt_code) return false;
++    if (fastTorchCheckEnabled()) {
++        // runtime_speedups.js: the same answer, with the cheap checks (a torch in the inventory, air at the bot's
++        // feet) before the two block searches, which ran every modes tick even with no torch to place
++        if (!bot.inventory.findInventoryItem('torch')) return false;
++        if (bot.blockAt(getPosition(bot))?.name !== 'air') return false;
++        return !getNearestBlock(bot, 'torch', 6) && !getNearestBlock(bot, 'wall_torch', 6);
++    }
+     const pos = getPosition(bot);
+     // TODO: check light level instead of nearby torches, block.light is broken
+     let nearest_torch = getNearestBlock(bot, 'torch', 6);
+--- a/src/agent/vision/browser_viewer.js
++++ b/src/agent/vision/browser_viewer.js
+@@ -1,8 +1,10 @@
+ import settings from '../settings.js';
+-import prismarineViewer from 'prismarine-viewer';
+-const mineflayerViewer = prismarineViewer.mineflayer;
+ 
++// prismarine-viewer is imported only when render_bot_view is on; it cost about 35 MB in every agent process
++// (research/optimization/question_evidence/runtime-footprint.md, patch 01).
+ export function addBrowserViewer(bot, count_id) {
+     if (settings.render_bot_view)
+-        mineflayerViewer(bot, { port: 3000+count_id, firstPerson: true, });
++        import('prismarine-viewer')
++            .then(({ default: prismarineViewer }) => prismarineViewer.mineflayer(bot, { port: 3000+count_id, firstPerson: true, }))
++            .catch(err => console.error('Browser viewer could not start:', err));
+ }
+\ No newline at end of file
+--- a/src/agent/vision/vision_interpreter.js
++++ b/src/agent/vision/vision_interpreter.js
+@@ -1,5 +1,4 @@
+ import { Vec3 } from 'vec3';
+-import { Camera } from "./camera.js";
+ import fs from 'fs';
+ 
+ export class VisionInterpreter {
+@@ -8,7 +7,12 @@
+         this.allow_vision = allow_vision;
+         this.fp = './bots/'+agent.name+'/screenshots/';
+         if (allow_vision) {
+-            this.camera = new Camera(agent.bot, this.fp);
++            // camera.js (three.js, node-canvas-webgl) is imported only when vision is on; it cost about 49 MB in every
++            // agent process (runtime-footprint.md, patch 01). The look commands wait for it.
++            this.camera_ready = import('./camera.js').then(({ Camera }) => {
++                this.camera = new Camera(agent.bot, this.fp);
++            });
++            this.camera_ready.catch(err => console.error('Vision camera could not start:', err));
+         }
+     }
+ 
+@@ -27,10 +31,12 @@
+         if (direction === 'with') {
+             await bot.look(player.yaw, player.pitch);
+             result = `Looking in the same direction as ${player_name}\n`;
++            await this.camera_ready;
+             filename = await this.camera.capture();
+         } else {
+             await bot.lookAt(new Vec3(player.position.x, player.position.y + player.height, player.position.z));
+             result = `Looking at player ${player_name}\n`;
++            await this.camera_ready;
+             filename = await this.camera.capture();
+ 
+         }
+@@ -47,6 +53,7 @@
+         await bot.lookAt(new Vec3(x, y + 2, z));
+         result = `Looking at coordinate ${x}, ${y}, ${z}\n`;
+ 
++        await this.camera_ready;
+         let filename = await this.camera.capture();
+ 
+         return result + `Image analysis: "${await this.analyzeImage(filename)}"`;
+--- a/src/models/ext/embedding_cache.js
++++ b/src/models/ext/embedding_cache.js
+@@ -1,16 +1,24 @@
+-// Embedding cache for one agent (extended_commands only; installed by the Prompter).
++// Embedding cache (extended_commands only; installed by the Prompter).
+ //
+ // Every agent start embeds all conversation examples, coding examples and skill docs again (~110 requests); with
+ // restarts that was 6.5k-8.2k /v1/embeddings requests per K6/K10 Stage B run on the same GPU as the chat model.
+-// Texts embedded while the examples load are static, so they are kept in bots/<agent>/embedding_cache.json, keyed by
+-// the embedding model's name and a hash of the text, and read back on the next start. Texts embedded later (the
+-// recent turns used to pick examples each call) are kept only in a small in-memory map, so a repeated text (a retry
+-// of the same turn) is not embedded twice. The vectors are the model's own, so example selection is unchanged.
++// Texts embedded while the examples load are static, so they are kept on disk, keyed by a hash of the text, and read
++// back on the next start. Texts embedded later (the recent turns used to pick examples each call) are kept only in a
++// small in-memory map, so a repeated text (a retry of the same turn) is not embedded twice. The vectors are the
++// model's own, so example selection is unchanged.
++//
++// One file per embedding model and server (embeddingCacheFile), shared by all agents and kept across runs:
++// bots/_embedding_cache/<api>__<host_port>__<model>.json, or MINDCRAFT_EMBEDDING_CACHE_DIR. The Stage B runner moves
++// only bots/<agent> folders, so after the first start ever no agent start or restart sends these requests
++// (runtime-footprint.md, patch 02, merged here with the per-agent cache from requests.md; merge-followups.md).
++// The file is written with its entries sorted, so the same entries always give the same bytes, and its sha256 is
++// logged with the embedding_cache bench event (sha256_at_load, sha256): a run records which vectors it used.
+ import fs from 'fs';
+ import path from 'path';
+ import { createHash } from 'crypto';
+ 
+ const RECENT_MAX = 64;
++export const DEFAULT_CACHE_DIR = path.join('.', 'bots', '_embedding_cache');
+ 
+ function keyOf(text) {
+     return createHash('sha256').update(String(text)).digest('hex').slice(0, 32);
+@@ -20,21 +28,56 @@
+     return Array.isArray(v) && v.length > 0 && v.every(x => typeof x === 'number' && Number.isFinite(x));
+ }
+ 
++function safePart(s) {
++    return String(s).replace(/[^\w.-]+/g, '_');
++}
++
++// The cache file for an embedding model: its provider prefix, the server's host and port (so a mock server's vectors
++// never mix with the real model's), and the model name.
++export function embeddingCacheFile(model, dir = process.env.MINDCRAFT_EMBEDDING_CACHE_DIR || DEFAULT_CACHE_DIR) {
++    const api = model?.constructor?.prefix || model?.constructor?.name || 'model';
++    const url = model?.url ?? model?.openai?.baseURL ?? model?.baseURL ?? '';
++    let server = '';
++    try { server = url ? new URL(String(url)).host : ''; } catch { server = String(url); }
++    const parts = [api, server, model?.model_name || 'default'].filter(Boolean).map(safePart);
++    return path.join(dir, parts.join('__') + '.json');
++}
++
++// sha256 of the file's bytes, or null when there is no file.
++export function cacheFileSha256(file) {
++    try { return createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return null; }
++}
++
++function readEntries(file, modelName) {
++    const entries = new Map();
++    let sha256 = null;
++    try {
++        const raw = fs.readFileSync(file);
++        sha256 = createHash('sha256').update(raw).digest('hex');
++        const data = JSON.parse(raw.toString('utf8'));
++        if (data && data.model === modelName && data.entries && typeof data.entries === 'object') {
++            for (const [k, v] of Object.entries(data.entries))
++                if (validVector(v)) entries.set(k, v);
++        }
++    } catch { /* no cache yet, or unreadable: start empty */ }
++    return { entries, sha256 };
++}
++
++function serialize(modelName, entries) {
++    const sorted = {};
++    for (const k of [...entries.keys()].sort()) sorted[k] = entries.get(k);
++    return JSON.stringify({ model: modelName, entries: sorted });
++}
++
+ // Wraps model.embed in place (the same object stays in use, so code that wraps embed again still sees every call).
+-// Returns { persistPhaseDone(), stats } or null when the model has no embed().
++// Returns { persistPhaseDone(), stats, file } or null when the model has no embed().
+ export function installEmbeddingCache(model, file, { log = () => {} } = {}) {
+     if (!model || typeof model.embed !== 'function') return null;
+     const modelName = String(model.model_name || model.constructor?.name || 'unknown');
+     const original = model.embed.bind(model);
+     const stats = { disk_hits: 0, memory_hits: 0, misses: 0 };
+-    let persistent = new Map();
+-    try {
+-        const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+-        if (data && data.model === modelName && data.entries && typeof data.entries === 'object') {
+-            for (const [k, v] of Object.entries(data.entries))
+-                if (validVector(v)) persistent.set(k, v);
+-        }
+-    } catch { /* no cache yet, or unreadable: start empty */ }
++    const loaded = readEntries(file, modelName);
++    let persistent = loaded.entries;
+     const loadedCount = persistent.size;
+     const recent = new Map();
+     let persistPhase = true;
+@@ -65,17 +108,25 @@
+         persistPhase = false;
+         if (dirty) {
+             try {
+-                fs.mkdirSync(path.dirname(file), { recursive: true });
+-                const tmp = `${file}.${process.pid}.tmp`;
+-                fs.writeFileSync(tmp, JSON.stringify({ model: modelName, entries: Object.fromEntries(persistent) }));
+-                fs.renameSync(tmp, file);
++                // other agent processes may have saved entries meanwhile: keep theirs as they are and add the new ones
++                const onDisk = readEntries(file, modelName).entries;
++                const merged = new Map(onDisk);
++                for (const [k, v] of persistent) if (!merged.has(k)) merged.set(k, v);
++                if (merged.size > onDisk.size) {
++                    fs.mkdirSync(path.dirname(file), { recursive: true });
++                    const tmp = `${file}.${process.pid}.tmp`;
++                    fs.writeFileSync(tmp, serialize(modelName, merged));
++                    fs.renameSync(tmp, file); // atomic replace: readers never see a half-written file
++                }
++                persistent = merged;
+                 dirty = false;
+             } catch (err) {
+                 console.warn('embedding cache not saved:', err?.message ?? err);
+             }
+         }
+-        log('embedding_cache', { loaded: loadedCount, disk_hits: stats.disk_hits, misses: stats.misses, saved: persistent.size });
++        log('embedding_cache', { file: String(file), loaded: loadedCount, disk_hits: stats.disk_hits, misses: stats.misses,
++            saved: persistent.size, sha256_at_load: loaded.sha256, sha256: cacheFileSha256(file) });
+     }
+ 
+-    return { persistPhaseDone, stats };
++    return { persistPhaseDone, stats, file };
+ }
+--- a/src/models/mistral.js
++++ b/src/models/mistral.js
+@@ -1,4 +1,11 @@
+-import { Mistral as MistralClient } from '@mistralai/mistralai';
++// The SDK is imported when a Mistral model is created, not when _model_map.js loads every provider module at agent
++// start: importing it costs about 117 MB RSS and 0.7 s CPU in every agent process
++// (research/optimization/question_evidence/runtime-footprint.md, patch 01). Same client, same calls.
++let sdkClass = null;
++function loadMistralSDK() {
++    if (!sdkClass) sdkClass = import('@mistralai/mistralai').then(m => m.Mistral);
++    return sdkClass;
++}
+ import { getKey } from '../utils/keys.js';
+ import { strictFormat } from '../utils/text.js';
+ 
+@@ -19,11 +26,14 @@
+             throw new Error("Mistral API Key missing, make sure to set MISTRAL_API_KEY in settings.json")
+         }
+ 
+-        this.#client = new MistralClient(
++        // starts loading the SDK now, during agent start (before generated code can call lockdown()); a failure is
++        // reported by the first request instead of by the constructor
++        this.#client = loadMistralSDK().then(MistralClient => new MistralClient(
+             {
+                 apiKey: getKey("MISTRAL_API_KEY")
+             }
+-        );
++        ));
++        this.#client.catch(() => {});
+ 
+         
+         // Prevents the following code from running when model not specified
+@@ -49,7 +59,7 @@
+             messages.push(...strictFormat(turns));
+ 
+             console.log('Awaiting mistral api response...')
+-            const response  = await this.#client.chat.complete({
++            const response  = await (await this.#client).chat.complete({
+                 model,
+                 messages,
+                 ...(this.params || {})
+@@ -85,7 +95,7 @@
+     }
+ 
+     async embed(text) {
+-        const embedding = await this.#client.embeddings.create({
++        const embedding = await (await this.#client).embeddings.create({
+             model: "mistral-embed",
+             inputs: text
+         });
+--- a/src/models/prompter.js
++++ b/src/models/prompter.js
+@@ -16,7 +16,7 @@
+ import { extendedOn, backgroundSummariesOn, summaryMaxInFlight, embeddingCacheOn, requestTimeoutMs, summaryChunkCaps } from './ext/request_options.js';
+ import { SummaryScheduler } from './ext/summary_scheduler.js';
+ import { FileSemaphore, gateDir } from './ext/llm_gate.js';
+-import { installEmbeddingCache } from './ext/embedding_cache.js';
++import { installEmbeddingCache, embeddingCacheFile } from './ext/embedding_cache.js';
+ 
+ const __filename = fileURLToPath(import.meta.url);
+ const __dirname = path.dirname(__filename);
+@@ -99,10 +99,11 @@
+         else {
+             this.embedding_model = createModel({api: chat_model_profile.api});
+         }
+-        // extended_commands: embeddings of the static example / skill-doc texts are reused after a restart
++        // extended_commands: embeddings of the static example / skill-doc texts are reused by every later start and
++        // restart (one file per embedding model and server under bots/_embedding_cache/, shared by all agents)
+         this._embedding_cache = null;
+         if (embeddingCacheOn() && name) {
+-            this._embedding_cache = installEmbeddingCache(this.embedding_model, path.join('./bots', name, 'embedding_cache.json'),
++            this._embedding_cache = installEmbeddingCache(this.embedding_model, embeddingCacheFile(this.embedding_model),
+                 { log: (event, fields) => benchLog(event, fields) });
+         }
+ 
+--- /dev/null
++++ b/src/utils/runtime_speedups.js
+@@ -0,0 +1,12 @@
++// Runtime speedups with no gameplay effect (research/optimization/question_evidence/runtime-footprint.md and
++// research/optimization/merge-followups.md). Each switch here, if it is a boolean, wins; otherwise it follows
++// settings.extended_commands === true, the same rule as movement_fixes, so with the defaults nothing changes.
++import settings from '../agent/settings.js';
++
++// world.shouldPlaceTorch runs every modes tick (300 ms) while torch_placing is on. Its two block searches for torches
++// within 6 blocks were 31 % of an idle agent's CPU, even with no torch in the inventory. With this on, the inventory
++// and the block at the bot's feet are checked first and the searches run only when both allow a torch. Same result.
++export function fastTorchCheckEnabled(s = settings) {
++    if (typeof s?.fast_torch_check === 'boolean') return s.fast_torch_check;
++    return s?.extended_commands === true;
++}
+--- /dev/null
++++ b/tests/ext_runtime_speedups.test.js
+@@ -0,0 +1,346 @@
++// Runtime speedups with no gameplay effect (research/optimization/merge-followups.md, from
++// research/optimization/question_evidence/runtime-footprint.md):
++//   lazy loading (ungated)    the Mistral SDK, ESLint, the vision camera (three.js, node-canvas-webgl) and prismarine-viewer
++//                             are imported when first needed, not when the agent's modules load
++//   fast_torch_check          world.shouldPlaceTorch checks the inventory and the block at the feet before its two block
++//                             searches (gate: fast_torch_check, else extended_commands); the same answer either way
++//   embedding cache           one file per embedding model and server under bots/_embedding_cache/, shared by all agents,
++//                             written with sorted entries so its sha256 identifies the vectors a run used
++// No LM Studio, no server, no network. Run: node --test tests/ext_runtime_speedups.test.js
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++import { spawnSync } from 'child_process';
++import { fileURLToPath, pathToFileURL } from 'url';
++
++const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
++const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-runtime-speedups-'));
++process.env.BENCH_LOG_DIR = path.join(TMP, 'bench');
++delete process.env.MINDCRAFT_EMBEDDING_CACHE_DIR;
++process.chdir(TMP); // the embedding cache and Prompter write under ./bots: keep that out of the repo
++
++const rootSettings = (await import('../settings.js')).default;
++const { default: settings, setSettings } = await import('../src/agent/settings.js');
++function useSettings(extra) {
++    setSettings({ ...rootSettings, minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline',
++        language: 'en', allow_vision: false, render_bot_view: false, ...extra });
++}
++useSettings({ extended_commands: true });
++
++const { fastTorchCheckEnabled } = await import('../src/utils/runtime_speedups.js');
++const world = await import('../src/agent/library/world.js');
++const mc = await import('../src/utils/mcdata.js');
++const origErr = console.error;
++console.error = () => {};
++const offlineBot = mc.initBot('speedup_test'); // game data for block ids (nothing listens on port 1)
++offlineBot.on('error', () => {});
++offlineBot.emit('login');
++console.error = origErr;
++const { installEmbeddingCache, embeddingCacheFile, cacheFileSha256, DEFAULT_CACHE_DIR } = await import('../src/models/ext/embedding_cache.js');
++const { setBenchAgent } = await import('../src/bench/bench_log.js');
++setBenchAgent('speedup_test');
++
++// ---- fast_torch_check ----------------------------------------------------------------------------------------
++
++test('fast_torch_check gate: a boolean wins, otherwise it follows extended_commands', () => {
++    assert.equal(fastTorchCheckEnabled({}), false);
++    assert.equal(fastTorchCheckEnabled({ extended_commands: false }), false);
++    assert.equal(fastTorchCheckEnabled({ extended_commands: true }), true);
++    assert.equal(fastTorchCheckEnabled({ extended_commands: true, fast_torch_check: false }), false);
++    assert.equal(fastTorchCheckEnabled({ extended_commands: false, fast_torch_check: true }), true);
++    assert.equal(fastTorchCheckEnabled({ extended_commands: true, fast_torch_check: 'yes' }), true, 'only a boolean overrides');
++});
++
++// A fake bot for shouldPlaceTorch: torch_placing on or off, an interrupt, a torch in the inventory or not, the block
++// at the feet, and torches / wall torches within 6 blocks. findBlocks calls are counted.
++function torchBot({ modeOn = true, interrupt = false, hasTorch = true, feet = 'air', torchNear = false, wallTorchNear = false }) {
++    const ids = { torch: mc.getBlockId('torch'), wall_torch: mc.getBlockId('wall_torch') };
++    const bot = {
++        searches: 0,
++        interrupt_code: interrupt,
++        modes: { isOn: (m) => m === 'torch_placing' && modeOn },
++        entity: { position: { x: 0.5, y: 64, z: 0.5 } },
++        inventory: { findInventoryItem: (name) => (name === 'torch' && hasTorch) ? { name: 'torch', count: 3 } : null },
++        blockAt: (p) => (Math.floor(p.y) === 64 && Math.floor(p.x) === 0 && Math.floor(p.z) === 0)
++            ? { name: feet, position: p } : { name: 'torch', position: p },
++        findBlocks: ({ matching }) => {
++            bot.searches++;
++            const want = Array.isArray(matching) ? matching : [matching];
++            if (want.includes(ids.torch) && torchNear) return [{ x: 3, y: 64, z: 0 }];
++            if (want.includes(ids.wall_torch) && wallTorchNear) return [{ x: 0, y: 65, z: 4 }];
++            return [];
++        },
++    };
++    return bot;
++}
++
++test('shouldPlaceTorch: the fast check gives the same answer as the original in every case', () => {
++    const cases = [];
++    for (const modeOn of [true, false]) for (const interrupt of [false, true]) for (const hasTorch of [true, false])
++        for (const feet of ['air', 'water', 'cave_air', 'short_grass']) for (const torchNear of [false, true]) for (const wallTorchNear of [false, true])
++            cases.push({ modeOn, interrupt, hasTorch, feet, torchNear, wallTorchNear });
++    let placed = 0;
++    for (const c of cases) {
++        useSettings({ extended_commands: false });
++        const original = Boolean(world.shouldPlaceTorch(torchBot(c)));
++        useSettings({ extended_commands: true });
++        const fast = world.shouldPlaceTorch(torchBot(c));
++        assert.equal(typeof fast, 'boolean');
++        assert.equal(fast, original, JSON.stringify(c));
++        if (fast) placed++;
++    }
++    assert.equal(cases.length, 128);
++    assert.equal(placed, 1, 'only "mode on, no interrupt, torch in the inventory, air (not cave_air) at the feet, no torch near"');
++});
++
++test('shouldPlaceTorch: flag off runs both searches with no torch in the inventory; the fast check runs none', () => {
++    const c = { hasTorch: false };
++    useSettings({ extended_commands: false });
++    let bot = torchBot(c);
++    assert.equal(Boolean(world.shouldPlaceTorch(bot)), false);
++    assert.equal(bot.searches, 2, 'original: torch and wall_torch searches every tick');
++    useSettings({ extended_commands: true, fast_torch_check: false });
++    bot = torchBot(c);
++    world.shouldPlaceTorch(bot);
++    assert.equal(bot.searches, 2, 'fast_torch_check: false keeps the original order');
++    useSettings({ extended_commands: true });
++    bot = torchBot(c);
++    assert.equal(world.shouldPlaceTorch(bot), false);
++    assert.equal(bot.searches, 0);
++    bot = torchBot({ hasTorch: true, feet: 'water' });
++    assert.equal(world.shouldPlaceTorch(bot), false);
++    assert.equal(bot.searches, 0, 'not standing in air: no search');
++    bot = torchBot({ hasTorch: true, torchNear: true });
++    assert.equal(world.shouldPlaceTorch(bot), false);
++    assert.equal(bot.searches, 1, 'a torch nearby: the wall_torch search is skipped, as before');
++    useSettings({ extended_commands: false, fast_torch_check: true });
++    bot = torchBot(c);
++    world.shouldPlaceTorch(bot);
++    assert.equal(bot.searches, 0, 'the switch also works with the flag off');
++    useSettings({ extended_commands: true });
++});
++
++// ---- embedding cache: one shared file per embedding model and server ---------------------------------------
++
++function fakeEmbedModel(name = 'nomic', calls = []) {
++    return { model_name: name, calls, embed: async (t) => { calls.push(t); return [t.length, 0.5, -1.25]; } };
++}
++
++test('embeddingCacheFile: provider, server host and port, and model name; a mock server gets its own file', async () => {
++    const { LMStudio } = await import('../src/models/lmstudio.js');
++    const real = new LMStudio('text-embedding-nomic-embed-text-v1.5', 'http://127.0.0.1:1234/v1');
++    const mock = new LMStudio('text-embedding-nomic-embed-text-v1.5', 'http://127.0.0.1:18234/v1');
++    assert.equal(embeddingCacheFile(real), path.join('bots', '_embedding_cache', 'lmstudio__127.0.0.1_1234__text-embedding-nomic-embed-text-v1.5.json'));
++    assert.notEqual(embeddingCacheFile(mock), embeddingCacheFile(real));
++    assert.equal(path.dirname(embeddingCacheFile(real)), DEFAULT_CACHE_DIR);
++    assert.equal(embeddingCacheFile(real, '/x/y'), path.join('/x/y', path.basename(embeddingCacheFile(real))));
++    process.env.MINDCRAFT_EMBEDDING_CACHE_DIR = path.join(TMP, 'elsewhere');
++    try { assert.equal(path.dirname(embeddingCacheFile(real)), path.join(TMP, 'elsewhere')); }
++    finally { delete process.env.MINDCRAFT_EMBEDDING_CACHE_DIR; }
++    assert.match(path.basename(embeddingCacheFile({ model_name: 'a/b c' })), /^Object__a_b_c\.json$/);
++});
++
++test('embedding cache: a second agent reads the first agent\'s file and sends no request; the file is not rewritten', async () => {
++    const file = path.join(TMP, 'shared1', 'lmstudio__h_1__nomic.json');
++    const a = fakeEmbedModel();
++    const ca = installEmbeddingCache(a, file);
++    for (const t of ['ex1', 'ex2', 'doc1']) await a.embed(t);
++    ca.persistPhaseDone();
++    const sha = cacheFileSha256(file);
++    assert.ok(sha);
++    const mtime = fs.statSync(file).mtimeMs;
++    const b = fakeEmbedModel();
++    const cb = installEmbeddingCache(b, file);
++    for (const t of ['ex1', 'ex2', 'doc1']) assert.deepEqual(await b.embed(t), [t.length, 0.5, -1.25]);
++    assert.deepEqual(b.calls, []);
++    assert.equal(cb.stats.disk_hits, 3);
++    cb.persistPhaseDone();
++    assert.equal(cacheFileSha256(file), sha);
++    assert.equal(fs.statSync(file).mtimeMs, mtime, 'nothing new: no write');
++});
++
++test('embedding cache: agents that start together merge their entries; entries already on disk are kept', async () => {
++    const file = path.join(TMP, 'shared2', 'm.json');
++    const a = fakeEmbedModel(); const b = { model_name: 'nomic', calls: [], embed: async (t) => { b.calls.push(t); return [99]; } };
++    const ca = installEmbeddingCache(a, file);
++    const cb = installEmbeddingCache(b, file); // both read an empty cache
++    await a.embed('x'); await a.embed('y');
++    await b.embed('y'); await b.embed('z');
++    ca.persistPhaseDone();
++    cb.persistPhaseDone();
++    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
++    assert.equal(data.model, 'nomic');
++    assert.equal(Object.keys(data.entries).length, 3);
++    const c = fakeEmbedModel();
++    installEmbeddingCache(c, file);
++    assert.deepEqual(await c.embed('y'), [1, 0.5, -1.25], 'the first saved vector for "y" is kept');
++    assert.deepEqual(await c.embed('z'), [99]);
++    assert.deepEqual(c.calls, []);
++});
++
++test('embedding cache: the same entries give the same bytes (sorted), so the sha256 identifies the vectors', async () => {
++    const f1 = path.join(TMP, 'det1', 'm.json'); const f2 = path.join(TMP, 'det2', 'm.json');
++    const m1 = fakeEmbedModel(); const c1 = installEmbeddingCache(m1, f1);
++    for (const t of ['b', 'a', 'c', 'dd']) await m1.embed(t);
++    c1.persistPhaseDone();
++    const m2 = fakeEmbedModel(); const c2 = installEmbeddingCache(m2, f2);
++    for (const t of ['dd', 'c', 'a', 'b']) await m2.embed(t);
++    c2.persistPhaseDone();
++    assert.equal(cacheFileSha256(f1), cacheFileSha256(f2));
++    const keys = Object.keys(JSON.parse(fs.readFileSync(f1, 'utf8')).entries);
++    assert.deepEqual(keys, [...keys].sort());
++});
++
++test('embedding cache: the bench event names the file and its sha256 before and after', async () => {
++    const file = path.join(TMP, 'ev', 'm.json');
++    const events = [];
++    const log = (event, fields) => events.push({ event, ...fields });
++    const m = fakeEmbedModel();
++    const c = installEmbeddingCache(m, file, { log });
++    await m.embed('one');
++    c.persistPhaseDone();
++    const m2 = fakeEmbedModel();
++    installEmbeddingCache(m2, file, { log }).persistPhaseDone();
++    assert.equal(events.length, 2);
++    assert.equal(events[0].event, 'embedding_cache');
++    assert.equal(events[0].sha256_at_load, null);
++    assert.equal(events[0].sha256, cacheFileSha256(file));
++    assert.equal(events[0].misses, 1);
++    assert.equal(events[0].file, file);
++    assert.equal(events[1].sha256_at_load, events[0].sha256);
++    assert.equal(events[1].sha256, events[0].sha256);
++    assert.equal(events[1].loaded, 1);
++});
++
++test('Prompter (flag on): the embedding model gets the shared cache file; flag off: no cache', async () => {
++    const { Prompter } = await import('../src/models/prompter.js');
++    const profile = {
++        name: 'speed_agent',
++        model: { api: 'lmstudio', model: 'chat-m', url: 'http://127.0.0.1:9/v1' },
++        embedding: { api: 'lmstudio', model: 'emb-m', url: 'http://127.0.0.1:9/v1' },
++    };
++    useSettings({ extended_commands: true });
++    const p = new Prompter({ name: 'speed_agent' }, { ...profile });
++    assert.ok(p._embedding_cache);
++    assert.equal(p._embedding_cache.file, path.join('bots', '_embedding_cache', 'lmstudio__127.0.0.1_9__emb-m.json'));
++    assert.equal(fs.existsSync(path.join(TMP, 'bots', 'speed_agent', 'embedding_cache.json')), false);
++    useSettings({ extended_commands: false });
++    const off = new Prompter({ name: 'speed_agent_off' }, { ...profile, name: 'speed_agent_off' });
++    assert.equal(off._embedding_cache, null);
++    assert.equal(Object.prototype.hasOwnProperty.call(off.embedding_model, 'embed'), false);
++    useSettings({ extended_commands: true });
++});
++
++// ---- lazy loading (ungated: no gameplay or prompt effect; see merge-followups.md for the identity checks) ------
++
++test('lazy loading: no static import of the Mistral SDK, ESLint, the camera or prismarine-viewer', () => {
++    const files = ['src/models/mistral.js', 'src/agent/coder.js', 'src/agent/vision/vision_interpreter.js', 'src/agent/vision/browser_viewer.js', 'src/agent/agent.js'];
++    for (const f of files) {
++        const src = fs.readFileSync(path.join(REPO, f), 'utf8');
++        assert.doesNotMatch(src, /^\s*import\s[^;]*?from\s+['"](@mistralai\/mistralai|eslint|prismarine-viewer|\.\/camera\.js)['"]/m, f);
++    }
++});
++
++test('lazy loading: importing the agent module graph with the bench settings loads none of them', () => {
++    const script = `
++        import fs from 'node:fs'; import { register } from 'node:module'; import { pathToFileURL } from 'node:url';
++        const log = ${JSON.stringify(path.join(TMP, 'resolved.txt'))};
++        fs.writeFileSync(log, '');
++        register('data:text/javascript,' + encodeURIComponent('import fs from "node:fs"; export async function resolve(s, c, n) { const r = await n(s, c); fs.appendFileSync(' + JSON.stringify(log) + ', r.url + "\\\\n"); return r; }'));
++        const u = (p) => pathToFileURL(${JSON.stringify(REPO)} + '/' + p).href;
++        const root = (await import(u('settings.js'))).default;
++        const { setSettings } = await import(u('src/agent/settings.js'));
++        setSettings({ ...root, minecraft_version: '1.21.11', allow_vision: false, render_bot_view: false, allow_insecure_coding: false, extended_commands: process.argv[1] === 'on' });
++        await import(u('src/agent/agent.js'));
++        const urls = fs.readFileSync(log, 'utf8').split('\\n').filter(Boolean);
++        const has = (n) => urls.some(x => x.includes('/node_modules/' + n + '/'));
++        console.log(JSON.stringify({ n: urls.length, mistral: has('@mistralai/mistralai'), eslint: has('eslint'), three: has('three'),
++            viewer: has('prismarine-viewer'), canvas: has('node-canvas-webgl'), camera: urls.some(x => x.endsWith('/vision/camera.js')),
++            mineflayer: has('mineflayer'), openai: has('openai') }));
++        process.exit(0);`;
++    for (const arm of ['off', 'on']) {
++        const r = spawnSync(process.execPath, ['--input-type=module', '-e', script, arm], { cwd: TMP, encoding: 'utf8', timeout: 120000 });
++        assert.equal(r.status, 0, r.stderr);
++        const out = JSON.parse(r.stdout.trim().split('\n').pop());
++        assert.ok(out.n > 100 && out.mineflayer && out.openai, 'the probe saw the graph');
++        for (const k of ['mistral', 'eslint', 'three', 'viewer', 'canvas', 'camera']) assert.equal(out[k], false, `${arm}: ${k} loaded`);
++    }
++});
++
++test('lazy loading: Mistral still loads when selected; its SDK client serves sendRequest and embed', async () => {
++    const saved = process.env.MISTRAL_API_KEY;
++    process.env.MISTRAL_API_KEY = 'test-key';
++    try {
++        const { selectAPI, createModel } = await import('../src/models/_model_map.js');
++        const sdk = await import('@mistralai/mistralai');
++        const seen = [];
++        const chatDesc = Object.getOwnPropertyDescriptor(sdk.Mistral.prototype, 'chat');
++        const embDesc = Object.getOwnPropertyDescriptor(sdk.Mistral.prototype, 'embeddings');
++        Object.defineProperty(sdk.Mistral.prototype, 'chat', { configurable: true, get() {
++            seen.push(['chat', this instanceof sdk.Mistral]);
++            return { complete: async (req) => ({ choices: [{ message: { content: `reply from ${req.model} to ${req.messages.length} messages` } }] }) };
++        } });
++        Object.defineProperty(sdk.Mistral.prototype, 'embeddings', { configurable: true, get() {
++            seen.push(['embeddings', this instanceof sdk.Mistral]);
++            return { create: async (req) => ({ data: [{ embedding: [req.inputs.length, 1] }] }) };
++        } });
++        try {
++            const m = createModel(selectAPI({ model: 'mistral/mistral-small-latest' }));
++            assert.equal(m.constructor.prefix, 'mistral');
++            assert.equal(m.model_name, 'mistral-small-latest');
++            assert.equal(await m.sendRequest([{ role: 'user', content: 'hi' }], 'sys'), 'reply from mistral-small-latest to 2 messages');
++            assert.deepEqual(await m.embed('four'), [4, 1]);
++            assert.deepEqual(seen, [['chat', true], ['embeddings', true]]);
++        } finally {
++            Object.defineProperty(sdk.Mistral.prototype, 'chat', chatDesc);
++            Object.defineProperty(sdk.Mistral.prototype, 'embeddings', embDesc);
++        }
++        delete process.env.MISTRAL_API_KEY;
++        const { Mistral } = await import('../src/models/mistral.js');
++        assert.throws(() => new Mistral('mistral-small-latest'), /MISTRAL_API_KEY/, 'no key: the constructor still throws');
++    } finally {
++        if (saved === undefined) delete process.env.MISTRAL_API_KEY; else process.env.MISTRAL_API_KEY = saved;
++    }
++});
++
++test('lazy loading: ESLint is loaded by _ensureReady() and lints generated code after lockdown()', () => {
++    const script = `
++        import { pathToFileURL } from 'node:url';
++        const u = (p) => pathToFileURL(${JSON.stringify(REPO)} + '/' + p).href;
++        const { Coder } = await import(u('src/agent/coder.js'));
++        const { lockdown } = await import(u('src/agent/library/lockdown.js'));
++        const coder = Object.create(Coder.prototype);
++        Object.assign(coder, { code_template: '', code_lint_template: '', ready: null,
++            agent: { prompter: { skill_libary: { getAllSkillDocs: async () => ['skills.log\\nlog'] } } } });
++        await coder._ensureReady();
++        lockdown();
++        const bad = await coder._lintCode('const x = ;');
++        const unknown = await coder._lintCode('await skills.noSuchSkill(bot);');
++        console.log(JSON.stringify({ bad, unknown }));
++        process.exit(0);`;
++    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: REPO, encoding: 'utf8', timeout: 120000 });
++    assert.equal(r.status, 0, r.stderr);
++    const out = JSON.parse(r.stdout.trim().split('\n').pop());
++    assert.match(out.bad, /#ERROR 1\nMessage: Parsing error/);
++    assert.match(out.unknown, /These functions do not exist:\nskills.noSuchSkill/);
++});
++
++test('lazy loading: the vision camera is imported only with allow_vision; the look commands wait for it', async () => {
++    const { VisionInterpreter } = await import('../src/agent/vision/vision_interpreter.js');
++    const agent = { name: 'vis', bot: {}, prompter: { vision_model: {} } };
++    const off = new VisionInterpreter(agent, false);
++    assert.equal(off.camera_ready, undefined);
++    assert.equal(off.camera, undefined);
++    assert.equal(await off.lookAtPosition(0, 0, 0), 'Vision is disabled. Use other methods to describe the environment.');
++    const src = fs.readFileSync(path.join(REPO, 'src/agent/vision/vision_interpreter.js'), 'utf8');
++    assert.equal((src.match(/await this\.camera_ready;\n\s*(let )?filename = await this\.camera\.capture\(\);/g) || []).length, 3);
++});
++
++test('lazy loading: the browser viewer is imported only with render_bot_view', async () => {
++    const { addBrowserViewer } = await import('../src/agent/vision/browser_viewer.js');
++    useSettings({ extended_commands: true, render_bot_view: false });
++    assert.equal(addBrowserViewer({}, 0), undefined);
++    useSettings({ extended_commands: true });
++});

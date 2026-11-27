@@ -1,0 +1,12 @@
+(version 1)
+(allow default)
+; network: loopback only (Minecraft server, LM Studio, MindServer all run on 127.0.0.1)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket))
+; files: writes only inside the agent's own folder and temp
+(deny file-write*)
+(allow file-write* (subpath "<SCRATCH>/opt/experiment-design/code/sandbox_tests/sbx_allowed") (subpath "/private/var/folders") (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (literal "/dev/tty"))
+; no other programs
+(deny process-exec)
+(allow process-exec (literal "<HOME>/.nvm/versions/node/v22.16.0/bin/node"))

@@ -1,0 +1,10 @@
+requests: {'agent_01': 16, 'agent_02': 16} agent public lines: 34
+PASS OFF1 the spawn line is chatted by both agents (server chat log): ['38 INFO]: [Not Secure] <agent_02> Hello world! I am agent_02', '38 INFO]: [Not Secure] <agent_01> Hello world! I am agent_01']
+PASS OFF2 public chat is dropped while another agent is connected (no prompt holds it): 0
+PASS OFF3 a whisper starts a model call (decision source user), history line without a "[whisper]" mark: {'calls': 6, 'user_decisions': 1, 'line': 'Steve: psst agent_01 #o2'}
+PASS OFF4 the MindServer conversation path is used: "(FROM OTHER BOT)" message, decision source bot, MindServer relay: {'calls_with_tag': 4, 'bot_decisions': 3, 'relayed': 2}
+PASS OFF5 a whispered !stats runs at once and its replies are chatted: ['*Steve used stats* ', 'STATS - Position: x: -0.50, y: -60.00, z']
+PASS OFF6 the self-prompter stop line is chatted: ['Agent did not use command in the last 3 auto-prompts. Stoppi']
+PASS OFF7 nothing of the new routing: no chat_in / chat_queue_shown / scripted_line / shut_up_ended events, no message block: {'events': {'agent_01': [], 'agent_02': []}, 'blocks': 0}
+agent public lines: [' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !startConversation("agent_02", "hi from agent_01 ', '(To agent_01) !endConversation("agent_01")', ' !stay(5)', ' !stay(5)', ' !stay(5)', ' !stay(5)', '*Steve used stats* ', 'STATS - Position: x: -0.50, y: -60.00, z: 2.50 - G', 'f_preservation(ON) - unstuck(ON) - cowardice(OFF) ', ' !stay(5)', ' !stay(5)', ' !stay(5)', 'just looking around ', 'still looking ', ' !stay(5)', 'nothing to do ', ' !stay(5)', 'standing here ', 'Agent did not use command in the last 3 auto-promp', ' !stay(5)']
+ALL PASS 7 / 7

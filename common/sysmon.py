@@ -2,7 +2,8 @@
 
 Columns: t_wall, mem_total_gb, mem_used_gb, mem_available_gb, mem_wired_gb, mem_compressed_gb,
 swap_used_gb, pressure_level (1 normal / 2 warning / 4 critical), pressure_name, cpu_pct,
-rss_lmstudio_gb, rss_java_gb, rss_node_gb, n_node_procs
+rss_lmstudio_gb, rss_java_gb, rss_node_gb, n_node_procs, gpu_util_pct
+(gpu_util_pct: the GPU's "Device Utilization %" from ioreg, added 2026-11-10; runs before that don't have it)
 
 Usable as a thread (SysMon(path).start() / .stop()) or standalone:
     python common/sysmon.py out.csv --interval 5
@@ -22,7 +23,7 @@ GB = 1024 ** 3
 PRESSURE_NAMES = {1: "normal", 2: "warning", 4: "critical"}
 FIELDS = ["t_wall", "mem_total_gb", "mem_used_gb", "mem_available_gb", "mem_wired_gb", "mem_compressed_gb",
           "swap_used_gb", "pressure_level", "pressure_name", "cpu_pct",
-          "rss_lmstudio_gb", "rss_java_gb", "rss_node_gb", "n_node_procs"]
+          "rss_lmstudio_gb", "rss_java_gb", "rss_node_gb", "n_node_procs", "gpu_util_pct"]
 
 
 def _pressure_level() -> int | None:
@@ -40,6 +41,16 @@ def _compressed_gb() -> float | None:
         page = int(re.search(r"page size of (\d+) bytes", out).group(1))
         pages = int(re.search(r"Pages occupied by compressor:\s+(\d+)", out).group(1))
         return pages * page / GB
+    except Exception:
+        return None
+
+
+def _gpu_util_pct() -> int | None:
+    """Apple GPU busy %, as macOS reports it to Activity Monitor (no sudo)."""
+    try:
+        out = subprocess.run(["ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"],
+                             capture_output=True, text=True, timeout=3).stdout
+        return int(re.search(r'"Device Utilization %"=(\d+)', out).group(1))
     except Exception:
         return None
 
@@ -84,6 +95,7 @@ def sample() -> dict:
         "rss_java_gb": round(java, 3),
         "rss_node_gb": round(node, 3),
         "n_node_procs": n_node,
+        "gpu_util_pct": _gpu_util_pct(),
     }
 
 

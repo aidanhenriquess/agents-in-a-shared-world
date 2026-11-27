@@ -1,0 +1,214 @@
+{
+ "ext": "false",
+ "repo": "<BENCH>/mindcraft-ce",
+ "settings": {
+  "minecraft_version": "1.21.11",
+  "host": "127.0.0.1",
+  "port": 25643,
+  "auth": "offline",
+  "base_profile": "assistant",
+  "load_memory": false,
+  "init_message": "",
+  "only_chat_with": [],
+  "allow_insecure_coding": false,
+  "allow_vision": false,
+  "speak": false,
+  "render_bot_view": false,
+  "auto_open_ui": false,
+  "log_all_prompts": false,
+  "mindserver_port": 18652,
+  "extended_commands": false
+ },
+ "stub_stats": {
+  "chat": 41,
+  "embeddings": 468,
+  "other": 0
+ },
+ "confirmed": {
+  "agent_01": 14,
+  "agent_02": 10
+ },
+ "served": [
+  {
+   "t": 1795536921957,
+   "agent": "agent_02",
+   "step": 0,
+   "cmd": "[a2-00] !stats"
+  },
+  {
+   "t": 1795536922263,
+   "agent": "agent_01",
+   "step": 0,
+   "cmd": "[a1-00] !stats"
+  },
+  {
+   "t": 1795536924661,
+   "agent": "agent_01",
+   "step": 1,
+   "cmd": "[a1-01] !inventory"
+  },
+  {
+   "t": 1795536924661,
+   "agent": "agent_02",
+   "step": 1,
+   "cmd": "[a2-01] !inventory"
+  },
+  {
+   "t": 1795536927652,
+   "agent": "agent_01",
+   "step": 2,
+   "cmd": "[a1-02] !nearbyBlocks"
+  },
+  {
+   "t": 1795536930657,
+   "agent": "agent_01",
+   "step": 3,
+   "cmd": "[a1-03] !collectBlocks(\"oak_log\", 2)"
+  },
+  {
+   "t": 1795536939654,
+   "agent": "agent_02",
+   "step": 2,
+   "cmd": "[a2-02] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536942595,
+   "agent": "agent_01",
+   "step": 4,
+   "cmd": "[a1-04] !craftRecipe(\"oak_planks\", 2)"
+  },
+  {
+   "t": 1795536945620,
+   "agent": "agent_01",
+   "step": 5,
+   "cmd": "[a1-05] !craftRecipe(\"crafting_table\", 1)"
+  },
+  {
+   "t": 1795536948612,
+   "agent": "agent_01",
+   "step": 6,
+   "cmd": "[a1-06] !goToCoordinates(10, -60, 10, 1)"
+  },
+  {
+   "t": 1795536951625,
+   "agent": "agent_01",
+   "step": 7,
+   "cmd": "[a1-07] !entities"
+  },
+  {
+   "t": 1795536951703,
+   "agent": "agent_02",
+   "step": 3,
+   "cmd": "[a2-03] !stats"
+  },
+  {
+   "t": 1795536956885,
+   "agent": "agent_01",
+   "step": 8,
+   "cmd": "[a1-08] !collectBlocks(\"iron_ore\", 3)"
+  },
+  {
+   "t": 1795536963741,
+   "agent": "agent_02",
+   "step": 4,
+   "cmd": "[a2-04] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536975775,
+   "agent": "agent_02",
+   "step": 5,
+   "cmd": "[a2-05] !stats"
+  },
+  {
+   "t": 1795536987828,
+   "agent": "agent_02",
+   "step": 6,
+   "cmd": "[a2-06] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795536998803,
+   "agent": "agent_01",
+   "step": 9,
+   "cmd": "[a1-09] !inventory"
+  },
+  {
+   "t": 1795537002868,
+   "agent": "agent_02",
+   "step": 7,
+   "cmd": "[a2-07] !stats"
+  },
+  {
+   "t": 1795537014907,
+   "agent": "agent_02",
+   "step": 8,
+   "cmd": "[a2-08] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795537026944,
+   "agent": "agent_02",
+   "step": 9,
+   "cmd": "[a2-09] !stats"
+  },
+  {
+   "t": 1795537031539,
+   "agent": "agent_01",
+   "step": 10,
+   "cmd": "[a1-10] !moveAway(5)"
+  },
+  {
+   "t": 1795537040535,
+   "agent": "agent_01",
+   "step": 11,
+   "cmd": "[a1-11] !startConversation(\"agent_02\", \"hello from agent_01\")"
+  },
+  {
+   "t": 1795537041977,
+   "agent": "agent_02",
+   "step": 10,
+   "cmd": "[a2-10] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795537048267,
+   "agent": "agent_01",
+   "step": 12,
+   "cmd": "[a1-12] !goToCoordinates(0, -60, 30, 1)"
+  },
+  {
+   "t": 1795537051264,
+   "agent": "agent_01",
+   "step": 13,
+   "cmd": "[a1-13] !stats"
+  },
+  {
+   "t": 1795537054016,
+   "agent": "agent_02",
+   "step": 11,
+   "cmd": "[a2-11] !stats"
+  },
+  {
+   "t": 1795537062294,
+   "agent": "agent_02",
+   "step": 11,
+   "cmd": "[a2-11] !stats"
+  },
+  {
+   "t": 1795537066123,
+   "agent": "agent_01",
+   "step": 14,
+   "cmd": "[a1-14] !readMessageLog(5, \"*\")"
+  },
+  {
+   "t": 1795537069165,
+   "agent": "agent_01",
+   "step": 15,
+   "cmd": "[a1-15] !stats"
+  },
+  {
+   "t": 1795537070302,
+   "agent": "agent_02",
+   "step": 11,
+   "cmd": "[a2-11] !stats"
+  }
+ ],
+ "wall_s": 185.004
+}

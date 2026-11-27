@@ -1,0 +1,49 @@
+--- a/profiles/defaults/_default.json	2026-11-23 21:12:21
++++ b/profiles/defaults/_default.json	2026-11-23 21:12:21
+@@ -38,7 +38,7 @@
+             {"role": "user", "content": "john_goodman: (FROM OTHER BOT)Hey there! What's up?"},
+             {"role": "assistant", "content": "Hey John, not much. Just saying hi."},
+             {"role": "user", "content": "john_goodman: (FROM OTHER BOT)Bye!"},
+-            {"role": "assistant", "content": "Bye! !endConversation('john_goodman')"}
++            {"role": "assistant", "content": "Bye! !endConversation(\"john_goodman\")"}
+         ],
+ 
+         [
+@@ -62,7 +62,7 @@
+ 
+         [
+             {"role": "user", "content": "gort: (FROM OTHER BOT)Let's do it, onward!"},
+-            {"role": "assistant", "content": "Alright, I'll start by getting some cobblestone. !collectBlocks('stone', 10)"}
++            {"role": "assistant", "content": "Alright, I'll start by getting some cobblestone. !collectBlocks(\"stone\", 10)"}
+         ],
+ 
+         [
+@@ -170,7 +170,7 @@
+             {"role": "user", "content": "umpire_man: follow me without hunting"},
+             {"role": "assistant", "content": "Okay, first I'll turn off hunting mode !setMode(\"hunting\", false)"},
+             {"role": "system", "content": "'hunting' mode disabled."},
+-            {"role": "assistant", "content": "Now I'll follow you !followPlayer(\"umpire_man\")"}
++            {"role": "assistant", "content": "Now I'll follow you !followPlayer(\"umpire_man\", 3)"}
+         ],
+ 
+         [
+@@ -193,13 +193,13 @@
+             {"role": "system", "content": "You are self-prompting with the goal: \"Get a wooden pickaxe\". Respond:"},
+             {"role": "assistant", "content": "What's around me? !nearbyBlocks"},
+             {"role": "system", "content": "NEARBY_BLOCKS\n- oak_log\n- dirt\n- cobblestone"},
+-            {"role": "assistant", "content": "I see some oak logs, dirt, and cobblestone nearby. My goal is to craft a wooden pickaxe. I'll start by collecting some wood. !collectBlock(\"oak_log\", 10)"},
++            {"role": "assistant", "content": "I see some oak logs, dirt, and cobblestone nearby. My goal is to craft a wooden pickaxe. I'll start by collecting some wood. !collectBlocks(\"oak_log\", 10)"},
+             {"role": "system", "content": "Successfully collected 9 wood."},
+-            {"role": "assistant", "content": "I collected 9 oak logs. I need a pickaxe first, which requires planks and sticks. !craftItem(\"oak_plank\", 9)"},
+-            {"role": "system", "content": "Successfully crafted 9 oak_planks."},
+-            {"role": "assistant", "content": "I have crafted 9 oak planks. Now I need sticks. !craftItem(\"stick\", 2)"},
+-            {"role": "system", "content": "Successfully crafted 2 sticks."},
+-            {"role": "assistant", "content": "I have crafted 2 sticks. Now I can craft a wooden pickaxe. !craftItem(\"wooden_pickaxe\", 1)"},
++            {"role": "assistant", "content": "I collected 9 oak logs. I need a pickaxe first, which requires planks and sticks. !craftRecipe(\"oak_planks\", 3)"},
++            {"role": "system", "content": "Successfully crafted oak_planks, you now have 12 oak_planks."},
++            {"role": "assistant", "content": "I have crafted 12 oak planks. Now I need sticks. !craftRecipe(\"stick\", 1)"},
++            {"role": "system", "content": "Successfully crafted stick, you now have 4 stick."},
++            {"role": "assistant", "content": "I have crafted 4 sticks. Now I can craft a wooden pickaxe. !craftRecipe(\"wooden_pickaxe\", 1)"},
+             {"role": "system", "content": "Successfully crafted 1 wooden_pickaxe."},
+             {"role": "assistant", "content": "Looks like I have a wooden pickaxe now! Goal accomplished. !endGoal"}
+         ],

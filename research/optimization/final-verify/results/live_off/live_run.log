@@ -1,0 +1,14 @@
+[0.0] stub listening 18651
+[0.0] starting Paper on 25643
+[7.5] Paper ready
+[8.8] mindcraft started pid 77538
+[10.8] progress {"a1":-1,"a2":-1,"stats":{"chat":0,"embeddings":174,"other":0}}
+[40.8] progress {"a1":5,"a2":2,"stats":{"chat":11,"embeddings":185,"other":0}}
+[70.8] progress {"a1":7,"a2":5,"stats":{"chat":17,"embeddings":190,"other":0}}
+[100.9] progress {"a1":8,"a2":7,"stats":{"chat":22,"embeddings":280,"other":0}}
+[130.9] progress {"a1":10,"a2":9,"stats":{"chat":28,"embeddings":371,"other":0}}
+[154.9] agent_01 script done
+[183.0] mindcraft did not exit on SIGINT; SIGKILL group
+[184.0] mindcraft exit null SIGINT
+[185.0] server exit code 0
+[185.0] done {"stats":{"chat":41,"embeddings":468,"other":0},"confirmed":{"agent_01":14,"agent_02":10}}

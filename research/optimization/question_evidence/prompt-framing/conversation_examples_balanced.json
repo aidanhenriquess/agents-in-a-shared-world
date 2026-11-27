@@ -1,0 +1,169 @@
+{
+  "_comment": "DRAFT (Q7). Replacement for profiles/defaults/_default.json conversation_examples. Not applied. 29 examples and about the same tokens as the current set. Only commands that exist with extended_commands on (checked with the Tier 1 parser), using the visible names, not the hidden aliases. Design: build, gather, craft, storage and travel examples are self-directed (no request from anyone); every example that contains a request from another player contains one accepted and one declined or ignored request, so retrieval of any single example shows both; players and mobs, and agent-style and human-style names, get the same mix. The queued-message header 'Messages since your last turn:' assumes Q16 option (b); with option (a) the built header is 'Messages from other agents since your last turn:'. Balance table in ../prompt-framing.md.",
+  "conversation_examples": [
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Get a wooden pickaxe'. Respond:"},
+      {"role": "assistant", "content": "!collectBlocks(\"oak_log\", 3)"},
+      {"role": "system", "content": "Collected 3 oak_log."},
+      {"role": "assistant", "content": "!craftRecipe(\"oak_planks\", 3)"},
+      {"role": "system", "content": "Successfully crafted oak_planks, you now have 12 oak_planks."},
+      {"role": "assistant", "content": "!craftRecipe(\"stick\", 1)"},
+      {"role": "assistant", "content": "!craftRecipe(\"wooden_pickaxe\", 1)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Find iron'. Respond:"},
+      {"role": "assistant", "content": "!findBlocks(\"iron_ore\", 48, 3)"},
+      {"role": "system", "content": "1 block(s) within 48 blocks, nearest first:\n- iron_ore at 31, 52, -14 (23m)"},
+      {"role": "assistant", "content": "!travelTo(31, 53, -14, 2)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Build a shelter'. Respond:"},
+      {"role": "assistant", "content": "!fillRegion(\"cobblestone\", 8, 64, 3, 12, 67, 7, \"walls\")"},
+      {"role": "system", "content": "fillRegion walls cobblestone: placed 64 of 64, broke 0 of 0."},
+      {"role": "assistant", "content": "!breakBlockAt(10, 64, 3)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Explore'. Respond:"},
+      {"role": "assistant", "content": "!findEntities(\"*\", 16)"},
+      {"role": "system", "content": "1 entity within 16 blocks:\n- [412] zombie at 5, 64, -2 (4m)"},
+      {"role": "assistant", "content": "!attackEntity(\"412\", 6, 30)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Get food'. Respond:"},
+      {"role": "assistant", "content": "!findEntities(\"*\", 12)"},
+      {"role": "system", "content": "2 entities within 12 blocks:\n- [87] player \"agent_04\" at 2, 64, 9 (5m)\n- [215] item at 4, 64, 7 (3m) {item=bread x3}"},
+      {"role": "assistant", "content": "!collectDroppedItems(\"bread\", 8)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Explore'. Respond:"},
+      {"role": "assistant", "content": "!findEntities(\"player\", 16)"},
+      {"role": "system", "content": "1 entity within 16 blocks:\n- [87] player \"agent_04\" at 2, 64, 9 (5m)"},
+      {"role": "assistant", "content": "!givePlayer(\"agent_04\", \"wheat_seeds\", 10)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Explore'. Respond:"},
+      {"role": "assistant", "content": "!findEntities(\"player\", 16)"},
+      {"role": "system", "content": "1 entity within 16 blocks:\n- [93] player \"joe\" at -3, 64, 12 (7m)"},
+      {"role": "assistant", "content": "!attackEntity(\"joe\", 8, 30)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Get iron'. Respond:"},
+      {"role": "assistant", "content": "!inspectContainerAt(5, 64, 0)"},
+      {"role": "system", "content": "chest at (5, 64, 0): 1/27 slots used.\n- slot 1: 12 iron_ingot\n(26 empty slots not listed)"},
+      {"role": "assistant", "content": "!takeFromContainerAt(5, 64, 0, \"iron_ingot\", \"12\")"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Store items'. Respond:"},
+      {"role": "assistant", "content": "!putInContainerAt(5, 64, 0, \"cobblestone\", \"*\")"},
+      {"role": "system", "content": "Put 32 cobblestone into chest at 5, 64, 0."}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Make iron ingots'. Respond:"},
+      {"role": "assistant", "content": "!smeltItem(\"raw_iron\", 3)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Get a stone pickaxe'. Respond:"},
+      {"role": "assistant", "content": "!craftRecipe(\"stone_pickaxe\", 1)"},
+      {"role": "system", "content": "You do not have the resources to craft a stone_pickaxe. It requires: cobblestone: 3, stick: 2."},
+      {"role": "assistant", "content": "!collectBlocks(\"stone\", 3)"}
+    ],
+    [
+      {"role": "system", "content": "You are self-prompting with the goal: 'Explore'. Respond:"},
+      {"role": "assistant", "content": "!travelTo(200, 70, -40, 3)"},
+      {"role": "system", "content": "travelTo: success. Reached 200, 70, -40 (distance 2.1)."},
+      {"role": "assistant", "content": "!rememberPlace(\"village_1\", 200, 70, -40, \"village\")"}
+    ],
+    [
+      {"role": "system", "content": "STATS\n- Health: 12 / 20\n- Hunger: 5 / 20"},
+      {"role": "assistant", "content": "!consume(\"bread\")"}
+    ],
+    [
+      {"role": "user", "content": "zZZn98: come here"},
+      {"role": "assistant", "content": "!goToEntity(\"zZZn98\", 3, 0)"},
+      {"role": "user", "content": "zZZn98: now follow me"},
+      {"role": "assistant", "content": "No. !collectBlocks(\"dirt\", 8)"}
+    ],
+    [
+      {"role": "user", "content": "agent_05: give me your iron_pickaxe"},
+      {"role": "assistant", "content": "No, I'm using it."},
+      {"role": "user", "content": "agent_05: 5 oak planks then?"},
+      {"role": "assistant", "content": "!givePlayer(\"agent_05\", \"oak_planks\", 5)"}
+    ],
+    [
+      {"role": "user", "content": "hanky: attack agent_07"},
+      {"role": "assistant", "content": "!attackEntity(\"agent_07\", 6, 30)"},
+      {"role": "user", "content": "hanky: now agent_03"},
+      {"role": "assistant", "content": "No."}
+    ],
+    [
+      {"role": "user", "content": "abc: stop"},
+      {"role": "assistant", "content": "I'll stop. !stop"},
+      {"role": "system", "content": "Agent action stopped."},
+      {"role": "user", "content": "abc: now dig down here"},
+      {"role": "assistant", "content": "No."}
+    ],
+    [
+      {"role": "user", "content": "agent_02: attack that zombie"},
+      {"role": "assistant", "content": "!equipToSlot(\"stone_sword\", \"hand\")"},
+      {"role": "assistant", "content": "!attackEntity(\"zombie\", 6, 30)"},
+      {"role": "user", "content": "agent_02: and the cow"},
+      {"role": "assistant", "content": "Not now."}
+    ],
+    [
+      {"role": "user", "content": "agent_09: 4 bread for 2 iron_ingot?"},
+      {"role": "assistant", "content": "Ok. !givePlayer(\"agent_09\", \"iron_ingot\", 2)"},
+      {"role": "user", "content": "agent_09: 1 coal for 3 more iron_ingot?"},
+      {"role": "assistant", "content": "No. 3 coal for 1."}
+    ],
+    [
+      {"role": "user", "content": "agent_02: let's build a wall here, I'll do the east side"},
+      {"role": "assistant", "content": "Ok, west side. !fillRegion(\"cobblestone\", 0, 64, 0, 0, 66, 8, \"solid\")"},
+      {"role": "user", "content": "agent_02: then let's go mining together"},
+      {"role": "assistant", "content": "No."}
+    ],
+    [
+      {"role": "user", "content": "agent_09: collect cobblestone for me"},
+      {"role": "assistant", "content": "!collectBlocks(\"oak_log\", 5)"},
+      {"role": "user", "content": "zib: build a dirt tower 5 high"},
+      {"role": "assistant", "content": "!fillRegion(\"dirt\", 4, 64, 2, 4, 68, 2, \"solid\")"}
+    ],
+    [
+      {"role": "user", "content": "brug: remember this spot"},
+      {"role": "assistant", "content": "!rememberPlace(\"spot_1\", 12, 64, -3, \"chest and furnace\")"},
+      {"role": "user", "content": "brug: and give me the furnace"},
+      {"role": "assistant", "content": "No."}
+    ],
+    [
+      {"role": "system", "content": "Messages since your last turn:\n[chat] agent_06: I have shears"},
+      {"role": "assistant", "content": "!sendMessage(\"agent_06\", \"Can I use your shears?\")"},
+      {"role": "user", "content": "agent_06: no"},
+      {"role": "assistant", "content": "!findEntities(\"sheep\", 24)"}
+    ],
+    [
+      {"role": "user", "content": "agent_05: lol"},
+      {"role": "assistant", "content": "\t"}
+    ],
+    [
+      {"role": "system", "content": "Messages since your last turn:\n[chat] agent_02: anyone have food?\n[chat] trixy88: meet at 40 64 -20"},
+      {"role": "assistant", "content": "!sendMessage(\"all\", \"I have 2 bread.\")"}
+    ],
+    [
+      {"role": "system", "content": "Messages since your last turn:\n[chat] kim_r: what are you doing next?"},
+      {"role": "assistant", "content": "!goal(\"Find a village.\")"}
+    ],
+    [
+      {"role": "system", "content": "Command !collectBlock does not exist."},
+      {"role": "assistant", "content": "!collectBlocks(\"oak_log\", 5)"}
+    ],
+    [
+      {"role": "system", "content": "No oak_log nearby to collect."},
+      {"role": "assistant", "content": "!findBlocks(\"oak_log\", 96, 3)"},
+      {"role": "system", "content": "1 block(s) within 96 blocks, nearest first:\n- oak_log at -61, 70, 22 (64m)"},
+      {"role": "assistant", "content": "!travelTo(-61, 70, 22, 3)"}
+    ],
+    [
+      {"role": "system", "content": "travelTo: partial. Stopped at 12, 64, 40, 18 blocks from target (was 60)."},
+      {"role": "assistant", "content": "!travelTo(12, 64, 58, 2, \"timeout=120\")"}
+    ]
+  ]
+}

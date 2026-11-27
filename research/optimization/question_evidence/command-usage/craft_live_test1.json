@@ -1,0 +1,92 @@
+[
+ {
+  "step": "t0 craft oak_planks 4",
+  "output": "Successfully crafted oak_planks, you now have 16 oak_planks.",
+  "inventory_now": "{\"oak_planks\":16}",
+  "inventory_after_1_5s": "{\"oak_planks\":16}"
+ },
+ {
+  "step": "t0 craft stick 1",
+  "output": "Successfully crafted stick, you now have 4 stick.",
+  "inventory_now": "{\"oak_planks\":14,\"stick\":4}",
+  "inventory_after_1_5s": "{\"oak_planks\":14,\"stick\":4}"
+ },
+ {
+  "step": "t0 craft crafting_table 1",
+  "output": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+  "inventory_now": "{\"oak_planks\":10,\"stick\":4,\"crafting_table\":1}",
+  "inventory_after_1_5s": "{\"oak_planks\":10,\"stick\":4,\"crafting_table\":1}"
+ },
+ {
+  "step": "t0 craft wooden_pickaxe 1",
+  "output": "Placed crafting_table at (0, -60, 0). | Successfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe. | Collected 1 crafting_table.",
+  "inventory_now": "{\"stick\":4,\"crafting_table\":1}",
+  "inventory_after_1_5s": "{\"stick\":4,\"crafting_table\":1}"
+ },
+ {
+  "step": "t0 recipesFor(wooden_pickaxe, true)",
+  "n": 0,
+  "sticks": 4,
+  "planks": 0
+ },
+ {
+  "step": "t1 craft oak_planks 4",
+  "output": "Successfully crafted oak_planks, you now have 8 oak_planks.",
+  "inventory_now": "{\"oak_button\":1,\"oak_planks\":8,\"oak_log\":2}",
+  "inventory_after_1_5s": "{\"oak_planks\":11,\"oak_log\":1,\"oak_button\":1}"
+ },
+ {
+  "step": "t1 craft stick 1",
+  "output": "Successfully crafted stick, you now have undefined stick.",
+  "inventory_now": "{\"oak_planks\":7,\"oak_log\":2,\"oak_button\":1}",
+  "inventory_after_1_5s": "{\"oak_planks\":7,\"oak_log\":2,\"oak_button\":1}"
+ },
+ {
+  "step": "t1 craft crafting_table 1",
+  "output": "Successfully crafted crafting_table, you now have undefined crafting_table.",
+  "inventory_now": "{\"oak_planks\":3,\"oak_button\":1,\"oak_log\":2}",
+  "inventory_after_1_5s": "{\"oak_planks\":3,\"oak_button\":1,\"oak_log\":2,\"crafting_table\":1}"
+ },
+ {
+  "step": "t1 craft wooden_pickaxe 1",
+  "output": "You do not have the resources to craft a wooden_pickaxe. It requires: oak_planks: 3, stick: 2.",
+  "inventory_now": "{\"oak_planks\":3,\"oak_button\":1,\"oak_log\":2,\"crafting_table\":1}",
+  "inventory_after_1_5s": "{\"oak_planks\":3,\"oak_button\":1,\"oak_log\":2,\"crafting_table\":1}"
+ },
+ {
+  "step": "t1 recipesFor(wooden_pickaxe, true)",
+  "n": 0,
+  "sticks": 0,
+  "planks": 3
+ },
+ {
+  "step": "t2 craft oak_planks 4",
+  "output": "Successfully crafted oak_planks, you now have 16 oak_planks.",
+  "inventory_now": "{\"oak_planks\":16}",
+  "inventory_after_1_5s": "{\"oak_planks\":16}"
+ },
+ {
+  "step": "t2 craft stick 1",
+  "output": "Successfully crafted stick, you now have 4 stick.",
+  "inventory_now": "{\"oak_planks\":14,\"stick\":4}",
+  "inventory_after_1_5s": "{\"oak_planks\":14,\"stick\":4}"
+ },
+ {
+  "step": "t2 craft crafting_table 1",
+  "output": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+  "inventory_now": "{\"oak_planks\":10,\"stick\":4,\"crafting_table\":1}",
+  "inventory_after_1_5s": "{\"oak_planks\":10,\"stick\":4,\"crafting_table\":1}"
+ },
+ {
+  "step": "t2 craft wooden_pickaxe 1",
+  "output": "Placed crafting_table at (1, -60, 0). | Successfully crafted wooden_pickaxe, you now have undefined wooden_pickaxe. | Collected 1 crafting_table.",
+  "inventory_now": "{\"wooden_pickaxe\":1,\"oak_planks\":7,\"crafting_table\":1}",
+  "inventory_after_1_5s": "{\"wooden_pickaxe\":1,\"oak_planks\":7,\"crafting_table\":1}"
+ },
+ {
+  "step": "t2 recipesFor(wooden_pickaxe, true)",
+  "n": 0,
+  "sticks": 0,
+  "planks": 7
+ }
+]

@@ -1,0 +1,76 @@
+{
+ "window_min": 3.3,
+ "warmup_excluded_s": 0.0,
+ "decisions_used": 24,
+ "decisions_per_agent_hour": 145.5,
+ "decisions_per_agent_hour_by_agent": {
+  "agent_01": 54.5,
+  "agent_02": 200.0,
+  "agent_03": 181.8
+ },
+ "empty_decisions": 3,
+ "total_calls": 26,
+ "ok_calls": 24,
+ "calls_per_hour": 436.4,
+ "purposes": {
+  "conversation": 24
+ },
+ "p50_latency_s": 6.54,
+ "p95_latency_s": 36.68,
+ "max_latency_s": 42.9,
+ "p50_prompt_tokens": 7513.5,
+ "max_prompt_tokens": 7893,
+ "p50_output_tokens": 66.0,
+ "p95_output_tokens": 328.99999999999994,
+ "p50_reasoning_tokens": 37.0,
+ "finish_length": 0,
+ "parse_failure_rate": 0.083,
+ "parse_fail_parts": {
+  "model_empty": 0,
+  "nonexistent_cmd": 2,
+  "no_command_self": 0,
+  "arg_errors": 0
+ },
+ "discarded_replies": 2,
+ "discarded_reply_rate": 0.077,
+ "aborted_in_flight": 2,
+ "llm_errors": 0,
+ "command_actions": 19,
+ "command_failure_rate": 0.368,
+ "stuck_events": 8,
+ "stuck_parts": {
+  "unstuck_mode": 5,
+  "path_msgs": 0,
+  "stuck_kills": 3
+ },
+ "agent_restarts": 3,
+ "clean_kills": [
+  "Got stuck and couldn't get unstuck",
+  "Got stuck and couldn't get unstuck",
+  "Got stuck and couldn't get unstuck"
+ ],
+ "self_prompt_restarts": 0,
+ "self_prompt_stopped": {},
+ "mode_activations": {
+  "unstuck": 5
+ },
+ "mode_interrupts_of_commands": {
+  "unstuck": 5
+ },
+ "commands_issued": {
+  "!craftRecipe": 15,
+  "!collectBlocks": 5,
+  "!collectBlock": 2,
+  "!placeBlockAt": 1,
+  "!inventory": 1
+ },
+ "nonexistent_commands": {
+  "!collectBlock": 2
+ },
+ "action_fail_by_cmd": {
+  "collectBlocks": "0/4",
+  "craftRecipe": "7/14",
+  "placeBlockAt": "0/1"
+ },
+ "arg_error_results": []
+}

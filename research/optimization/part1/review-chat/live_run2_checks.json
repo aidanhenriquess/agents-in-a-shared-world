@@ -1,0 +1,1019 @@
+{
+ "checks": {
+  "C1a every model call is self-prompted (no chat-started call)": {
+   "ok": true,
+   "detail": {
+    "agent_01": {
+     "self": 44,
+     "user": 0,
+     "bot": 0
+    },
+    "agent_02": {
+     "self": 40,
+     "user": 0,
+     "bot": 0
+    }
+   }
+  },
+  "C1b no aborted model request (outside the restart window)": {
+   "ok": true,
+   "detail": {
+    "aborted": []
+   }
+  },
+  "C1c every chat line and whisper was queued": {
+   "ok": true,
+   "detail": {
+    "agent_01": {
+     "queue": 68
+    },
+    "agent_02": {
+     "queue": 69
+    }
+   }
+  },
+  "C1d no self-prompt pause or stop from chat": {
+   "ok": true,
+   "detail": 0
+  },
+  "C2a each message is in the first model call the recipient starts after it arrives (players and agents)": {
+   "ok": true,
+   "detail": [
+    {
+     "tag": "h1",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 3.7,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h1",
+     "to": "agent_02",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 3.7,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h2",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 3.8,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h5",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 4.1,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h7",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 6.1,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h7",
+     "to": "agent_02",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 6.1,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h6",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 1.5,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h6",
+     "to": "agent_02",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 16.5,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h3",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 5.8,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h3",
+     "to": "agent_02",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 2.7,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h4",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 5.1,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "h4",
+     "to": "agent_02",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 4.2,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "b1",
+     "to": "agent_01",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 2.0,
+     "seen_before_send": 0
+    },
+    {
+     "tag": "a1",
+     "to": "agent_02",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 2.0,
+     "seen_before_send": 0
+    }
+   ]
+  },
+  "C2b every queued block: header, 1-8 lines \"[chat|whisper] name: text\", optional \"(N earlier ... !readMessageLog ...)\"": {
+   "ok": true,
+   "detail": {
+    "blocks": 418,
+    "bad": []
+   }
+  },
+  "C2c no agents-only header and no \"(FROM OTHER BOT)\" tag": {
+   "ok": true,
+   "detail": 0
+  },
+  "C2d burst of 20 (agent_01): all queued; next call shows the newest 8, counts the rest, points to !readMessageLog": {
+   "ok": true,
+   "detail": {
+    "queued_events": 20,
+    "shown_lines": 8,
+    "shown_burst": [
+     "k14",
+     "k15",
+     "k16",
+     "k17",
+     "k18",
+     "k19",
+     "k20"
+    ],
+    "more_line": "(13 earlier messages not shown; use !readMessageLog for all.)",
+    "flush_event": {
+     "queued": 21,
+     "shown": 8
+    },
+    "first_call_with_burst_is_first_call_after_burst": true,
+    "calls": [
+     {
+      "call_t": 4.4,
+      "shown": 8,
+      "burst_tags": [
+       "k14",
+       "k15",
+       "k16",
+       "k17",
+       "k18",
+       "k19",
+       "k20"
+      ],
+      "more": 13,
+      "flush": [
+       21,
+       8
+      ]
+     }
+    ]
+   }
+  },
+  "C2d burst of 20 (agent_02): all queued; next call shows the newest 8, counts the rest, points to !readMessageLog": {
+   "ok": true,
+   "detail": {
+    "queued_events": 20,
+    "shown_lines": 8,
+    "shown_burst": [
+     "k13",
+     "k14",
+     "k15",
+     "k16",
+     "k17",
+     "k18",
+     "k19",
+     "k20"
+    ],
+    "more_line": "(13 earlier messages not shown; use !readMessageLog for all.)",
+    "flush_event": {
+     "queued": 21,
+     "shown": 8
+    },
+    "first_call_with_burst_is_first_call_after_burst": false,
+    "calls": [
+     {
+      "call_t": 1.26,
+      "shown": 8,
+      "burst_tags": [
+       "k13",
+       "k14",
+       "k15",
+       "k16",
+       "k17",
+       "k18",
+       "k19",
+       "k20"
+      ],
+      "more": 13,
+      "flush": [
+       21,
+       8
+      ]
+     }
+    ]
+   }
+  },
+  "C3a !readMessageLog (agent_01) lists every message it received": {
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "chars": 2288
+   }
+  },
+  "C3a !readMessageLog (agent_02) lists every message it received": {
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "chars": 2262
+   }
+  },
+  "C3b saved message log (agent_01, memory.json) has every message": {
+   "ok": true,
+   "detail": {
+    "entries": 68,
+    "missing": []
+   }
+  },
+  "C3b saved message log (agent_02, memory.json) has every message": {
+   "ok": true,
+   "detail": {
+    "entries": 73,
+    "missing": []
+   }
+  },
+  "C4a no scripted line in public chat (spawn, cleanKill, self-prompt stop, typed-command replies)": {
+   "ok": true,
+   "detail": {
+    "agent_public_lines": 84,
+    "leaked": []
+   }
+  },
+  "C4c the server chat log has no scripted line from an agent (covers the time before Steve joined)": {
+   "ok": true,
+   "detail": {
+    "agent_chat_lines": 84,
+    "leaked": []
+   }
+  },
+  "C4b the scripted lines are in the log": {
+   "ok": true,
+   "detail": {
+    "agent_01": [
+     [
+      "spawn",
+      "Hello world! I am agent_01"
+     ],
+     [
+      "typed_command_reply",
+      "*ADMIN used stats*"
+     ],
+     [
+      "typed_command_reply",
+      "\nSTATS\n- Position: x: -0.50, y: -60.00, z: 2.50\n- Gamemode: "
+     ],
+     [
+      "clean_kill",
+      "Exiting."
+     ]
+    ],
+    "agent_02": [
+     [
+      "spawn",
+      "Hello world! I am agent_02"
+     ],
+     [
+      "self_prompt_stopped",
+      "Agent did not use command in the last 3 auto-prompts. Stoppi"
+     ],
+     [
+      "stfu",
+      "Shutting up."
+     ]
+    ]
+   }
+  },
+  "C5 a player's typed \"!stop\" is a queued message, not run": {
+   "ok": true,
+   "detail": 0
+  },
+  "C6 operator UI message still reaches the agent (typed !stats ran without a model call; replies to the log)": {
+   "ok": true,
+   "detail": {
+    "log": [
+     "*ADMIN used stats*",
+     "\nSTATS\n- Position: x: -0.50, y: -60.00, "
+    ]
+   }
+  },
+  "C7 !restart: process restarted, no \"You have restarted\" message, h4 shown after the restart": {
+   "ok": true,
+   "detail": {
+    "agent_start": 2,
+    "clean_kill": [
+     "Killing agent process..."
+    ],
+    "restarts": 1,
+    "reconvo": 0
+   }
+  },
+  "C8 three replies without a command: the loop stopped (line to the log) and keep-alive restarted it": {
+   "ok": true,
+   "detail": {
+    "stopped": [
+     "no_command_x3",
+     "stop_called"
+    ],
+    "restarts": 2
+   }
+  },
+  "C2e whispered \"!inventory\" queued, not run; a long line is shown cut to 160 characters": {
+   "ok": true,
+   "detail": {
+    "inventory_runs": 0,
+    "h5": [
+     {
+      "tag": "h5",
+      "to": "agent_01",
+      "in_first_call_after": true,
+      "line_exact": true,
+      "delay_s": 4.1,
+      "seen_before_send": 0
+     }
+    ],
+    "h7": [
+     {
+      "tag": "h7",
+      "to": "agent_01",
+      "in_first_call_after": true,
+      "line_exact": true,
+      "delay_s": 6.1,
+      "seen_before_send": 0
+     },
+     {
+      "tag": "h7",
+      "to": "agent_02",
+      "in_first_call_after": true,
+      "line_exact": true,
+      "delay_s": 6.1,
+      "seen_before_send": 0
+     }
+    ]
+   }
+  },
+  "C9 no message went through the MindServer conversation path": {
+   "ok": true,
+   "detail": {
+    "mindserver_chat_messages": 0,
+    "received_via_mindserver": 0
+   }
+  },
+  "C10 a message during a 20 s action: the action ran to the end, no call started during it, the message is in the first call after it": {
+   "ok": true,
+   "detail": {
+    "stayed_s": 20.072,
+    "calls_during_action": [],
+    "h6": {
+     "tag": "h6",
+     "to": "agent_02",
+     "in_first_call_after": true,
+     "line_exact": true,
+     "delay_s": 16.5,
+     "seen_before_send": 0
+    },
+    "h6_sent_during_action": true
+   }
+  },
+  "C11 !stfu: no call until a queued message ends the silence, then calls resume; \"Shutting up.\" to the log": {
+   "ok": true,
+   "detail": {
+    "shut_up_ended_after_s": 5.1,
+    "first_call_after_s": 12.3,
+    "calls_in_30s": 3,
+    "stfu_logged": 1
+   }
+  }
+ },
+ "results": [
+  {
+   "tag": "h1",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.7,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h1",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.7,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h2",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.8,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h5",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 4.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h7",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 6.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h7",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 6.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h6",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 1.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h6",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 16.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h3",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 5.8,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h3",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 2.7,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k01",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.6,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k01",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k02",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.6,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k02",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.4,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k03",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k03",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.4,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k04",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k04",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.3,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k05",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.4,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k05",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.2,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k06",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.3,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k06",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.2,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k07",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.3,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k07",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k08",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.2,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k08",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k09",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.2,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k09",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.0,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k10",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k10",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 29.9,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k11",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.0,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k11",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 29.9,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k12",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 31.0,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k12",
+   "to": "agent_02",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 29.8,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k13",
+   "to": "agent_01",
+   "in_first_call_after": false,
+   "line_exact": true,
+   "delay_s": 30.9,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k13",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 0.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k14",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.6,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k14",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 0.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k15",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k15",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 0.4,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k16",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.5,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k16",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 0.3,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k17",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.4,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k17",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 8.3,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k18",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.4,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k18",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 8.3,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k19",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.3,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k19",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 8.2,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k20",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 3.2,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "k20",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 8.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h4",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 5.1,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "h4",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 4.2,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "b1",
+   "to": "agent_01",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 2.0,
+   "seen_before_send": 0
+  },
+  {
+   "tag": "a1",
+   "to": "agent_02",
+   "in_first_call_after": true,
+   "line_exact": true,
+   "delay_s": 2.0,
+   "seen_before_send": 0
+  }
+ ],
+ "burst": {
+  "agent_01": {
+   "queued_events": 20,
+   "shown_lines": 8,
+   "shown_burst": [
+    "k14",
+    "k15",
+    "k16",
+    "k17",
+    "k18",
+    "k19",
+    "k20"
+   ],
+   "more_line": "(13 earlier messages not shown; use !readMessageLog for all.)",
+   "flush_event": {
+    "queued": 21,
+    "shown": 8
+   },
+   "first_call_with_burst_is_first_call_after_burst": true,
+   "calls": [
+    {
+     "call_t": 4.4,
+     "shown": 8,
+     "burst_tags": [
+      "k14",
+      "k15",
+      "k16",
+      "k17",
+      "k18",
+      "k19",
+      "k20"
+     ],
+     "more": 13,
+     "flush": [
+      21,
+      8
+     ]
+    }
+   ]
+  },
+  "agent_02": {
+   "queued_events": 20,
+   "shown_lines": 8,
+   "shown_burst": [
+    "k13",
+    "k14",
+    "k15",
+    "k16",
+    "k17",
+    "k18",
+    "k19",
+    "k20"
+   ],
+   "more_line": "(13 earlier messages not shown; use !readMessageLog for all.)",
+   "flush_event": {
+    "queued": 21,
+    "shown": 8
+   },
+   "first_call_with_burst_is_first_call_after_burst": false,
+   "calls": [
+    {
+     "call_t": 1.26,
+     "shown": 8,
+     "burst_tags": [
+      "k13",
+      "k14",
+      "k15",
+      "k16",
+      "k17",
+      "k18",
+      "k19",
+      "k20"
+     ],
+     "more": 13,
+     "flush": [
+      21,
+      8
+     ]
+    }
+   ]
+  }
+ },
+ "routes": {
+  "agent_01": {
+   "queue": 68
+  },
+  "agent_02": {
+   "queue": 69
+  }
+ },
+ "decision_sources": {
+  "agent_01": {
+   "self": 44,
+   "user": 0,
+   "bot": 0
+  },
+  "agent_02": {
+   "self": 40,
+   "user": 0,
+   "bot": 0
+  }
+ },
+ "scripted_lines": {
+  "agent_01": [
+   [
+    "spawn",
+    "Hello world! I am agent_01"
+   ],
+   [
+    "typed_command_reply",
+    "*ADMIN used stats*"
+   ],
+   [
+    "typed_command_reply",
+    "\nSTATS\n- Position: x: -0.50, y: -60.00, z: 2.50\n- Gamemode: "
+   ],
+   [
+    "clean_kill",
+    "Exiting."
+   ]
+  ],
+  "agent_02": [
+   [
+    "spawn",
+    "Hello world! I am agent_02"
+   ],
+   [
+    "self_prompt_stopped",
+    "Agent did not use command in the last 3 auto-prompts. Stoppi"
+   ],
+   [
+    "stfu",
+    "Shutting up."
+   ]
+  ]
+ },
+ "delays": [
+  3.7,
+  3.7,
+  3.8,
+  4.1,
+  6.1,
+  6.1,
+  1.5,
+  16.5,
+  5.8,
+  2.7,
+  5.1,
+  4.2,
+  2.0,
+  2.0
+ ]
+}

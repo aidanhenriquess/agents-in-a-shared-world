@@ -1,0 +1,103 @@
+--- a/src/utils/examples.js
++++ b/src/utils/examples.js
+@@ -1,5 +1,6 @@
+ import { cosineSimilarity } from './math.js';
+ import { stringifyTurns, wordOverlapScore } from './text.js';
++import { embedFixedText } from './embed_cache.js';
+ 
+ export class Examples {
+     constructor(model, select_num=2) {
+@@ -35,7 +36,7 @@
+             }
+             else {
+                 const embeddingPromises = turn_texts.map(turn_text => {
+-                    return this.model.embed(turn_text)
++                    return embedFixedText(this.model, turn_text)
+                         .then(embedding => {
+                             this.embeddings[turn_text] = embedding;
+                         });
+--- a/src/agent/library/skill_library.js
++++ b/src/agent/library/skill_library.js
+@@ -1,6 +1,7 @@
+ import { cosineSimilarity } from '../../utils/math.js';
+ import { getSkillDocs } from './index.js';
+ import { wordOverlapScore } from '../../utils/text.js';
++import { embedFixedText } from '../../utils/embed_cache.js';
+ 
+ export class SkillLibrary {
+     constructor(agent,embedding_model) {
+@@ -24,7 +25,7 @@
+                 }
+                 else {
+                     const embeddingPromises = skillDocs.map((doc, index) => {
+-                        return this.embedding_model.embed(func_name_descs[index])
++                        return embedFixedText(this.embedding_model, func_name_descs[index])
+                             .then(embedding => {
+                                 this.skill_docs_embeddings[doc] = embedding;
+                             });
+--- /dev/null
++++ b/src/utils/embed_cache.js
+@@ -0,0 +1,63 @@
++// Disk cache for embeddings of fixed texts (conversation/coding examples, skill docs).
++// Every agent start (and every restart) used to send the same ~90 texts to the embedding endpoint;
++// with the cache only the first start ever sends them. Per-turn query embeddings are not cached.
++// One JSON file per embedding model under bots/_embedding_cache/ (shared by all agents).
++import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs';
++import path from 'path';
++import crypto from 'crypto';
++
++const DIR = process.env.MINDCRAFT_EMBED_CACHE_DIR || './bots/_embedding_cache';
++const stores = new Map();
++
++function modelId(model) {
++    const prefix = model?.constructor?.prefix || model?.constructor?.name || 'model';
++    return `${prefix}__${model?.model_name || 'default'}`.replace(/[^\w.-]+/g, '_');
++}
++
++function storeFor(model) {
++    const file = path.join(DIR, modelId(model) + '.json');
++    let s = stores.get(file);
++    if (!s) {
++        let map = {};
++        try { if (existsSync(file)) map = JSON.parse(readFileSync(file, 'utf8')); } catch { map = {}; }
++        s = { file, map, timer: null };
++        stores.set(file, s);
++    }
++    return s;
++}
++
++function flush(s) {
++    s.timer = null;
++    try {
++        mkdirSync(DIR, { recursive: true });
++        let disk = {};
++        try { if (existsSync(s.file)) disk = JSON.parse(readFileSync(s.file, 'utf8')); } catch { disk = {}; }
++        s.map = { ...disk, ...s.map }; // keep what other agent processes added meanwhile
++        const tmp = `${s.file}.${process.pid}.tmp`;
++        writeFileSync(tmp, JSON.stringify(s.map));
++        renameSync(tmp, s.file); // atomic replace; readers never see a half-written file
++    } catch {
++        // a cache write failure only means the next start embeds again
++    }
++}
++
++function textKey(text) {
++    return crypto.createHash('sha1').update(String(text)).digest('hex');
++}
++
++// Same result as model.embed(text) for a fixed text, without a request when it was embedded before.
++export async function embedFixedText(model, text) {
++    const s = storeFor(model);
++    const k = textKey(text);
++    const hit = s.map[k];
++    if (Array.isArray(hit)) return hit;
++    const v = await model.embed(text);
++    if (Array.isArray(v) && v.length > 0) {
++        s.map[k] = v;
++        if (!s.timer) {
++            s.timer = setTimeout(() => flush(s), 2000);
++            s.timer.unref?.();
++        }
++    }
++    return v;
++}

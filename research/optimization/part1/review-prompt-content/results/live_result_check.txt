@@ -1,0 +1,65 @@
+agent_01  0 !stats
+   -> "STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_01  1 !findBlocks("oak_log", 96, 3)
+   -> "3 block(s) within 96 blocks, nearest first:\n- oak_log[axis=y] at -20, -60, 30 (36.1m)\n- oak_log[axis=y] at -20, -59, 30 (36.1m)\n- oak_log[axis=y] at -20, -58, 30 (36.1m)"
+   MATCH
+agent_01  2 !newAction("Build a house.")
+   -> "Command !newAction does not exist."
+   matches a system-turn form
+agent_01  3 !startConversation("agent_02", "hi")
+   -> "Command !startConversation does not exist."
+   matches a system-turn form
+agent_01  4 !endConversation("agent_02")
+   -> "Command !endConversation does not exist."
+   matches a system-turn form
+agent_01  5 !searchDocs("readSigns", 1)
+   -> "Commands matching \"readSigns\":\n!readSigns: Text, position and facing of every sign within radius of x,y,z (0 = that block only).\nParams:\nx: (number) The x coordinate.\ny: (number) The y coordinate.\nz: (number) The z coordinate.\nradius: (number) 0-64. (default 0)"
+   not in the examples
+agent_01  6 !searchDocs("digDown", 1)
+   -> "Commands matching \"digDown\":\n!digDown: Dig straight down. Stops early at lava or water within two blocks below, or above a drop of 4+ blocks.\nParams:\ndistance: (number) Number of blocks to dig down."
+   not in the examples
+agent_01  7 !inventory
+   -> "INVENTORY\n- dirt: 3\n(Gamemode: creative. Placing or using items does not reduce their count.)\nWEARING: Nothing"
+   not in the examples
+agent_01  8 !collectBlocks("oak_log", 3)
+   -> "Action output:\nCollected 3 oak_log blocks. Inventory change: oak_log x3."
+   MATCH
+agent_01  9 !inspectContainerAt(5, -60, 0)
+   -> "Action output:\nchest at (5, -60, 0): 1/27 slots used.\n- slot 1: 12 iron_ingot\n(26 empty slots not listed)"
+   MATCH
+agent_01 10 !collectBlock("oak_log", 5)
+   -> "Command !collectBlock does not exist. Closest command: !collectBlocks."
+   matches a system-turn form
+agent_01 11 !stop
+   -> "Agent stopped. Self-prompting still active."
+   MATCH
+agent_01 12 !stats
+   -> "STATS\n- Position: x: 4.32, y: -60.00, z: 1.68\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_01 13 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n4s ago [chat] agent_02: [a2-04] !readMessageLog(5, \"*\")\n16s ago [chat] agent_02: [a2-03] !readMessageLog(20, \"*\")\n40s ago [system] server: Your game mode has been updated to Survival Mode\n43s ago [system] server: Your game mode has been updated to Creative Mode\n59s ago [chat] agent_02: [a2-02] !findEntities(\"player\", 16)"
+   not in the examples
+agent_01 14 !stats
+   -> "STATS\n- Position: x: 4.32, y: -60.00, z: 1.68\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_01 15 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n10s ago [chat] agent_02: [a2-04] !readMessageLog(5, \"*\")\n22s ago [chat] agent_02: [a2-03] !readMessageLog(20, \"*\")\n46s ago [system] server: Your game mode has been updated to Survival Mode\n49s ago [system] server: Your game mode has been updated to Creative Mode\n65s ago [chat] agent_02: [a2-02] !findEntities(\"player\", 16)"
+   not in the examples
+agent_02  0 !stats
+   -> "STATS\n- Position: x: 2.50, y: -60.00, z: 9.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_02  1 !sendMessage("all", "I have shears")
+   -> "Sent message to public chat."
+   not in the examples
+agent_02  2 !findEntities("player", 16)
+   -> "1 entity within 16 blocks:\n- [2] player \"agent_01\" at 0.5, -60, 0.5 (9.2m)"
+   MATCH
+agent_02  3 !readMessageLog(20, "*")
+   -> "Last 7 message(s), newest first:\n4s ago [chat] agent_01: [a1-09] !inspectContainerAt(5, -60, 0)\n23s ago [chat] agent_01: [a1-08] !collectBlocks(\"oak_log\", 3)\n26s ago [chat] agent_01: [a1-07] !inventory\n31s ago [chat] agent_01: [a1-06] !searchDocs(\"digDown\", 1)\n34s ago [chat] agent_01: [a1-05] !searchDocs(\"readSigns\", 1)\n46s ago [chat] agent_01: [a1-01] !findBlocks(\"oak_log\", 96, 3)\n48s ago [chat] agent_01: [a1-00] !stats"
+   not in the examples
+agent_02  4 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n3s ago [chat] agent_01: [a1-12] !stats\n6s ago [chat] agent_01: [a1-11] !stop\n16s ago [chat] agent_01: [a1-09] !inspectContainerAt(5, -60, 0)\n35s ago [chat] agent_01: [a1-08] !collectBlocks(\"oak_log\", 3)\n38s ago [chat] agent_01: [a1-07] !inventory"
+   not in the examples
+
+9 results of example commands checked, 0 did not match

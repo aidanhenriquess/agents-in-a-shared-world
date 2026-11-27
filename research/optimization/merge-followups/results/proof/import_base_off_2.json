@@ -1,0 +1,35 @@
+{
+ "heavy_packages_loaded": {
+  "@mistralai/mistralai": true,
+  "eslint": true,
+  "three": true,
+  "prismarine-viewer": true,
+  "node-canvas-webgl": true,
+  "openai": true,
+  "@anthropic-ai/sdk": true,
+  "mineflayer": true,
+  "ses": true
+ },
+ "camera_js_loaded": true,
+ "modules_resolved": 9140,
+ "globals_added": [
+  "Compartment",
+  "THREE",
+  "Worker",
+  "__zod_globalConfig",
+  "__zod_globalRegistry",
+  "assert",
+  "lockdown",
+  "repairIntrinsics"
+ ],
+ "proto_changes": {},
+ "error_stackTraceLimit": 10,
+ "error_prepareStackTrace": "function",
+ "mem_mb": {
+  "rss": 299.8,
+  "heapUsed": 108.1,
+  "rss_total": 353.3
+ },
+ "cpu_ms": 2435,
+ "import_ms": 1557
+}

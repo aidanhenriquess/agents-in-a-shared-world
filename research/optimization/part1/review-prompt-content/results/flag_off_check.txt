@@ -1,0 +1,7 @@
+final_off_andy42_pair.json (REPO now, flag off, craft_fix unset) vs base_off_andy42_pair.json (verify_base = baseline_pre_tier1/tree): identical True ; scenarios 5 + memory, bot_responder, coding prompts
+final_off_andy42_select.json (REPO now, flag off, craft_fix unset) vs base_off_andy42_select.json (verify_base = baseline_pre_tier1/tree): identical True ; scenarios 5 + memory, bot_responder, coding prompts
+final_off_qwen36_pair.json (REPO now, flag off, craft_fix unset) vs base_off_qwen36_pair.json (verify_base = baseline_pre_tier1/tree): identical True ; scenarios 5 + memory, bot_responder, coding prompts
+final_off_qwen36_select.json (REPO now, flag off, craft_fix unset) vs base_off_qwen36_select.json (verify_base = baseline_pre_tier1/tree): identical True ; scenarios 5 + memory, bot_responder, coding prompts
+craftfix_off_qwen36_select.json (flag off, craft_fix true as in bench.config.json) vs baseline: identical True
+craftfix_off_andy42_select.json (flag off, craft_fix true as in bench.config.json) vs baseline: identical True
+baseline_pre_tier1/dump_docs.mjs on REPO now vs docs_base.json: {'cmdDocs': True, 'skillDocs': True, 'names': True, 'parses': True}

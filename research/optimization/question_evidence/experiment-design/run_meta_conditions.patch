@@ -1,0 +1,68 @@
+--- a/stage_b/run_stage_b.py	2026-11-23 21:13:52
++++ b/stage_b/run_stage_b.py	2026-11-23 21:13:52
+@@ -30,6 +30,7 @@
+                       now_stamp, on_ac_power, resolve_java, start_caffeinate, unique_dir, write_json)
+ from paper import PaperServer, TpsSampler  # noqa: E402
+ from sysmon import SysMon  # noqa: E402
++from conditions import collect_conditions, tree_hash, CODE_PATHS  # noqa: E402
+ 
+ 
+ def port_free(port: int) -> bool:
+@@ -85,6 +86,7 @@
+     ap.add_argument("--tick-rate", type=float, default=None)
+     ap.add_argument("--capture-prompts", type=int, default=0, help="dump first N full prompts per agent (for Stage A templates)")
+     ap.add_argument("--label", default="")
++    ap.add_argument("--condition", default="", help="human label of the experimental condition (recorded in run_meta)")
+     ap.add_argument("--dry-run", action="store_true")
+     a = ap.parse_args()
+ 
+@@ -135,6 +137,18 @@
+         problems.append(f"another bench model is also loaded ({other}); unload it so only one model is resident")
+     if on_ac_power() is False:
+         problems.append("running on battery — plug in power")
++    # The static_first profiles carry a frozen copy of the conversing prompt; the default-order profiles inherit
++    # REPO/profiles/defaults/_default.json. A prompt edit must reach both, so refuse stale profiles.
++    try:
++        from benchlib import static_first_conversing
++        cur = json.loads((mc_dir / "profiles" / "defaults" / "_default.json").read_text())["conversing"]
++        for p in profiles:
++            pj = json.loads(Path(p).read_text())
++            if "conversing" in pj and mcfg.get("prompt_order") == "static_first" and pj["conversing"] != static_first_conversing(cur):
++                problems.append(f"{Path(p).name}: conversing prompt is older than REPO _default.json (run setup/gen_profiles.py)")
++                break
++    except Exception as e:  # noqa: BLE001
++        problems.append(f"could not compare profile prompts with REPO defaults: {e}")
+ 
+     print(json.dumps(plan, indent=2))
+     if problems:
+@@ -175,6 +189,15 @@
+         "self_prompt": mc["self_prompt"], "keep_alive": mc["keep_alive"],
+         "lmstudio_models": snap, "lms_ps": lms_ps(), "concurrency_setting_as_recorded": lm.get("concurrency_setting_as_recorded"),
+     }
++    try:
++        meta.update(collect_conditions(cfg, a.model, mc_dir, settings, profiles, label=a.condition, bench_root=ROOT))
++    except Exception as e:  # noqa: BLE001  (recording must never stop a run)
++        meta["conditions_error"] = str(e)
++    # keep the exact profiles the agents ran with (copies; the originals stay in place)
++    used = run_dir / "profiles_used"
++    used.mkdir(exist_ok=True)
++    for p in profiles:
++        shutil.copy2(p, used / Path(p).name)
+     write_json(run_dir / "run_meta.json", meta)
+ 
+     server = PaperServer(LIVE_DIR, java, srv_cfg["paper_jar"], srv_cfg["xms"], srv_cfg["xmx"], run_dir / "server_console.log")
+@@ -260,6 +283,14 @@
+                 bots_out.mkdir(exist_ok=True)
+                 shutil.move(str(bd), str(bots_out / nm))
+         meta.update({"t_end": time.time(), "status": status, "server_exit_code": rc})
++        # other work may edit REPO while a run is going; record whether the code changed under the run
++        try:
++            end_hash = tree_hash(mc_dir, CODE_PATHS)
++            meta["code_at_end"] = end_hash
++            start_hash = (meta.get("code") or {}).get("worktree") or {}
++            meta["code_changed_during_run"] = bool(start_hash.get("sha256_16")) and start_hash.get("sha256_16") != end_hash.get("sha256_16")
++        except Exception as e:  # noqa: BLE001
++            meta["code_at_end"] = {"error": str(e)}
+         write_json(run_dir / "run_meta.json", meta)
+         if caff:
+             caff.terminate()

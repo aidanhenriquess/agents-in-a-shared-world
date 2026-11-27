@@ -1,0 +1,161 @@
+Subject: Gate module src/utils/upstream_fixes.js and its imports (no behaviour change by itself)
+Patch 1 of 5 (upstream-port). Apply in order from the REPO root with git apply.
+
+diff --git a/src/agent/action_manager.js b/src/agent/action_manager.js
+--- a/src/agent/action_manager.js
++++ b/src/agent/action_manager.js
+@@ -1,4 +1,5 @@
+ import { benchLog } from '../bench/bench_log.js';
++import { upstreamFixesEnabled } from '../utils/upstream_fixes.js';
+ export class ActionManager {
+     constructor(agent) {
+         this.agent = agent;
+diff --git a/src/agent/agent.js b/src/agent/agent.js
+--- a/src/agent/agent.js
++++ b/src/agent/agent.js
+@@ -21,6 +21,7 @@
+ import { Task } from './tasks/tasks.js';
+ import { speak } from './speak.js';
+ import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
++import { loginSkinCommand } from '../utils/upstream_fixes.js';
+ 
+ export class Agent {
+     async start(load_mem=false, init_message=null, count_id=0) {
+diff --git a/src/agent/commands/queries.js b/src/agent/commands/queries.js
+--- a/src/agent/commands/queries.js
++++ b/src/agent/commands/queries.js
+@@ -4,6 +4,7 @@
+ import convoManager from '../conversation.js';
+ import { checkLevelBlueprint, checkBlueprint } from '../tasks/construction_tasks.js';
+ import { load } from 'cheerio';
++import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
+ import settings from '../settings.js';
+ 
+ // extended_commands only: the same state text in fewer tokens ($STATS is in every prompt). With the flag off the
+diff --git a/src/agent/library/skills.js b/src/agent/library/skills.js
+--- a/src/agent/library/skills.js
++++ b/src/agent/library/skills.js
+@@ -3,6 +3,7 @@
+ import pf from 'mineflayer-pathfinder';
+ import Vec3 from 'vec3';
+ import settings from "../../../settings.js";
++import { upstreamFixesEnabled, searchPath } from "../../utils/upstream_fixes.js";
+ 
+ const blockPlaceDelay = settings.block_place_delay == null ? 0 : settings.block_place_delay;
+ const useDelay = blockPlaceDelay > 0;
+diff --git a/src/agent/library/world.js b/src/agent/library/world.js
+--- a/src/agent/library/world.js
++++ b/src/agent/library/world.js
+@@ -1,5 +1,6 @@
+ import pf from 'mineflayer-pathfinder';
+ import * as mc from '../../utils/mcdata.js';
++import { upstreamFixesEnabled } from '../../utils/upstream_fixes.js';
+ 
+ 
+ export function getNearestFreeSpace(bot, size=1, distance=8) {
+diff --git a/src/utils/mcdata.js b/src/utils/mcdata.js
+--- a/src/utils/mcdata.js
++++ b/src/utils/mcdata.js
+@@ -1,5 +1,6 @@
+ import minecraftData from 'minecraft-data';
+ import settings from '../agent/settings.js';
++import { applyUpstreamBotFixes } from './upstream_fixes.js';
+ import { createBot } from 'mineflayer';
+ import prismarine_items from 'prismarine-item';
+ import { pathfinder } from 'mineflayer-pathfinder';
+diff --git a/src/utils/upstream_fixes.js b/src/utils/upstream_fixes.js
+new file mode 100644
+--- /dev/null
++++ b/src/utils/upstream_fixes.js
+@@ -0,0 +1,91 @@
++// Fixes ported from mindcraft-ce `develop` after our pinned commit 0cbe67b (all dated 2026-11-19).
++// Each one is used only when upstreamFixesEnabled() is true. With extended_commands off and no
++// upstream_fixes setting, nothing in this file runs, so the bot does and says exactly what it did before.
++// Commit list, what was taken and what was skipped: research/optimization/upstream-port.md.
++import settings from '../agent/settings.js';
++import pf from 'mineflayer-pathfinder';
++
++// settings.upstream_fixes (boolean) wins; otherwise it follows settings.extended_commands.
++export function upstreamFixesEnabled(s = settings) {
++    if (typeof s?.upstream_fixes === 'boolean') return s.upstream_fixes;
++    return s?.extended_commands === true;
++}
++
++// mindcraft-ce b3888b7 (#112). Searches for a path to the goal for up to timeoutMs and returns the
++// pathfinder's last result.
++//
++// bot.pathfinder.getPathTo(movements, goal, timeout) runs only the first slice of the search: the
++// pathfinder stops after bot.pathfinder.tickTimeout (40 ms) and reports "partial", expecting to be called
++// again. So any route that takes longer than 40 ms to find came back as "not found". This keeps going until
++// the search succeeds, fails or runs out of time, and lets the game run between slices.
++export async function searchPath(bot, movements, goal, timeoutMs) {
++    movements.updateLavaAvoidance?.(); // getPathTo does this before searching
++    let last = null;
++    for (const { result } of bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout: timeoutMs })) {
++        last = result;
++        if (result.status !== 'partial' || bot.interrupt_code) break;
++        await new Promise(resolve => setImmediate(resolve));
++        if (bot.interrupt_code) break;
++    }
++    return last;
++}
++
++// mindcraft-ce a8f8254 (#131), their backport of PrismarineJS/mineflayer-pathfinder#393.
++// A diagonal step is planned only when the two cells beside it are open at feet and head height, and a
++// raised block is never climbed diagonally. The pathfinder's walker can take neither move (the bot is too
++// wide to cut a solid corner), so it stood still, reported "stuck" and planned the same step again; in a
++// one-block-wide tunnel that happens at every turn.
++//
++// mindcraft-ce changes the library through patches/mineflayer-pathfinder+2.4.5.patch. Here the same checks
++// run in front of the library's own getMoveDiagonal at runtime, so node_modules stay untouched and nothing
++// changes until this is installed. Installed once per process; it applies to every Movements object
++// (skills.js, the extended commands, mineflayer-collectblock).
++const ORIGINAL_DIAGONAL = Symbol.for('mindcraft.upstream.originalGetMoveDiagonal');
++
++export function diagonalCornerFixInstalled(Movements = pf.Movements) {
++    return Boolean(Movements?.prototype?.[ORIGINAL_DIAGONAL]);
++}
++
++export function installDiagonalCornerFix(Movements = pf.Movements) {
++    const proto = Movements?.prototype;
++    if (!proto || typeof proto.getMoveDiagonal !== 'function') return false;
++    if (proto[ORIGINAL_DIAGONAL]) return true;
++    const original = proto.getMoveDiagonal;
++    Object.defineProperty(proto, ORIGINAL_DIAGONAL, { value: original, configurable: true });
++    proto.getMoveDiagonal = function getMoveDiagonal(node, dir, neighbors) {
++        // The library reads the landing cell first; a solid one means a diagonal jump up by one block.
++        if (this.getBlock(node, dir.x, 0, dir.z).physical) return;
++        // Both cells beside the diagonal must be open at feet and head height (the library's blockC1/B1 and
++        // blockC2/B2 for a move on the same level).
++        if (!this.getBlock(node, 0, 0, dir.z).safe || !this.getBlock(node, 0, 1, dir.z).safe) return;
++        if (!this.getBlock(node, dir.x, 0, 0).safe || !this.getBlock(node, dir.x, 1, 0).safe) return;
++        return original.call(this, node, dir, neighbors);
++    };
++    return true;
++}
++
++// For tests: puts the library's own getMoveDiagonal back.
++export function uninstallDiagonalCornerFix(Movements = pf.Movements) {
++    const proto = Movements?.prototype;
++    if (!proto?.[ORIGINAL_DIAGONAL]) return false;
++    proto.getMoveDiagonal = proto[ORIGINAL_DIAGONAL];
++    delete proto[ORIGINAL_DIAGONAL];
++    return true;
++}
++
++// mindcraft-ce c2932b6 (#106). The chat command sent at login for the profile's skin, or null for none.
++// The skin command comes from the Fabric Tailor mod. With no skin configured the flag-off code sends
++// "/skin clear", which a server without the mod answers with an unknown-command error at every login; with
++// the fix nothing is sent.
++export function loginSkinCommand(profile, s = settings) {
++    if (profile?.skin)
++        return `/skin set URL ${profile.skin.model} ${profile.skin.path}`;
++    return upstreamFixesEnabled(s) ? null : `/skin clear`;
++}
++
++// Called from initBot() for every bot. Does nothing unless upstreamFixesEnabled().
++export function applyUpstreamBotFixes(bot, s = settings) {
++    if (!upstreamFixesEnabled(s)) return false;
++    installDiagonalCornerFix();
++    return true;
++}

@@ -1,0 +1,177 @@
+connected cond=base halfWidth=0.3 cornerFix=false upstream=false
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (600, -60, 400) to (605, -60, 397).
+
+[base] unstuck_open #0 OK  25.7s corr=2 fired_s=20.893 kill_s=null moved=5.71 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (600, -60, 400) to (605, -60, 397).
+
+[base] unstuck_open #1 OK  23.2s corr=1 fired_s=20.866 kill_s=null moved=5.71 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (600, -60, 400) to (605, -60, 397).
+
+[base] unstuck_open #2 OK  23.2s corr=1 fired_s=20.877 kill_s=null moved=5.71 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Code execution triggered catch: NoPath: No path to the goal!
+    at error (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:2:15)
+    at EventEmitter.noPathListener (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:26:17)
+    at EventEmitter.emit (node:events:518:28)
+    at EventEmitter.monitorMovement (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/index.js:478:15)
+    at EventEmitter.emit (node:events:530:35)
+    at tickPhysics (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:85:11)
+    at Timeout.doPhysics [as _onTimeout] (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:72:7)
+    at listOnTimeout (node:internal/timers:588:17)
+    at process.processTimers (node:internal/timers:523:7)
+NoPath: No path to the goal!
+    at error (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:2:15)
+    at EventEmitter.noPathListener (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:26:17)
+    at EventEmitter.emit (node:events:518:28)
+    at EventEmitter.monitorMovement (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/index.js:478:15)
+    at EventEmitter.emit (node:events:530:35)
+    at tickPhysics (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:85:11)
+    at Timeout.doPhysics [as _onTimeout] (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:72:7)
+    at listOnTimeout (node:internal/timers:588:17)
+    at process.processTimers (node:internal/timers:523:7)
+Mode unstuck finished executing, code_return: Action output:
+Path not found, but attempting to navigate anyway using destructive movements.
+!!Code threw exception!!
+Error: NoPath: No path to the goal!
+Stack trace:
+undefined
+
+   [cleanKill stub] Got stuck and couldn't get unstuck
+[base] unstuck_boxed #0 FAIL 34.3s corr=1 fired_s=null kill_s=30.747 moved=0 kills=1 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Code execution triggered catch: NoPath: No path to the goal!
+    at error (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:2:15)
+    at EventEmitter.noPathListener (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:26:17)
+    at EventEmitter.emit (node:events:518:28)
+    at EventEmitter.monitorMovement (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/index.js:478:15)
+    at EventEmitter.emit (node:events:530:35)
+    at tickPhysics (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:85:11)
+    at Timeout.doPhysics [as _onTimeout] (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:72:7)
+    at listOnTimeout (node:internal/timers:588:17)
+    at process.processTimers (node:internal/timers:523:7)
+NoPath: No path to the goal!
+    at error (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:2:15)
+    at EventEmitter.noPathListener (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:26:17)
+    at EventEmitter.emit (node:events:518:28)
+    at EventEmitter.monitorMovement (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/index.js:478:15)
+    at EventEmitter.emit (node:events:530:35)
+    at tickPhysics (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:85:11)
+    at Timeout.doPhysics [as _onTimeout] (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:72:7)
+    at listOnTimeout (node:internal/timers:588:17)
+    at process.processTimers (node:internal/timers:523:7)
+Mode unstuck finished executing, code_return: Action output:
+Path not found, but attempting to navigate anyway using destructive movements.
+!!Code threw exception!!
+Error: NoPath: No path to the goal!
+Stack trace:
+undefined
+
+   [cleanKill stub] Got stuck and couldn't get unstuck
+[base] unstuck_boxed #1 FAIL 34.3s corr=1 fired_s=null kill_s=30.753 moved=0 kills=1 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Code execution triggered catch: NoPath: No path to the goal!
+    at error (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:2:15)
+    at EventEmitter.noPathListener (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:26:17)
+    at EventEmitter.emit (node:events:518:28)
+    at EventEmitter.monitorMovement (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/index.js:478:15)
+    at EventEmitter.emit (node:events:530:35)
+    at tickPhysics (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:85:11)
+    at Timeout.doPhysics [as _onTimeout] (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:72:7)
+    at listOnTimeout (node:internal/timers:588:17)
+    at process.processTimers (node:internal/timers:523:7)
+NoPath: No path to the goal!
+    at error (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:2:15)
+    at EventEmitter.noPathListener (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/lib/goto.js:26:17)
+    at EventEmitter.emit (node:events:518:28)
+    at EventEmitter.monitorMovement (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer-pathfinder/index.js:478:15)
+    at EventEmitter.emit (node:events:530:35)
+    at tickPhysics (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:85:11)
+    at Timeout.doPhysics [as _onTimeout] (<SCRATCH>/opt/upstream-port/mindcraft/node_modules/mineflayer/lib/plugins/physics.js:72:7)
+    at listOnTimeout (node:internal/timers:588:17)
+    at process.processTimers (node:internal/timers:523:7)
+Mode unstuck finished executing, code_return: Action output:
+Path not found, but attempting to navigate anyway using destructive movements.
+!!Code threw exception!!
+Error: NoPath: No path to the goal!
+Stack trace:
+undefined
+
+   [cleanKill stub] Got stuck and couldn't get unstuck
+[base] unstuck_boxed #2 FAIL 34.3s corr=1 fired_s=null kill_s=30.757 moved=0 kills=1 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:digObsidian"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (640, -60, 400) to (635, -60, 403).
+
+[base] unstuck_dig #0 FAIL 51.5s corr=1 fired_s=40.674 kills=0 | (AUTO MESSAGE)Your previous action 'action:digObsidian' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:digObsidian"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (640, -60, 400) to (635, -60, 403).
+
+[base] unstuck_dig #1 FAIL 51.5s corr=1 fired_s=40.932 kills=0 | (AUTO MESSAGE)Your previous action 'action:digObsidian' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:digObsidian"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (640, -60, 400) to (635, -60, 403).
+
+[base] unstuck_dig #2 FAIL 51.5s corr=1 fired_s=40.662 kills=0 | (AUTO MESSAGE)Your previous action 'action:digObsidian' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+
+SUMMARY
+base:unstuck_open            3/3 ok  median 23.2s  dug 0
+base:unstuck_boxed           0/3 ok  median 34.3s  dug 0
+base:unstuck_dig             0/3 ok  median 51.5s  dug 0

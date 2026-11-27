@@ -1,0 +1,910 @@
+{
+ "A_andy42_K1:full_median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    397
+   ]
+  ],
+  "total": 3325
+ },
+ "A_andy42_K1:median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    208
+   ]
+  ],
+  "total": 3136
+ },
+ "A_andy42_K10:full_median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    366
+   ]
+  ],
+  "total": 3294
+ },
+ "A_andy42_K10:median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    188
+   ]
+  ],
+  "total": 3116
+ },
+ "A_qwen36_K1:full_median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    400
+   ]
+  ],
+  "total": 3347
+ },
+ "A_qwen36_K1:median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    274
+   ]
+  ],
+  "total": 3221
+ },
+ "A_qwen36_K10:full_median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    400
+   ]
+  ],
+  "total": 3347
+ },
+ "A_qwen36_K10:median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    1971
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    274
+   ]
+  ],
+  "total": 3221
+ },
+ "B_andy42_K1:full_median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    397
+   ]
+  ],
+  "total": 7663
+ },
+ "B_andy42_K1:median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    208
+   ]
+  ],
+  "total": 7474
+ },
+ "B_andy42_K10:full_median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    742
+   ]
+  ],
+  "total": 8008
+ },
+ "B_andy42_K10:median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    255
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    434
+   ]
+  ],
+  "total": 7700
+ },
+ "B_qwen36_K1:full_median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    400
+   ]
+  ],
+  "total": 7685
+ },
+ "B_qwen36_K1:median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    274
+   ]
+  ],
+  "total": 7559
+ },
+ "B_qwen36_K10:full_median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    719
+   ]
+  ],
+  "total": 8004
+ },
+ "B_qwen36_K10:median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    6309
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    291
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    469
+   ]
+  ],
+  "total": 7754
+ },
+ "C_andy42_K1:full_median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    209
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    377
+   ]
+  ],
+  "total": 4102
+ },
+ "C_andy42_K1:median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    209
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    219
+   ]
+  ],
+  "total": 3944
+ },
+ "C_andy42_K10:full_median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    209
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "retrieved docs (block C)",
+    153
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    835
+   ]
+  ],
+  "total": 4713
+ },
+ "C_andy42_K10:median": {
+  "rows": [
+   [
+    "intro line",
+    202
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    209
+   ],
+   [
+    "INVENTORY",
+    36
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    0
+   ],
+   [
+    "retrieved docs (block C)",
+    88
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    434
+   ]
+  ],
+  "total": 4247
+ },
+ "C_qwen36_K1:full_median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    245
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "retrieved docs (block C)",
+    29
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    386
+   ]
+  ],
+  "total": 4159
+ },
+ "C_qwen36_K1:median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    245
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "retrieved docs (block C)",
+    22
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    275
+   ]
+  ],
+  "total": 4041
+ },
+ "C_qwen36_K10:full_median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    245
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "retrieved docs (block C)",
+    88
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    811
+   ]
+  ],
+  "total": 4643
+ },
+ "C_qwen36_K10:median": {
+  "rows": [
+   [
+    "intro line",
+    33
+   ],
+   [
+    "COMMAND_DOCS",
+    2814
+   ],
+   [
+    "after_docs (name, goal, persona)",
+    173
+   ],
+   [
+    "MEMORY",
+    75
+   ],
+   [
+    "STATS",
+    245
+   ],
+   [
+    "INVENTORY",
+    15
+   ],
+   [
+    "EXAMPLES (+Conversation Begin)",
+    389
+   ],
+   [
+    "HISTORY (+template, generation prompt)",
+    467
+   ]
+  ],
+  "total": 4211
+ }
+}

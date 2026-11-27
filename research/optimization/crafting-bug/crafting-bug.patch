@@ -1,0 +1,780 @@
+diff -ruN a/src/agent/library/skills.js b/src/agent/library/skills.js
+--- a/src/agent/library/skills.js	2026-11-23 21:34:08
++++ b/src/agent/library/skills.js	2026-11-23 21:34:08
+@@ -3,6 +3,7 @@
+ import pf from 'mineflayer-pathfinder';
+ import Vec3 from 'vec3';
+ import settings from "../../../settings.js";
++import { craftFixEnabled, craftAndReport } from '../../utils/craft_fix.js';
+ 
+ const blockPlaceDelay = settings.block_place_delay == null ? 0 : settings.block_place_delay;
+ const useDelay = blockPlaceDelay > 0;
+@@ -99,6 +100,17 @@
+     const inventory = world.getInventoryCounts(bot); //Items in the agents inventory
+     const requiredIngredients = mc.ingredientsFromPrismarineRecipe(recipe); //Items required to use the recipe once.
+     const craftLimit = mc.calculateLimitingResource(inventory, requiredIngredients);
++
++    if (craftFixEnabled()) {
++        // craft_fix.js: one click per server snapshot, and counts read after the craft (extended_commands).
++        const crafted = await craftAndReport(bot, { recipe, itemName, num, craftLimit, craftingTable,
++            ingredients: requiredIngredients, log: (msg) => log(bot, msg) });
++        if (placedTable) {
++            await collectBlock(bot, 'crafting_table', 1);
++        }
++        if (crafted) bot.armorManager.equipAll();
++        return crafted;
++    }
+     
+     await bot.craft(recipe, Math.min(craftLimit.num, num), craftingTable);
+     if(craftLimit.num<num) log(bot, `Not enough ${craftLimit.limitingResource} to craft ${num}, crafted ${craftLimit.num}. You now have ${world.getInventoryCounts(bot)[itemName]} ${itemName}.`);
+diff -ruN a/src/utils/craft_fix.js b/src/utils/craft_fix.js
+--- a/src/utils/craft_fix.js	1969-12-31 16:00:00
++++ b/src/utils/craft_fix.js	2026-11-23 21:34:08
+@@ -0,0 +1,277 @@
++// Crafting for mineflayer 4.39 against Paper 1.21.11, used by skills.craftRecipe when craftFixEnabled().
++// node_modules stay untouched. Evidence and before/after trials: research/optimization/crafting-bug.md.
++//
++// Why mineflayer's bot.craft fails here: Paper answers every full window snapshot (window_items) with
++// one more set_slot for player slot 45 that carries the next state id. mineflayer sends its next click
++// before that set_slot is read, so the click carries an old state id and the server answers it with
++// another full snapshot. mineflayer's syncWindow (used after every crafting-grid click) takes the first
++// snapshot that arrives, which answers an earlier click, so the local window goes back in time. The next
++// clicks are chosen from that old view: the wrong item goes into the grid, the result slot stays empty,
++// bot.craft still resolves, and the crafted item never exists ("you now have undefined X").
++//
++// craftSynced does one click at a time. Each click is sent with state id -1, which makes the server apply
++// it and then send the whole window; the next click waits for that snapshot (and a short quiet gap), so
++// every decision is made from the server's own view. It checks the result slot before taking it, so a
++// craft that did not happen is an error instead of a silent success.
++import settings from '../agent/settings.js';
++import prismarineItem from 'prismarine-item';
++
++// settings.craft_fix (boolean) wins; otherwise it follows settings.extended_commands.
++export function craftFixEnabled(s = settings) {
++    if (typeof s?.craft_fix === 'boolean') return s.craft_fix;
++    return s?.extended_commands === true;
++}
++
++export const CRAFT_DEFAULTS = Object.freeze({
++    clickTimeoutMs: 3000, // no snapshot after this long: give up (the server ignores clicks on a window it closed)
++    quietMs: 20,          // after our snapshot, wait until no window packet arrives for this long
++    firstQuietMs: 100,    // longer gap for the first sync, to absorb snapshots still in flight from earlier clicks
++    openTimeoutMs: 4000,  // crafting table window
++});
++
++export class CraftError extends Error {}
++
++function itemName(bot, id) {
++    return bot.registry?.items?.[id]?.name ?? String(id);
++}
++
++function holds(item, cell) {
++    return !!item && item.type === cell.id && (cell.metadata == null || item.metadata === cell.metadata);
++}
++
++/**
++ * Sends one window click with state id -1 and resolves once the server's full snapshot of that window has
++ * arrived and no further window packet came for quietMs. mineflayer's own window_items/set_slot handlers
++ * (registered before this listener) have already applied the snapshot to `window` by then.
++ */
++export function clickAndWait(bot, window, slot, mouseButton, mode, opts = {}) {
++    const { clickTimeoutMs = CRAFT_DEFAULTS.clickTimeoutMs, quietMs = CRAFT_DEFAULTS.quietMs } = opts;
++    const client = bot._client;
++    const Item = prismarineItem(bot.registry);
++    return new Promise((resolve, reject) => {
++        let gotSnapshot = false;
++        let settled = false;
++        let quietTimer = null;
++        const timer = setTimeout(() => finish(new CraftError('no inventory update from the server')), clickTimeoutMs);
++        function finish(err) {
++            if (settled) return;
++            settled = true;
++            clearTimeout(timer);
++            clearTimeout(quietTimer);
++            client.removeListener('window_items', onItems);
++            client.removeListener('set_slot', onSlot);
++            client.removeListener('close_window', onClose);
++            if (err) reject(err); else resolve();
++        }
++        function arm() {
++            clearTimeout(quietTimer);
++            quietTimer = setTimeout(() => finish(), quietMs);
++        }
++        function onItems(p) {
++            if (p?.windowId === window.id) gotSnapshot = true;
++            if (gotSnapshot) arm();
++        }
++        function onSlot() { if (gotSnapshot) arm(); }
++        function onClose(p) {
++            if (window.id !== 0 && p?.windowId === window.id) finish(new CraftError('the crafting window was closed'));
++        }
++        client.on('window_items', onItems);
++        client.on('set_slot', onSlot);
++        client.on('close_window', onClose);
++        try {
++            client.write('window_click', {
++                windowId: window.id,
++                stateId: -1,
++                slot,
++                mouseButton,
++                mode,
++                changedSlots: [],
++                cursorItem: Item.toNotch(window.selectedItem ?? null),
++            });
++        } catch (err) {
++            finish(err);
++        }
++    });
++}
++
++// No-op click (end of a drag that never started): the server changes nothing and sends the full window.
++export function syncWindow(bot, window, opts = {}) {
++    return clickAndWait(bot, window, -999, 2, 5, opts);
++}
++
++// Grid slots of a recipe in a w x h grid (slot 0 is the result).
++export function recipeCells(recipe, w) {
++    const cells = [];
++    const used = new Set();
++    if (recipe.inShape) {
++        recipe.inShape.forEach((row, y) => row.forEach((ing, x) => {
++            if (ing && ing.id !== -1) {
++                const slot = 1 + x + w * y;
++                cells.push({ slot, id: ing.id, metadata: ing.metadata ?? null });
++                used.add(slot);
++            }
++        }));
++    }
++    if (recipe.ingredients) {
++        let next = 1;
++        for (const ing of recipe.ingredients) {
++            while (used.has(next)) next++;
++            cells.push({ slot: next, id: ing.id, metadata: ing.metadata ?? null });
++            used.add(next);
++        }
++    }
++    return cells;
++}
++
++function countInRange(window, id) {
++    let n = 0;
++    for (let i = window.inventoryStart; i < window.inventoryEnd; i++) {
++        const it = window.slots[i];
++        if (it && it.type === id) n += it.count;
++    }
++    return n;
++}
++
++function gridSlots(window) {
++    const n = window.type === 'minecraft:inventory' ? 4 : 9;
++    return Array.from({ length: n }, (_, i) => i + 1);
++}
++
++// Put the item on the cursor into the inventory part of the window.
++async function stowCursor(bot, window, opts) {
++    for (let guard = 0; window.selectedItem && guard < 4; guard++) {
++        const held = window.selectedItem;
++        const join = window.findItemRange(window.inventoryStart, window.inventoryEnd, held.type, held.metadata, true, held.nbt);
++        const slot = join ? join.slot : window.firstEmptySlotRange(window.inventoryStart, window.inventoryEnd);
++        if (slot === null || slot === undefined) throw new CraftError('no free inventory slot');
++        await clickAndWait(bot, window, slot, 0, 0, opts);
++    }
++    if (window.selectedItem) throw new CraftError('could not put the held item back into the inventory');
++}
++
++// Shift-click everything in the crafting grid back into the inventory.
++async function clearGrid(bot, window, opts) {
++    for (const slot of gridSlots(window)) {
++        if (!window.slots[slot]) continue;
++        await clickAndWait(bot, window, slot, 0, 1, opts);
++        if (window.slots[slot]) throw new CraftError('no free inventory slot to empty the crafting grid');
++    }
++}
++
++async function craftOnce(bot, window, recipe, opts) {
++    const w = window.type === 'minecraft:inventory' ? 2 : 3;
++    const resultName = itemName(bot, recipe.result.id);
++    if (gridSlots(window).some(s => window.slots[s])) await clearGrid(bot, window, opts);
++    for (const cell of recipeCells(recipe, w)) {
++        if (!holds(window.selectedItem, cell)) {
++            await stowCursor(bot, window, opts);
++            const src = window.findItemRange(window.inventoryStart, window.inventoryEnd, cell.id, cell.metadata, false);
++            if (!src) throw new CraftError(`missing ingredient ${itemName(bot, cell.id)}`);
++            await clickAndWait(bot, window, src.slot, 0, 0, opts);
++            if (!holds(window.selectedItem, cell)) throw new CraftError(`could not pick up ${itemName(bot, cell.id)}`);
++        }
++        await clickAndWait(bot, window, cell.slot, 1, 0, opts); // right click: one item into the grid slot
++        if (!holds(window.slots[cell.slot], cell)) throw new CraftError(`${itemName(bot, cell.id)} did not go into the crafting grid`);
++    }
++    await stowCursor(bot, window, opts);
++    const result = window.slots[0];
++    if (!result || result.type !== recipe.result.id)
++        throw new CraftError(`the crafting grid did not produce ${resultName}`);
++    const before = countInRange(window, recipe.result.id);
++    await clickAndWait(bot, window, 0, 0, 1, opts); // shift click: the result goes into the inventory
++    if (countInRange(window, recipe.result.id) - before < recipe.result.count)
++        throw new CraftError(`no free inventory slot for ${resultName}`);
++}
++
++function onceWindowOpen(bot, timeoutMs) {
++    return new Promise((resolve, reject) => {
++        const onOpen = (win) => { clearTimeout(timer); resolve(win); };
++        const timer = setTimeout(() => {
++            bot.removeListener('windowOpen', onOpen);
++            // a window that opens after we gave up would stay open and block later clicks on the inventory
++            const late = (win) => { try { bot.closeWindow(win); } catch (_) { /* already closed */ } };
++            bot.once('windowOpen', late);
++            setTimeout(() => bot.removeListener('windowOpen', late), 3000).unref?.();
++            reject(new CraftError('the crafting table did not open'));
++        }, timeoutMs);
++        bot.once('windowOpen', onOpen);
++    });
++}
++
++/**
++ * Drop-in for bot.craft(recipe, count, craftingTable). Resolves when every craft is in the inventory and
++ * bot.inventory matches the server; throws CraftError when a craft did not happen.
++ */
++export async function craftSynced(bot, recipe, count = 1, craftingTable = null, opts = {}) {
++    opts = { ...CRAFT_DEFAULTS, ...opts };
++    count = parseInt(count ?? 1, 10);
++    if (!recipe) throw new CraftError('no recipe');
++    if (recipe.requiresTable && !craftingTable)
++        throw new CraftError('Recipe requires craftingTable, but one was not supplied: ' + JSON.stringify(recipe));
++    let window = bot.inventory;
++    let failed = null;
++    try {
++        if (bot.currentWindow) bot.closeWindow(bot.currentWindow);
++        if (craftingTable) {
++            const opened = onceWindowOpen(bot, opts.openTimeoutMs);
++            bot.activateBlock(craftingTable).catch(() => {});
++            window = await opened;
++            if (!window.type.startsWith('minecraft:crafting'))
++                throw new CraftError('crafting: non craftingTable used as craftingTable: ' + window.type);
++        }
++        await syncWindow(bot, window, { ...opts, quietMs: opts.firstQuietMs });
++        for (let i = 0; i < count; i++) {
++            if (bot.interrupt_code) break;
++            await craftOnce(bot, window, recipe, opts);
++        }
++    } catch (err) {
++        failed = err;
++    }
++    // Leave nothing in the grid or on the cursor, and leave bot.inventory equal to the server's.
++    try {
++        if (window !== bot.inventory) {
++            if (bot.currentWindow === window) bot.closeWindow(window);
++        } else if (failed && (window.selectedItem || gridSlots(window).some(s => window.slots[s]))) {
++            bot._client.write('close_window', { windowId: 0 }); // the server returns grid and cursor items
++        }
++        await syncWindow(bot, bot.inventory, opts);
++    } catch (err) {
++        failed = failed ?? err;
++    }
++    if (failed) throw failed;
++}
++
++function inventoryCount(bot, name) {
++    let n = 0;
++    for (const it of bot.inventory.items()) if (it.name === name) n += it.count;
++    return n;
++}
++
++/**
++ * The craft-and-report tail of skills.craftRecipe with the fix on. Returns true when at least one item was
++ * crafted. All counts come from the inventory after the craft, so the text never says "undefined".
++ */
++export async function craftAndReport(bot, { recipe, itemName: name, num, craftLimit, craftingTable, log, ingredients = {}, opts = {} }) {
++    const times = Math.min(craftLimit.num, num);
++    const before = inventoryCount(bot, name);
++    let error = null;
++    try {
++        if (!(times >= 1)) throw new CraftError(`not enough ${craftLimit.limitingResource}`);
++        await craftSynced(bot, recipe, times, craftingTable, opts);
++    } catch (err) {
++        error = err;
++    }
++    const after = inventoryCount(bot, name);
++    const made = after - before;
++    const wanted = times * recipe.result.count;
++    if (!error && made >= wanted) {
++        if (craftLimit.num < num) log(`Not enough ${craftLimit.limitingResource} to craft ${num}, crafted ${craftLimit.num}. You now have ${after} ${name}.`);
++        else log(`Successfully crafted ${name}, you now have ${after} ${name}.`);
++        return true;
++    }
++    const reason = error ? error.message : 'the crafted items did not reach the inventory';
++    const have = Object.keys(ingredients).map(k => `${k} ${inventoryCount(bot, k)}`).join(', ');
++    if (made > 0) log(`Crafted ${made} of ${wanted} ${name} (${reason}). You now have ${after} ${name}.${have ? ` Have: ${have}.` : ''}`);
++    else log(`Could not craft ${name}: ${reason}. You have ${after} ${name}.${have ? ` Have: ${have}.` : ''}`);
++    return made > 0;
++}
+diff -ruN a/tests/craft_fix.test.js b/tests/craft_fix.test.js
+--- a/tests/craft_fix.test.js	1969-12-31 16:00:00
++++ b/tests/craft_fix.test.js	2026-11-23 21:34:08
+@@ -0,0 +1,466 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { EventEmitter } from 'node:events';
++import { createRequire } from 'node:module';
++import {
++    craftFixEnabled, clickAndWait, recipeCells, craftSynced, craftAndReport, CraftError
++} from '../src/utils/craft_fix.js';
++
++const require = createRequire(import.meta.url);
++const registry = require('prismarine-registry')('1.21.11');
++const Item = require('prismarine-item')(registry);
++const Recipe = require('prismarine-recipe')(registry).Recipe;
++const injectInventory = require('mineflayer/lib/plugins/inventory.js');
++const injectCraft = require('mineflayer/lib/plugins/craft.js');
++
++const ID = (name) => registry.itemsByName[name].id;
++const FAST = { quietMs: 5, firstQuietMs: 10, clickTimeoutMs: 1000, openTimeoutMs: 500 };
++
++// ---------------------------------------------------------------------------
++// Simulated Paper 1.21.11 window handling (what the live server showed, see crafting-bug.md):
++// - clicks are applied in order whatever their state id;
++// - a click whose state id is not the server's current one (or -1) is answered with a full snapshot
++//   (window_items), otherwise with set_slot for each slot the client predicted wrong;
++// - every full snapshot is followed by set_slot for player slot 45 with window 0's next state id;
++// - every outgoing packet is delivered in its own macrotask (as after async decompression), so a client
++//   that clicks as soon as window_items arrives still holds the previous state id.
++// ---------------------------------------------------------------------------
++const ALL_RECIPES = [];
++for (const [resultId, list] of Object.entries(registry.recipes)) {
++    for (const r of list) ALL_RECIPES.push({ resultId: Number(resultId), r });
++}
++const idOf = (x) => (x == null ? null : typeof x === 'number' ? x : Array.isArray(x) ? x[0] : x.id ?? null);
++
++function trim(matrix) {
++    const rows = matrix.map((row, y) => ({ row, y })).filter(({ row }) => row.some(v => v != null)).map(({ y }) => y);
++    if (!rows.length) return [];
++    const cols = [];
++    for (let x = 0; x < matrix[0].length; x++) if (matrix.some(row => row[x] != null)) cols.push(x);
++    const out = [];
++    for (let y = rows[0]; y <= rows[rows.length - 1]; y++) {
++        const row = [];
++        for (let x = cols[0]; x <= cols[cols.length - 1]; x++) row.push(matrix[y][x] ?? null);
++        out.push(row);
++    }
++    return out;
++}
++const sameMatrix = (a, b) => a.length === b.length && a.every((row, y) => row.length === b[y].length && row.every((v, x) => v === b[y][x]));
++
++function matchRecipe(grid, w) {
++    const matrix = [];
++    for (let y = 0; y < grid.length / w; y++) matrix.push(grid.slice(y * w, y * w + w).map(it => (it ? it.type : null)));
++    const t = trim(matrix);
++    if (!t.length) return null;
++    const flat = t.flat().filter(v => v != null).sort((a, b) => a - b);
++    for (const { r } of ALL_RECIPES) {
++        if (r.inShape) {
++            const shape = trim(r.inShape.map(row => row.map(idOf)));
++            const mirrored = shape.map(row => [...row].reverse());
++            if (sameMatrix(t, shape) || sameMatrix(t, mirrored)) return new Item(idOf(r.result), r.result.count ?? 1);
++        } else if (r.ingredients) {
++            const ing = r.ingredients.map(idOf).sort((a, b) => a - b);
++            if (ing.length === flat.length && ing.every((v, i) => v === flat[i])) return new Item(idOf(r.result), r.result.count ?? 1);
++        }
++    }
++    return null;
++}
++
++const clone = (it) => (it ? new Item(it.type, it.count) : null);
++const same = (a, b) => (!a && !b) || (!!a && !!b && a.type === b.type && a.count === b.count);
++const fromNotch = (n) => Item.fromNotch(n);
++
++class PaperSim {
++    constructor(bot, { trailingSlot45 = true } = {}) {
++        this.bot = bot;
++        this.trailing = trailingSlot45;
++        this.inv = new Array(46).fill(null); // window 0 layout
++        this.table = new Array(10).fill(null); // window 1: 0 result, 1-9 grid
++        this.carried = null;
++        this.open = 0;
++        this.stateId = { 0: 0, 1: 0 };
++        this.remote = { 0: new Array(46).fill(null), 1: new Array(46).fill(null) };
++        this.remoteCarried = null;
++        this.queue = [];
++        this.running = false;
++        this.clicks = 0;
++        this.ignored = 0;
++        bot._client.write = (name, params) => this.enqueue(() => this.receive(name, params));
++    }
++    enqueue(task) {
++        this.queue.push(task);
++        if (!this.running) { this.running = true; setImmediate(() => this.pump()); }
++    }
++    pump() {
++        const task = this.queue.shift();
++        if (task) task();
++        if (this.queue.length) setImmediate(() => this.pump()); else this.running = false;
++    }
++    send(name, packet) { this.enqueue(() => this.bot._client.emit(name, packet)); }
++    // window slot accessors
++    size(w) { return 46; }
++    get(w, i) {
++        if (w === 0) return this.inv[i];
++        if (i <= 9) return this.table[i];
++        return this.inv[i - 1]; // 10-45 -> 9-44
++    }
++    set(w, i, it) {
++        if (w === 0) this.inv[i] = it; else if (i <= 9) this.table[i] = it; else this.inv[i - 1] = it;
++    }
++    grid(w) { return w === 0 ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6, 7, 8, 9]; }
++    invRange(w) { return w === 0 ? [9, 45] : [10, 46]; }
++    recompute(w) {
++        const items = this.grid(w).map(i => this.get(w, i));
++        this.set(w, 0, matchRecipe(items, w === 0 ? 2 : 3));
++    }
++    consume(w) {
++        for (const i of this.grid(w)) {
++            const it = this.get(w, i);
++            if (it) { it.count -= 1; if (it.count <= 0) this.set(w, i, null); }
++        }
++    }
++    insert(w, item, start, end, reverse) {
++        const stack = registry.items[item.type].stackSize;
++        const order = []; for (let i = start; i < end; i++) order.push(i); if (reverse) order.reverse();
++        let left = item.count;
++        for (const i of order) { const s = this.get(w, i); if (left && s && s.type === item.type && s.count < stack) { const m = Math.min(stack - s.count, left); s.count += m; left -= m; } }
++        for (const i of order) { if (left && !this.get(w, i)) { const m = Math.min(stack, left); this.set(w, i, new Item(item.type, m)); left -= m; } }
++        return left;
++    }
++    canFit(w, item, start, end) {
++        const stack = registry.items[item.type].stackSize;
++        let room = 0;
++        for (let i = start; i < end; i++) { const s = this.get(w, i); room += !s ? stack : s.type === item.type ? stack - s.count : 0; }
++        return room >= item.count;
++    }
++    applyClick(w, slot, button, mode) {
++        const [is, ie] = this.invRange(w);
++        if (mode === 5) return; // drag packets: only the no-op "end of a drag that never started" is used
++        if (mode === 0 && slot === -999) { this.carried = null; return; }
++        if (mode === 0 && slot === 0) {
++            const res = this.get(w, 0);
++            if (!res) return;
++            const stack = registry.items[res.type].stackSize;
++            if (!this.carried) this.carried = clone(res);
++            else if (this.carried.type === res.type && this.carried.count + res.count <= stack) this.carried.count += res.count;
++            else return;
++            this.consume(w); this.recompute(w); return;
++        }
++        if (mode === 1 && slot === 0) {
++            for (let guard = 0; guard < 64; guard++) {
++                const res = this.get(w, 0);
++                if (!res || !this.canFit(w, res, is, ie)) break;
++                this.insert(w, res, is, ie, true);
++                this.consume(w); this.recompute(w);
++            }
++            return;
++        }
++        if (mode === 1) {
++            const it = this.get(w, slot);
++            if (!it) return;
++            if (this.grid(w).includes(slot)) {
++                const left = this.insert(w, it, is, ie, false);
++                this.set(w, slot, left ? new Item(it.type, left) : null);
++                this.recompute(w);
++            }
++            return;
++        }
++        if (mode !== 0) return;
++        const s = this.get(w, slot);
++        const c = this.carried;
++        if (button === 0) {
++            if (!c) { this.carried = s; this.set(w, slot, null); }
++            else if (!s) { this.set(w, slot, c); this.carried = null; }
++            else if (s.type === c.type) {
++                const m = Math.min(registry.items[s.type].stackSize - s.count, c.count);
++                s.count += m; c.count -= m; if (!c.count) this.carried = null;
++            } else { this.set(w, slot, c); this.carried = s; }
++        } else if (button === 1) {
++            if (!c) { if (s) { const take = Math.ceil(s.count / 2); this.carried = new Item(s.type, take); s.count -= take; if (!s.count) this.set(w, slot, null); } }
++            else if (!s) { this.set(w, slot, new Item(c.type, 1)); c.count -= 1; if (!c.count) this.carried = null; }
++            else if (s.type === c.type && s.count < registry.items[s.type].stackSize) { s.count += 1; c.count -= 1; if (!c.count) this.carried = null; }
++            else { this.set(w, slot, c); this.carried = s; }
++        }
++        if (this.grid(w).includes(slot)) this.recompute(w);
++    }
++    sendFull(w) {
++        this.stateId[w] += 1;
++        const items = []; for (let i = 0; i < 46; i++) items.push(Item.toNotch(this.get(w, i)));
++        this.send('window_items', { windowId: w, stateId: this.stateId[w], items, carriedItem: Item.toNotch(this.carried) });
++        for (let i = 0; i < 46; i++) this.remote[w][i] = clone(this.get(w, i));
++        this.remoteCarried = clone(this.carried);
++        if (this.trailing) {
++            this.stateId[0] += 1;
++            this.send('set_slot', { windowId: 0, stateId: this.stateId[0], slot: 45, item: Item.toNotch(this.inv[45]) });
++        }
++    }
++    broadcastChanges(w) {
++        for (let i = 0; i < 46; i++) {
++            if (!same(this.get(w, i), this.remote[w][i])) {
++                this.stateId[w] += 1;
++                this.send('set_slot', { windowId: w, stateId: this.stateId[w], slot: i, item: Item.toNotch(this.get(w, i)) });
++                this.remote[w][i] = clone(this.get(w, i));
++            }
++        }
++        if (!same(this.carried, this.remoteCarried)) {
++            this.send('set_cursor_item', { contents: Item.toNotch(this.carried) }); // mineflayer 4.39 ignores this packet
++            this.remoteCarried = clone(this.carried);
++        }
++    }
++    receive(name, p) {
++        if (name === 'window_click') {
++            this.clicks++;
++            if (p.windowId !== this.open) { this.ignored++; return; } // vanilla: clicks for another container are dropped
++            const mismatch = p.stateId !== this.stateId[p.windowId];
++            this.applyClick(p.windowId, p.slot, p.mouseButton, p.mode);
++            for (const cs of p.changedSlots || []) this.remote[p.windowId][cs.location] = fromNotch(cs.item);
++            this.remoteCarried = fromNotch(p.cursorItem);
++            if (mismatch) this.sendFull(p.windowId); else this.broadcastChanges(p.windowId);
++        } else if (name === 'close_window') {
++            const w = this.open;
++            for (const i of this.grid(w)) { const it = this.get(w, i); if (it) { this.insert(0, it, 9, 45, false); this.set(w, i, null); } }
++            this.set(w, 0, null);
++            if (this.carried) { this.insert(0, this.carried, 9, 45, false); this.carried = null; }
++            this.open = 0;
++        }
++    }
++    openTable() {
++        this.enqueue(() => {
++            this.open = 1;
++            this.stateId[1] = 0;
++            this.remote[1] = new Array(46).fill(null);
++            this.send('open_window', { windowId: 1, inventoryType: 'minecraft:crafting', windowTitle: '"Crafting"' });
++            this.sendFull(1);
++        });
++    }
++    closeFromServer() {
++        this.enqueue(() => { this.receive('close_window', { windowId: this.open }); this.send('close_window', { windowId: 1 }); });
++    }
++    give(name, count, slot) { this.inv[slot] = new Item(ID(name), count); }
++    // authoritative counts in the player inventory (9-44), grid and cursor
++    counts() {
++        const c = {};
++        for (let i = 9; i < 45; i++) { const it = this.inv[i]; if (it) c[registry.items[it.type].name] = (c[registry.items[it.type].name] || 0) + it.count; }
++        return c;
++    }
++    leftovers() {
++        return [...this.grid(0).map(i => this.inv[i]), ...this.table.slice(1), this.carried].filter(Boolean).length;
++    }
++}
++
++function clientCounts(bot) {
++    const c = {};
++    for (const it of bot.inventory.items()) c[it.name] = (c[it.name] || 0) + it.count;
++    return c;
++}
++
++async function makeBot(setup, simOpts) {
++    const bot = new EventEmitter();
++    bot._client = new EventEmitter();
++    bot._client.write = () => {};
++    bot.registry = registry;
++    bot.version = '1.21.11';
++    bot.supportFeature = registry.supportFeature;
++    bot.entity = { id: 1 };
++    injectInventory(bot, { hideErrors: true });
++    injectCraft(bot);
++    const sim = new PaperSim(bot, simOpts);
++    setup(sim);
++    bot.activateBlock = async () => { sim.openTable(); };
++    sim.sendFull(0); // initial inventory, as on join
++    await new Promise(r => setTimeout(r, 20));
++    return { bot, sim };
++}
++
++const recipeFor = (bot, name, table = null) => bot.recipesFor(ID(name), null, 1, table)[0];
++// The oak-planks variant of a recipe, flipped upside down: a grid no recipe matches.
++function oakRecipe(name) {
++    return Recipe.find(ID(name)).find(r => r.inShape?.flat().some(i => i.id === ID('oak_planks')));
++}
++function upsideDown(recipe) {
++    recipe.inShape = [...recipe.inShape].reverse();
++    return recipe;
++}
++const TABLE = { position: { x: 2, y: 0, z: 0 }, name: 'crafting_table' };
++
++// ---------------------------------------------------------------------------
++// Settings gate
++// ---------------------------------------------------------------------------
++test('craftFixEnabled follows extended_commands unless craft_fix is a boolean', () => {
++    assert.equal(craftFixEnabled({}), false);
++    assert.equal(craftFixEnabled({ extended_commands: false }), false);
++    assert.equal(craftFixEnabled({ extended_commands: true }), true);
++    assert.equal(craftFixEnabled({ extended_commands: 'true' }), false);
++    assert.equal(craftFixEnabled({ extended_commands: true, craft_fix: false }), false);
++    assert.equal(craftFixEnabled({ extended_commands: false, craft_fix: true }), true);
++    assert.equal(craftFixEnabled(null), false);
++});
++
++test('recipeCells maps shapes and shapeless recipes onto grid slots', () => {
++    const pick = Recipe.find(ID('wooden_pickaxe'))[0];
++    assert.deepEqual(recipeCells(pick, 3).map(c => c.slot), [1, 2, 3, 5, 8]);
++    const stick = Recipe.find(ID('stick'))[0];
++    assert.deepEqual(recipeCells(stick, 2).map(c => c.slot), [1, 3]);
++    assert.deepEqual(recipeCells(stick, 3).map(c => c.slot), [1, 4]);
++    const planks = Recipe.find(ID('oak_planks'))[0];
++    assert.equal(recipeCells(planks, 2).length, 1);
++});
++
++// ---------------------------------------------------------------------------
++// The bug: mineflayer 4.39 bot.craft (with the REPO's patch) against the simulated Paper behaviour
++// ---------------------------------------------------------------------------
++// mineflayer's once() keeps a 20 s timer after it resolves; unref long timers so the file ends promptly.
++async function withUnrefLongTimers(fn) {
++    const orig = globalThis.setTimeout;
++    globalThis.setTimeout = (cb, ms, ...args) => { const t = orig(cb, ms, ...args); if (ms >= 10000) t.unref?.(); return t; };
++    try { return await fn(); } finally { globalThis.setTimeout = orig; }
++}
++
++test('baseline: mineflayer bot.craft loses crafts when Paper sends the trailing slot-45 update', () => withUnrefLongTimers(async () => {
++    let lost = 0; let desync = 0;
++    for (const [name, count, give] of [['oak_planks', 3, [['oak_log', 5, 36]]], ['stick', 2, [['oak_planks', 6, 36]]]]) {
++        const { bot, sim } = await makeBot(s => give.forEach(g => s.give(...g)));
++        const before = sim.counts()[name] || 0;
++        try { await bot.craft(recipeFor(bot, name), count, null); } catch (_) { /* counted below */ }
++        await new Promise(r => setTimeout(r, 50));
++        const got = (sim.counts()[name] || 0) - before;
++        if (got < count * 4) lost++;
++        if (JSON.stringify(clientCounts(bot)) !== JSON.stringify(sim.counts())) desync++;
++    }
++    assert.ok(lost + desync > 0, 'the simulated server should reproduce the lost-craft bug');
++}));
++
++test('control: without the trailing slot-45 update mineflayer bot.craft works in the simulation', () => withUnrefLongTimers(async () => {
++    const { bot, sim } = await makeBot(s => s.give('oak_log', 5, 36), { trailingSlot45: false });
++    await bot.craft(recipeFor(bot, 'oak_planks'), 3, null);
++    await new Promise(r => setTimeout(r, 50));
++    assert.equal(sim.counts().oak_planks, 12);
++}));
++
++// ---------------------------------------------------------------------------
++// The fix
++// ---------------------------------------------------------------------------
++test('craftSynced: 2x2 crafts give the exact count and the client matches the server', async () => {
++    for (const [name, count, give, expected] of [
++        ['oak_planks', 1, [['oak_log', 3, 36]], 4],
++        ['oak_planks', 3, [['oak_log', 5, 36], ['birch_log', 2, 37]], 12],
++        ['stick', 2, [['oak_planks', 6, 36], ['oak_log', 2, 9]], 8],
++        ['crafting_table', 1, [['oak_planks', 5, 40], ['stick', 2, 12]], 1],
++    ]) {
++        const { bot, sim } = await makeBot(s => give.forEach(g => s.give(...g)));
++        const before = sim.counts()[name] || 0;
++        await craftSynced(bot, recipeFor(bot, name), count, null, FAST);
++        assert.equal((sim.counts()[name] || 0) - before, expected, `${name} x${count} on the server`);
++        assert.deepEqual(clientCounts(bot), sim.counts(), `${name}: bot.inventory equals the server right after the craft`);
++        assert.equal(sim.leftovers(), 0, `${name}: nothing left in the grid or on the cursor`);
++    }
++});
++
++test('craftSynced: 3x3 crafts at a table, from split stacks, close the window and sync the inventory', async () => {
++    for (const [name, count, give, expected] of [
++        ['wooden_pickaxe', 1, [['oak_planks', 4, 36], ['stick', 3, 37], ['dirt', 10, 38]], 1],
++        ['wooden_pickaxe', 2, [['oak_planks', 7, 36], ['stick', 5, 37]], 2],
++        ['wooden_pickaxe', 1, [['oak_planks', 1, 36], ['dirt', 5, 39], ['oak_planks', 1, 13], ['oak_planks', 1, 29], ['stick', 1, 43], ['stick', 1, 24]], 1],
++        ['stone_pickaxe', 1, [['cobblestone', 5, 36], ['stick', 3, 37]], 1],
++        ['furnace', 1, [['cobblestone', 9, 36]], 1],
++        ['chest', 1, [['oak_planks', 9, 36]], 1],
++    ]) {
++        const { bot, sim } = await makeBot(s => give.forEach(g => s.give(...g)));
++        const before = sim.counts()[name] || 0;
++        await craftSynced(bot, recipeFor(bot, name, TABLE), count, TABLE, FAST);
++        assert.equal((sim.counts()[name] || 0) - before, expected, `${name} x${count} on the server`);
++        assert.equal(sim.open, 0, 'table window closed');
++        assert.equal(bot.currentWindow, null);
++        assert.deepEqual(clientCounts(bot), sim.counts(), `${name}: bot.inventory equals the server right after the craft`);
++        assert.equal(sim.leftovers(), 0);
++    }
++});
++
++test('craftSynced: a snapshot still in flight from an earlier click does not mislead it', async () => {
++    const { bot, sim } = await makeBot(s => s.give('oak_log', 4, 36));
++    // an earlier click with a stale state id (e.g. an equip right before the craft): its snapshot is in flight
++    bot._client.write('window_click', { windowId: 0, stateId: 999, slot: 36, mouseButton: 0, mode: 0, changedSlots: [], cursorItem: Item.toNotch(null) });
++    await craftSynced(bot, recipeFor(bot, 'oak_planks'), 4, null, FAST);
++    assert.equal(sim.counts().oak_planks, 16);
++    assert.deepEqual(clientCounts(bot), sim.counts());
++});
++
++test('craftSynced: a grid that produces nothing is an error, and the items go back', async () => {
++    const { bot, sim } = await makeBot(s => { s.give('oak_planks', 4, 36); s.give('stick', 2, 37); });
++    const bogus = upsideDown(oakRecipe('wooden_pickaxe')); // no such recipe
++    await assert.rejects(craftSynced(bot, bogus, 1, TABLE, FAST), (err) => err instanceof CraftError && /did not produce wooden_pickaxe/.test(err.message));
++    assert.deepEqual(sim.counts(), { oak_planks: 4, stick: 2 });
++    assert.deepEqual(clientCounts(bot), sim.counts());
++    assert.equal(sim.leftovers(), 0);
++});
++
++test('craftSynced: missing ingredient is an error naming the item', async () => {
++    const { bot } = await makeBot(s => s.give('oak_planks', 3, 36));
++    await assert.rejects(craftSynced(bot, oakRecipe('wooden_pickaxe'), 1, TABLE, FAST), /missing ingredient stick/);
++});
++
++test('craftSynced: the server closing the table window ends the craft without waiting for timeouts', async () => {
++    const { bot, sim } = await makeBot(s => { s.give('oak_planks', 9, 36); s.give('stick', 6, 37); });
++    const origWrite = bot._client.write;
++    let n = 0;
++    bot._client.write = (name, p) => { if (name === 'window_click' && ++n === 4) sim.closeFromServer(); return origWrite(name, p); };
++    const t0 = Date.now();
++    await assert.rejects(craftSynced(bot, recipeFor(bot, 'wooden_pickaxe', TABLE), 3, TABLE, { ...FAST, clickTimeoutMs: 5000 }), CraftError);
++    assert.ok(Date.now() - t0 < 2000, 'no 5 s click timeout');
++    assert.deepEqual(clientCounts(bot), sim.counts());
++});
++
++test('craftSynced: a table that never opens fails after openTimeoutMs', async () => {
++    const { bot } = await makeBot(s => { s.give('oak_planks', 3, 36); s.give('stick', 2, 37); });
++    bot.activateBlock = async () => {}; // out of reach: the server never opens it
++    await assert.rejects(craftSynced(bot, recipeFor(bot, 'wooden_pickaxe', TABLE), 1, TABLE, FAST), /did not open/);
++});
++
++test('craftSynced: interrupt stops between crafts', async () => {
++    const { bot, sim } = await makeBot(s => s.give('oak_log', 10, 36));
++    let crafted = 0;
++    bot.on('setWindowItems:0', () => { if ((sim.counts().oak_planks || 0) >= 8) bot.interrupt_code = true; crafted = sim.counts().oak_planks; });
++    await craftSynced(bot, recipeFor(bot, 'oak_planks'), 10, null, FAST);
++    assert.ok(sim.counts().oak_planks < 40);
++    assert.deepEqual(clientCounts(bot), sim.counts());
++    assert.ok(crafted >= 8);
++});
++
++test('clickAndWait resolves on the snapshot for its window and times out when none comes', async () => {
++    const { bot, sim } = await makeBot(s => s.give('dirt', 5, 36));
++    await clickAndWait(bot, bot.inventory, 36, 0, 0, FAST);
++    assert.equal(bot.inventory.selectedItem?.name, 'dirt');
++    await clickAndWait(bot, bot.inventory, 20, 0, 0, FAST);
++    assert.equal(bot.inventory.slots[20]?.count, 5);
++    sim.open = 1; // server has another container open: clicks on window 0 are dropped
++    await assert.rejects(clickAndWait(bot, bot.inventory, 20, 0, 0, { ...FAST, clickTimeoutMs: 100 }), /no inventory update/);
++});
++
++// ---------------------------------------------------------------------------
++// Result text
++// ---------------------------------------------------------------------------
++test('craftAndReport: counts come from the inventory after the craft (never "undefined")', async () => {
++    const { bot } = await makeBot(s => s.give('oak_log', 2, 36));
++    const lines = [];
++    const ok = await craftAndReport(bot, { recipe: recipeFor(bot, 'oak_planks'), itemName: 'oak_planks', num: 1,
++        craftLimit: { num: 2, limitingResource: 'oak_log' }, craftingTable: null, log: l => lines.push(l), opts: FAST });
++    assert.equal(ok, true);
++    assert.deepEqual(lines, ['Successfully crafted oak_planks, you now have 4 oak_planks.']);
++
++    const lines2 = [];
++    await craftAndReport(bot, { recipe: recipeFor(bot, 'oak_planks'), itemName: 'oak_planks', num: 3,
++        craftLimit: { num: 1, limitingResource: 'oak_log' }, craftingTable: null, log: l => lines2.push(l), opts: FAST });
++    assert.deepEqual(lines2, ['Not enough oak_log to craft 3, crafted 1. You now have 8 oak_planks.']);
++});
++
++test('craftAndReport: a failed craft says so, with the counts it has', async () => {
++    const { bot } = await makeBot(s => { s.give('oak_planks', 4, 36); s.give('stick', 2, 37); });
++    const bogus = upsideDown(oakRecipe('wooden_pickaxe'));
++    const lines = [];
++    const ok = await craftAndReport(bot, { recipe: bogus, itemName: 'wooden_pickaxe', num: 1,
++        craftLimit: { num: 1, limitingResource: null }, craftingTable: TABLE, ingredients: { oak_planks: 3, stick: 2 },
++        log: l => lines.push(l), opts: FAST });
++    assert.equal(ok, false);
++    assert.equal(lines.length, 1);
++    assert.match(lines[0], /^Could not craft wooden_pickaxe: the crafting grid did not produce wooden_pickaxe\. You have 0 wooden_pickaxe\. Have: oak_planks 4, stick 2\.$/);
++    assert.doesNotMatch(lines[0], /undefined/);
++});

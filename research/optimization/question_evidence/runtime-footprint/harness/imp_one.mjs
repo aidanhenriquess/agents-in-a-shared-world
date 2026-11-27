@@ -1,0 +1,11 @@
+const MC = process.argv[2]; const what = process.argv[3];
+const { createRequire } = await import('module');
+const require = createRequire(MC + '/package.json');
+const { setSettings } = await import(MC + '/src/agent/settings.js');
+setSettings({ ...(await import(MC + '/settings.js')).default, minecraft_version: '1.21.11' });
+require('mineflayer'); require('minecraft-data')('1.21.11');
+await import(MC + '/src/utils/mcdata.js');
+global.gc(); const a = process.memoryUsage(); const c0 = process.cpuUsage().user;
+if (what.startsWith('pkg:')) require(what.slice(4)); else await import(MC + '/' + what);
+global.gc(); const b = process.memoryUsage(); const c1 = process.cpuUsage().user;
+console.log(what.padEnd(40), 'dRSS', ((b.rss-a.rss)/2**20).toFixed(0), 'dHeap', ((b.heapUsed-a.heapUsed)/2**20).toFixed(0), 'cpu_ms', ((c1-c0)/1000).toFixed(0));

@@ -1,0 +1,661 @@
+{
+  "category": "crafting_processing",
+  "functions": [
+    {
+      "name": "listRecipesFor",
+      "layer": "query",
+      "description": "List crafting recipes that produce an item: ingredients, grid shape, whether a crafting table is required, result count, and recipeIndex. Per recipe, also reports which ingredients (and which station) the bot currently lacks. Optional flag includes recipes the inventory cannot currently supply.",
+      "params": [
+        {"name": "item", "type": "string", "description": "result item name"},
+        {"name": "includeUnavailable", "type": "boolean", "description": "include recipes lacking materials (default true)"}
+      ],
+      "mineflayer_basis": "bot.recipesAll(itemId, null, true) / bot.recipesFor(itemId, null, 1, table); prismarine-recipe fields inShape, ingredients, requiresTable, result; compare ingredients to bot.inventory counts and bot.findBlock for table",
+      "complexity": "S",
+      "example_uses": [
+        "Check which alternative ingredients can make planks or a boat before collecting materials",
+        "Find out whether a shaped item fits the 2x2 inventory grid or needs a table",
+        "Report exactly which ingredient is short for a recipe to decide what to gather next"
+      ],
+      "implementation_notes": "Goes beyond !getCraftingPlan/!craftable by exposing all variants with recipeIndex (consumed by craftItemAt) and a per-recipe missing-ingredient/missing-station list (Voyager craftHelper / Odyssey failedCraftFeedback style: sort by fewest missing).",
+      "merged_from": ["listRecipesFor", "explainCraftFailure"],
+      "raw_refs": ["d-crafting", "h-voyager-odyssey"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/craftHelper.js",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/primitiveAPIs.js"
+      ]
+    },
+    {
+      "name": "listRecipesUsing",
+      "layer": "query",
+      "description": "List recipes (crafting and processing) that consume a given item as an ingredient.",
+      "params": [
+        {"name": "item", "type": "string", "description": "ingredient item name"}
+      ],
+      "mineflayer_basis": "Scan bot.recipesAll over all registry items (bot.registry.itemsArray) and filter ingredients; merge with static processing recipe table",
+      "complexity": "S",
+      "example_uses": [
+        "Discover what an unknown item found in a container can be turned into",
+        "Decide whether a surplus material is worth keeping for a later recipe"
+      ],
+      "implementation_notes": "Cache the reverse index at startup; include processing recipes from getProcessingRecipes data.",
+      "merged_from": ["listRecipesUsing"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Smelting"
+      ]
+    },
+    {
+      "name": "getProcessingRecipes",
+      "layer": "query",
+      "description": "Return smelting, blast-smelting, smoking, campfire cooking, stonecutting and smithing recipes by input item or output item, including station type and cook time.",
+      "params": [
+        {"name": "item", "type": "string", "description": "input or output item name"},
+        {"name": "direction", "type": "string", "description": "'input' or 'output'"},
+        {"name": "station", "type": "string", "description": "optional station filter"}
+      ],
+      "mineflayer_basis": "minecraft-data recipes.json lacks these; ship a static JSON generated from the vanilla datapack/wiki (Smelting, Stonecutter, Smithing pages) and read via fs",
+      "complexity": "M",
+      "example_uses": [
+        "Learn that raw iron needs a furnace or blast furnace and how long it takes",
+        "Find the cheapest way to get stairs: stonecutter ratio versus crafting ratio"
+      ],
+      "implementation_notes": "Replaces the hard-coded isSmeltable/getItemSmeltingIngredient heuristics in mcdata.js with a data table; datapack generation script needed.",
+      "merged_from": ["getProcessingRecipes"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://minecraft.wiki/w/Smelting",
+        "https://minecraft.wiki/w/Stonecutter",
+        "https://minecraft.wiki/w/Smithing_Table",
+        "https://minecraft.wiki/w/Blast_Furnace"
+      ]
+    },
+    {
+      "name": "getFuelValue",
+      "layer": "query",
+      "description": "Burn time and number of items processed per unit for an item used as furnace fuel (or all fuels in inventory, ranked).",
+      "params": [
+        {"name": "item", "type": "string", "description": "item name, or empty for all inventory fuels"}
+      ],
+      "mineflayer_basis": "Static fuel table (Smelting wiki) + bot.inventory.items()",
+      "complexity": "S",
+      "example_uses": [
+        "Choose which of several fuels to load for a 64-item batch",
+        "Check whether a bucket in inventory is usable as fuel"
+      ],
+      "implementation_notes": "Generalises mcdata.getFuelSmeltOutput which only knows 6 fuels.",
+      "merged_from": ["getFuelValue"],
+      "raw_refs": ["d-crafting"],
+      "sources": ["https://minecraft.wiki/w/Smelting"]
+    },
+    {
+      "name": "craftItemAt",
+      "layer": "skill",
+      "description": "Craft an item using a specific recipe variant, either in the inventory grid or at a crafting table at given coordinates. Optional flags: craft missing intermediate ingredients first, and place a table from inventory if none is available. Defaults do not auto-place or auto-collect tables.",
+      "params": [
+        {"name": "item", "type": "string", "description": "result item"},
+        {"name": "count", "type": "number", "description": "craft operations"},
+        {"name": "x", "type": "number", "description": "table x (omit for inventory grid)"},
+        {"name": "y", "type": "number", "description": "table y"},
+        {"name": "z", "type": "number", "description": "table z"},
+        {"name": "recipeIndex", "type": "number", "description": "which recipe variant from listRecipesFor"},
+        {"name": "craftIntermediates", "type": "boolean", "description": "craft missing intermediate ingredients first (default false)"},
+        {"name": "placeTableIfMissing", "type": "boolean", "description": "place a crafting table from inventory if none at coordinates (default false)"}
+      ],
+      "mineflayer_basis": "bot.recipesFor(id,null,1,tableBlock)[recipeIndex]; bot.craft(recipe,count,tableBlock); pathfinder GoalNear; recursion over recipe ingredients via bot.recipesFor",
+      "complexity": "M",
+      "example_uses": [
+        "Craft with a table that sits at a specific location",
+        "Pick the oak-plank variant of a recipe instead of the first match",
+        "Craft a full iron pickaxe from raw materials by crafting sticks, planks and ingots-as-needed in one call"
+      ],
+      "implementation_notes": "More general replacement for skills.craftRecipe (which auto-places a table and picks the first recipe). Recursive mode follows Voyager/Odyssey craftItem (need_crafting_table / recursive flags).",
+      "merged_from": ["craftRecipeAt", "craftItemRecursive"],
+      "raw_refs": ["d-crafting", "h-voyager-odyssey"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/craftItem.js",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/primitiveAPIs.js"
+      ]
+    },
+    {
+      "name": "craftFromGrid",
+      "layer": "skill",
+      "description": "Place specified item stacks (identified by name and optional data filter such as potion or enchantment contents) into a 2x2 or 3x3 crafting grid layout and take whatever result appears in the output slot, including special recipes not in the recipe registry (dyeing, book duplication, banner copying, tipped arrows).",
+      "params": [
+        {"name": "grid", "type": "array", "description": "9 (or 4) item descriptors (name plus optional data filter) or null, in row-major order"},
+        {"name": "count", "type": "number", "description": "repeat count"},
+        {"name": "x", "type": "number", "description": "table x (optional; omit for inventory grid)"},
+        {"name": "y", "type": "number", "description": "table y"},
+        {"name": "z", "type": "number", "description": "table z"}
+      ],
+      "mineflayer_basis": "bot.openBlock(table) or bot.inventory; bot.moveSlotItem / clickWindow into slots 1-9, read slot 0, bot.putAway(0); data filter via potion_contents / written_book_content components",
+      "complexity": "M",
+      "example_uses": [
+        "Dye leather armor or copy a banner (special recipes absent from recipesFor)",
+        "Experiment with an unknown ingredient arrangement to see what it makes",
+        "Surround a lingering potion with arrows to get tipped arrows",
+        "Craft copies of a written book onto writable books"
+      ],
+      "implementation_notes": "Mirror craft.js startClicking; verify result slot item before putAway; return items to inventory on empty result. Book copy: written_book + writable_book in grid (a copy of a copy cannot be copied; return that fact).",
+      "merged_from": ["craftFromGrid", "arrangeCraftingGrid", "copyWrittenBook"],
+      "raw_refs": ["d-crafting", "d-enchant-brew", "d-communication"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/anvil.js",
+        "https://minecraft.wiki/w/Tipped_Arrow",
+        "https://minecraft.wiki/w/Book_and_Quill"
+      ]
+    },
+    {
+      "name": "viewStationAt",
+      "layer": "query",
+      "description": "Open the workstation or container-like block at coordinates, report window type and every slot's contents (with furnace input/fuel/output and fuel/progress if applicable), then close it.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"}
+      ],
+      "mineflayer_basis": "bot.openBlock(block) -> window.type, window.slots; bot.openFurnace -> inputItem()/fuelItem()/outputItem(), fuel/progress; bot.closeWindow",
+      "complexity": "S",
+      "example_uses": [
+        "See what is currently cooking in a smoker",
+        "Check what is left in an anvil or smithing window after an interrupted action",
+        "Check whether smelting has finished at a furnace"
+      ],
+      "implementation_notes": "Generalises !viewChest/clearNearestFurnace reads to any window type incl. blast furnace, smoker, smithing, loom. Read-only counterpart to loadFurnaceAt.",
+      "merged_from": ["viewStationAt", "inspectFurnaceAt"],
+      "raw_refs": ["d-crafting", "h-voyager-odyssey"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Smelting",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/smeltItem.js"
+      ]
+    },
+    {
+      "name": "loadFurnaceAt",
+      "layer": "skill",
+      "description": "Insert an input item stack and a fuel stack into the furnace, blast furnace or smoker at coordinates and close it without waiting.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "input", "type": "string", "description": "input item"},
+        {"name": "inputCount", "type": "number", "description": "count"},
+        {"name": "fuel", "type": "string", "description": "fuel item"},
+        {"name": "fuelCount", "type": "number", "description": "count"}
+      ],
+      "mineflayer_basis": "bot.openFurnace(block); furnace.putInput(id,null,n); furnace.putFuel(id,null,n)",
+      "complexity": "S",
+      "example_uses": [
+        "Start a batch of ore smelting then leave to do other tasks",
+        "Load a smoker with raw food before travelling elsewhere"
+      ],
+      "implementation_notes": "Non-blocking counterpart to smeltItemsAt; allows multi-furnace parallelism.",
+      "merged_from": ["loadFurnaceAt"],
+      "raw_refs": ["d-crafting", "h-voyager-odyssey"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Blast_Furnace",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/smeltItem.js",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/primitiveAPIs.js"
+      ]
+    },
+    {
+      "name": "takeFromFurnaceAt",
+      "layer": "skill",
+      "description": "Take output, input and/or fuel stacks from the furnace, blast furnace or smoker at coordinates into inventory.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "slots", "type": "array", "description": "subset of ['output','input','fuel']"}
+      ],
+      "mineflayer_basis": "furnace.takeOutput(), takeInput(), takeFuel()",
+      "complexity": "S",
+      "example_uses": [
+        "Collect finished ingots and the experience stored in the furnace",
+        "Remove unfinished input to cancel a batch"
+      ],
+      "implementation_notes": "More general replacement for skills.clearNearestFurnace (coords, slot subset, any furnace type).",
+      "merged_from": ["takeFromFurnaceAt"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Smelting"
+      ]
+    },
+    {
+      "name": "smeltItemsAt",
+      "layer": "skill",
+      "description": "Load a furnace-family block (furnace, blast furnace, smoker) at coordinates with an input and chosen fuel, wait until the requested count is produced (or a timeout), then collect the output. Campfire cooking is covered by useHeldItemOnBlockAt.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "input", "type": "string", "description": "input item"},
+        {"name": "count", "type": "number", "description": "items to process"},
+        {"name": "fuel", "type": "string", "description": "fuel item (optional)"}
+      ],
+      "mineflayer_basis": "openFurnace, putInput/putFuel, furnace 'update' event (progress/fuel), takeOutput",
+      "complexity": "M",
+      "example_uses": [
+        "Smelt raw iron in a blast furnace for double speed",
+        "Cook raw meat in a smoker at a chosen location"
+      ],
+      "implementation_notes": "Replaces skills.smeltItem: explicit station coords, station type validated against input via getProcessingRecipes, timeout derived from cook time x count, fixes the unreliable furnace.fuel check by using the update event.",
+      "merged_from": ["smeltItemsAt", "cookItemsAt"],
+      "raw_refs": ["d-crafting", "d-farming"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Blast_Furnace",
+        "https://minecraft.wiki/w/Smoker"
+      ]
+    },
+    {
+      "name": "waitForStationProgress",
+      "layer": "skill",
+      "description": "Wait until the output slot of a furnace-family block at coordinates holds at least N items, or until a timeout elapses, and report state.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "minOutput", "type": "number", "description": "items required"},
+        {"name": "timeoutSeconds", "type": "number", "description": "maximum wait"}
+      ],
+      "mineflayer_basis": "openFurnace + furnace 'update' event; furnace.outputItem()",
+      "complexity": "S",
+      "example_uses": [
+        "Idle near a smelter until a batch finishes",
+        "Poll a furnace periodically while doing another task"
+      ],
+      "implementation_notes": "Must keep window closed between polls to avoid blocking other actions; reopen on interval.",
+      "merged_from": ["waitForStationProgress"],
+      "raw_refs": ["d-crafting"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+    },
+    {
+      "name": "useHeldItemOnBlockAt",
+      "layer": "command",
+      "description": "Equip a named item, then use it on the block at coordinates (optionally choosing the face and sneaking), e.g. place food on a campfire, apply a tool, or use bone meal.",
+      "params": [
+        {"name": "item", "type": "string", "description": "item to hold"},
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "face", "type": "string", "description": "top/bottom/north/south/east/west"},
+        {"name": "sneak", "type": "boolean", "description": "sneak while using"}
+      ],
+      "mineflayer_basis": "bot.equip(item,'hand'); bot.activateBlock(block, directionVec, cursorPos); bot.setControlState('sneak')",
+      "complexity": "S",
+      "example_uses": [
+        "Put raw salmon on a campfire to cook it, or ignite a campfire with flint and steel",
+        "Use a shovel on a lit campfire, or bone meal on a crop block"
+      ],
+      "implementation_notes": "More general replacement for !useOn / skills.activateNearestBlock (coordinates, face, sneak instead of nearest-by-type). Campfire holds up to 4 items; they pop out when done.",
+      "merged_from": ["useHeldItemOnBlockAt"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Campfire"
+      ]
+    },
+    {
+      "name": "useAnvilAt",
+      "layer": "skill",
+      "description": "At the anvil at coordinates, put a first item and an optional second item (repair material, enchanted book, same-type item) and/or an optional new custom name (empty string clears), then take the result. Reports experience level cost, and any server error text.",
+      "params": [
+        {"name": "x", "type": "number", "description": "anvil x"},
+        {"name": "y", "type": "number", "description": "anvil y"},
+        {"name": "z", "type": "number", "description": "anvil z"},
+        {"name": "itemA", "type": "string", "description": "first slot item"},
+        {"name": "itemB", "type": "string", "description": "optional second slot item"},
+        {"name": "newName", "type": "string", "description": "optional custom display name"}
+      ],
+      "mineflayer_basis": "bot.openAnvil(block); anvil.combine(itemOne,itemTwo,name) / anvil.rename(item,name); XP check via bot.experience.level",
+      "complexity": "M",
+      "example_uses": [
+        "Repair a pickaxe with iron ingots",
+        "Merge an enchanted book onto a sword",
+        "Set a custom name on a name tag, book, banner or tool, or clear an existing name"
+      ],
+      "implementation_notes": "Anvil ids include chipped_anvil and damaged_anvil. Catch 'Not enough xp', 'Too Expensive' (cost >= 40) and 'Not anvil-able' errors and return them as plain text; check bot.experience.level first. Name length limit 50 on Java (some versions lower). Hybrid command/skill; implement as skill with an optional !command wrapper.",
+      "merged_from": ["anvilCombineAt", "anvilRenameAt", "useAnvil", "useAnvilAt", "renameItemAtAnvil", "renameItem", "combineItemsAtStation"],
+      "raw_refs": ["d-crafting", "d-enchant-brew", "d-animals", "d-communication", "d-survival", "h-mineflayer-api"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/anvil.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/examples/anvil.js",
+        "https://minecraft.wiki/w/Anvil",
+        "https://minecraft.wiki/w/Anvil_mechanics",
+        "https://minecraft.wiki/w/Name_Tag",
+        "https://minecraft.wiki/w/Item_repair"
+      ]
+    },
+    {
+      "name": "previewAnvilAt",
+      "layer": "query",
+      "description": "Place items (and optional name) in the anvil at coordinates, read the level cost and result item shown, then return the inputs without taking the result.",
+      "params": [
+        {"name": "x", "type": "number", "description": "anvil x"},
+        {"name": "y", "type": "number", "description": "anvil y"},
+        {"name": "z", "type": "number", "description": "anvil z"},
+        {"name": "itemA", "type": "string", "description": "first slot item"},
+        {"name": "itemB", "type": "string", "description": "optional second slot item"},
+        {"name": "newName", "type": "string", "description": "optional name"}
+      ],
+      "mineflayer_basis": "anvil window slots 0/1 via moveSlotItem; craft_progress_bar property 0 = repair cost; read slot 2; putAway slots 0/1",
+      "complexity": "M",
+      "example_uses": [
+        "Check whether a repair exceeds the 39-level limit",
+        "Compare cost of two orders of merging books"
+      ],
+      "implementation_notes": "Cost arrives as window property id 0 via craft_progress_bar; return inputs to inventory on close. Expose without committing.",
+      "merged_from": ["previewAnvilCostAt", "previewAnvil"],
+      "raw_refs": ["d-crafting", "d-enchant-brew"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/anvil.js",
+        "https://minecraft.wiki/w/Anvil",
+        "https://minecraft.wiki/w/Anvil_mechanics"
+      ]
+    },
+    {
+      "name": "useSmithingTableAt",
+      "layer": "skill",
+      "description": "Put a template, a base item and an addition item into the smithing table at coordinates and take the result (netherite upgrade, armor trim).",
+      "params": [
+        {"name": "x", "type": "number", "description": "table x"},
+        {"name": "y", "type": "number", "description": "table y"},
+        {"name": "z", "type": "number", "description": "table z"},
+        {"name": "template", "type": "string", "description": "template item"},
+        {"name": "base", "type": "string", "description": "base gear item"},
+        {"name": "addition", "type": "string", "description": "material item"}
+      ],
+      "mineflayer_basis": "bot.openBlock(smithing_table); bot.moveSlotItem/clickWindow to slots 0,1,2; take output slot 3 via bot.putAway(3); window type minecraft:smithing",
+      "complexity": "M",
+      "example_uses": [
+        "Upgrade diamond gear to netherite",
+        "Apply a trim pattern in a chosen material to armor"
+      ],
+      "implementation_notes": "No mineflayer helper exists; slot indices from wiki, verify on server; check result slot non-empty before putAway. Template duplication is a crafting-grid recipe (craftItemAt / craftFromGrid).",
+      "merged_from": ["smithingApplyAt", "smithItems"],
+      "raw_refs": ["d-crafting", "gap-item-use-timing-and-1-21-features"],
+      "sources": [
+        "https://minecraft.wiki/w/Smithing_Table",
+        "https://minecraft.wiki/w/Armor_Trims",
+        "https://minecraft.wiki/w/Smithing_Template",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "useGrindstoneAt",
+      "layer": "skill",
+      "description": "Put one or two items in the grindstone at coordinates and take the output (removes non-curse enchantments from one item, or merges durability of two same-type items), reporting experience gained.",
+      "params": [
+        {"name": "x", "type": "number", "description": "grindstone x"},
+        {"name": "y", "type": "number", "description": "grindstone y"},
+        {"name": "z", "type": "number", "description": "grindstone z"},
+        {"name": "itemA", "type": "string", "description": "first item"},
+        {"name": "itemB", "type": "string", "description": "optional second item"}
+      ],
+      "mineflayer_basis": "bot.openBlock(grindstone) generic window; moveSlotItem/clickWindow to slots 0/1; putAway(2); bot.experience events; collect dropped orbs",
+      "complexity": "M",
+      "example_uses": [
+        "Strip enchantments from a book to reuse it at an anvil",
+        "Merge two damaged pickaxes into one with restored durability"
+      ],
+      "implementation_notes": "Window type minecraft:grindstone; slots 0,1 inputs, 2 output; no dedicated mineflayer helper.",
+      "merged_from": ["grindstoneApplyAt", "useGrindstone"],
+      "raw_refs": ["d-crafting", "d-enchant-brew"],
+      "sources": [
+        "https://minecraft.wiki/w/Grindstone",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/inventory.js"
+      ]
+    },
+    {
+      "name": "useStonecutterAt",
+      "layer": "skill",
+      "description": "Insert blocks into the stonecutter at coordinates, select an output item from its list, and take the requested count.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "input", "type": "string", "description": "input block"},
+        {"name": "output", "type": "string", "description": "output item"},
+        {"name": "count", "type": "number", "description": "output items wanted"}
+      ],
+      "mineflayer_basis": "bot.openBlock(stonecutter); moveSlotItem to slot 0; select via bot._client.write('enchant_item',{windowId,enchantment:buttonIndex}); putAway(1)",
+      "complexity": "L",
+      "example_uses": [
+        "Make stairs from stone at a 1:1 ratio instead of the 6:4 crafting ratio",
+        "Cut copper blocks into four cut copper each"
+      ],
+      "implementation_notes": "Button index = position in the recipe list for the input; use the stonecutting table from getProcessingRecipes, or try indices and read result slot name; verify against server version (1.21.2+ sends recipe displays).",
+      "merged_from": ["stonecutterCutAt"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://minecraft.wiki/w/Stonecutter",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "useLoomAt",
+      "layer": "skill",
+      "description": "Put a banner, a dye and optionally a pattern item into the loom at coordinates, select a pattern, and take the patterned banner.",
+      "params": [
+        {"name": "x", "type": "number", "description": "loom x"},
+        {"name": "y", "type": "number", "description": "loom y"},
+        {"name": "z", "type": "number", "description": "loom z"},
+        {"name": "banner", "type": "string", "description": "banner item"},
+        {"name": "dye", "type": "string", "description": "dye item"},
+        {"name": "pattern", "type": "string", "description": "pattern name"},
+        {"name": "patternItem", "type": "string", "description": "optional banner pattern item"}
+      ],
+      "mineflayer_basis": "bot.openBlock(loom); moveSlotItem to slots 0,1,2; bot._client.write('enchant_item',{windowId,enchantment:patternIndex}); putAway(3)",
+      "complexity": "L",
+      "example_uses": [
+        "Make a banner with a stripe pattern to mark a location",
+        "Make a banner with a creeper charge using a pattern item"
+      ],
+      "implementation_notes": "Needs pattern-name to button-index table; indices change with pattern item present. Repeat the call to stack up to 6 layers.",
+      "merged_from": ["loomApplyPatternAt"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://minecraft.wiki/w/Loom",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "useCartographyTableAt",
+      "layer": "skill",
+      "description": "Put a map and a second item (paper, empty map, or glass pane) in the cartography table at coordinates and take the result (zoom out, copy, or lock).",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "map", "type": "string", "description": "map item"},
+        {"name": "material", "type": "string", "description": "paper, map or glass_pane"}
+      ],
+      "mineflayer_basis": "bot.openBlock(cartography_table); moveSlotItem to slots 0,1; putAway(2)",
+      "complexity": "S",
+      "example_uses": [
+        "Zoom out a map to cover more area",
+        "Copy a map so a second agent holds the same one"
+      ],
+      "implementation_notes": "Window type minecraft:cartography_table; no helper in mineflayer.",
+      "merged_from": ["cartographyApplyAt"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://minecraft.wiki/w/Cartography_Table",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "enchantItemAt",
+      "layer": "skill",
+      "description": "At the enchanting table at coordinates, put an item in the target slot with lapis lazuli from inventory, apply offer option 0-2, take the item back, and return its resulting enchantments.",
+      "params": [
+        {"name": "x", "type": "number", "description": "table x"},
+        {"name": "y", "type": "number", "description": "table y"},
+        {"name": "z", "type": "number", "description": "table z"},
+        {"name": "item", "type": "string", "description": "item to enchant"},
+        {"name": "option", "type": "number", "description": "offer index 0, 1 or 2"}
+      ],
+      "mineflayer_basis": "bot.openEnchantmentTable(block); putTargetItem, putLapis, enchantmentTable.enchant(choice), takeTargetItem",
+      "complexity": "M",
+      "example_uses": [
+        "Enchant a bow at the highest available option",
+        "Enchant a book to carry an enchantment for later anvil use",
+        "Enchant a pickaxe before mining a large region"
+      ],
+      "implementation_notes": "Library does not verify lapis or XP client-side, so check bot.experience.level >= offer level and lapis count (cost 1/2/3 = levels charged) before calling, and report the server's failure plainly.",
+      "merged_from": ["enchantItemAt", "enchantItemAtTable"],
+      "raw_refs": ["d-crafting", "d-enchant-brew", "h-mineflayer-api"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/enchantment_table.js",
+        "https://minecraft.wiki/w/Enchanting_mechanics"
+      ]
+    },
+    {
+      "name": "getEnchantOptionsAt",
+      "layer": "query",
+      "description": "Put an item (and lapis if available) in the enchanting table at coordinates and report the three offers: required level, lapis cost, hinted enchantment id/level and xpseed; then take the item back without enchanting.",
+      "params": [
+        {"name": "x", "type": "number", "description": "table x"},
+        {"name": "y", "type": "number", "description": "table y"},
+        {"name": "z", "type": "number", "description": "table z"},
+        {"name": "item", "type": "string", "description": "item in inventory to test"}
+      ],
+      "mineflayer_basis": "bot.openEnchantmentTable; putTargetItem/putLapis/takeTargetItem; enchantmentTable.enchantments[].level, xpseed, 'ready' event",
+      "complexity": "M",
+      "example_uses": [
+        "Decide whether the current experience level is enough",
+        "Compare offers for a pickaxe against offers for a book before choosing where to spend lapis"
+      ],
+      "implementation_notes": "Offers are only populated once the server sends window properties (level -1 means not received); wait for 'ready'. Does not call enchant().",
+      "merged_from": ["getEnchantOptionsAt", "getEnchantingOffers"],
+      "raw_refs": ["d-crafting", "d-enchant-brew"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/enchantment_table.js",
+        "https://minecraft.wiki/w/Enchanting_Table"
+      ]
+    },
+    {
+      "name": "clickStationSlotsAt",
+      "layer": "skill",
+      "description": "Open the block window at coordinates and run an ordered list of slot clicks (slot, button, mode) and container-button presses, then optionally take a result slot and close.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "actions", "type": "array", "description": "list of {type:'click',slot,button,mode} or {type:'button',id}"},
+        {"name": "resultSlot", "type": "number", "description": "slot to put away at the end (optional)"}
+      ],
+      "mineflayer_basis": "bot.openBlock; bot.clickWindow(slot,mouseButton,mode); bot.moveSlotItem; bot._client.write('enchant_item',{windowId,enchantment}); bot.putAway; bot.closeWindow",
+      "complexity": "M",
+      "example_uses": [
+        "Operate a station type with no dedicated function (e.g. a crafter block)",
+        "Reproduce a manual click sequence to test how a window behaves"
+      ],
+      "implementation_notes": "Escape hatch composing with viewStationAt; clickWindow modes 1-4 are experimental in mineflayer.",
+      "merged_from": ["clickStationSlotsAt"],
+      "raw_refs": ["d-crafting"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Java_Edition_protocol/Packets"
+      ]
+    },
+    {
+      "name": "brewAtStand",
+      "layer": "command",
+      "description": "At the brewing stand at coordinates, load bottles into slots 0-2, an ingredient into slot 3 and fuel into slot 4 if needed, wait for the brew to complete, and optionally take the results.",
+      "params": [
+        {"name": "x", "type": "number", "description": "stand x"},
+        {"name": "y", "type": "number", "description": "stand y"},
+        {"name": "z", "type": "number", "description": "stand z"},
+        {"name": "ingredient", "type": "string", "description": "ingredient item name"},
+        {"name": "bottleItem", "type": "string", "description": "bottle or potion item to brew (e.g. water bottle, awkward potion)"},
+        {"name": "count", "type": "number", "description": "bottles 1-3"},
+        {"name": "collect", "type": "boolean", "description": "take results when done"}
+      ],
+      "mineflayer_basis": "bot.openContainer, bot.transfer / clickWindow into brewing slots 0-4, wait on window properties/slot updates",
+      "complexity": "L",
+      "example_uses": [
+        "Turn water bottles into awkward potions with nether wart",
+        "Add gunpowder to finished potions to make them splash",
+        "Add redstone to extend a potion"
+      ],
+      "implementation_notes": "One call is one brew step (20 s); chaining steps composes recipes. Can reuse the generic container put/take primitives internally.",
+      "merged_from": ["brewAtStand"],
+      "raw_refs": ["d-enchant-brew"],
+      "sources": [
+        "https://minecraft.wiki/w/Brewing",
+        "https://minecraft.wiki/w/Brewing_Stand"
+      ]
+    },
+    {
+      "name": "getRecipeBookState",
+      "layer": "query",
+      "description": "List recipes unlocked for this player and whether crafting requires an unlocked recipe (limited crafting).",
+      "params": [
+        {"name": "itemName", "type": "string|null", "description": "Filter to recipes producing this item"}
+      ],
+      "mineflayer_basis": "bot._client.on('unlock_recipes') (init/add/remove actions) plus game_state_change reason 12 and login doLimitedCrafting; bot.recipesAll for recipe details",
+      "complexity": "M",
+      "example_uses": [
+        "Check whether a recipe is craftable under limited crafting",
+        "Find recipes unlocked by an item just picked up",
+        "List known recipes using a given ingredient"
+      ],
+      "implementation_notes": "Complements existing getCraftingPlan / !craftable which only consider ingredients. Report limited_crafting boolean.",
+      "merged_from": ["getRecipeBookState"],
+      "raw_refs": ["gap-progression-and-world-rules"],
+      "sources": [
+        "https://minecraft.wiki/w/Recipe_book",
+        "https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.1/protocol.json"
+      ]
+    }
+  ],
+  "rejected": [],
+  "neutrality_changes": [
+    {
+      "from": "copyWrittenBook",
+      "to": "craftFromGrid (book duplication as an example use)",
+      "why": "Single-purpose function for one grid recipe; folded into the general grid-crafting function so no scenario-specific function exists."
+    },
+    {
+      "from": "anvilRenameAt / renameItem / renameItemAtAnvil (descriptions referencing name tags applied to animals and labelling for others)",
+      "to": "useAnvilAt with optional newName",
+      "why": "Single-purpose rename variants folded into one general anvil operation; purpose-implying text removed."
+    },
+    {
+      "from": "anvilRenameAt example 'Label a stack so it can be identified in a shared chest'",
+      "to": "'Set a custom name on a name tag, book, banner or tool, or clear an existing name'",
+      "why": "Removed banned word 'shared' and the implied cooperative storage purpose; replaced with mechanic description."
+    },
+    {
+      "from": "neutrality_note fields such as 'Works at any table position regardless of who placed it', 'Takes any items; no ownership check on the anvil', 'Does not check who loaded the furnace', 'Acts on any furnace-family block at the coordinates'",
+      "to": "removed from all entries",
+      "why": "Ownership statements (even permissive ones) are nudging/ownership commentary; the functions simply take coordinates and make no reference to ownership."
+    },
+    {
+      "from": "loomApplyPatternAt example 'marking a location'; getEnchantingOffers example 'so another agent can be told which table gives the best choice'",
+      "to": "'to mark a location' (neutral mechanic) kept; social-routing example replaced with 'compare offers for a pickaxe against offers for a book'",
+      "why": "Examples should show plain mechanics and varied purposes without implying a cooperative framing."
+    },
+    {
+      "from": "cartographyApplyAt example 'Copy a map so a second agent holds the same one'",
+      "to": "kept as a mechanical map-copy example alongside zoom-out example",
+      "why": "Checked against banned list; no banned word present, retained as neutral description of the copy mechanic."
+    },
+    {
+      "from": "explainCraftFailure (diagnostic-sounding single-purpose query)",
+      "to": "listRecipesFor with per-recipe missing ingredient/station fields",
+      "why": "Folded a narrow 'failure explanation' query into the general recipe lookup, as plain data."
+    }
+  ]
+}

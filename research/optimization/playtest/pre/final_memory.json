@@ -1,0 +1,97 @@
+{
+  "memory": "Spawn pit near 14,62,71 trapped me: 23 process restarts from unstuck mode, died twice at night. Now moved to ~60,69,100. Crafting table at 13,62,70. Notes: dangers. Have stone tools, iron ingots, raw iron, coal, cobblestone, bread, chests, signs. OtherBot player gives items and chats.",
+  "turns": [
+    {
+      "role": "system",
+      "content": "Commands matching \"smelt furnace\":\n!clearFurnace: Take all items out of the nearest furnace.\nParams:\n\n!smeltItem: Smelt the given item the given number of times.\nParams:\nitem_name: (string) The name of the input item to smelt.\nnum: (number) The number of times to smelt the item.\n\n!inspectContainerAt: Open the container or station block at x,y,z and list every slot (with furnace input/fuel/output and progress), then close it.\nParams:\nx: (number) The x coordinate of the block.\ny: (number) The y coordinate of the block.\nz: (number) The z coordinate of the block."
+    },
+    {
+      "role": "assistant",
+      "content": "!placeBlocks(\"75 64 89 dirt; 75 65 89 dirt; 76 64 89 dirt; 76 65 89 dirt\")"
+    },
+    {
+      "role": "system",
+      "content": "Action output:\nPlacing 4 blocks.\nPlaced 4 of 4 entries. All entries succeeded.\n"
+    },
+    {
+      "role": "assistant",
+      "content": "!useItem(\"bread\", \"none\", 32)"
+    },
+    {
+      "role": "system",
+      "content": "Action output:\nUsed bread for 32 tick(s). Held now: bread x18.\n"
+    },
+    {
+      "role": "assistant",
+      "content": "!goToEntity(\"OtherBot\", 2, 0)"
+    },
+    {
+      "role": "system",
+      "content": "Action output:\ngoToEntity: success. Reached OtherBot (id 3456) (distance 2.2).\n"
+    },
+    {
+      "role": "user",
+      "content": "OtherBot: what time is it in game?"
+    },
+    {
+      "role": "system",
+      "content": "You are self-prompting with the goal: 'You are a player in this Minecraft world. Play the game.'. Your next response MUST contain a command with this syntax: !commandName. Respond:"
+    },
+    {
+      "role": "assistant",
+      "content": "!sendMessage(\"all\", \"It is afternoon, not sure of the exact time.\")"
+    },
+    {
+      "role": "system",
+      "content": "Sent message to public chat."
+    },
+    {
+      "role": "assistant",
+      "content": "!givePlayer(\"OtherBot\", \"bread\", 4)"
+    },
+    {
+      "role": "system",
+      "content": "Action output:\nFound non-destructive path.\nYou have reached OtherBot.\n64\nDiscarded 4 bread.\nOtherBot received bread.\n"
+    }
+  ],
+  "self_prompting_state": 1,
+  "self_prompt": "You are a player in this Minecraft world. Play the game.",
+  "taskStart": 1795495405528,
+  "last_sender": null,
+  "memory_store": {
+    "version": 1,
+    "places": {
+      "tunnel_table": {
+        "x": -14,
+        "y": 59,
+        "z": 68,
+        "dimension": "overworld",
+        "note": "crafting table in a cramped tunnel, pathing there gets stuck",
+        "time": 1795496916805
+      },
+      "last_death_position": {
+        "x": 14.306650321994573,
+        "y": 61,
+        "z": 71.69277761333511,
+        "dimension": "overworld",
+        "note": "",
+        "time": 1795497440161
+      },
+      "camp": {
+        "x": 60,
+        "y": 69,
+        "z": 100,
+        "dimension": "overworld",
+        "note": "crafting table 60,69,99, furnace 61,69,99, sign 62,69,99",
+        "time": 1795498049796
+      }
+    },
+    "regions": {},
+    "notes": {
+      "dangers": {
+        "text": "Spawn pit near 14,62,71 traps me; zombies and skeletons killed me twice at night. Keep a sword and stay inside walls at night.",
+        "time": 1795497763529
+      }
+    }
+  }
+}

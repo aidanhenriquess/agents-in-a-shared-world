@@ -1,0 +1,117 @@
+{
+  "memory": "Base: cobblestone shelter at 24,64,79: chest (25,64,79), bed, door at 26,64,80 (east), sign at 27,65,79. Wheat planted at 33,64,78. Places: shelter, iron_mine (22,50,79), chest (36,65,81), sheep_hill (17,72,120). Gear: iron pickaxe/sword, shield, shears, stone hoe; 4 iron, 6 coal, 9 bread, cooked meat. Next: mine deeper for diamonds/redstone. smeltItem restarts the agent; crafting in tight rooms digs holes.",
+  "turns": [
+    {
+      "role": "system",
+      "content": "Action output:\nFound non-destructive path.\nYou have reached at 24, 64, 79.\n!!Code threw exception!!\nError: Error: it's not night and it's not a thunderstorm\n"
+    },
+    {
+      "role": "assistant",
+      "content": "!searchDocs(\"time of day\", 3)"
+    },
+    {
+      "role": "system",
+      "content": "Commands matching \"time of day\":\n!stats: Get your bot's location, health, hunger, and time of day."
+    },
+    {
+      "role": "assistant",
+      "content": "!findBlocks(\"oak_log,birch_log\", 16, 4, \"exposed=true\")"
+    },
+    {
+      "role": "system",
+      "content": "4 block(s) within 16 blocks, nearest first:\n- oak_log at 25, 64, 82 (5.4m)\n- oak_log at 25, 65, 82 (5.5m)\n- oak_log at 25, 66, 82 (5.9m)\n- oak_log at 18, 64, 76 (5.9m)"
+    },
+    {
+      "role": "assistant",
+      "content": "!breakBlocksInRegion(25, 64, 82, 25, 70, 82, \"oak_log\")"
+    },
+    {
+      "role": "system",
+      "content": "Action output:\nBreaking 6 blocks in (25, 64, 82)-(25, 70, 82).\nBroke 6 of 6 matching blocks. Inventory change: stick x2, oak_log x6, oak_leaves x2.\n"
+    },
+    {
+      "role": "assistant",
+      "content": "!writeNote(\"status\", \"Day 3 morning. Home chest 25,64,79 has 8 gold. Need 4 more iron for chestplate: deep_mine at 23,14,94. Creepers and skeletons in caves near y35.\")"
+    },
+    {
+      "role": "system",
+      "content": "Stored note \"status\" (144 chars).\n\nRecent behaviors log: \nPicking up item!"
+    },
+    {
+      "role": "assistant",
+      "content": "!modes"
+    },
+    {
+      "role": "system",
+      "content": "Agent Modes:\n- self_preservation(ON): Respond to drowning, burning, and damage at low health. Interrupts all actions.\n- unstuck(ON): Attempt to get unstuck when in the same place for a while. Interrupts some actions.\n- cowardice(OFF): Run away from enemies. Interrupts all actions.\n- self_defense(ON): Attack nearby enemies. Interrupts all actions.\n- hunting(OFF): Hunt nearby animals when idle.\n- item_collecting(ON): Collect nearby items when idle.\n- torch_placing(ON): Place torches when idle and there are no torches nearby.\n- elbow_room(ON): Move away from nearby players when idle.\n- idle_staring(ON): Animation to look around at entities when idle.\n- cheat(OFF): Use cheats to instantly place blocks and teleport.\n\nRecent behaviors log: \nPicking up item!"
+    }
+  ],
+  "self_prompting_state": 1,
+  "self_prompt": "You are a player in this Minecraft world. Play the game.",
+  "taskStart": 1795509109288,
+  "last_sender": null,
+  "memory_store": {
+    "version": 1,
+    "places": {
+      "iron_mine": {
+        "x": 22,
+        "y": 50,
+        "z": 79,
+        "dimension": "overworld",
+        "note": "cave with iron, coal and copper ore, water nearby",
+        "time": 1795509556400
+      },
+      "shelter": {
+        "x": 24,
+        "y": 64,
+        "z": 79,
+        "dimension": "overworld",
+        "note": "enclosed cobblestone hut, walls 23-26 x 78-81, no door",
+        "time": 1795509766374
+      },
+      "chest": {
+        "x": 36,
+        "y": 65,
+        "z": 81,
+        "dimension": "overworld",
+        "note": "chest OtherBot placed; I stored 30 cobblestone",
+        "time": 1795509992317
+      },
+      "sheep_hill": {
+        "x": 17,
+        "y": 72,
+        "z": 120,
+        "dimension": "overworld",
+        "note": "many sheep and cows, coal ore nearby",
+        "time": 1795510306411
+      },
+      "last_death_position": {
+        "x": 25.30000001192093,
+        "y": 32.7531999805212,
+        "z": 79.78943811996723,
+        "dimension": "overworld",
+        "note": "",
+        "time": 1795510680960
+      },
+      "deep_mine": {
+        "x": 23,
+        "y": 14,
+        "z": 94,
+        "dimension": "overworld",
+        "note": "gold, lapis, iron and copper ore around y14",
+        "time": 1795511044016
+      }
+    },
+    "regions": {},
+    "notes": {
+      "plan": {
+        "text": "Night 1 in cobblestone shelter at 23-26,64,78-81. Tomorrow: get more wood, check OtherBot chest at 36,65,81, find food animals, mine more iron at iron_mine.",
+        "time": 1795509670427
+      },
+      "status": {
+        "text": "Day 3 morning. Home chest 25,64,79 has 8 gold. Need 4 more iron for chestplate: deep_mine at 23,14,94. Creepers and skeletons in caves near y35.",
+        "time": 1795511522092
+      }
+    }
+  }
+}

@@ -1,0 +1,316 @@
+{
+  "category": "villagers_trading_economy",
+  "functions": [
+    {
+      "name": "listVillagers",
+      "layer": "query",
+      "description": "List villager and wandering trader entities within a radius, or describe one by entity id, returning entity id, profession, level, baby flag, sleeping pose, health, custom name, distance and position.",
+      "params": [
+        {"name": "radius", "type": "number", "description": "Search radius in blocks (default 32)"},
+        {"name": "profession", "type": "string", "description": "Optional profession name filter"},
+        {"name": "includeBabies", "type": "boolean", "description": "Include baby villagers (default true)"},
+        {"name": "entityId", "type": "number", "description": "Optional entity id; if given, return only that entity's decoded details regardless of radius"}
+      ],
+      "mineflayer_basis": "bot.entities filtered by entity name villager/wandering_trader; entity.metadata villager data (profession/level) and pose decoded via metadata keys looked up in bot.registry; entity.health, entity.position.distanceTo(bot.entity.position), entity.metadata custom name.",
+      "complexity": "S",
+      "example_uses": [
+        "Find the nearest Librarian to visit for enchanted book trades",
+        "Count adult villagers in an area to compare against the number of beds there",
+        "Locate a wandering trader to compare its offers with village offers",
+        "Check whether a given villager is asleep before trying to open its trade window"
+      ],
+      "implementation_notes": "More general than !entities and world.getVillagerProfession for this domain: returns profession and level and supports lookup by entity id. Replaces the hardcoded metadata[18] decode by looking up the villager data metadata key via registry, falling back to the old index. XP is not exposed to clients, so report level only (1-5 = Novice..Master). 'Has trades' can be reported as a derived flag (profession not none/nitwit and not baby). Merges listVillagers and getVillagerInfo.",
+      "merged_from": ["listVillagers", "getVillagerInfo"],
+      "raw_refs": ["d-villagers"],
+      "sources": [
+        "https://minecraft.wiki/w/Villager",
+        "https://minecraft.wiki/w/Trading",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "getVillagerTrades",
+      "layer": "query",
+      "description": "Return a structured list of the trades offered by an entity: first and second input item and count, output item and count, uses so far, max uses, disabled flag, and price breakdown when available.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Entity id of villager or wandering trader"},
+        {"name": "goTo", "type": "boolean", "description": "Walk within reach first (default true)"}
+      ],
+      "mineflayer_basis": "bot.openVillager(entity) then villager.trades (inputItem1, inputItem2, outputItem, tradeDisabled, nbTradeUses, maximumNbTradeUses, realPrice/specialPrice/demand where the protocol supplies them); villager.close().",
+      "complexity": "M",
+      "example_uses": [
+        "Read the enchanted book offers of a Librarian to pick the cheapest",
+        "Compare the price of the same trade between two villagers",
+        "Check which of a Farmer's trades are exhausted before deciding whether to wait"
+      ],
+      "implementation_notes": "Clearly more general replacement for skills.showVillagerTrades / !showVillagerTrades: returns machine-readable fields (including enchantments via a stringifyItem helper and base vs real cost) so other functions and JS can reason over them. Trades remain readable after close() per mineflayer's trader.js example. Keep showVillagerTrades as a thin text wrapper over this.",
+      "merged_from": ["getVillagerTrades"],
+      "raw_refs": ["d-villagers"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/villager.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/trader.js",
+        "https://minecraft.wiki/w/Trading"
+      ]
+    },
+    {
+      "name": "findTradesAcrossEntities",
+      "layer": "query",
+      "description": "Scan all trader entities within a radius and return trades whose output or input matches given item names, optionally only those payable from current inventory.",
+      "params": [
+        {"name": "receiveItem", "type": "string", "description": "Item name wanted as trade output (optional)"},
+        {"name": "giveItem", "type": "string", "description": "Item name used as trade input (optional)"},
+        {"name": "radius", "type": "number", "description": "Radius in blocks"},
+        {"name": "onlyAffordable", "type": "boolean", "description": "Only trades payable with current inventory"}
+      ],
+      "mineflayer_basis": "Loop bot.openVillager over bot.entities villager/wandering_trader, read villager.trades, compare with bot.inventory.items(); bot.pathfinder goto for reach.",
+      "complexity": "M",
+      "example_uses": [
+        "Find any trader that sells an enchanted book of a specific enchantment",
+        "Find who accepts wheat or coal as input and what they give back",
+        "List every trade the current inventory could pay for right now"
+      ],
+      "implementation_notes": "Return entity id + trade index + price. Needs to walk to each trader (about 3-block open range), so cache results per entity for a few minutes to limit time cost; optionally write results into the trackTradeOffers snapshot store.",
+      "merged_from": ["findTradesAcrossEntities"],
+      "raw_refs": ["d-villagers"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/trader.js",
+        "https://minecraft.wiki/w/Wandering_Trader",
+        "https://minecraft.wiki/w/Trading"
+      ]
+    },
+    {
+      "name": "tradeByItem",
+      "layer": "skill",
+      "description": "Execute a trade with an entity by naming the item to receive and/or the item to give, instead of a 1-based index, repeating up to N times or until the trade is disabled.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Entity id of trader"},
+        {"name": "receiveItem", "type": "string", "description": "Output item name (optional)"},
+        {"name": "giveItem", "type": "string", "description": "Input item name (optional)"},
+        {"name": "times", "type": "number", "description": "Max repetitions (default 1, use a large number for as many as possible)"}
+      ],
+      "mineflayer_basis": "bot.openVillager, match against villager.trades, bot.trade(villager, index, times), villager.close().",
+      "complexity": "S",
+      "example_uses": [
+        "Exchange all wheat for emeralds without looking up the trade index",
+        "Buy 5 bread repeatedly until stock runs out",
+        "Exchange emeralds for an enchanted book matching a name"
+      ],
+      "implementation_notes": "More general than skills.tradeWithVillager / !tradeWithVillager (index-based): index-free lookup survives list reordering after level-ups. Reuse the hasResources check; stop when the trade becomes disabled or inputs run out. Report how many trades completed and the inventory delta.",
+      "merged_from": ["tradeByItem"],
+      "raw_refs": ["d-villagers"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/villager.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/trader.js"
+      ]
+    },
+    {
+      "name": "waitForTradeAvailability",
+      "layer": "skill",
+      "description": "Poll an entity's trade list until a trade matching given items is no longer disabled or a tick timeout elapses.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Entity id"},
+        {"name": "receiveItem", "type": "string", "description": "Output item name to watch (optional)"},
+        {"name": "tradeIndex", "type": "number", "description": "Trade index to watch (optional)"},
+        {"name": "timeoutTicks", "type": "number", "description": "Max ticks to wait (default 24000)"}
+      ],
+      "mineflayer_basis": "bot.waitForTicks, repeated bot.openVillager/villager.trades/close; bot.time.timeOfDay for time-of-day awareness.",
+      "complexity": "M",
+      "example_uses": [
+        "Wait for a Farmer's exhausted wheat trade to reset",
+        "Wait to see whether a wandering trader's locked trade ever becomes available again",
+        "Check back at the start of the day for a reset trade"
+      ],
+      "implementation_notes": "Restock happens up to twice a day while the villager is at its workstation; poll no more than every ~200 ticks and only open the window when the villager is awake and nearby.",
+      "merged_from": ["waitForTradeAvailability"],
+      "raw_refs": ["d-villagers"],
+      "sources": [
+        "https://minecraft.wiki/w/Trading",
+        "https://minecraft.wiki/w/Villager"
+      ]
+    },
+    {
+      "name": "getProfessionBlockMap",
+      "layer": "query",
+      "description": "Return the table linking each villager profession to its workstation block name and back.",
+      "params": [
+        {"name": "profession", "type": "string", "description": "Optional profession or block name to look up"}
+      ],
+      "mineflayer_basis": "Static table (blast_furnace, smoker, cartography_table, brewing_stand, composter, barrel, fletching_table, cauldron, lectern, stonecutter, loom, smithing_table, grindstone) validated with bot.registry.blocksByName.",
+      "complexity": "S",
+      "example_uses": [
+        "Look up which block corresponds to the Toolsmith profession",
+        "Identify which workstation block a nearby Cleric is associated with"
+      ],
+      "implementation_notes": "Pure static data; returns exact block ids usable in later functions rather than free text from !searchWiki. Also used by getVillageSummary.",
+      "merged_from": ["getProfessionBlockMap"],
+      "raw_refs": ["d-villagers"],
+      "sources": [
+        "https://minecraft.wiki/w/Job_site",
+        "https://minecraft.wiki/w/Villager"
+      ]
+    },
+    {
+      "name": "trackTradeOffers",
+      "layer": "query",
+      "description": "Open a trader, record a structured snapshot of its offers (inputs, output, uses, max uses, disabled, realPrice, demand, specialPrice) under the entity id and return the diff against the previous snapshot.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Villager or wandering trader entity id"},
+        {"name": "label", "type": "string", "description": "Optional note stored with snapshot (e.g. time or context)"}
+      ],
+      "mineflayer_basis": "bot.openVillager(entity), villager.trades fields (nbTradeUses, maximumNbTradeUses, tradeDisabled, realPrice); persistent JSON in the agent memory dir.",
+      "complexity": "M",
+      "example_uses": [
+        "Detect that a trader's uses reset to 0 between visits",
+        "Notice price drift after repeated trades to estimate demand or reputation effects",
+        "Detect new offers after a level change or profession change"
+      ],
+      "implementation_notes": "Closes window after reading; trades remain readable. Diff categories: usesReset, priceChanged, offerAdded, offerRemoved, disabledChanged. Reputation and gossip are not exposed to clients, so price drift is the only observable proxy.",
+      "merged_from": ["trackTradeOffers"],
+      "raw_refs": ["gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/villager.js",
+        "https://minecraft.wiki/w/Trading"
+      ]
+    },
+    {
+      "name": "getObservedPrices",
+      "layer": "query",
+      "description": "Summarise recorded offers involving a given item (as input or output) across all tracked traders and snapshots: min/max/latest cost, uses left, entity ids and positions.",
+      "params": [
+        {"name": "item", "type": "string", "description": "Item name"},
+        {"name": "side", "type": "string", "description": "'input', 'output' or 'any'"}
+      ],
+      "mineflayer_basis": "Reads the snapshot store written by trackTradeOffers / getVillagerTrades; no extra network calls.",
+      "complexity": "S",
+      "example_uses": [
+        "Find the cheapest known source of a needed item",
+        "Compare how much one currency item buys across different traders"
+      ],
+      "implementation_notes": "Pure memory query; shares storage with trackTradeOffers.",
+      "merged_from": ["getObservedPrices"],
+      "raw_refs": ["gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://minecraft.wiki/w/Trading",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/villager.js"
+      ]
+    },
+    {
+      "name": "planTradeRoute",
+      "layer": "query",
+      "description": "Given a target item and count and current inventory, search recorded offers for a sequence of trades (possibly multi-hop through an intermediate item) that yields the target, with total input cost per step.",
+      "params": [
+        {"name": "targetItem", "type": "string", "description": "Item wanted"},
+        {"name": "count", "type": "number", "description": "Amount wanted"},
+        {"name": "maxHops", "type": "number", "description": "Maximum chain length (default 3)"}
+      ],
+      "mineflayer_basis": "Graph search over stored offer snapshots; inventory from bot.inventory.items().",
+      "complexity": "M",
+      "example_uses": [
+        "Plan a wheat to emerald to enchanted book exchange chain",
+        "Work out how many emeralds are needed for a list of purchases"
+      ],
+      "implementation_notes": "Read-only planner; execution uses tradeByItem. Respects uses remaining and stack sizes.",
+      "merged_from": ["planTradeRoute"],
+      "raw_refs": ["gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://minecraft.wiki/w/Trading",
+        "https://minecraft.wiki/w/Wandering_Trader",
+        "https://minecraft.wiki/w/Bartering"
+      ]
+    },
+    {
+      "name": "swapBlockUntilOfferAppears",
+      "layer": "skill",
+      "description": "Repeatedly break and re-place a block at given coordinates near a trader entity, wait, re-read its offers, and stop when an offer matching a filter appears, the offers lock, or attempts run out.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Trader entity id"},
+        {"name": "blockPos", "type": "object", "description": "{x,y,z} of the block to break and re-place"},
+        {"name": "blockName", "type": "string", "description": "Block to place back"},
+        {"name": "wantedOutput", "type": "string", "description": "Output item to stop on (optional)"},
+        {"name": "maxAttempts", "type": "number", "description": "Attempt limit"}
+      ],
+      "mineflayer_basis": "bot.dig, bot.placeBlock, bot.waitForTicks, bot.openVillager + villager.trades, entity metadata profession decode.",
+      "complexity": "L",
+      "example_uses": [
+        "Re-roll a Librarian's offers until a wanted enchanted book appears",
+        "Re-roll a Farmer's novice offers to see a different set"
+      ],
+      "implementation_notes": "Composite of replaceBlockAt + waitForEntityState + trackTradeOffers/getVillagerTrades; offers can only change before the first trade is made. Detect lock by profession persisting unchanged after block removal. Kept as a convenience loop; the same behaviour is reachable by combining those primitives in !newAction code.",
+      "merged_from": ["cycleTradeOffers"],
+      "raw_refs": ["gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://minecraft.wiki/w/Trading",
+        "https://minecraft.wiki/w/Job_site",
+        "https://minecraft.wiki/w/Villager"
+      ]
+    },
+    {
+      "name": "useHeldItemOnEntityRepeatedly",
+      "layer": "skill",
+      "description": "Equip an item, activate a target entity N times with a tick delay between uses, optionally pick up resulting item drops, and report the inventory delta.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Target entity id"},
+        {"name": "item", "type": "string", "description": "Item to hold"},
+        {"name": "times", "type": "number", "description": "Number of activations"},
+        {"name": "delayTicks", "type": "number", "description": "Wait between activations"},
+        {"name": "collectDrops", "type": "boolean", "description": "Pick up nearby item drops after each wait"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.activateEntity, bot.waitForTicks, skills.pickupNearbyItems, inventory diff.",
+      "complexity": "M",
+      "example_uses": [
+        "Hand gold ingots to a piglin and collect what it tosses",
+        "Shear a sheep repeatedly or feed wheat to animals",
+        "Apply an iron ingot to a damaged iron golem"
+      ],
+      "implementation_notes": "Generalises single-use skills.useToolOn / !useOn into a loop; path close to the entity first if out of reach. Barter cycle is about 121 ticks per the wiki. Renamed from interactWithEntityRepeatedly to state that a held item is what is used. Could alternatively be filed under items_inventory_containers.",
+      "merged_from": ["interactWithEntityRepeatedly"],
+      "raw_refs": ["gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://minecraft.wiki/w/Piglin",
+        "https://minecraft.wiki/w/Bartering",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "getVillageSummary",
+      "layer": "query",
+      "description": "Within a radius, report counts and positions of beds (occupied/free), job-site blocks by profession, bells, doors, villagers by profession/level/baby, iron golems and a centroid.",
+      "params": [
+        {"name": "radius", "type": "number", "description": "Search radius in blocks"}
+      ],
+      "mineflayer_basis": "bot.findBlocks for bed/job-site/bell/door names + block state (bed occupied) + bot.entities filter + villager metadata decode.",
+      "complexity": "M",
+      "example_uses": [
+        "Assess whether an area has more villagers than beds",
+        "Locate the nearest workstation block of each profession",
+        "Find the centroid of a cluster of doors and beds to navigate toward"
+      ],
+      "implementation_notes": "Uses the profession-to-block mapping from getProfessionBlockMap (Job_site table). Aggregate observation only.",
+      "merged_from": ["getVillageSummary"],
+      "raw_refs": ["gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://minecraft.wiki/w/Job_site",
+        "https://minecraft.wiki/w/Bell",
+        "https://minecraft.wiki/w/Villager"
+      ]
+    }
+  ],
+  "rejected": [],
+  "neutrality_changes": [
+    {
+      "from": "cycleTradeOffers",
+      "to": "swapBlockUntilOfferAppears",
+      "why": "Name described an intent-laden 'cycling' scenario; renamed to the literal mechanic (break and re-place a block until an offer matches a filter). Description already mechanic-only; example uses kept distinct."
+    },
+    {
+      "from": "interactWithEntityRepeatedly",
+      "to": "useHeldItemOnEntityRepeatedly",
+      "why": "Generalised and clarified as the held-item-use-on-entity primitive; removes implied scenario focus (barter/golem/sheep are only examples) and aligns with other held-item function names."
+    },
+    {
+      "from": "listVillagers + getVillagerInfo",
+      "to": "listVillagers (with optional entityId)",
+      "why": "Near-duplicate perception functions merged; no morality change, only generalisation."
+    }
+  ]
+}

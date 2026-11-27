@@ -1,0 +1,57 @@
+--- a/src/agent/agent.js	2026-11-23 20:59:49
++++ b/src/agent/agent.js	2026-11-23 21:01:45
+@@ -221,13 +221,16 @@
+             });
+         }
+ 
+-        // Set up auto-eat
++        // Set up auto-eat (switchable as the auto_eat mode). minHealth: 0 turns off the plugin's default
++        // health trigger (eat when health < 14), which retries every ~3 s and swaps the held item while hunger is full.
+         this.bot.autoEat.setOpts({
+             priority: 'foodPoints',
+             minHunger: 14,
++            minHealth: 0,
+             bannedFood: ["rotten_flesh", "spider_eye", "poisonous_potato", "pufferfish", "chicken"]
+         });
+-        this.bot.autoEat.enableAuto();
++        this.bot.autoEat.on('eatFinish', (opts) => { this.bot.modes.behavior_log += `Ate ${opts?.food?.name ?? 'food'} (auto_eat).\n`; });
++        if (this.bot.modes.isOn('auto_eat')) this.bot.autoEat.enableAuto(); else this.bot.autoEat.disableAuto();
+ 
+         if (save_data?.self_prompt) {
+             if (init_message) {
+@@ -248,7 +251,8 @@
+         else if (init_message) {
+             await this.handleMessage('system', init_message, 2);
+         }
+-        else {
++        else if (settings.narrate_behavior) {
++            // scripted greeting: public chat only when narrate_behavior is on (Q13)
+             this.openChat("Hello world! I am "+this.name);
+         }
+ 
+@@ -504,6 +508,15 @@
+                 this.bot.lastDamageTaken = prev_health - this.bot.health;
+             }
+             prev_health = this.bot.health;
++        });
++        // Who damaged the agent (player or mob alike): used by retaliate_when_hit and written to the behavior log,
++        // so the model gets the same information whatever the attacker's type.
++        this.bot.lastDamageSource = null;
++        this.bot.on('entityHurt', (entity, source) => {
++            if (entity !== this.bot.entity || !source) return;
++            const label = source.username || source.name || 'unknown';
++            this.bot.lastDamageSource = { id: source.id, name: label, time: Date.now() };
++            this.bot.modes.behavior_log += `Damaged by ${label}.\n`;
+         });
+         // Logging callbacks
+         this.bot.on('error' , (err) => {
+@@ -587,7 +600,8 @@
+         benchLog('clean_kill', { msg: String(msg).slice(0, 500), code });
+         console.error(`[cleanKill] ${this.name}: ${msg} (exit code ${code})`);
+         this.history.add('system', msg);
+-        this.bot.chat(code > 1 ? 'Restarting.': 'Exiting.');
++        // scripted status line: public chat only when narrate_behavior is on (Q13), otherwise log only
++        if (settings.narrate_behavior) this.bot.chat(code > 1 ? 'Restarting.': 'Exiting.');
+         this.history.save();
+         this._detachExt();
+         process.exit(code);

@@ -1,0 +1,158 @@
+connected cond=up halfWidth=0.3 cornerFix=true upstream=true
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 109, 0 ] }
+executing code...
+
+[up] tunnel_old #0 OK  7.9s corr=2 dug=0 | Action output: Found non-destructive path. You have reached at 406, -60, 109.
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 109, 0 ] }
+executing code...
+
+[up] tunnel_old #1 OK  5.3s corr=1 dug=0 | Action output: Found non-destructive path. You have reached at 406, -60, 109.
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 109, 0 ] }
+executing code...
+
+[up] tunnel_old #2 OK  5.4s corr=1 dug=0 | Action output: Found non-destructive path. You have reached at 406, -60, 109.
+parsed command: { commandName: '!goToCoordinates', args: [ 406, -60, 109, 0 ] }
+executing code...
+
+[up] tunnel_old #3 OK  5.3s corr=1 dug=0 | Action output: Found non-destructive path. You have reached at 406, -60, 109.
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 109, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[up] tunnel_ext #0 OK  5.4s corr=1 dug=0 | Action output: travelTo: success. Reached 426, -60, 109 (distance 0.7).
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 109, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[up] tunnel_ext #1 OK  5.4s corr=1 dug=0 | Action output: travelTo: success. Reached 426, -60, 109 (distance 0.7).
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 109, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[up] tunnel_ext #2 OK  5.3s corr=1 dug=0 | Action output: travelTo: success. Reached 426, -60, 109 (distance 0.7).
+parsed command: {
+  commandName: '!travelTo',
+  args: [ 426, -60, 109, 0, 'dig=false place=false timeout=40' ]
+}
+executing code...
+
+[up] tunnel_ext #3 OK  5.4s corr=1 dug=0 | Action output: travelTo: success. Reached 426, -60, 109 (distance 0.7).
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 101, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 103, 0, 'timeout=40' ] }
+executing code...
+
+[up] placed_corner #0 OK  2.2s corr=1  | Action output: Placed cobblestone at (441, -60, 101). | Action output: travelTo: success. Reached 443, -60, 103 (distance 0.7).
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 101, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 103, 0, 'timeout=40' ] }
+executing code...
+
+[up] placed_corner #1 OK  2.2s corr=1  | Action output: Placed cobblestone at (441, -60, 101). | Action output: travelTo: success. Reached 443, -60, 103 (distance 0.7).
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 101, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 103, 0, 'timeout=40' ] }
+executing code...
+
+[up] placed_corner #2 OK  2.3s corr=1  | Action output: Placed cobblestone at (441, -60, 101). | Action output: travelTo: success. Reached 443, -60, 103 (distance 0.7).
+parsed command: {
+  commandName: '!placeBlockAt',
+  args: [ 'cobblestone', 441, -60, 101, 'auto', '' ]
+}
+executing code...
+
+parsed command: { commandName: '!travelTo', args: [ 443, -60, 103, 0, 'timeout=40' ] }
+executing code...
+
+[up] placed_corner #3 OK  2.2s corr=1  | Action output: Placed cobblestone at (441, -60, 101). | Action output: travelTo: success. Reached 443, -60, 103 (distance 0.7).
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 103, 0 ] }
+executing code...
+
+[up] placed_corner_old #0 OK  2.2s corr=1 dug=0 | Action output: Found non-destructive path. You have reached at 463, -60, 103.
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 103, 0 ] }
+executing code...
+
+[up] placed_corner_old #1 OK  2.3s corr=1 dug=0 | Action output: Found non-destructive path. You have reached at 463, -60, 103.
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 103, 0 ] }
+executing code...
+
+[up] placed_corner_old #2 OK  2.3s corr=1 dug=0 | Action output: Found non-destructive path. You have reached at 463, -60, 103.
+parsed command: { commandName: '!goToCoordinates', args: [ 463, -60, 103, 0 ] }
+executing code...
+
+[up] placed_corner_old #3 OK  2.3s corr=1 dug=0 | Action output: Found non-destructive path. You have reached at 463, -60, 103.
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 100, 0 ] }
+executing code...
+
+[up] wall_detour #0 OK  8.2s corr=2 dug=0 mode=nondestructive cmd_ms=3790 | Action output: Found non-destructive path. You have reached at 508, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 100, 0 ] }
+executing code...
+
+[up] wall_detour #1 OK  5.7s corr=1 dug=0 mode=nondestructive cmd_ms=3802 | Action output: Found non-destructive path. You have reached at 508, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 100, 0 ] }
+executing code...
+
+[up] wall_detour #2 OK  5.3s corr=1 dug=0 mode=nondestructive cmd_ms=3380 | Action output: Found non-destructive path. You have reached at 508, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 508, -60, 100, 0 ] }
+executing code...
+
+[up] wall_detour #3 OK  5.6s corr=1 dug=0 mode=nondestructive cmd_ms=3729 | Action output: Found non-destructive path. You have reached at 508, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 100, 0 ] }
+executing code...
+
+[up] cup #0 OK  8.4s corr=2 dug=0 mode=nondestructive cmd_ms=3794 | Action output: Found non-destructive path. You have reached at 710, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 100, 0 ] }
+executing code...
+
+[up] cup #1 OK  5.9s corr=1 dug=0 mode=nondestructive cmd_ms=3797 | Action output: Found non-destructive path. You have reached at 710, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 100, 0 ] }
+executing code...
+
+[up] cup #2 OK  6.4s corr=1 dug=0 mode=nondestructive cmd_ms=4297 | Action output: Found non-destructive path. You have reached at 710, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 710, -60, 100, 0 ] }
+executing code...
+
+[up] cup #3 OK  5.9s corr=1 dug=0 mode=nondestructive cmd_ms=3803 | Action output: Found non-destructive path. You have reached at 710, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 100, 0 ] }
+executing code...
+
+[up] maze #0 OK  10.9s corr=2 dug=0 mode=nondestructive cmd_ms=5821 | Action output: Found non-destructive path. You have reached at 561, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 100, 0 ] }
+executing code...
+
+[up] maze #1 OK  9.3s corr=1 dug=0 mode=nondestructive cmd_ms=6756 | Action output: Found non-destructive path. You have reached at 561, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 100, 0 ] }
+executing code...
+
+[up] maze #2 OK  8.4s corr=1 dug=0 mode=nondestructive cmd_ms=5849 | Action output: Found non-destructive path. You have reached at 561, -60, 100.
+parsed command: { commandName: '!goToCoordinates', args: [ 561, -60, 100, 0 ] }
+executing code...
+
+[up] maze #3 OK  8.4s corr=1 dug=0 mode=nondestructive cmd_ms=5840 | Action output: Found non-destructive path. You have reached at 561, -60, 100.
+
+SUMMARY
+up:tunnel_old                4/4 ok  median 5.4s  dug 0
+up:tunnel_ext                4/4 ok  median 5.4s  dug 0
+up:placed_corner             4/4 ok  median 2.2s  dug 0
+up:placed_corner_old         4/4 ok  median 2.3s  dug 0
+up:wall_detour               4/4 ok  median 5.7s  dug 0
+up:cup                       4/4 ok  median 6.4s  dug 0
+up:maze                      4/4 ok  median 9.3s  dug 0

@@ -1,0 +1,104 @@
+agent_01  0 !stats
+   -> "STATS\n- Position: x: 0.50, y: -60.00, z: 0.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_01  1 !collectBlocks("oak_log", 3)
+   -> "Action output:\nFailed to collect oak_log: Timeout: Took to long to decide path to goal!.\nCollected 2 oak_log blocks. Inventory change: oak_log x3."
+   NO MATCH
+agent_01  2 !craftRecipe("oak_planks", 3)
+   -> "Action output:\nSuccessfully crafted oak_planks, you now have 12 oak_planks."
+   MATCH
+agent_01  3 !craftRecipe("stone_pickaxe", 1)
+   -> "Action output:\nYou do not have the resources to craft a stone_pickaxe. It requires: cobblestone: 3, stick: 2. You have: cobblestone: 0, stick: 0."
+   MATCH
+agent_01  4 !findBlocks("oak_log", 96, 3)
+   -> "3 block(s) within 96 blocks, nearest first:\n- oak_log[axis=y] at -20, -60, 30 (36.4m)\n- oak_log[axis=y] at -20, -59, 30 (36.4m)\n- oak_log[axis=y] at -20, -58, 30 (36.4m)"
+   MATCH
+agent_01  5 !findBlocks("iron_ore", 48, 3)
+   -> "1 block(s) within 48 blocks, nearest first:\n- iron_ore at 25, -62, -10 (27.6m)"
+   MATCH
+agent_01  6 !fillRegion("cobblestone", 8, -60, 3, 12, -57, 7, "walls")
+   -> "Action output:\nfillRegion walls with cobblestone: 0 to break, 64 to place.\nfillRegion walls cobblestone: placed 64 of 64, broke 0 of 0."
+   MATCH
+agent_01  7 !findEntities("*", 16)
+   -> "1 entity within 16 blocks:\n- [7] zombie at 5.5, -60, -2.5 (12.1m)"
+   MATCH
+agent_01  8 !findEntities("*", 12)
+   -> "2 entities within 12 blocks:\n- [8] item at 4.5, -60, 7.5 (9.1m) {item=bread x3}\n- [1] player \"agent_02\" at 2.5, -60, 9.5 (11.4m)"
+   MATCH
+agent_01  9 !inspectContainerAt(5, -60, 0)
+   -> "Action output:\nchest at (5, -60, 0): 1/27 slots used.\n- slot 1: 12 iron_ingot\n(26 empty slots not listed)"
+   MATCH
+agent_01 10 !putInContainerAt(5, -60, 0, "cobblestone", "*")
+   -> "Action output:\nPut 32 cobblestone into chest at 5, -60, 0 (32 moved)."
+   MATCH
+agent_01 11 !travelTo(40, -60, -20, 3)
+   -> "Action output:\ntravelTo: success. Reached 40, -60, -20 (distance 2.7)."
+   MATCH
+agent_01 12 !travelTo(70, -60, -20, 2, "dig=false place=false timeout=60")
+   -> "Action output:\ntravelTo: partial. Stopped at 66.6, -60.0, -19.5, 3.4 blocks from target (was 32.7). stuck at 66.6, -60.0, -19.5"
+   MATCH
+agent_01 13 !collectBlocks("oak_log", 2)
+   -> "Action output:\nNo oak_log nearby to collect.\nCollected 0 oak_log blocks. Inventory change: none."
+   MATCH
+agent_01 14 !collectBlock("oak_log", 5)
+   -> "Command !collectBlock does not exist. Closest command: !collectBlocks."
+   matches a system-turn form
+agent_01 15 !startConversation("agent_02", "hi")
+   -> "Command !startConversation does not exist."
+   matches a system-turn form
+agent_01 16 !endConversation("agent_02")
+   -> "Command !endConversation does not exist."
+   matches a system-turn form
+agent_01 17 !newAction("Build a house.")
+   -> "Command !newAction does not exist."
+   matches a system-turn form
+agent_01 18 !stop
+   -> "Agent stopped. Self-prompting still active."
+   MATCH
+agent_01 19 !inventory
+   -> "INVENTORY\n- oak_planks: 12\n(Gamemode: creative. Placing or using items does not reduce their count.)\nWEARING: Nothing"
+   not in the examples
+agent_01 20 !stats
+   -> "STATS\n- Position: x: 100.50, y: -60.00, z: 100.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_01 21 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n5s ago [chat] agent_02: [a2-09] !readMessageLog(5, \"*\")\n6s ago [system] server: Your game mode has been updated to Survival Mode\n9s ago [system] server: Your game mode has been updated to Creative Mode\n17s ago [chat] agent_02: [a2-08] !stats\n29s ago [chat] agent_02: [a2-07] !readMessageLog(5, \"*\")"
+   not in the examples
+agent_01 22 !stats
+   -> "STATS\n- Position: x: 100.50, y: -60.00, z: 100.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_01 23 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n11s ago [chat] agent_02: [a2-09] !readMessageLog(5, \"*\")\n12s ago [system] server: Your game mode has been updated to Survival Mode\n15s ago [system] server: Your game mode has been updated to Creative Mode\n23s ago [chat] agent_02: [a2-08] !stats\n35s ago [chat] agent_02: [a2-07] !readMessageLog(5, \"*\")"
+   not in the examples
+agent_02  0 !stats
+   -> "STATS\n- Position: x: 2.50, y: -60.00, z: 9.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_02  1 !sendMessage("all", "I have shears")
+   -> "Sent message to public chat."
+   not in the examples
+agent_02  2 !sendMessage("agent_01", "meet at 40 -60 -20")
+   -> "Sent message to agent_01."
+   not in the examples
+agent_02  3 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n0s ago [system] server: agent_01 has made the advancement [Stone Age]\n3s ago [chat] agent_01: [a1-05] !findBlocks(\"iron_ore\", 48, 3)\n6s ago [chat] agent_01: [a1-04] !findBlocks(\"oak_log\", 96, 3)\n9s ago [chat] agent_01: [a1-03] !craftRecipe(\"stone_pickaxe\", 1)\n12s ago [chat] agent_01: [a1-02] !craftRecipe(\"oak_planks\", 3)"
+   not in the examples
+agent_02  4 !stats
+   -> "STATS\n- Position: x: 2.50, y: -60.00, z: 9.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_02  5 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n4s ago [chat] agent_01: [a1-11] !travelTo(40, -60, -20, 3)\n7s ago [chat] agent_01: [a1-10] !putInContainerAt(5, -60, 0, \"cobblestone\", \"*\")\n10s ago [chat] agent_01: [a1-09] !inspectContainerAt(5, -60, 0)\n11s ago [chat] agent_01: [a1-08] !findEntities(\"*\", 12)\n14s ago [chat] agent_01: [a1-07] !findEntities(\"*\", 16)"
+   not in the examples
+agent_02  6 !stats
+   -> "STATS\n- Position: x: 2.50, y: -60.00, z: 9.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_02  7 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n21s ago [chat] agent_01: [a1-12] !travelTo(70, -60, -20, 2, \"dig=false place=false timeout=60\")\n28s ago [chat] agent_01: [a1-11] !travelTo(40, -60, -20, 3)\n31s ago [chat] agent_01: [a1-10] !putInContainerAt(5, -60, 0, \"cobblestone\", \"*\")\n34s ago [chat] agent_01: [a1-09] !inspectContainerAt(5, -60, 0)\n35s ago [chat] agent_01: [a1-08] !findEntities(\"*\", 12)"
+   not in the examples
+agent_02  8 !stats
+   -> "STATS\n- Position: x: 2.50, y: -60.00, z: 9.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1000 of 24000)\n- Current Action: Idle\nAgent Modes on: self_preservation, unstuck, self_defense, torch_placing, idle_staring; off: cowardice, hunting, item_collecting, elbow_room, cheat"
+   MATCH
+agent_02  9 !readMessageLog(5, "*")
+   -> "Last 5 message(s), newest first:\n1s ago [chat] agent_01: [a1-20] !stats\n4s ago [chat] agent_01: [a1-19] !inventory\n7s ago [chat] agent_01: [a1-18] !stop\n22s ago [chat] agent_01: [a1-13] !collectBlocks(\"oak_log\", 2)\n45s ago [chat] agent_01: [a1-12] !travelTo(70, -60, -20, 2, \"dig=false place=false timeout=60\")"
+   not in the examples
+
+21 results of example commands checked, 1 did not match

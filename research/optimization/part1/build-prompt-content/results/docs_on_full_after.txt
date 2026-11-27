@@ -1,0 +1,335 @@
+
+*COMMAND DOCS
+ You can use the following commands to perform actions and get information about the world. 
+    Use the commands with the syntax: !commandName or !commandName("arg1", 1.2, ...) if the command takes arguments.
+
+    Do not use codeblocks. Use double quotes for strings. Only use one command in each response, trailing commands and comments will be ignored.
+    Params marked (default X) can be left out from the end of the argument list; X is then used.
+!stats: Get your location, health, hunger, and time of day.
+!inventory: Get your inventory.
+!nearbyBlocks: Get the blocks near you.
+!craftable: Get the craftable items with your inventory.
+!entities: Get the nearby players and entities.
+!modes: Get all available modes and their docs and see which are on/off.
+!savedPlaces: List all saved locations.
+!getCraftingPlan: Provides a comprehensive crafting plan for a specified item. This includes a breakdown of required ingredients, the exact quantities needed, and an analysis of missing ingredients or extra items needed based on your current inventory.
+Params:
+targetItem: (string) The item that we are trying to craft
+quantity: (number) The quantity of the item that we are trying to craft (default 1)
+!searchWiki: Search the Minecraft Wiki for the given query.
+Params:
+query: (string) The query to search for.
+!help: Show where the command docs are.
+!stop: Force stop all actions and commands that are currently executing.
+!stfu: Stop all chatting and self prompting, but continue current action.
+!restart: Restart the agent process.
+!clearChat: Clear the chat history.
+!goToPlayer: Go to the given player.
+Params:
+player_name: (string) The name of the player to go to.
+closeness: (number) How close to get to the player.
+!followPlayer: Endlessly follow the given player.
+Params:
+player_name: (string) name of the player to follow.
+follow_dist: (number) The distance to follow from.
+!goToCoordinates: Go to the given x, y, z location.
+Params:
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+closeness: (number) How close to get to the location.
+!searchForBlock: Find and go to the nearest block of a given type in a given range.
+Params:
+type: (string) The block type to go to.
+search_range: (number) The range to search for the block. Minimum 32.
+!searchForEntity: Find and go to the nearest entity of a given type in a given range.
+Params:
+type: (string) The type of entity to go to.
+search_range: (number) The range to search for the entity.
+!moveAway: Move away from the current location in any direction by a given distance.
+Params:
+distance: (number) The distance to move away.
+!rememberHere: Save the current location with a given name.
+Params:
+name: (string) The name to remember the location as.
+!goToRememberedPlace: Go to a saved location.
+Params:
+name: (string) The name of the location to go to.
+!givePlayer: Give the specified item to the given player.
+Params:
+player_name: (string) The name of the player to give the item to.
+item_name: (string) The name of the item to give.
+num: (number) The number of items to give.
+!consume: Eat/drink the given item.
+Params:
+item_name: (string) The name of the item to consume.
+!equip: Equip the given item.
+Params:
+item_name: (string) The name of the item to equip.
+!putInChest: Put the given item in the nearest chest.
+Params:
+item_name: (string) The name of the item to put in the chest.
+num: (number) The number of items to put in the chest.
+!takeFromChest: Take the given items from the nearest chest.
+Params:
+item_name: (string) The name of the item to take.
+num: (number) The number of items to take.
+!viewChest: View the items/counts of the nearest chest.
+Params:
+!discard: Discard the given item from the inventory.
+Params:
+item_name: (string) The name of the item to discard.
+num: (number) The number of items to discard.
+!collectBlocks: Collect the nearest blocks of a given type.
+Params:
+type: (string) The block type to collect.
+num: (number) The number of blocks to collect.
+!craftRecipe: Craft the given recipe a given number of times.
+Params:
+recipe_name: (string) The name of the output item to craft.
+num: (number) The number of times to craft the recipe. This is NOT the number of output items, as it may craft many more items depending on the recipe.
+!smeltItem: Smelt the given item the given number of times.
+Params:
+item_name: (string) The name of the input item to smelt.
+num: (number) The number of times to smelt the item.
+!clearFurnace: Take all items out of the nearest furnace.
+Params:
+!goToBed: Go to the nearest bed and sleep.
+!stay: Stay in the current location no matter what. Pauses all modes.
+Params:
+type: (number) The number of seconds to stay. -1 for forever.
+!setMode: Set a mode to on or off. A mode is an automatic behavior that constantly checks and responds to the environment.
+Params:
+mode_name: (string) The name of the mode to enable.
+on: (bool) Whether to enable or disable the mode.
+!goal: Set a goal prompt to endlessly work towards with continuous self-prompting.
+Params:
+selfPrompt: (string) The goal prompt.
+!endGoal: Call when you have accomplished your goal. It will stop self-prompting and the current action. 
+!showVillagerTrades: Show trades of a specified villager.
+Params:
+id: (number) The id number of the villager that you want to trade with.
+!tradeWithVillager: Trade with a specified villager.
+Params:
+id: (number) The id number of the villager that you want to trade with.
+index: (number) The index of the trade you want executed (1-indexed).
+count: (number) How many times that trade should be executed.
+!lookAtPlayer: Look at a player or look in the same direction as the player.
+Params:
+player_name: (string) Name of the target player
+direction: (string) How to look ("at": look at the player, "with": look in the same direction as the player)
+!lookAtPosition: Look at specified coordinates.
+Params:
+x: (number) x coordinate
+y: (number) y coordinate
+z: (number) z coordinate
+!digDown: Dig straight down. Stops early at lava or water within two blocks below, or above a drop of 4+ blocks.
+Params:
+distance: (number) Number of blocks to dig down.
+!goToSurface: Move to the highest block above you (usually the surface).
+Params:
+!useOn: Use (right click) the given tool on the nearest target of the given type.
+Params:
+tool_name: (string) Name of the tool to use, or "hand" for no tool.
+target: (string) The target as an entity type, block type, or "nothing" for no target.
+!travelTo: Path to within range blocks of x,y,z. Returns success, partial, noPath or timeout.
+Params:
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+range: (number) Distance in blocks.
+opts: (string) dig, place, parkour, sprint, doors=true|false (all default true), maxDrop=N (default 4), avoid=block,block (not stepped into), noBreak=block,block, timeout=seconds (default 300, max 1800). (default "")
+!goToEntity: Path to within range blocks of the target.
+Params:
+target: (string) Entity id, player name, entity type (nearest one), or "x,y,z".
+range: (number) Distance in blocks.
+followSeconds: (number) 0 = arrive once, N = keep following for N seconds, -1 = until stopped.
+!keepDistanceFromEntity: Keep the distance to the target between minDist and maxDist blocks, moving away when closer and toward it when farther.
+Params:
+target: (string) Entity id, player name, entity type (nearest one), or "x,y,z".
+minDist: (number) Minimum distance.
+maxDist: (number) Maximum distance.
+seconds: (number) Duration; -1 = until stopped, 0 = adjust once.
+!breakBlockAt: Break the block at x,y,z with the best tool in the inventory; a block that tool cannot harvest breaks without a drop.
+Params:
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+!breakBlocksInRegion: Break blocks in the box. Returns count broken, items gained, failures.
+Params:
+x1: (number) The x coordinate of corner 1.
+y1: (number) The y coordinate of corner 1.
+z1: (number) The z coordinate of corner 1.
+x2: (number) The x coordinate of corner 2.
+y2: (number) The y coordinate of corner 2.
+z2: (number) The z coordinate of corner 2.
+blockNames: (string) "*" for any block, or comma-separated names ("stone,dirt").
+opts: (string) shape=box|sphere|cylinder, state=prop:value (e.g. age:7), order=top_down|bottom_up|nearest, max=N, pickup=true|false (default false; true collects the drops). (default "")
+!placeBlockAt: Place one block at x,y,z. Returns the resulting block state.
+Params:
+block: (string) Block to place.
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+facing: (string) auto, north, south, east, west, up or down. (default "auto")
+opts: (string) half=top|bottom, axis=x|y|z, against=face (neighbour to place against), face=floor|wall|ceiling, sneak=true|false, replace=true|false (default false; true breaks a block at x,y,z first, as !breakBlockAt). (default "")
+!placeBlocks: Place a list of blocks, supported-first then nearest-first. Returns a result per entry.
+Params:
+spec: (string) Up to 256 entries "x y z block [facing]" separated by ";", e.g. "10 64 5 cobblestone; 10 65 5 oak_stairs north".
+!fillRegion: Fill the box with block (max 4096 cells).
+Params:
+block: (string) Block to fill with; air clears.
+x1: (number) The x coordinate of corner 1.
+y1: (number) The y coordinate of corner 1.
+z1: (number) The z coordinate of corner 1.
+x2: (number) The x coordinate of corner 2.
+y2: (number) The y coordinate of corner 2.
+z2: (number) The z coordinate of corner 2.
+mode: (string) solid, hollow (shell, inside cleared), outline (shell, inside untouched), walls (vertical sides only), floor (bottom layer), keep (air cells only), or replace:blockA,blockB (only cells holding those blocks).
+!useItemOnBlockAt: Hold item and right-click the block at x,y,z; the item and block decide the effect (bucket, flint and steel, hoe, bone meal, seeds, door, lever, chest). Moves into reach first. Returns the observed block state.
+Params:
+item: (string) Item name, "hand" (empty hand) or "held" (current item).
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+face: (string) up, down, north, south, east, west, or auto (the face toward you). (default "auto")
+opts: (string) sneak=true|false, times=N (up to N clicks, max 64), until=prop:value (stop once the block state has it, e.g. until=age:7). (default "")
+!useItemOnBlocksInRegion: Run !useItemOnBlockAt on every block in the box matching blockNames, moving into reach as needed. Stops when the item runs out.
+Params:
+item: (string) Item name, "hand" (empty hand) or "held" (current item).
+x1: (number) First corner x.
+y1: (number) First corner y.
+z1: (number) First corner z.
+x2: (number) Second corner x.
+y2: (number) Second corner y.
+z2: (number) Second corner z.
+blockNames: (string) Comma-separated names ("dirt,grass_block"); "*" = any non-air block; * inside a name is a wildcard.
+opts: (string) face=up|down|north|south|east|west|auto, state=prop:value (only blocks in this state), spacing=N (every Nth block on x and z), max=N (default 256), sneak=true|false. (default "")
+!useItemOnEntity: Hold item and right-click the target entity. Moves into reach first. Returns the entity state after use.
+Params:
+target: (string) Entity id, player name, or entity type (nearest one).
+item: (string) Item name, "hand" (empty hand) or "held" (current item).
+opts: (string) hand=off (use the off-hand; the item is moved there), sneak=true|false, times=N (max 64), until=field:value (stop once the entity field has it, e.g. until=health:20). (default "")
+!attackEntity: Move to and attack the target with the held item until it is gone, your health is at or below stopAtOwnHealth, or maxSeconds pass. Drops are not picked up.
+Params:
+target: (string) Entity id, player name, or entity type (nearest one).
+stopAtOwnHealth: (number) 0-20. (default 0)
+maxSeconds: (number) 1-600. (default 30)
+!equipToSlot: Move item into slot; item "none" empties the slot.
+Params:
+item: (string) Item name, or "none".
+slot: (string) hand, off-hand, head, torso, legs or feet.
+!useItem: Hold item, face target, press use for holdTicks (20 ticks = 1 s; 0 = one click), then release. For bow, crossbow, shield, food (32 ticks), potion, ender pearl, egg, snowball, fishing rod (cast/reel), empty map, firework.
+Params:
+item: (string) Item name, or "held" (current item).
+target: (string) "none", "x,y,z", entity id, player name, entity type (nearest), or "yaw,pitch" in degrees (yaw 0=south, 90=west; pitch 90=down).
+holdTicks: (number) 0-1200.
+!inspectContainerAt: Open the container or station block at x,y,z, list every slot (furnace: input, fuel, output, progress), then close it.
+Params:
+x: (number) The x coordinate of the block.
+y: (number) The y coordinate of the block.
+z: (number) The z coordinate of the block.
+!putInContainerAt: Move count of item from the inventory into the container at x,y,z. Reports the number moved.
+Params:
+x: (number) The x coordinate of the block.
+y: (number) The y coordinate of the block.
+z: (number) The z coordinate of the block.
+item: (string) Item name, or "*" for every item.
+count: (string) A number, or "*" for all.
+slot: (number) Container slot index, -1 = any (furnace: 0 input, 1 fuel). (default -1)
+!takeFromContainerAt: Move count of item from the container at x,y,z into the inventory. Reports the number moved. A furnace output slot is taken as a whole stack.
+Params:
+x: (number) The x coordinate of the block.
+y: (number) The y coordinate of the block.
+z: (number) The z coordinate of the block.
+item: (string) Item name, or "*" for every item.
+count: (string) A number, or "*" for all.
+slot: (number) Container slot index, -1 = any (furnace: 2 output). (default -1)
+!tossItem: Drop count of item while facing toward. Items travel about 2-3 blocks; items dropped next to you are picked up again after 2 s.
+Params:
+item: (string) Item name, or "*" for every item.
+count: (string) A number, or "*" for all.
+toward: (string) "here", a player name, an entity id or type, "x,y,z", or "dir:yaw,pitch". (default "here")
+!collectDroppedItems: Walk to and pick up dropped items within radius blocks.
+Params:
+item: (string) Item name, or "*" for any.
+radius: (number) 1-64. (default 16)
+!findEntities: List entities (players, mobs, items, vehicles) within radius blocks, nearest first: id, type, name, position, distance and state (baby, tamed, owner, sitting, custom name, held item; sheep: color, sheared; items: item and count).
+Params:
+types: (string) Comma-separated types, categories or player names ("zombie,item", "player", "animal"), or "*".
+radius: (number) Max 256. (default 16)
+filter: (string) "field:value ..." on result fields (baby, tamed, sitting, owner, name, custom_name, held, item, count, color, sheared, profession, level, kind), e.g. "baby:false"; ! before a value negates, >,< compare numbers. (default "")
+!entityInfo: Observable state of one entity or yourself: position, velocity, health if sent, equipment with durability, effects, pose flags, vehicle, owner, villager profession and level, sheep color and sheared.
+Params:
+target: (string) Entity id, player name, entity type (nearest one), or "self".
+!blockInfo: Block name, state properties, light, biome and block-entity summary (sign text, container name, jukebox disc) at x,y,z.
+Params:
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+!findBlocks: Positions of matching blocks within radius blocks, nearest first. Does not move.
+Params:
+blockNames: (string) Comma-separated names ("oak_log,birch_log"), or "*" for any (with space: any open cell).
+radius: (number) Max 128; 64 with exposed, 32 with space. (default 16)
+count: (number) Maximum positions returned, shared evenly by several names. (default 10)
+filter: (string) key=value options: state=prop:value[,prop:value] (block state, e.g. age:7), exposed=true (a face touches a non-colliding cell), space=WxHxD (open spaces on solid ground, min corner returned; floor=false skips the ground check). (default "")
+!scanRegion: Count blocks per type in the box (max 65536 cells); for each named block also list positions and state properties. Reports unloaded cells.
+Params:
+x1: (number) First corner x.
+y1: (number) First corner y.
+z1: (number) First corner z.
+x2: (number) Second corner x.
+y2: (number) Second corner y.
+z2: (number) Second corner z.
+blockNames: (string) Comma-separated names to list with positions and properties, or "*" for all non-air blocks. (default "")
+!rememberPlace: Store or update a named position with a note.
+Params:
+name: (string) Place name.
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+note: (string) Free text. (default "")
+!listPlaces: List stored places and regions with coordinates, note, age and distance.
+Params:
+filter: (string) "*" for all, or comma-separated words matched against names and notes. (default "*")
+sort: (string) "distance", "name" or "age". (default "distance")
+!writeNote: Store text under key (overwrites).
+Params:
+key: (string) Note key.
+text: (string) Text to store.
+!readNotes: Notes whose key or text matches query, newest first (up to 20).
+Params:
+query: (string) "*" for all notes, or words that must all appear in the key or text. (default "*")
+!sendMessage: Send text to public chat or to one player.
+Params:
+recipient: (string) "all" (public chat) or a player name.
+text: (string) Message text.
+!readMessageLog: Last count received messages, newest first, with sender, channel (chat/whisper/system), text and age.
+Params:
+count: (number) 1-500. (default 20)
+sender: (string) Sender name, "server" for system messages, or "*" for all. (default "*")
+!writeSign: Set the text of the sign at x,y,z; if the cell is empty and signItem is given, place that sign first.
+Params:
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+text: (string) Up to 4 lines separated by |.
+signItem: (string) Sign item to place (e.g. "oak_sign"), or "" for none. (default "")
+!readSigns: Text, position and facing of every sign within radius of x,y,z (0 = that block only).
+Params:
+x: (number) The x coordinate.
+y: (number) The y coordinate.
+z: (number) The z coordinate.
+radius: (number) 0-64. (default 0)
+!searchDocs: Full docs of the commands (and skill functions, when coding is on) that best match query.
+Params:
+query: (string) Words or a command name.
+count: (number) Maximum commands (and skills) returned, 1-20. (default 5)
+!getEventLog: Recorded events, newest first, one line each: block changes, entities appearing/leaving/hurt/dead (with damage source), item pickups, container lids opening/closing (with players near), your own windows, inventory changes (a burst of slot changes is one line with the net change per item), death and respawn, chat, joins and leaves. Block and entity events are recorded within 48 blocks of you.
+Params:
+kinds: (string) Comma-separated groups (blocks, entities, damage, items, containers, players, chat, self) or kind names (blockUpdate, entitySpawn, entityGone, entityHurt, entityDead, playerCollect, chestLidMove, playerJoined, playerLeft, inventory, windowOpen, windowClose, death, respawn, chat, whisper); "*" = all; prefix ! to exclude. (default "*")
+seconds: (number) How far back; 0 = all recorded. (default 300)
+radius: (number) Only events within this distance of center; 0 = any distance. (default 0)
+count: (number) Maximum lines. (default 15)
+center: (string) "self", "x,y,z", a player name, an entity id or a saved place name. (default "self")
+*

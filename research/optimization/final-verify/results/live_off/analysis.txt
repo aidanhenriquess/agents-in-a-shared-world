@@ -1,0 +1,42 @@
+
+===== agent_01: 12 command results, 3 without text, agent_start=4, pids=[77538, 77539, 77551, 77565, 77572]
+  !inventory                / INVENTORY / - iron_sword: 1 / WEARING: Nothing / 
+  !nearbyBlocks             / NEARBY_BLOCKS / - grass_block / - dirt / - bedrock / - oak_log / - Block Below: grass_block / - Block at Legs: air / - Block at Head: air / - First Solid Block Above Head: none / 
+  !collectBlocks           Action output: / Collected 2 oak_log. / 
+  !craftRecipe             Action output: / Successfully crafted oak_planks, you now have 8 oak_planks. / 
+  !craftRecipe             Action output: / You do not have the resources to craft a crafting_table. It requires: oak_planks: 4. / 
+  !goToCoordinates         Action output: / Found non-destructive path. / You have reached at 10, -60, 10. / 
+  !entities                 / NEARBY_ENTITIES / - Bot player: agent_02 / 
+  !collectBlocks           None
+  !startConversation       None
+  !moveAway                None
+  !endConversation         Converstaion with agent_02 ended.
+  !stats                    / STATS / - Position: x: 20.30, y: -61.00, z: -9.55 / - Gamemode: survival / - Health: 13 / 20 / - Hunger: 17 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning- Current Action: mode:self_defense / - Nearby Human Players: None. / - Nearby Bot Players: agent_02 / Agent Modes: / - self_prese
+  mode activations: [('elbow_room', None), ('unstuck', 'action:collectBlocks'), ('item_collecting', None), ('unstuck', 'mode:item_collecting'), ('item_collecting', None), ('self_defense', 'mode:item_collecting'), ('self_defense', None), ('self_defense', None)]
+  events: {'agent_start': 4, 'self_prompt_start': 1, 'mode_activation': 8, 'action_start': 14, 'action_end': 10, 'llm_call': 24, 'decision': 19, 'command_result': 12, 'clean_kill': 3, 'response_discarded': 2, 'agent_process_exit': 3, 'agent_process_restart': 3}
+
+===== agent_02: 6 command results, 0 without text, agent_start=1, pids=[77540]
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 8.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning- Current Action: Idle / - Nearby Human Players: None. / - Nearby Bot Players: agent_01 / Agent Modes: / - self_preservation(ON) / -
+  !inventory                / INVENTORY: Nothing / WEARING: Nothing / 
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 8.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning- Current Action: Idle / - Nearby Human Players: None. / - Nearby Bot Players: agent_01 / Agent Modes: / - self_preservation(ON) / -
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 8.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning- Current Action: Idle / - Nearby Human Players: None. / - Nearby Bot Players: agent_01 / Agent Modes: / - self_preservation(ON) / -
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 8.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning- Current Action: Idle / - Nearby Human Players: None. / - Nearby Bot Players: agent_01 / Agent Modes: / - self_preservation(ON) / -
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 8.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning- Current Action: Idle / - Nearby Human Players: None. / - Nearby Bot Players: agent_01 / Agent Modes: / - self_preservation(ON) / -
+  mode activations: [('self_defense', None)]
+  events: {'agent_start': 1, 'self_prompt_start': 1, 'llm_call': 18, 'decision': 15, 'command_result': 6, 'response_discarded': 2, 'mode_activation': 1, 'action_start': 1}
+
+process exits: 0 restarts: 0
+
+event schema vs <BENCH>/results/raw/stageB/qwen36_K10
+  action_end                 same fields        missing=[] new=[]
+  action_start               same fields        missing=[] new=[]
+  agent_process_exit         same fields        missing=[] new=[]
+  agent_process_restart      same fields        missing=[] new=[]
+  agent_start                same fields        missing=[] new=[]
+  clean_kill                 same fields        missing=[] new=[]
+  command_result             same fields        missing=[] new=[]
+  decision                   same fields        missing=[] new=[]
+  llm_call                   same fields        missing=[] new=[]
+  mode_activation            same fields        missing=[] new=[]
+  response_discarded         same fields        missing=[] new=[]
+  self_prompt_start          same fields        missing=[] new=[]

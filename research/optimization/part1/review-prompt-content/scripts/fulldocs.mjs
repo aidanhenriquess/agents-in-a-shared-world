@@ -1,0 +1,13 @@
+import path from 'path'; import fs from 'fs'; import { pathToFileURL } from 'url';
+const [root, flag, outFile] = process.argv.slice(2);
+const u = p => pathToFileURL(path.join(root, p)).href;
+const rootSettings = (await import(u('settings.js'))).default;
+const settingsMod = await import(u('src/agent/settings.js'));
+const merged = { ...rootSettings, extended_commands: flag === 'on', allow_insecure_coding: false };
+settingsMod.setSettings(merged);
+const cmd = await import(u('src/agent/commands/index.js'));
+const agent = { blocked_actions: [], prompter: { profile: {} } };
+const full = cmd.getFullCommandDocs ? cmd.getFullCommandDocs(agent) : '';
+const compact = cmd.getCommandDocs(agent);
+fs.writeFileSync(outFile, JSON.stringify({ full, compact, names: cmd.getCommandNames ? cmd.getCommandNames() : [] }, null, 1));
+process.exit(0);

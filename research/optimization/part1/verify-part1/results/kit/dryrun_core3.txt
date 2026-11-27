@@ -1,0 +1,22 @@
+### OVERNIGHT KIT dry run 
+plan 'core': 13 steps -> <BENCH>/research/optimization/overnight/runs/20261125-0349_core
+  live trials: warm-up 5.0 min + measure 30.0 min each; latency sims: 12 min each (warm-up 3 min)
+  step                                  est      ends
+  B-qwen36-K10-on                         40m00s   ~04:29
+  B-qwen36-K10-off                        40m00s   ~05:09
+  B-qwen36-K10-off_fixes                  40m00s   ~05:49
+  B-andy42-K10-off_fixes                  40m00s   ~06:29
+  B-andy42-K10-off                        40m00s   ~07:09
+  B-andy42-K10-on                         40m00s   ~07:49
+  B-qwen36-K3-on                          40m00s   ~08:29
+  B-qwen36-K3-off                         40m00s   ~09:09
+  B-qwen36-K3-off_fixes                   40m00s   ~09:49
+  B-andy42-K3-off_fixes                   40m00s   ~10:29
+  B-andy42-K3-off                         40m00s   ~11:09
+  B-andy42-K3-on                          40m00s   ~11:49
+  analysis                                 1m00s   ~11:50
+  total ~8h00m, ends ~Wed 11:50
+  arm on        extended_commands=true; sub-settings on: background_summaries, balanced_examples, craft_fix, elbow_room_off, embedding_cache, fast_torch_check, flow_fixes, goto_default_movements, item_collecting_off, movement_fixes, neutral_persona, scripted_chat_off, scripted_lines_to_log, unstuck_progress, upstream_fixes; chat_routing=queue
+  arm off       extended_commands=false; sub-settings on: none; chat_routing=stock
+  arm off_fixes extended_commands=false; sub-settings on: craft_fix, movement_fixes, unstuck_progress, upstream_fixes; chat_routing=stock
+(dry run: nothing started, nothing loaded, no request sent, no folder created)

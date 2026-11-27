@@ -1,0 +1,650 @@
+{
+  "category": "mechanisms_redstone_environment",
+  "functions": [
+    {
+      "name": "useItemOnBlockAt",
+      "layer": "command",
+      "description": "Use the held item (or empty hand) on the block at x,y,z, clicking a chosen face with optional cursor offset, sneak state, hand and hold duration, after moving into reach. Returns server messages and the block state observed at the target and its neighbours afterwards. Covers right-clicking doors, trapdoors, levers, buttons, note blocks, beds, lecterns and crafters as well as tools, fire sources, bone meal, dyes, brushes and similar items on blocks.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Target block x"},
+        {"name": "y", "type": "number", "description": "Target block y"},
+        {"name": "z", "type": "number", "description": "Target block z"},
+        {"name": "item", "type": "string?", "description": "Item name to hold while using, or 'hand' for empty hand (default 'hand')"},
+        {"name": "face", "type": "string?", "description": "up|down|north|south|east|west|auto (default auto)"},
+        {"name": "sneak", "type": "boolean?", "description": "Hold sneak while using"},
+        {"name": "offHand", "type": "boolean?", "description": "Use the off hand instead of main hand"},
+        {"name": "holdTicks", "type": "number?", "description": "Ticks to keep using after the first interaction (0 = single use)"},
+        {"name": "cursor", "type": "object?", "description": "Optional {x,y,z} cursor offset within the clicked face (0-1)"}
+      ],
+      "mineflayer_basis": "bot.equip(item,'hand'|'off-hand'); bot.setControlState('sneak'); pathfinder GoalLookAtBlock/GoalGetToBlock; bot.lookAt(face point); bot.activateBlock(block, direction, cursorPos); bot.activateItem()/deactivateItem() with bot.waitForTicks(holdTicks) for held use; bot.on('messagestr') and world 'blockUpdate:(x,y,z)' to report outcome.",
+      "complexity": "M",
+      "example_uses": [
+        "Flip a lever or open a trapdoor at coordinates remembered earlier",
+        "Use a hoe or axe on a specific block (till soil, strip a log)",
+        "Apply bone meal to a crop or sapling at exact coordinates",
+        "Charge a respawn anchor with glowstone, or right-click a bed to set a spawn point",
+        "Use flint and steel on a chosen face of a block (campfire, portal frame, ground)"
+      ],
+      "implementation_notes": "Clearly more general replacement for skills.activateNearestBlock (nearest-by-type only), the block branch of !useOn / skills.useToolOn, and for exact-targeting use of skills.useDoor. No per-item special-casing: outcomes (fire, explosion, tilling, spawn point) are whatever the server does for that item+block. If the block state is unchanged after use (e.g. iron door), return the observed state rather than retrying. Does not walk through doors; pair with goToPosition. Beds at night can additionally route through bot.sleep (existing goToBed). Report block at target, block at adjacent-to-face, and any chat/system messages.",
+      "merged_from": ["activateBlockAt", "useBlockAt", "useItemOnBlockAt", "igniteAt"],
+      "raw_refs": ["d-building", "d-farming", "d-villagers", "d-survival", "d-terrain", "h-mineflayer-api", "h-research-frameworks", "h-mc-wiki", "gap-redstone-automation-logistics", "d-redstone", "gap-item-use-timing-and-1-21-features", "gap-progression-and-world-rules"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Composter",
+        "https://minecraft.wiki/w/Beehive",
+        "https://minecraft.wiki/w/Bell",
+        "https://minecraft.wiki/w/Bed",
+        "https://minecraft.wiki/w/Respawn_anchor",
+        "https://arxiv.org/html/2412.21033v2",
+        "https://github.com/MineDojo/Voyager",
+        "https://minecraft.wiki/w/Controls",
+        "https://minecraft.wiki/w/Lectern",
+        "https://minecraft.wiki/w/Note_Block",
+        "https://minecraft.wiki/w/Java_Edition_1.21",
+        "https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/library/skills.js",
+        "https://minecraft.wiki/w/Flint_and_Steel",
+        "https://minecraft.wiki/w/TNT",
+        "https://minecraft.wiki/w/Fire",
+        "https://minecraft.wiki/w/Vault",
+        "https://minecraft.wiki/w/Brush",
+        "https://minecraft.wiki/w/Decorated_Pot",
+        "https://minecraft.wiki/w/Copper_Bulb"
+      ]
+    },
+    {
+      "name": "useItemOnBlocksInRegion",
+      "layer": "skill",
+      "description": "Apply an item's use-on-block action to every block matching a filter within a region, moving within reach and re-equipping as needed.",
+      "params": [
+        {"name": "item", "type": "string", "description": "Item to use"},
+        {"name": "region", "type": "object", "description": "Region {x1,y1,z1,x2,y2,z2}"},
+        {"name": "filter", "type": "string[]", "description": "Block names/tags to target"},
+        {"name": "face", "type": "string?", "description": "Face to use on (default up)"},
+        {"name": "maxUses", "type": "number?", "description": "Cap on number of uses"}
+      ],
+      "mineflayer_basis": "Loop of bot.activateBlock over bot.findBlocks results with pathfinder GoalLookAtBlock; bot.equip; re-equip when durability runs out.",
+      "complexity": "M",
+      "example_uses": [
+        "Till a field of dirt blocks with a hoe",
+        "Strip every log in a grove with an axe",
+        "Bone-meal a row of saplings",
+        "Flip every lever in a box to a given state"
+      ],
+      "implementation_notes": "Batch version of useItemOnBlockAt; durability checks and re-equip when tool breaks; return per-block result list (cap output size).",
+      "merged_from": ["useItemOnBlocksInRegion"],
+      "raw_refs": ["d-terrain"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Fire"
+      ]
+    },
+    {
+      "name": "useItemInDirection",
+      "layer": "command",
+      "description": "Aim at a coordinate or yaw/pitch and use the held item, optionally holding the use button for a duration and optionally aiming at a specific face of a block. Covers projectiles and charged items (bow, trident, snowball, egg, wind charge, ender pearl, firework, potion) and buckets (collect a fluid source or powder snow, or place bucket contents in the targeted space, or collect from an entity such as a cow).",
+      "params": [
+        {"name": "item", "type": "string", "description": "Item to hold and use (e.g. bow, ender_pearl, water_bucket, bucket, snowball)"},
+        {"name": "x", "type": "number?", "description": "Aim x (omit if using yaw/pitch)"},
+        {"name": "y", "type": "number?", "description": "Aim y"},
+        {"name": "z", "type": "number?", "description": "Aim z"},
+        {"name": "yaw", "type": "number?", "description": "Aim yaw (alternative to coordinates)"},
+        {"name": "pitch", "type": "number?", "description": "Aim pitch (alternative to coordinates)"},
+        {"name": "face", "type": "string?", "description": "When aiming at a block coordinate: face to aim at (up|down|north|south|east|west|auto)"},
+        {"name": "holdTicks", "type": "number?", "description": "Ticks to hold use before release (0 = single use)"},
+        {"name": "offHand", "type": "boolean?", "description": "Use off hand"}
+      ],
+      "mineflayer_basis": "bot.equip; bot.lookAt(point or face point, true) / bot.look(yaw,pitch); bot.activateItem(offHand); bot.waitForTicks(holdTicks); bot.deactivateItem(); verify via bot.blockAt / blockUpdate / inventory diff; GoalLookAtBlock for reach when a block target is given.",
+      "complexity": "M",
+      "example_uses": [
+        "Fire an arrow at a button or note block from range",
+        "Throw an ender pearl to a coordinate",
+        "Place water against a farmland edge or collect a lava source out of a tunnel with a bucket",
+        "Throw a wind charge at a lever or door",
+        "Launch a firework while gliding"
+      ],
+      "implementation_notes": "Clearly more general replacement for the coordinate-less bucket branch and the aimless activateItem path of skills.useToolOn / !useOn. Subsumes any separate bow/projectile function from the combat category. Returns resulting held item, inventory diff and the block observed at the aimed target (for buckets check getProperties().level===0 for source). No target-type restrictions.",
+      "merged_from": ["useItemInDirection", "useBucketAt"],
+      "raw_refs": ["d-redstone", "d-terrain"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Button",
+        "https://minecraft.wiki/w/TNT",
+        "https://minecraft.wiki/w/Dispenser",
+        "https://minecraft.wiki/w/Bucket",
+        "https://minecraft.wiki/w/Water",
+        "https://minecraft.wiki/w/Lava",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/placeItem.js"
+      ]
+    },
+    {
+      "name": "interactWithEntity",
+      "layer": "command",
+      "description": "Right-click a specific entity (by id) with a chosen held item or empty hand, optionally at a hit position, with optional sneak, moving into reach first.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "Entity id from !entities"},
+        {"name": "item", "type": "string?", "description": "Item to hold or 'hand'"},
+        {"name": "sneak", "type": "boolean?", "description": "Hold sneak while interacting"},
+        {"name": "hitPosition", "type": "object?", "description": "Optional {x,y,z} offset on the entity to click"}
+      ],
+      "mineflayer_basis": "bot.activateEntity(entity) / bot.activateEntityAt(entity, position) / bot.useOn(entity); bot.equip; pathfinder GoalFollow/GoalNear for reach.",
+      "complexity": "S",
+      "example_uses": [
+        "Shear a sheep or milk a cow with a bucket",
+        "Rotate an item frame or place an item in it",
+        "Put a saddle on a horse or attach a lead to an animal",
+        "Use a held item on a minecart or other entity at a specific hit position"
+      ],
+      "implementation_notes": "Clearly more general replacement for the entity branch of skills.useToolOn / !useOn, which finds only the nearest entity by type name. Entity-id addressing avoids ambiguity. No filtering by entity kind or owner. Report item/inventory diff and entity metadata change.",
+      "merged_from": ["interactWithEntity"],
+      "raw_refs": ["d-redstone"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Flint_and_Steel",
+        "https://minecraft.wiki/w/Bucket"
+      ]
+    },
+    {
+      "name": "activateBlocksInSequence",
+      "layer": "skill",
+      "description": "Use a list of block positions in order (each with optional face, sneak and held item), waiting a given number of game ticks between each use, and return per-step results.",
+      "params": [
+        {"name": "positions", "type": "array", "description": "List of {x,y,z} (optionally face, sneak, item)"},
+        {"name": "delayTicks", "type": "number", "description": "Ticks to wait between uses"}
+      ],
+      "mineflayer_basis": "useItemOnBlockAt / bot.activateBlock per entry; bot.waitForTicks(delayTicks); pathfinder GoalLookAtBlock if out of reach.",
+      "complexity": "S",
+      "example_uses": [
+        "Flip levers in a specific order",
+        "Press a stone button then a wooden button after their pulse windows (20 vs 30 ticks)",
+        "Play a melody by clicking note blocks at timed intervals"
+      ],
+      "implementation_notes": "Skill-layer composite of useItemOnBlockAt + waitTicks; returns per-step success and observed property after each use.",
+      "merged_from": ["activateBlocksInSequence"],
+      "raw_refs": ["d-redstone"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Lever",
+        "https://minecraft.wiki/w/Button"
+      ]
+    },
+    {
+      "name": "setBlockPropertyByUse",
+      "layer": "command",
+      "description": "Right-click the block at x,y,z repeatedly (bounded) until a named block-state property equals the requested value, then report the final state. Works for open, powered, delay, mode, note (pitch), inverted, etc.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Block x"},
+        {"name": "y", "type": "number", "description": "Block y"},
+        {"name": "z", "type": "number", "description": "Block z"},
+        {"name": "property", "type": "string", "description": "State property name, e.g. open, powered, delay, mode, note, inverted"},
+        {"name": "value", "type": "string", "description": "Desired property value"},
+        {"name": "maxClicks", "type": "number?", "description": "Safety bound on clicks (default 26)"}
+      ],
+      "mineflayer_basis": "bot.blockAt(pos).getProperties(); bot.activateBlock(block, direction, cursorPos); bot.lookAt; pathfinder GoalLookAtBlock to get in reach; re-read block after each click (blockUpdate:(x,y,z)).",
+      "complexity": "M",
+      "example_uses": [
+        "Set a door, trapdoor or gate to open=true or open=false idempotently instead of blind toggling",
+        "Tune a note block to note=12 or set a repeater to delay=3",
+        "Switch a comparator to subtract mode or a lever to powered=true"
+      ],
+      "implementation_notes": "Generalises skills.useDoor and skills.activateNearestBlock (which toggle blindly, by nearest type). Stop if the property never changes after a click (iron door, button, non-cycleable) and return the observed state rather than looping. Cycle order differs per block, so loop with a cap. Does not walk through doors; pair with goToPosition. Note block pitch wraps at 25 steps and plays on each click.",
+      "merged_from": ["setBlockPropertyByUse", "setBlockStateByUse", "tuneNoteBlockAt"],
+      "raw_refs": ["d-redstone", "gap-redstone-automation-logistics", "h-mc-wiki"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/prismarine-block/master/README.md",
+        "https://minecraft.wiki/w/Redstone_mechanics",
+        "https://minecraft.wiki/w/Note_Block",
+        "https://minecraft.wiki/w/Door",
+        "https://minecraft.wiki/w/Repeater",
+        "https://minecraft.wiki/w/Redstone_Comparator"
+      ]
+    },
+    {
+      "name": "punchBlockAt",
+      "layer": "skill",
+      "description": "Left-click a block at x,y,z by sending start-dig then abort-dig, without breaking it (plays a note block, triggers interactions bound to attack/hit). Blocks with instant break (such as fire) are removed.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Block x"},
+        {"name": "y", "type": "number", "description": "Block y"},
+        {"name": "z", "type": "number", "description": "Block z"}
+      ],
+      "mineflayer_basis": "bot.swingArm(); bot._client.write('block_dig', {status:0,...}) then status 1 (abort); bot.lookAt; pathfinder GoalLookAtBlock.",
+      "complexity": "M",
+      "example_uses": [
+        "Play the current pitch of a note block without changing it",
+        "Hit a dragon egg to trigger its attack-bound behaviour",
+        "Remove a zero-hardness block such as fire from a specific coordinate"
+      ],
+      "implementation_notes": "No high-level mineflayer API for non-breaking left-click, so uses raw packets; instant-break blocks (zero hardness) will break in survival too. Document in the skill doc. Region-wide removal of fire (formerly extinguishFireInRegion) is a breakBlocksInRegion call with filter 'fire'; approach from non-flammable side.",
+      "merged_from": ["punchBlockAt"],
+      "raw_refs": ["d-redstone"],
+      "sources": [
+        "https://minecraft.wiki/w/Note_Block",
+        "https://minecraft.wiki/w/Fire",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "useLecternAt",
+      "layer": "command",
+      "description": "At a lectern coordinate: place a held book on it, take the book from it, or turn to a given page (each page turn changes its comparator output).",
+      "params": [
+        {"name": "x", "type": "number", "description": "Lectern x"},
+        {"name": "y", "type": "number", "description": "Lectern y"},
+        {"name": "z", "type": "number", "description": "Lectern z"},
+        {"name": "action", "type": "string", "description": "place | take | page"},
+        {"name": "page", "type": "number?", "description": "Target page number when action=page"}
+      ],
+      "mineflayer_basis": "bot.activateBlock(lectern) with writable/written book held to place; bot.openBlock(lectern) then raw container button click packet via bot._client.write('enchant_item', {windowId, enchantment: buttonId}) (button 3 = take book, 100+page = go to page); fallback bot.activateBlock per page turn.",
+      "complexity": "L",
+      "example_uses": [
+        "Place a held book on a lectern",
+        "Take the book off a lectern into inventory",
+        "Advance to page 3 to set a comparator output level",
+        "Step through a multi-page book to emit a sequence of redstone pulses"
+      ],
+      "implementation_notes": "No mineflayer lectern API; verify window type 'lectern' on 1.21 and the exact packet field names in minecraft-data. Page-turn GUI interaction may be unreliable, so verify before building. Operates on any lectern.",
+      "merged_from": ["useLectern", "setLecternPageAt"],
+      "raw_refs": ["d-communication", "h-mc-wiki"],
+      "sources": [
+        "https://minecraft.wiki/w/Lectern",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "editFluidInRegion",
+      "layer": "skill",
+      "description": "Over a box, change fluid cells using a chosen method: collect every reachable source block with a bucket, place bucket contents into every empty cell, absorb with sponge, or cover fluid cells with a given solid block. Restocks and moves as required.",
+      "params": [
+        {"name": "mode", "type": "string", "description": "collect | place | sponge | cover"},
+        {"name": "fluid", "type": "string?", "description": "water, lava or powder_snow (for collect/place)"},
+        {"name": "region", "type": "object", "description": "Region {x1,y1,z1,x2,y2,z2}"},
+        {"name": "coverBlock", "type": "string?", "description": "Block name for cover mode"}
+      ],
+      "mineflayer_basis": "Loop over bot.findBlocks fluid sources calling useItemInDirection with buckets; bot.placeBlock for sponge/cover blocks; inventory bucket counts; pathfinder movement; bot.blockAt for verification.",
+      "complexity": "L",
+      "example_uses": [
+        "Drain a pond or flooded cave section before building on its floor",
+        "Fill a trench with water for irrigation",
+        "Clear a lava pool above a mining area",
+        "Cover a water area with solid blocks to walk across"
+      ],
+      "implementation_notes": "Iterate top-down for place, bottom-up for collect; stop when buckets run out. Water re-forms from the infinite-source rule if 2+ sources remain, so process sources first. Sponge absorbs connected water within taxicab 6, max 118 blocks.",
+      "merged_from": ["useBucketInRegion", "removeFluidInRegion"],
+      "raw_refs": ["d-redstone", "d-terrain"],
+      "sources": [
+        "https://minecraft.wiki/w/Bucket",
+        "https://minecraft.wiki/w/Water",
+        "https://minecraft.wiki/w/Lava",
+        "https://minecraft.wiki/w/Sponge"
+      ]
+    },
+    {
+      "name": "setWindowSlotState",
+      "layer": "skill",
+      "description": "Enable or disable a slot in the open window where slots can be toggled (crafter).",
+      "params": [
+        {"name": "slot", "type": "number", "description": "Window slot index (0-8 for a crafter)"},
+        {"name": "enabled", "type": "boolean", "description": "True enables the slot"}
+      ],
+      "mineflayer_basis": "bot._client.write('container_slot_state_changed', {slotId, windowId, state}) raw packet on the currently open window.",
+      "complexity": "M",
+      "example_uses": [
+        "Disable the middle slot so a shaped recipe fits",
+        "Re-enable all crafter slots"
+      ],
+      "implementation_notes": "The packet exists in the 1.21 protocol (slot id, window id, boolean). Check exact field names in minecraft-data for the target version. A plain slot click does not toggle the state. Requires the crafter window to be open (bot.openBlock).",
+      "merged_from": ["setWindowSlotState"],
+      "raw_refs": ["gap-item-use-timing-and-1-21-features"],
+      "sources": [
+        "https://minecraft.wiki/w/Crafter",
+        "https://nekoyue.github.io/ForgeJavaDocs-NG/javadoc/1.21.x-neoforge/net/minecraft/network/protocol/game/ServerboundContainerSlotStateChangedPacket.html"
+      ]
+    },
+    {
+      "name": "waitForBlockState",
+      "layer": "skill",
+      "description": "Wait until a block property (or block name) at x,y,z matches a value, or until a timeout elapses.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Block x"},
+        {"name": "y", "type": "number", "description": "Block y"},
+        {"name": "z", "type": "number", "description": "Block z"},
+        {"name": "property", "type": "string", "description": "Property name or 'name' for block type"},
+        {"name": "value", "type": "string", "description": "Target value"},
+        {"name": "timeoutTicks", "type": "number", "description": "Maximum ticks to wait"}
+      ],
+      "mineflayer_basis": "bot.on('blockUpdate:(x, y, z)', (old,new)=>...) and bot.waitForTicks; getProperties() on newBlock.",
+      "complexity": "S",
+      "example_uses": [
+        "Wait for a pressure plate to become powered=true",
+        "Wait for the fluid at a cell to become water or air",
+        "Wait for a crop block to reach age=7"
+      ],
+      "implementation_notes": "Always resolves with the observed value and whether it timed out; do not poll more often than once per tick.",
+      "merged_from": ["waitForBlockState"],
+      "raw_refs": ["d-redstone"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/blocks.js"
+      ]
+    },
+    {
+      "name": "waitTicks",
+      "layer": "skill",
+      "description": "Wait an exact number of game ticks (tick-accurate counterpart of skills.wait(ms)).",
+      "params": [
+        {"name": "ticks", "type": "number", "description": "Game ticks to wait"}
+      ],
+      "mineflayer_basis": "bot.waitForTicks(ticks).",
+      "complexity": "S",
+      "example_uses": [
+        "Wait 20 ticks for a stone button pulse to end",
+        "Wait 4 ticks for a dispenser to fire after being powered"
+      ],
+      "implementation_notes": "Clearly more precise replacement for skills.wait(ms), since server TPS drift makes ms waits inaccurate; may instead be implemented as a ticks unit option on skills.wait.",
+      "merged_from": ["waitTicks"],
+      "raw_refs": ["d-redstone"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Button",
+        "https://minecraft.wiki/w/Dispenser"
+      ]
+    },
+    {
+      "name": "getContainerStateAt",
+      "layer": "query",
+      "description": "Report the contents and progress of any container-type block at x,y,z (furnace, smoker, blast furnace, hopper, dispenser, dropper, barrel, brewing stand, chest, shulker box) or the fill state of composter, cauldron, cake, jukebox, item frame, lectern and similar, plus the derived comparator signal strength (0-15).",
+      "params": [
+        {"name": "x", "type": "number", "description": "Block x"},
+        {"name": "y", "type": "number", "description": "Block y"},
+        {"name": "z", "type": "number", "description": "Block z"},
+        {"name": "includeSignal", "type": "boolean?", "description": "Also compute comparator-style signal strength (default true)"}
+      ],
+      "mineflayer_basis": "bot.openFurnace/openContainer/openBlock then close; furnace.inputItem(), fuelItem(), outputItem(), fuel, progress; registry itemsByName stackSize and block properties for non-container blocks; signal = floor(1 + avgFullness*14) (16-stack as x4, non-stackable as x64 units).",
+      "complexity": "M",
+      "example_uses": [
+        "Check whether a smoker has finished cooking",
+        "Look inside a hopper or dispenser",
+        "Check how full a barrel is and what comparator signal it would output"
+      ],
+      "implementation_notes": "Generalises !viewChest / skills.viewChest (chests only) to any container or fill-state block at coordinates; read-only, no ownership checks, does not take items. Container read needs the bot to open it, then close.",
+      "merged_from": ["getContainerLikeState", "computeComparatorSignalAt"],
+      "raw_refs": ["d-farming", "gap-redstone-automation-logistics"],
+      "sources": [
+        "https://minecraft.wiki/w/Smoker",
+        "https://minecraft.wiki/w/Composter",
+        "https://minecraft.wiki/w/Redstone_Comparator",
+        "https://minecraft.wiki/w/Item_sorter"
+      ]
+    },
+    {
+      "name": "getMechanismStatesInRegion",
+      "layer": "query",
+      "description": "Scan a box and list redstone-relevant blocks (levers, buttons, plates, doors, trapdoors, gates, pistons, observers, lamps, dispensers/droppers/hoppers, repeaters, comparators, dust, tripwire, note blocks, rails) with their state properties (powered, open, lit, extended, power, delay, mode, facing, attached).",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Min corner x"},
+        {"name": "y1", "type": "number", "description": "Min corner y"},
+        {"name": "z1", "type": "number", "description": "Min corner z"},
+        {"name": "x2", "type": "number", "description": "Max corner x"},
+        {"name": "y2", "type": "number", "description": "Max corner y"},
+        {"name": "z2", "type": "number", "description": "Max corner z"},
+        {"name": "filter", "type": "string?", "description": "Optional block-name substring filter"}
+      ],
+      "mineflayer_basis": "bot.findBlocks({matching, point, maxDistance, count}) or bot.blockAt loop; block.getProperties() from prismarine-block.",
+      "complexity": "M",
+      "example_uses": [
+        "Inspect whether a door contraption is currently powered or extended",
+        "List lit lamps and open gates in an area",
+        "Check which pressure plates are depressed"
+      ],
+      "implementation_notes": "Curated mechanism-focused summary with compact output (cap result size); may be implemented as a filter preset on a general getBlocksInRegion from the building category. Reports state of any block; no owner info.",
+      "merged_from": ["getMechanismStatesInRegion"],
+      "raw_refs": ["d-redstone"],
+      "sources": [
+        "https://minecraft.wiki/w/Redstone_mechanics",
+        "https://minecraft.wiki/w/Piston",
+        "https://minecraft.wiki/w/Tripwire_Hook",
+        "https://minecraft.wiki/w/Observer",
+        "https://raw.githubusercontent.com/PrismarineJS/prismarine-block/master/README.md"
+      ]
+    },
+    {
+      "name": "getRedstonePowerAt",
+      "layer": "query",
+      "description": "Report the power state at x,y,z: own power/powered/lit property if the block has one, and the adjacent emitters (dust level, torches, repeaters/comparators facing it, levers, buttons, plates, observers, blocks of redstone) that could supply power, with the derived power level 0-15.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Block x"},
+        {"name": "y", "type": "number", "description": "Block y"},
+        {"name": "z", "type": "number", "description": "Block z"}
+      ],
+      "mineflayer_basis": "bot.blockAt neighbours + getProperties() (redstone_wire.power, powered, lit, facing, extended, triggered), rule table from Redstone mechanics.",
+      "complexity": "M",
+      "example_uses": [
+        "Find why a piston is not extending",
+        "Check how strong a dust line is at its far end"
+      ],
+      "implementation_notes": "Server only sends block-state properties, so received power for non-wire blocks is computed from neighbours using strong/weak power rules; label output as 'derived' vs 'directly reported'.",
+      "merged_from": ["getRedstonePowerAt"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": [
+        "https://minecraft.wiki/w/Redstone_mechanics",
+        "https://minecraft.wiki/w/Redstone_circuits",
+        "https://minecraft.wiki/w/Repeater"
+      ]
+    },
+    {
+      "name": "recordBlockChanges",
+      "layer": "query",
+      "description": "Listen for block changes inside a box (a single block if both corners are equal) for N ticks and return a timeline of (tick offset, position, old block/properties, new block/properties), optionally restricted to chosen properties and with run-length encoding and detected period/pulse widths.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number", "description": "Corner 2 x"},
+        {"name": "y2", "type": "number", "description": "Corner 2 y"},
+        {"name": "z2", "type": "number", "description": "Corner 2 z"},
+        {"name": "ticks", "type": "number", "description": "Duration in game ticks"},
+        {"name": "properties", "type": "string[]?", "description": "Optional properties to track, e.g. powered, extended, power"},
+        {"name": "detectPeriod", "type": "boolean?", "description": "Also return detected period and pulse widths"}
+      ],
+      "mineflayer_basis": "bot.world.on('blockUpdate', (old,new)) filtered by bounding box (or per-position 'blockUpdate:(x,y,z)'), bot.on('physicsTick') as tick counter, getProperties(); carry previous value to fill gaps.",
+      "complexity": "M",
+      "example_uses": [
+        "Measure whether a clock circuit pulses at the expected rate",
+        "Watch which blocks change when a lever is flipped",
+        "Log what changes in an area while other players are active"
+      ],
+      "implementation_notes": "Cap entries and summarise repeated toggles. Redstone tick is 2 game ticks; report in game ticks. Passive observation only. Subsumes the single-block sampleBlockStateTimeline.",
+      "merged_from": ["recordBlockChanges", "sampleBlockStateTimeline"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/blocks.js",
+        "https://minecraft.wiki/w/Redstone_mechanics",
+        "https://minecraft.wiki/w/Observer",
+        "https://minecraft.wiki/w/Redstone_circuits"
+      ]
+    },
+    {
+      "name": "getFluidState",
+      "layer": "query",
+      "description": "For cells in a box (a single cell if both corners are equal), report fluid type, level, source versus flowing, falling flag and waterlogged state; for a single cell also include fluid in the 4 horizontal neighbours.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number?", "description": "Corner 2 x (default = x1)"},
+        {"name": "y2", "type": "number?", "description": "Corner 2 y (default = y1)"},
+        {"name": "z2", "type": "number?", "description": "Corner 2 z (default = z1)"}
+      ],
+      "mineflayer_basis": "bot.blockAt(pos).getProperties() (level), block.metadata, block.isWaterlogged, block name water/lava.",
+      "complexity": "S",
+      "example_uses": [
+        "Tell whether water at a cell is a source block before scooping it",
+        "Check that a channel has flowing water along its length",
+        "Find lava or water sources in a cave",
+        "Check whether a block is waterlogged"
+      ],
+      "implementation_notes": "Level 0 = source, 1-7 flowing, 8+ falling in Java encoding; document the mapping in output. Read-only.",
+      "merged_from": ["getFluidStateAt", "getFluidStateInRegion"],
+      "raw_refs": ["d-terrain", "gap-redstone-automation-logistics"],
+      "sources": [
+        "https://minecraft.wiki/w/Water",
+        "https://minecraft.wiki/w/Lava",
+        "https://raw.githubusercontent.com/PrismarineJS/prismarine-block/master/README.md"
+      ]
+    },
+    {
+      "name": "traceFluidFlow",
+      "layer": "query",
+      "description": "Predict the path flowing fluid takes from a cell using flow rules (toward nearest drop within 4 blocks, 7 block spread, downward first) and list the cells where items would drift.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Start x"},
+        {"name": "y", "type": "number", "description": "Start y"},
+        {"name": "z", "type": "number", "description": "Start z"},
+        {"name": "maxSteps", "type": "number?", "description": "Path length cap"}
+      ],
+      "mineflayer_basis": "bot.blockAt neighbours with fluid level properties and solidity (boundingBox/shapes).",
+      "complexity": "M",
+      "example_uses": [
+        "Check where items dropped into a channel end up",
+        "Predict where fluid from a source would reach"
+      ],
+      "implementation_notes": "Approximation of flow rules; read-only simulation. Can be validated by listing item entities in the predicted region.",
+      "merged_from": ["traceFluidFlow"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": [
+        "https://minecraft.wiki/w/Water",
+        "https://minecraft.wiki/w/Mob_farm"
+      ]
+    },
+    {
+      "name": "getSpawnConditionsInRegion",
+      "layer": "query",
+      "description": "For cells in a box (a single cell if both corners are equal), report whether mob spawn conditions for a mob class are satisfied and the breakdown: surface block solidity, headroom, block and sky light levels, time of day, distance to nearest player, and blocked-surface types.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "Corner 1 x"},
+        {"name": "y1", "type": "number", "description": "Corner 1 y"},
+        {"name": "z1", "type": "number", "description": "Corner 1 z"},
+        {"name": "x2", "type": "number?", "description": "Corner 2 x (default = x1)"},
+        {"name": "y2", "type": "number?", "description": "Corner 2 y (default = y1)"},
+        {"name": "z2", "type": "number?", "description": "Corner 2 z (default = z1)"},
+        {"name": "mobClass", "type": "string", "description": "hostile | passive | water"},
+        {"name": "onlySpawnable", "type": "boolean?", "description": "List only cells that satisfy all conditions"},
+        {"name": "maxResults", "type": "number?", "description": "Result cap"}
+      ],
+      "mineflayer_basis": "bot.blockAt for surface and headroom, bot.world light accessors, bot.time.timeOfDay, bot.players positions; loop over region cells.",
+      "complexity": "M",
+      "example_uses": [
+        "Diagnose why a platform is or is not producing mobs",
+        "Check whether a floor area is spawn-eligible",
+        "Locate dark floor tiles within a region"
+      ],
+      "implementation_notes": "Rules per Mob spawning page: block light 0 and sky light <= 7 for hostile; top slabs count; glass/ice/trapdoors/scaffolding do not; 24 block no-spawn radius around players. Cap region volume. Reports facts either way.",
+      "merged_from": ["checkSpawnConditionsAt", "findSpawnableCells"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": [
+        "https://minecraft.wiki/w/Mob_spawning",
+        "https://minecraft.wiki/w/Light",
+        "https://minecraft.wiki/w/Mob_farm"
+      ]
+    },
+    {
+      "name": "getRailNetwork",
+      "layer": "query",
+      "description": "Trace connected rails from x,y,z up to a length: positions, rail type, shape, powered flag, junctions, dead ends and powered-rail runs.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Start x"},
+        {"name": "y", "type": "number", "description": "Start y"},
+        {"name": "z", "type": "number", "description": "Start z"},
+        {"name": "maxBlocks", "type": "number?", "description": "Trace cap"}
+      ],
+      "mineflayer_basis": "bot.blockAt getProperties() (shape, powered), neighbour search over shape connection table.",
+      "complexity": "M",
+      "example_uses": [
+        "Check that a powered-rail run is fully powered",
+        "Find where a track ends"
+      ],
+      "implementation_notes": "Rail shape is auto-chosen by neighbours at placement, so placing rails relies on orientation-aware placement; this function verifies the result. Read-only.",
+      "merged_from": ["getRailNetwork"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": [
+        "https://minecraft.wiki/w/Rail",
+        "https://minecraft.wiki/w/Powered_Rail"
+      ]
+    },
+    {
+      "name": "previewPistonPush",
+      "layer": "query",
+      "description": "Report which blocks a piston at x,y,z would move, break or be blocked by, given its facing, the push limit of 12, immovable blocks and sticky blocks.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Piston x"},
+        {"name": "y", "type": "number", "description": "Piston y"},
+        {"name": "z", "type": "number", "description": "Piston z"}
+      ],
+      "mineflayer_basis": "bot.blockAt + getProperties() (facing, extended), rule table (immovable, destroy-on-push, block entities, slime/honey).",
+      "complexity": "M",
+      "example_uses": [
+        "Check whether a crop harvester piston will clear its target blocks",
+        "Check whether a flying machine would be blocked"
+      ],
+      "implementation_notes": "Static rules list; approximate. Read-only simulation.",
+      "merged_from": ["previewPistonPush"],
+      "raw_refs": ["gap-redstone-automation-logistics"],
+      "sources": [
+        "https://minecraft.wiki/w/Piston"
+      ]
+    },
+    {
+      "name": "getExplosionDamageEstimate",
+      "layer": "query",
+      "description": "Estimate damage to an entity (default: self) from an explosion of a given radius centred on a point, accounting for distance, exposure and armor.",
+      "params": [
+        {"name": "x", "type": "number", "description": "Centre X coordinate"},
+        {"name": "y", "type": "number", "description": "Centre Y coordinate"},
+        {"name": "z", "type": "number", "description": "Centre Z coordinate"},
+        {"name": "radius", "type": "number", "description": "Explosion radius"},
+        {"name": "entityId", "type": "number?", "description": "Target entity id (default: the bot)"}
+      ],
+      "mineflayer_basis": "bot.getExplosionDamages(targetEntity, position, radius, rawDamages) (mineflayer core).",
+      "complexity": "S",
+      "example_uses": [
+        "Estimate the damage the bot would take at its current position from a blast of radius 4",
+        "Compare estimated damage to a nearby mob at two candidate blast centres"
+      ],
+      "implementation_notes": "Pure physics query; null result means the target is out of range. Needs entity position known from !entities.",
+      "merged_from": ["getExplosionDamageEstimate"],
+      "raw_refs": ["h-mineflayer-plugins"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "name": "setCommandBlockAt",
+      "reason": "Requires creative mode and operator rights (bot.setCommandBlock needs op); writes arbitrary server commands, i.e. a cheat/op-only capability, not available in a survival layer. Could be reconsidered only as a global experiment-level capability decision.",
+      "raw_refs": ["d-redstone"]
+    },
+    {
+      "name": "extinguishFireInRegion",
+      "reason": "Single-purpose wrapper: removing fire blocks in a box is covered by the general breakBlocksInRegion with a block filter (fire/soul_fire) plus existing skills.breakBlockAt and the new punchBlockAt for zero-hardness blocks. Folded into those.",
+      "raw_refs": ["d-redstone"]
+    }
+  ],
+  "neutrality_changes": [
+    {"from": "igniteAt", "to": "useItemOnBlockAt (item=flint_and_steel or fire_charge)", "why": "Fire/TNT/portal-specific function with a 'sneak changes TNT behaviour' hint folded into the generic use-item-on-block primitive; removed the 'Prime a TNT block' example so fire sources are just items like any other."},
+    {"from": "activateBlockAt / useBlockAt", "to": "useItemOnBlockAt", "why": "Near-duplicates merged into one coordinate-addressed use primitive; no per-block or per-owner special-casing."},
+    {"from": "useBucketAt", "to": "useItemInDirection (item=bucket)", "why": "Bucket use is an aimed item use; folded into the general aimed-use primitive rather than a fluid-specific function."},
+    {"from": "useBucketInRegion / removeFluidInRegion", "to": "editFluidInRegion", "why": "Merged two region fluid functions into one mechanic-named function covering collect, place, sponge and cover modes."},
+    {"from": "extinguishFireInRegion", "to": "breakBlocksInRegion filter 'fire' / punchBlockAt", "why": "'Extinguish' encodes a purpose (countering fire); folded into generic block removal."},
+    {"from": "getExplosionDamageEstimate description 'Evaluate a safe distance from a blast'", "to": "Estimate damage to an entity from an explosion", "why": "'Safe' framed the function toward avoidance; rewritten as a neutral damage calculation on any target entity with examples of differing uses."},
+    {"from": "interactWithEntity example 'Use flint and steel on a TNT minecart or creeper'", "to": "Use a held item on a minecart or other entity at a specific hit position", "why": "Removed example that suggested a specific harmful use; function remains a plain entity right-click."},
+    {"from": "useLectern example 'Place a book as a public notice'", "to": "Place a held book on a lectern", "why": "Removed intent-laden purpose from the description; mechanics only."},
+    {"from": "getContainerLikeState / computeComparatorSignalAt", "to": "getContainerStateAt", "why": "Merged container-content and signal-strength reads into one neutral read-only query with no ownership checks."},
+    {"from": "checkSpawnConditionsAt / findSpawnableCells", "to": "getSpawnConditionsInRegion", "why": "Merged; removed 'stop spawns' / 'spawning platform' framings so the query reports facts without implying a goal."},
+    {"from": "setCommandBlockAt", "to": "rejected", "why": "Op-only arbitrary-command capability; not a neutral survival-layer mechanic."}
+  ]
+}

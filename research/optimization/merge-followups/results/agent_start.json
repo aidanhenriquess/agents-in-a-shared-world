@@ -1,0 +1,191 @@
+{
+ "now_first": {
+  "label": "now",
+  "tree": "<BENCH>/mindcraft-ce",
+  "name": "mfstub_a",
+  "ext": true,
+  "agent_pid": 75276,
+  "start_s": 1.6,
+  "embedding_cache_event": {
+   "t_wall": 1795534976.763,
+   "agent": "mfstub_a",
+   "pid": 75276,
+   "seq": 1,
+   "event": "embedding_cache",
+   "file": "bots/_embedding_cache/lmstudio__127.0.0.1_18642__text-embedding-nomic-embed-text-v1.5.json",
+   "loaded": 0,
+   "disk_hits": 0,
+   "misses": 122,
+   "saved": 122,
+   "sha256_at_load": null,
+   "sha256": "abf64361443587386c6dabca4a4791435841bf41b549f3b05e9f773a4cc55d70"
+  },
+  "embedding_requests_at_start": 122,
+  "rss_mb_30s": 224,
+  "embedding_requests_first_30s": 132,
+  "agent_loaded": {
+   "modules": 2240,
+   "mistral": false,
+   "eslint": false,
+   "three": false,
+   "prismarine_viewer": false,
+   "node_canvas_webgl": false,
+   "camera_js": false,
+   "mineflayer": true
+  },
+  "llm_calls": 10,
+  "restart": {
+   "pid": 75283,
+   "embedding_cache_event": {
+    "t_wall": 1795535006.227,
+    "agent": "mfstub_a",
+    "pid": 75283,
+    "seq": 1,
+    "event": "embedding_cache",
+    "file": "bots/_embedding_cache/lmstudio__127.0.0.1_18642__text-embedding-nomic-embed-text-v1.5.json",
+    "loaded": 122,
+    "disk_hits": 122,
+    "misses": 0,
+    "saved": 122,
+    "sha256_at_load": "abf64361443587386c6dabca4a4791435841bf41b549f3b05e9f773a4cc55d70",
+    "sha256": "abf64361443587386c6dabca4a4791435841bf41b549f3b05e9f773a4cc55d70"
+   },
+   "embedding_requests_at_restart": 0,
+   "restart_events": 0
+  },
+  "left_running": null,
+  "cache_files": [
+   "lmstudio__127.0.0.1_18642__text-embedding-nomic-embed-text-v1.5.json"
+  ],
+  "per_agent_cache_file": false
+ },
+ "now_second_agent": {
+  "label": "now2",
+  "tree": "<BENCH>/mindcraft-ce",
+  "name": "mfstub_b",
+  "ext": true,
+  "agent_pid": 75289,
+  "start_s": 1.6,
+  "embedding_cache_event": {
+   "t_wall": 1795535014.231,
+   "agent": "mfstub_b",
+   "pid": 75289,
+   "seq": 1,
+   "event": "embedding_cache",
+   "file": "bots/_embedding_cache/lmstudio__127.0.0.1_18642__text-embedding-nomic-embed-text-v1.5.json",
+   "loaded": 122,
+   "disk_hits": 122,
+   "misses": 0,
+   "saved": 122,
+   "sha256_at_load": "abf64361443587386c6dabca4a4791435841bf41b549f3b05e9f773a4cc55d70",
+   "sha256": "abf64361443587386c6dabca4a4791435841bf41b549f3b05e9f773a4cc55d70"
+  },
+  "embedding_requests_at_start": 0,
+  "rss_mb_30s": 218,
+  "embedding_requests_first_30s": 10,
+  "agent_loaded": {
+   "modules": 2240,
+   "mistral": false,
+   "eslint": false,
+   "three": false,
+   "prismarine_viewer": false,
+   "node_canvas_webgl": false,
+   "camera_js": false,
+   "mineflayer": true
+  },
+  "llm_calls": 11,
+  "left_running": null,
+  "cache_files": [
+   "lmstudio__127.0.0.1_18642__text-embedding-nomic-embed-text-v1.5.json"
+  ],
+  "per_agent_cache_file": false
+ },
+ "base": {
+  "label": "base",
+  "tree": "<SCRATCH>/opt/merge-followups/base",
+  "name": "mfstub_c",
+  "ext": true,
+  "agent_pid": 75381,
+  "start_s": 2.6,
+  "embedding_cache_event": {
+   "t_wall": 1795535047.016,
+   "agent": "mfstub_c",
+   "pid": 75381,
+   "seq": 1,
+   "event": "embedding_cache",
+   "loaded": 0,
+   "disk_hits": 0,
+   "misses": 122,
+   "saved": 122
+  },
+  "embedding_requests_at_start": 122,
+  "rss_mb_30s": 349,
+  "embedding_requests_first_30s": 131,
+  "agent_loaded": {
+   "modules": 9231,
+   "mistral": true,
+   "eslint": true,
+   "three": true,
+   "prismarine_viewer": true,
+   "node_canvas_webgl": true,
+   "camera_js": true,
+   "mineflayer": true
+  },
+  "llm_calls": 10,
+  "left_running": null,
+  "cache_files": [],
+  "per_agent_cache_file": true
+ },
+ "now_flag_off": {
+  "label": "nowoff",
+  "tree": "<BENCH>/mindcraft-ce",
+  "name": "mfstub_d",
+  "ext": false,
+  "agent_pid": 75391,
+  "start_s": 0.6,
+  "embedding_cache_event": "n/a",
+  "embedding_requests_at_start": 0,
+  "rss_mb_30s": 217,
+  "embedding_requests_first_30s": 97,
+  "agent_loaded": {
+   "modules": 2240,
+   "mistral": false,
+   "eslint": false,
+   "three": false,
+   "prismarine_viewer": false,
+   "node_canvas_webgl": false,
+   "camera_js": false,
+   "mineflayer": true
+  },
+  "llm_calls": 10,
+  "left_running": null,
+  "cache_files": [],
+  "per_agent_cache_file": false
+ },
+ "base_flag_off": {
+  "label": "baseoff",
+  "tree": "<SCRATCH>/opt/merge-followups/base",
+  "name": "mfstub_e",
+  "ext": false,
+  "agent_pid": 75400,
+  "start_s": 0.6,
+  "embedding_cache_event": "n/a",
+  "embedding_requests_at_start": 0,
+  "rss_mb_30s": 344,
+  "embedding_requests_first_30s": 96,
+  "agent_loaded": {
+   "modules": 9231,
+   "mistral": true,
+   "eslint": true,
+   "three": true,
+   "prismarine_viewer": true,
+   "node_canvas_webgl": true,
+   "camera_js": true,
+   "mineflayer": true
+  },
+  "llm_calls": 10,
+  "left_running": null,
+  "cache_files": [],
+  "per_agent_cache_file": false
+ }
+}

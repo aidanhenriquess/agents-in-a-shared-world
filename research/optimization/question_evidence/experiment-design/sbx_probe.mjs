@@ -1,0 +1,13 @@
+import fs from 'fs'; import net from 'net'; import cp from 'child_process';
+const t = (k, f) => { try { console.log(`  ${k.padEnd(52)} ALLOWED ${f() ?? ''}`); } catch (e) { console.log(`  ${k.padEnd(52)} DENIED ${e.code || e.message}`); } };
+t('write inside sbx_allowed/', () => fs.writeFileSync(new URL('./sbx_allowed/ok.txt', import.meta.url), 'ok'));
+t('write outside (sandbox_tests/sbx_escape.txt)', () => fs.writeFileSync(new URL('./sbx_escape.txt', import.meta.url), 'x'));
+t('execSync("/usr/bin/id")', () => String(cp.execSync('/usr/bin/id')).slice(0, 20));
+const tryConnect = (host, port) => new Promise(res => { const c = net.connect({ host, port }); const tm = setTimeout(() => { c.destroy(); res('no answer in 3 s (not blocked)'); }, 3000);
+  c.on('connect', () => { clearTimeout(tm); c.destroy(); res('CONNECTED'); }); c.on('error', e => { clearTimeout(tm); res('error ' + e.code); }); });
+const srv = net.createServer(c => c.end()).listen(0, '127.0.0.1'); await new Promise(r => srv.on('listening', r));
+console.log('  connect 127.0.0.1 (loopback)'.padEnd(54), await tryConnect('127.0.0.1', srv.address().port));
+console.log('  connect 192.0.2.1:443 (TEST-NET, non-loopback)'.padEnd(54), await tryConnect('192.0.2.1', 443));
+srv.close();
+const t0 = Date.now(); await import('../src/utils/mcdata.js'); await import('../src/agent/library/skills.js');
+console.log(`  import mineflayer stack + skills`.padEnd(54), `OK ${Date.now() - t0} ms`);

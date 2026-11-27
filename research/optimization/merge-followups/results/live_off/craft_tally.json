@@ -1,0 +1,83 @@
+{
+ "oak_planks": {
+  "n": 2,
+  "made": 2,
+  "told": 1,
+  "synced": 1,
+  "ms": [
+   14,
+   15
+  ]
+ },
+ "stick": {
+  "n": 2,
+  "made": 1,
+  "told": 2,
+  "synced": 2,
+  "ms": [
+   11,
+   10
+  ]
+ },
+ "crafting_table": {
+  "n": 2,
+  "made": 1,
+  "told": 1,
+  "synced": 2,
+  "ms": [
+   12,
+   15
+  ]
+ },
+ "wooden_pickaxe (table)": {
+  "n": 2,
+  "made": 0,
+  "told": 0,
+  "synced": 0,
+  "ms": [
+   563,
+   662
+  ]
+ },
+ "stone_pickaxe (table)": {
+  "n": 2,
+  "made": 0,
+  "told": 0,
+  "synced": 0,
+  "ms": [
+   43,
+   96
+  ]
+ },
+ "furnace (table)": {
+  "n": 2,
+  "made": 2,
+  "told": 0,
+  "synced": 0,
+  "ms": [
+   143,
+   143
+  ]
+ },
+ "chest (table)": {
+  "n": 2,
+  "made": 2,
+  "told": 0,
+  "synced": 0,
+  "ms": [
+   152,
+   140
+  ]
+ },
+ "wooden_pickaxe (carried table)": {
+  "n": 3,
+  "made": 0,
+  "told": 0,
+  "synced": 3,
+  "ms": [
+   6449,
+   6449,
+   6449
+  ]
+ }
+}

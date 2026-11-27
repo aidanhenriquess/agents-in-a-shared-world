@@ -1,0 +1,204 @@
+{
+ "process_exits": [],
+ "process_restarts": [],
+ "agent_01": {
+  "events": {
+   "agent_start": 4,
+   "self_prompt_start": 1,
+   "mode_activation": 8,
+   "action_start": 14,
+   "action_end": 10,
+   "llm_call": 24,
+   "decision": 19,
+   "command_result": 12,
+   "clean_kill": 3,
+   "response_discarded": 2,
+   "agent_process_exit": 3,
+   "agent_process_restart": 3
+  },
+  "agent_start": 4,
+  "clean_kill": [
+   "Got stuck and couldn't get unstuck",
+   "Got stuck and couldn't get unstuck",
+   "Code execution refused stop after 10 seconds (stuck action: \"mode:item_collecting\"). Killing process."
+  ],
+  "pids": [
+   77538,
+   77539,
+   77551,
+   77565,
+   77572
+  ],
+  "commands": 12,
+  "commands_without_text": [
+   [
+    "!collectBlocks",
+    null
+   ],
+   [
+    "!startConversation",
+    null
+   ],
+   [
+    "!moveAway",
+    null
+   ]
+  ],
+  "mode_activations": [
+   [
+    "elbow_room",
+    null
+   ],
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ],
+   [
+    "item_collecting",
+    null
+   ],
+   [
+    "unstuck",
+    "mode:item_collecting"
+   ],
+   [
+    "item_collecting",
+    null
+   ],
+   [
+    "self_defense",
+    "mode:item_collecting"
+   ],
+   [
+    "self_defense",
+    null
+   ],
+   [
+    "self_defense",
+    null
+   ]
+  ],
+  "mode_interrupted_commands": [
+   [
+    "unstuck",
+    "action:collectBlocks"
+   ],
+   [
+    "unstuck",
+    "mode:item_collecting"
+   ],
+   [
+    "self_defense",
+    "mode:item_collecting"
+   ]
+  ],
+  "decisions": 19,
+  "decisions_unknown_command": [
+   "!readMessageLog"
+  ],
+  "discarded": [
+   "before_request",
+   "aborted_in_flight"
+  ]
+ },
+ "agent_02": {
+  "events": {
+   "agent_start": 1,
+   "self_prompt_start": 1,
+   "llm_call": 18,
+   "decision": 15,
+   "command_result": 6,
+   "response_discarded": 2,
+   "mode_activation": 1,
+   "action_start": 1
+  },
+  "agent_start": 1,
+  "clean_kill": [],
+  "pids": [
+   77540
+  ],
+  "commands": 6,
+  "commands_without_text": [],
+  "mode_activations": [
+   [
+    "self_defense",
+    null
+   ]
+  ],
+  "mode_interrupted_commands": [],
+  "decisions": 15,
+  "decisions_unknown_command": [
+   "!readMessageLog",
+   "!readMessageLog",
+   "!readMessageLog",
+   "!readMessageLog",
+   "!readMessageLog"
+  ],
+  "discarded": [
+   "aborted_in_flight",
+   "aborted_in_flight"
+  ]
+ },
+ "schema": {
+  "action_end": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "action_start": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "agent_process_exit": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "agent_process_restart": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "agent_start": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "clean_kill": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "command_result": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "decision": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "llm_call": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "mode_activation": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "response_discarded": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  },
+  "self_prompt_start": {
+   "state": "same fields",
+   "missing_now": [],
+   "new_now": []
+  }
+ }
+}

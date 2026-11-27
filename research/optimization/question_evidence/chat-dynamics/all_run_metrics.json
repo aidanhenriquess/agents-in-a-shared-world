@@ -1,0 +1,1858 @@
+{
+ "A_asbuilt": {
+  "metrics": {
+   "label": "A_asbuilt",
+   "routing": "as_built",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.9,
+   "agents": 8,
+   "public_lines_per_min": 8.4,
+   "tagged_msgs_per_min": 8.0,
+   "agent_msgs_per_min": 4.9,
+   "llm_requests_per_min": 53.9,
+   "conv_requests_by_trigger": {
+    "wake": 99,
+    "cont": 48,
+    "self": 45
+   },
+   "chat_triggered_requests_per_min": 20.2,
+   "aborted_requests_per_min": 27.4,
+   "aborted_share": 0.508,
+   "wasted_work_share": 0.28,
+   "memory_summary_per_min": 14.7,
+   "p50_latency_s": 15.9,
+   "p90_latency_s": 19.8,
+   "decisions_per_agent_min": 1.53,
+   "decision_sources": {
+    "self": 51,
+    "user": 9
+   },
+   "play_decisions_per_agent_min": 0.92,
+   "chat_decisions_share": 0.4,
+   "discards": {
+    "aborted_in_flight": 144,
+    "before_request": 22
+   },
+   "self_prompt_stops_no_cmd": 2,
+   "self_prompt_keepalive_restarts": 2,
+   "chat_in_routes": {
+    "human->wake": 120,
+    "agent->queue": 168
+   },
+   "queue_flushes": 102,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 96.0,
+   "queue_block_chars_p90": 150.0,
+   "aware_all_p50_s": {
+    "human": 36.6,
+    "agent": 42.2
+   },
+   "aware_all_p90_s": {
+    "human": 59.9,
+    "agent": 61.4
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.015
+   },
+   "aware_target_p50_s": {
+    "human": 37.0,
+    "agent": 47.9
+   },
+   "aware_target_p90_s": {
+    "human": 49.5,
+    "agent": 57.7
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "5/6",
+    "agent": "6/12"
+   },
+   "reply_latency_p50_s": {
+    "human": 36.5,
+    "agent": 53.8
+   },
+   "chain_replies_max": 2,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 12,
+    "1": 10,
+    "2": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "A_asbuilt_oldflush": {
+  "metrics": {
+   "label": "A_asbuilt",
+   "routing": "as_built",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.89,
+   "agents": 8,
+   "public_lines_per_min": 9.0,
+   "tagged_msgs_per_min": 9.0,
+   "agent_msgs_per_min": 5.9,
+   "llm_requests_per_min": 56.9,
+   "conv_requests_by_trigger": {
+    "wake": 105,
+    "self": 53,
+    "cont": 50
+   },
+   "chat_triggered_requests_per_min": 21.5,
+   "aborted_requests_per_min": 28.4,
+   "aborted_share": 0.5,
+   "wasted_work_share": 0.274,
+   "memory_summary_per_min": 14.3,
+   "p50_latency_s": 13.8,
+   "p90_latency_s": 19.2,
+   "decisions_per_agent_min": 1.64,
+   "decision_sources": {
+    "self": 58,
+    "user": 6
+   },
+   "play_decisions_per_agent_min": 0.9,
+   "chat_decisions_share": 0.453,
+   "discards": {
+    "aborted_in_flight": 157,
+    "before_request": 25
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->wake": 120,
+    "agent->queue": 203
+   },
+   "queue_flushes": 82,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 124.0,
+   "queue_block_chars_p90": 216.0,
+   "aware_all_p50_s": {
+    "human": 23.5,
+    "agent": 39.3
+   },
+   "aware_all_p90_s": {
+    "human": 47.0,
+    "agent": 56.4
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.029
+   },
+   "aware_target_p50_s": {
+    "human": 17.2,
+    "agent": 39.2
+   },
+   "aware_target_p90_s": {
+    "human": 55.0,
+    "agent": 55.3
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "5/6",
+    "agent": "9/14"
+   },
+   "reply_latency_p50_s": {
+    "human": 16.3,
+    "agent": 38.9
+   },
+   "chain_replies_max": 2,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 9,
+    "1": 9,
+    "2": 3
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "A_asbuilt_s2": {
+  "metrics": {
+   "label": "A_asbuilt_s2",
+   "routing": "as_built",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.89,
+   "agents": 8,
+   "public_lines_per_min": 6.1,
+   "tagged_msgs_per_min": 6.1,
+   "agent_msgs_per_min": 3.1,
+   "llm_requests_per_min": 54.8,
+   "conv_requests_by_trigger": {
+    "wake": 95,
+    "cont": 55,
+    "self": 44
+   },
+   "chat_triggered_requests_per_min": 19.4,
+   "aborted_requests_per_min": 27.4,
+   "aborted_share": 0.5,
+   "wasted_work_share": 0.288,
+   "memory_summary_per_min": 15.1,
+   "p50_latency_s": 15.8,
+   "p90_latency_s": 19.1,
+   "decisions_per_agent_min": 1.53,
+   "decision_sources": {
+    "self": 46,
+    "user": 14
+   },
+   "play_decisions_per_agent_min": 1.15,
+   "chat_decisions_share": 0.25,
+   "discards": {
+    "aborted_in_flight": 145,
+    "before_request": 18
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->wake": 120,
+    "agent->queue": 105
+   },
+   "queue_flushes": 75,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 43.0,
+   "queue_block_chars_p90": 90.2,
+   "aware_all_p50_s": {
+    "human": 27.1,
+    "agent": 39.3
+   },
+   "aware_all_p90_s": {
+    "human": 41.4,
+    "agent": 63.0
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.036
+   },
+   "aware_target_p50_s": {
+    "human": 35.6,
+    "agent": 37.3
+   },
+   "aware_target_p90_s": {
+    "human": 37.4,
+    "agent": 50.4
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.125
+   },
+   "reply_rate_by_target": {
+    "human": "3/6",
+    "agent": "6/8"
+   },
+   "reply_latency_p50_s": {
+    "human": 19.0,
+    "agent": 35.6
+   },
+   "chain_replies_max": 2,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 12,
+    "1": 5,
+    "2": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "B_queue": {
+  "metrics": {
+   "label": "B_queue",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.9,
+   "agents": 8,
+   "public_lines_per_min": 15.3,
+   "tagged_msgs_per_min": 15.3,
+   "agent_msgs_per_min": 12.3,
+   "llm_requests_per_min": 38.4,
+   "conv_requests_by_trigger": {
+    "cont": 126
+   },
+   "chat_triggered_requests_per_min": 0.0,
+   "aborted_requests_per_min": 0.0,
+   "aborted_share": 0.0,
+   "wasted_work_share": 0.0,
+   "memory_summary_per_min": 12.7,
+   "p50_latency_s": 15.3,
+   "p90_latency_s": 17.4,
+   "decisions_per_agent_min": 3.14,
+   "decision_sources": {
+    "self": 123
+   },
+   "play_decisions_per_agent_min": 1.61,
+   "chat_decisions_share": 0.488,
+   "discards": {},
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 120,
+    "agent->queue": 420
+   },
+   "queue_flushes": 125,
+   "queue_skipped_msgs": 4,
+   "queue_block_chars_p50": 186.0,
+   "queue_block_chars_p90": 288.0,
+   "aware_all_p50_s": {
+    "human": 27.2,
+    "agent": 24.1
+   },
+   "aware_all_p90_s": {
+    "human": 34.7,
+    "agent": 33.5
+   },
+   "aware_all_never_share": {
+    "human": 0.01,
+    "agent": 0.008
+   },
+   "aware_target_p50_s": {
+    "human": 33.4,
+    "agent": 23.8
+   },
+   "aware_target_p90_s": {
+    "human": 37.9,
+    "agent": 32.5
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "3/6",
+    "agent": "31/43"
+   },
+   "reply_latency_p50_s": {
+    "human": 33.0,
+    "agent": 23.7
+   },
+   "chain_replies_max": 7,
+   "chains_ge3_per_min": 0.82,
+   "chain_reply_hist": {
+    "0": 17,
+    "1": 6,
+    "2": 2,
+    "3": 1,
+    "4": 1,
+    "6": 1,
+    "7": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  },
+  "metrics_convo": {
+   "label": "B_queue",
+   "minutes": 4.9,
+   "convo_events": {},
+   "conversations_started_per_min": 0.0,
+   "convo_messages_sent_per_min": 0.0,
+   "convo_msgs_per_start": 0.0,
+   "recv_while_busy_share": 0.0,
+   "self_prompt_pauses": 0,
+   "pauses_that_stopped_an_action": 0,
+   "paused_share_of_agent_time": 0.0,
+   "paused_s_per_agent": {
+    "agent_01": 0.0,
+    "agent_02": 0.0,
+    "agent_03": 0.0,
+    "agent_04": 0.0,
+    "agent_05": 0.0,
+    "agent_06": 0.0,
+    "agent_07": 0.0,
+    "agent_08": 0.0
+   },
+   "decision_sources": {
+    "self": 123
+   },
+   "requests_by_trigger_aborted": {
+    "cont|done": 126,
+    "memory|done": 62
+   },
+   "bot_responder_calls": 0,
+   "stall_prompts": 0
+  }
+ },
+ "B_queue_echo": {
+  "metrics": {
+   "label": "B_queue_echo",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "full",
+   "minutes": 4.91,
+   "agents": 8,
+   "public_lines_per_min": 39.1,
+   "tagged_msgs_per_min": 12.8,
+   "agent_msgs_per_min": 9.8,
+   "llm_requests_per_min": 38.3,
+   "conv_requests_by_trigger": {
+    "cont": 125
+   },
+   "chat_triggered_requests_per_min": 0.0,
+   "aborted_requests_per_min": 0.0,
+   "aborted_share": 0.0,
+   "wasted_work_share": 0.0,
+   "memory_summary_per_min": 12.8,
+   "p50_latency_s": 15.2,
+   "p90_latency_s": 17.6,
+   "decisions_per_agent_min": 3.28,
+   "decision_sources": {
+    "self": 129
+   },
+   "play_decisions_per_agent_min": 2.06,
+   "chat_decisions_share": 0.372,
+   "discards": {},
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 120,
+    "agent->queue": 672
+   },
+   "queue_flushes": 127,
+   "queue_skipped_msgs": 229,
+   "queue_block_chars_p50": 357.0,
+   "queue_block_chars_p90": 422.4,
+   "aware_all_p50_s": {
+    "human": 21.0,
+    "agent": 23.5
+   },
+   "aware_all_p90_s": {
+    "human": 29.6,
+    "agent": 29.4
+   },
+   "aware_all_never_share": {
+    "human": 0.26,
+    "agent": 0.233
+   },
+   "aware_target_p50_s": {
+    "human": 20.8,
+    "agent": 23.4
+   },
+   "aware_target_p90_s": {
+    "human": 27.5,
+    "agent": 28.4
+   },
+   "aware_target_never_share": {
+    "human": 0.167,
+    "agent": 0.25
+   },
+   "reply_rate_by_target": {
+    "human": "3/6",
+    "agent": "12/24"
+   },
+   "reply_latency_p50_s": {
+    "human": 23.5,
+    "agent": 22.8
+   },
+   "chain_replies_max": 4,
+   "chains_ge3_per_min": 0.41,
+   "chain_reply_hist": {
+    "0": 18,
+    "1": 10,
+    "2": 2,
+    "4": 2
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "B_queue_oldflush": {
+  "metrics": {
+   "label": "B_queue",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.89,
+   "agents": 8,
+   "public_lines_per_min": 6.9,
+   "tagged_msgs_per_min": 6.9,
+   "agent_msgs_per_min": 3.9,
+   "llm_requests_per_min": 38.8,
+   "conv_requests_by_trigger": {
+    "cont": 143
+   },
+   "chat_triggered_requests_per_min": 0.0,
+   "aborted_requests_per_min": 0.0,
+   "aborted_share": 0.0,
+   "wasted_work_share": 0.0,
+   "memory_summary_per_min": 9.6,
+   "p50_latency_s": 11.3,
+   "p90_latency_s": 15.0,
+   "decisions_per_agent_min": 3.68,
+   "decision_sources": {
+    "self": 144
+   },
+   "play_decisions_per_agent_min": 3.19,
+   "chat_decisions_share": 0.132,
+   "discards": {},
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 120,
+    "agent->queue": 133
+   },
+   "queue_flushes": 0,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": null,
+   "queue_block_chars_p90": null,
+   "aware_all_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_all_p90_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_all_never_share": {
+    "human": 1.0,
+    "agent": 1.0
+   },
+   "aware_target_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_target_p90_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_target_never_share": {
+    "human": 1.0,
+    "agent": 1.0
+   },
+   "reply_rate_by_target": {
+    "human": "0/6",
+    "agent": "0/8"
+   },
+   "reply_latency_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "chain_replies_max": 0,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 34
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "B_queue_p50": {
+  "metrics": {
+   "label": "B_queue_p50",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.91,
+   "agents": 8,
+   "public_lines_per_min": 10.2,
+   "tagged_msgs_per_min": 10.2,
+   "agent_msgs_per_min": 7.1,
+   "llm_requests_per_min": 38.1,
+   "conv_requests_by_trigger": {
+    "cont": 124
+   },
+   "chat_triggered_requests_per_min": 0.0,
+   "aborted_requests_per_min": 0.0,
+   "aborted_share": 0.0,
+   "wasted_work_share": 0.0,
+   "memory_summary_per_min": 12.8,
+   "p50_latency_s": 14.2,
+   "p90_latency_s": 16.8,
+   "decisions_per_agent_min": 3.24,
+   "decision_sources": {
+    "self": 127
+   },
+   "play_decisions_per_agent_min": 2.34,
+   "chat_decisions_share": 0.276,
+   "discards": {},
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 120,
+    "agent->queue": 245
+   },
+   "queue_flushes": 123,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 135.0,
+   "queue_block_chars_p90": 225.0,
+   "aware_all_p50_s": {
+    "human": 24.0,
+    "agent": 22.9
+   },
+   "aware_all_p90_s": {
+    "human": 29.3,
+    "agent": 34.5
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "aware_target_p50_s": {
+    "human": 24.5,
+    "agent": 21.8
+   },
+   "aware_target_p90_s": {
+    "human": 27.5,
+    "agent": 33.9
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "2/6",
+    "agent": "8/17"
+   },
+   "reply_latency_p50_s": {
+    "human": 27.5,
+    "agent": 25.6
+   },
+   "chain_replies_max": 2,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 22,
+    "1": 7,
+    "2": 2
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "B_queue_p50_INVALID_system_sleep": {
+  "metrics": {
+   "label": "B_queue_p50",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": -0.06,
+   "agents": 8,
+   "public_lines_per_min": -0.0,
+   "tagged_msgs_per_min": -0.0,
+   "agent_msgs_per_min": -0.0,
+   "llm_requests_per_min": -0.0,
+   "conv_requests_by_trigger": {},
+   "chat_triggered_requests_per_min": -0.0,
+   "aborted_requests_per_min": -0.0,
+   "aborted_share": 0.0,
+   "wasted_work_share": 0.0,
+   "memory_summary_per_min": -0.0,
+   "p50_latency_s": null,
+   "p90_latency_s": null,
+   "decisions_per_agent_min": -0.0,
+   "decision_sources": {},
+   "play_decisions_per_agent_min": -0.0,
+   "chat_decisions_share": 0.0,
+   "discards": {},
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {},
+   "queue_flushes": 0,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": null,
+   "queue_block_chars_p90": null,
+   "aware_all_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_all_p90_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "aware_target_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_target_p90_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "0/0",
+    "agent": "0/0"
+   },
+   "reply_latency_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "chain_replies_max": 0,
+   "chains_ge3_per_min": -0.0,
+   "chain_reply_hist": {},
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "B_queue_s2": {
+  "metrics": {
+   "label": "B_queue_s2",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.91,
+   "agents": 8,
+   "public_lines_per_min": 11.8,
+   "tagged_msgs_per_min": 11.8,
+   "agent_msgs_per_min": 8.8,
+   "llm_requests_per_min": 37.7,
+   "conv_requests_by_trigger": {
+    "cont": 122
+   },
+   "chat_triggered_requests_per_min": 0.0,
+   "aborted_requests_per_min": 0.0,
+   "aborted_share": 0.0,
+   "wasted_work_share": 0.0,
+   "memory_summary_per_min": 12.8,
+   "p50_latency_s": 14.4,
+   "p90_latency_s": 17.4,
+   "decisions_per_agent_min": 3.31,
+   "decision_sources": {
+    "self": 130
+   },
+   "play_decisions_per_agent_min": 2.22,
+   "chat_decisions_share": 0.331,
+   "discards": {},
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 120,
+    "agent->queue": 301
+   },
+   "queue_flushes": 128,
+   "queue_skipped_msgs": 1,
+   "queue_block_chars_p50": 139.5,
+   "queue_block_chars_p90": 226.3,
+   "aware_all_p50_s": {
+    "human": 25.1,
+    "agent": 24.0
+   },
+   "aware_all_p90_s": {
+    "human": 31.7,
+    "agent": 33.2
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.005
+   },
+   "aware_target_p50_s": {
+    "human": 24.0,
+    "agent": 21.8
+   },
+   "aware_target_p90_s": {
+    "human": 32.2,
+    "agent": 32.6
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "4/6",
+    "agent": "14/24"
+   },
+   "reply_latency_p50_s": {
+    "human": 28.5,
+    "agent": 20.6
+   },
+   "chain_replies_max": 6,
+   "chains_ge3_per_min": 0.81,
+   "chain_reply_hist": {
+    "0": 18,
+    "1": 5,
+    "2": 1,
+    "4": 1,
+    "5": 2,
+    "6": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "C_wake10": {
+  "metrics": {
+   "label": "C_wake10",
+   "routing": "wake_all_rl",
+   "wake_s": 10.0,
+   "echo": "none",
+   "minutes": 4.9,
+   "agents": 8,
+   "public_lines_per_min": 7.3,
+   "tagged_msgs_per_min": 6.3,
+   "agent_msgs_per_min": 3.3,
+   "llm_requests_per_min": 53.9,
+   "conv_requests_by_trigger": {
+    "wake": 85,
+    "cont": 57,
+    "self": 49
+   },
+   "chat_triggered_requests_per_min": 17.3,
+   "aborted_requests_per_min": 26.9,
+   "aborted_share": 0.5,
+   "wasted_work_share": 0.294,
+   "memory_summary_per_min": 14.9,
+   "p50_latency_s": 18.3,
+   "p90_latency_s": 20.3,
+   "decisions_per_agent_min": 1.45,
+   "decision_sources": {
+    "bot": 18,
+    "self": 37,
+    "user": 2
+   },
+   "play_decisions_per_agent_min": 1.05,
+   "chat_decisions_share": 0.281,
+   "discards": {
+    "aborted_in_flight": 156,
+    "before_request": 16
+   },
+   "self_prompt_stops_no_cmd": 5,
+   "self_prompt_keepalive_restarts": 5,
+   "chat_in_routes": {
+    "human->wake": 31,
+    "agent->queue": 33,
+    "human->queue": 89,
+    "agent->wake": 79
+   },
+   "queue_flushes": 94,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 49.0,
+   "queue_block_chars_p90": 146.7,
+   "aware_all_p50_s": {
+    "human": 40.2,
+    "agent": 37.5
+   },
+   "aware_all_p90_s": {
+    "human": 73.4,
+    "agent": 61.4
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "aware_target_p50_s": {
+    "human": 56.4,
+    "agent": 31.7
+   },
+   "aware_target_p90_s": {
+    "human": 85.0,
+    "agent": 60.6
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "2/6",
+    "agent": "5/8"
+   },
+   "reply_latency_p50_s": {
+    "human": 35.0,
+    "agent": 25.1
+   },
+   "chain_replies_max": 6,
+   "chains_ge3_per_min": 0.41,
+   "chain_reply_hist": {
+    "0": 13,
+    "1": 3,
+    "3": 1,
+    "6": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "C_wake10_echo": {
+  "metrics": {
+   "label": "C_wake10_echo",
+   "routing": "wake_all_rl",
+   "wake_s": 10.0,
+   "echo": "full",
+   "minutes": 4.89,
+   "agents": 8,
+   "public_lines_per_min": 16.4,
+   "tagged_msgs_per_min": 7.2,
+   "agent_msgs_per_min": 4.1,
+   "llm_requests_per_min": 57.2,
+   "conv_requests_by_trigger": {
+    "wake": 68,
+    "cont": 62,
+    "self": 69
+   },
+   "chat_triggered_requests_per_min": 13.9,
+   "aborted_requests_per_min": 32.3,
+   "aborted_share": 0.564,
+   "wasted_work_share": 0.352,
+   "memory_summary_per_min": 16.6,
+   "p50_latency_s": 17.8,
+   "p90_latency_s": 21.6,
+   "decisions_per_agent_min": 0.95,
+   "decision_sources": {
+    "self": 33,
+    "user": 1,
+    "bot": 3
+   },
+   "play_decisions_per_agent_min": 0.43,
+   "chat_decisions_share": 0.541,
+   "discards": {
+    "aborted_in_flight": 190,
+    "before_request": 18
+   },
+   "self_prompt_stops_no_cmd": 8,
+   "self_prompt_keepalive_restarts": 8,
+   "chat_in_routes": {
+    "human->wake": 51,
+    "agent->queue": 236,
+    "agent->wake": 44,
+    "human->queue": 69
+   },
+   "queue_flushes": 146,
+   "queue_skipped_msgs": 4,
+   "queue_block_chars_p50": 138.0,
+   "queue_block_chars_p90": 331.0,
+   "aware_all_p50_s": {
+    "human": 42.7,
+    "agent": 49.7
+   },
+   "aware_all_p90_s": {
+    "human": 78.7,
+    "agent": 88.3
+   },
+   "aware_all_never_share": {
+    "human": 0.125,
+    "agent": 0.179
+   },
+   "aware_target_p50_s": {
+    "human": 55.4,
+    "agent": 52.2
+   },
+   "aware_target_p90_s": {
+    "human": 80.2,
+    "agent": 86.8
+   },
+   "aware_target_never_share": {
+    "human": 0.333,
+    "agent": 0.077
+   },
+   "reply_rate_by_target": {
+    "human": "1/6",
+    "agent": "7/13"
+   },
+   "reply_latency_p50_s": {
+    "human": 15.6,
+    "agent": 39.8
+   },
+   "chain_replies_max": 3,
+   "chains_ge3_per_min": 0.41,
+   "chain_reply_hist": {
+    "0": 15,
+    "1": 5,
+    "3": 2
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "C_wake30": {
+  "metrics": {
+   "label": "C_wake30",
+   "routing": "wake_all_rl",
+   "wake_s": 30.0,
+   "echo": "none",
+   "minutes": 4.88,
+   "agents": 8,
+   "public_lines_per_min": 10.6,
+   "tagged_msgs_per_min": 10.6,
+   "agent_msgs_per_min": 7.6,
+   "llm_requests_per_min": 49.7,
+   "conv_requests_by_trigger": {
+    "wake": 67,
+    "cont": 70,
+    "self": 33
+   },
+   "chat_triggered_requests_per_min": 13.7,
+   "aborted_requests_per_min": 19.0,
+   "aborted_share": 0.383,
+   "wasted_work_share": 0.196,
+   "memory_summary_per_min": 14.9,
+   "p50_latency_s": 16.7,
+   "p90_latency_s": 18.8,
+   "decisions_per_agent_min": 2.02,
+   "decision_sources": {
+    "self": 67,
+    "bot": 7,
+    "user": 5
+   },
+   "play_decisions_per_agent_min": 1.07,
+   "chat_decisions_share": 0.468,
+   "discards": {
+    "aborted_in_flight": 91,
+    "before_request": 1
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 101,
+    "agent->queue": 214,
+    "agent->wake": 45,
+    "human->wake": 19
+   },
+   "queue_flushes": 119,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 91.0,
+   "queue_block_chars_p90": 211.0,
+   "aware_all_p50_s": {
+    "human": 34.9,
+    "agent": 34.3
+   },
+   "aware_all_p90_s": {
+    "human": 51.9,
+    "agent": 48.9
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "aware_target_p50_s": {
+    "human": 26.4,
+    "agent": 33.9
+   },
+   "aware_target_p90_s": {
+    "human": 42.7,
+    "agent": 43.3
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "4/6",
+    "agent": "14/21"
+   },
+   "reply_latency_p50_s": {
+    "human": 26.4,
+    "agent": 29.3
+   },
+   "chain_replies_max": 4,
+   "chains_ge3_per_min": 0.2,
+   "chain_reply_hist": {
+    "0": 14,
+    "1": 7,
+    "2": 2,
+    "4": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "D_mention": {
+  "metrics": {
+   "label": "D_mention",
+   "routing": "wake_mention",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.91,
+   "agents": 8,
+   "public_lines_per_min": 10.4,
+   "tagged_msgs_per_min": 10.4,
+   "agent_msgs_per_min": 7.3,
+   "llm_requests_per_min": 43.2,
+   "conv_requests_by_trigger": {
+    "wake": 28,
+    "cont": 98,
+    "self": 18
+   },
+   "chat_triggered_requests_per_min": 5.7,
+   "aborted_requests_per_min": 9.0,
+   "aborted_share": 0.208,
+   "wasted_work_share": 0.082,
+   "memory_summary_per_min": 13.9,
+   "p50_latency_s": 14.5,
+   "p90_latency_s": 17.2,
+   "decisions_per_agent_min": 2.68,
+   "decision_sources": {
+    "self": 101,
+    "bot": 4
+   },
+   "play_decisions_per_agent_min": 1.76,
+   "chat_decisions_share": 0.343,
+   "discards": {
+    "aborted_in_flight": 46,
+    "before_request": 4
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 112,
+    "agent->queue": 227,
+    "agent->wake": 25,
+    "human->wake": 8
+   },
+   "queue_flushes": 127,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 125.0,
+   "queue_block_chars_p90": 216.4,
+   "aware_all_p50_s": {
+    "human": 30.3,
+    "agent": 27.1
+   },
+   "aware_all_p90_s": {
+    "human": 41.5,
+    "agent": 41.1
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "aware_target_p50_s": {
+    "human": 18.8,
+    "agent": 22.7
+   },
+   "aware_target_p90_s": {
+    "human": 30.9,
+    "agent": 35.9
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "5/6",
+    "agent": "9/19"
+   },
+   "reply_latency_p50_s": {
+    "human": 18.2,
+    "agent": 19.1
+   },
+   "chain_replies_max": 4,
+   "chains_ge3_per_min": 0.61,
+   "chain_reply_hist": {
+    "0": 18,
+    "1": 6,
+    "2": 1,
+    "3": 1,
+    "4": 2
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "D_mention30": {
+  "metrics": {
+   "label": "D_mention30",
+   "routing": "wake_mention",
+   "wake_s": 30.0,
+   "echo": "none",
+   "minutes": 4.9,
+   "agents": 8,
+   "public_lines_per_min": 11.6,
+   "tagged_msgs_per_min": 11.6,
+   "agent_msgs_per_min": 8.6,
+   "llm_requests_per_min": 42.9,
+   "conv_requests_by_trigger": {
+    "cont": 101,
+    "wake": 22,
+    "self": 16
+   },
+   "chat_triggered_requests_per_min": 4.5,
+   "aborted_requests_per_min": 7.3,
+   "aborted_share": 0.171,
+   "wasted_work_share": 0.069,
+   "memory_summary_per_min": 14.5,
+   "p50_latency_s": 14.1,
+   "p90_latency_s": 17.0,
+   "decisions_per_agent_min": 2.78,
+   "decision_sources": {
+    "self": 103,
+    "bot": 5,
+    "user": 1
+   },
+   "play_decisions_per_agent_min": 1.71,
+   "chat_decisions_share": 0.385,
+   "discards": {
+    "aborted_in_flight": 36,
+    "before_request": 2
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 114,
+    "agent->queue": 273,
+    "agent->wake": 21,
+    "human->wake": 6
+   },
+   "queue_flushes": 125,
+   "queue_skipped_msgs": 1,
+   "queue_block_chars_p50": 134.0,
+   "queue_block_chars_p90": 238.4,
+   "aware_all_p50_s": {
+    "human": 26.8,
+    "agent": 29.2
+   },
+   "aware_all_p90_s": {
+    "human": 40.2,
+    "agent": 42.3
+   },
+   "aware_all_never_share": {
+    "human": 0.01,
+    "agent": 0.0
+   },
+   "aware_target_p50_s": {
+    "human": 23.4,
+    "agent": 24.0
+   },
+   "aware_target_p90_s": {
+    "human": 28.7,
+    "agent": 41.1
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "3/6",
+    "agent": "9/27"
+   },
+   "reply_latency_p50_s": {
+    "human": 17.1,
+    "agent": 23.7
+   },
+   "chain_replies_max": 3,
+   "chains_ge3_per_min": 0.2,
+   "chain_reply_hist": {
+    "0": 21,
+    "1": 10,
+    "2": 1,
+    "3": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "D_mention30_s2": {
+  "metrics": {
+   "label": "D_mention30_s2",
+   "routing": "wake_mention",
+   "wake_s": 30.0,
+   "echo": "none",
+   "minutes": 4.91,
+   "agents": 8,
+   "public_lines_per_min": 13.0,
+   "tagged_msgs_per_min": 13.0,
+   "agent_msgs_per_min": 10.0,
+   "llm_requests_per_min": 42.8,
+   "conv_requests_by_trigger": {
+    "cont": 89,
+    "self": 21,
+    "wake": 28
+   },
+   "chat_triggered_requests_per_min": 5.7,
+   "aborted_requests_per_min": 7.7,
+   "aborted_share": 0.181,
+   "wasted_work_share": 0.075,
+   "memory_summary_per_min": 14.7,
+   "p50_latency_s": 15.3,
+   "p90_latency_s": 20.4,
+   "decisions_per_agent_min": 2.65,
+   "decision_sources": {
+    "self": 96,
+    "bot": 7,
+    "user": 1
+   },
+   "play_decisions_per_agent_min": 1.4,
+   "chat_decisions_share": 0.471,
+   "discards": {
+    "aborted_in_flight": 39,
+    "before_request": 6
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 114,
+    "agent->queue": 318,
+    "agent->wake": 25,
+    "human->wake": 6
+   },
+   "queue_flushes": 129,
+   "queue_skipped_msgs": 3,
+   "queue_block_chars_p50": 137.0,
+   "queue_block_chars_p90": 269.4,
+   "aware_all_p50_s": {
+    "human": 29.0,
+    "agent": 28.6
+   },
+   "aware_all_p90_s": {
+    "human": 42.1,
+    "agent": 40.5
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.011
+   },
+   "aware_target_p50_s": {
+    "human": 17.5,
+    "agent": 23.4
+   },
+   "aware_target_p90_s": {
+    "human": 18.3,
+    "agent": 34.6
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "5/6",
+    "agent": "24/34"
+   },
+   "reply_latency_p50_s": {
+    "human": 17.4,
+    "agent": 22.6
+   },
+   "chain_replies_max": 5,
+   "chains_ge3_per_min": 1.02,
+   "chain_reply_hist": {
+    "0": 10,
+    "1": 9,
+    "2": 1,
+    "4": 4,
+    "5": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ },
+ "Q17_convo": {
+  "metrics": {
+   "label": "Q17_convo",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.9,
+   "agents": 8,
+   "public_lines_per_min": 12.4,
+   "tagged_msgs_per_min": 12.4,
+   "agent_msgs_per_min": 9.4,
+   "llm_requests_per_min": 41.6,
+   "conv_requests_by_trigger": {
+    "convo": 36,
+    "cont": 81,
+    "stall": 7,
+    "self": 8
+   },
+   "chat_triggered_requests_per_min": 9.0,
+   "aborted_requests_per_min": 5.1,
+   "aborted_share": 0.123,
+   "wasted_work_share": 0.056,
+   "memory_summary_per_min": 14.5,
+   "p50_latency_s": 11.8,
+   "p90_latency_s": 14.4,
+   "decisions_per_agent_min": 2.83,
+   "decision_sources": {
+    "bot": 38,
+    "self": 73
+   },
+   "play_decisions_per_agent_min": 1.76,
+   "chat_decisions_share": 0.378,
+   "discards": {
+    "aborted_in_flight": 26,
+    "before_request": 3
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 120,
+    "agent->queue": 287
+   },
+   "queue_flushes": 126,
+   "queue_skipped_msgs": 4,
+   "queue_block_chars_p50": 143.0,
+   "queue_block_chars_p90": 274.0,
+   "aware_all_p50_s": {
+    "human": 26.9,
+    "agent": 23.7
+   },
+   "aware_all_p90_s": {
+    "human": 37.2,
+    "agent": 35.2
+   },
+   "aware_all_never_share": {
+    "human": 0.01,
+    "agent": 0.039
+   },
+   "aware_target_p50_s": {
+    "human": 28.6,
+    "agent": 25.1
+   },
+   "aware_target_p90_s": {
+    "human": 35.6,
+    "agent": 33.3
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "4/6",
+    "agent": "1/6"
+   },
+   "reply_latency_p50_s": {
+    "human": 30.1,
+    "agent": 13.6
+   },
+   "chain_replies_max": 1,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 10,
+    "1": 9
+   },
+   "convo_events": {
+    "convo_send": 42,
+    "convo_recv": 42,
+    "convo_stall_prompt": 8,
+    "convo_end": 18,
+    "convo_resume_self_prompt": 8,
+    "convo_pause_self_prompt": 7,
+    "convo_bot_responder": 1
+   },
+   "convo_actions_interrupted": 0
+  },
+  "metrics_convo": {
+   "label": "Q17_convo",
+   "minutes": 4.9,
+   "convo_events": {
+    "convo_send": 42,
+    "convo_recv": 42,
+    "convo_stall_prompt": 8,
+    "convo_end": 18,
+    "convo_resume_self_prompt": 8,
+    "convo_bot_responder": 1,
+    "convo_pause_self_prompt": 7
+   },
+   "conversations_started_per_min": 1.84,
+   "convo_messages_sent_per_min": 8.57,
+   "convo_msgs_per_start": 4.7,
+   "recv_while_busy_share": 0.02,
+   "self_prompt_pauses": 7,
+   "pauses_that_stopped_an_action": 0,
+   "paused_share_of_agent_time": 0.621,
+   "paused_s_per_agent": {
+    "agent_01": 100.8,
+    "agent_02": 80.5,
+    "agent_03": 72.9,
+    "agent_04": 294.1,
+    "agent_05": 236.5,
+    "agent_06": 294.1,
+    "agent_07": 217.7,
+    "agent_08": 165.3
+   },
+   "decision_sources": {
+    "bot": 38,
+    "self": 73
+   },
+   "requests_by_trigger_aborted": {
+    "bot_responder|done": 1,
+    "cont|done": 68,
+    "cont|aborted": 13,
+    "convo|done": 27,
+    "convo|aborted": 9,
+    "memory|done": 71,
+    "self|done": 7,
+    "self|aborted": 1,
+    "stall|done": 5,
+    "stall|aborted": 2
+   },
+   "bot_responder_calls": 1,
+   "stall_prompts": 8
+  }
+ },
+ "Q17_convo_s2": {
+  "metrics": {
+   "label": "Q17_convo_s2",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 4.91,
+   "agents": 8,
+   "public_lines_per_min": 10.4,
+   "tagged_msgs_per_min": 10.4,
+   "agent_msgs_per_min": 7.3,
+   "llm_requests_per_min": 40.5,
+   "conv_requests_by_trigger": {
+    "cont": 97,
+    "convo": 26,
+    "self": 5,
+    "stall": 4
+   },
+   "chat_triggered_requests_per_min": 6.3,
+   "aborted_requests_per_min": 3.7,
+   "aborted_share": 0.09,
+   "wasted_work_share": 0.046,
+   "memory_summary_per_min": 13.4,
+   "p50_latency_s": 12.0,
+   "p90_latency_s": 14.5,
+   "decisions_per_agent_min": 2.98,
+   "decision_sources": {
+    "bot": 34,
+    "self": 83
+   },
+   "play_decisions_per_agent_min": 2.04,
+   "chat_decisions_share": 0.316,
+   "discards": {
+    "aborted_in_flight": 19
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 120,
+    "agent->queue": 227
+   },
+   "queue_flushes": 125,
+   "queue_skipped_msgs": 6,
+   "queue_block_chars_p50": 130.0,
+   "queue_block_chars_p90": 240.6,
+   "aware_all_p50_s": {
+    "human": 23.0,
+    "agent": 21.4
+   },
+   "aware_all_p90_s": {
+    "human": 35.2,
+    "agent": 32.6
+   },
+   "aware_all_never_share": {
+    "human": 0.01,
+    "agent": 0.048
+   },
+   "aware_target_p50_s": {
+    "human": 20.9,
+    "agent": 21.5
+   },
+   "aware_target_p90_s": {
+    "human": 28.6,
+    "agent": 33.5
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.111
+   },
+   "reply_rate_by_target": {
+    "human": "2/6",
+    "agent": "4/9"
+   },
+   "reply_latency_p50_s": {
+    "human": 20.1,
+    "agent": 22.8
+   },
+   "chain_replies_max": 3,
+   "chains_ge3_per_min": 0.2,
+   "chain_reply_hist": {
+    "0": 16,
+    "1": 3,
+    "3": 1
+   },
+   "convo_events": {
+    "convo_recv": 30,
+    "convo_send": 30,
+    "convo_stall_prompt": 4,
+    "convo_end": 12,
+    "convo_resume_self_prompt": 7,
+    "convo_pause_self_prompt": 7,
+    "convo_bot_responder": 1
+   },
+   "convo_actions_interrupted": 0
+  },
+  "metrics_convo": {
+   "label": "Q17_convo_s2",
+   "minutes": 4.91,
+   "convo_events": {
+    "convo_send": 30,
+    "convo_recv": 30,
+    "convo_pause_self_prompt": 7,
+    "convo_end": 12,
+    "convo_bot_responder": 1,
+    "convo_resume_self_prompt": 7,
+    "convo_stall_prompt": 4
+   },
+   "conversations_started_per_min": 1.22,
+   "convo_messages_sent_per_min": 6.11,
+   "convo_msgs_per_start": 5.0,
+   "recv_while_busy_share": 0.03,
+   "self_prompt_pauses": 7,
+   "pauses_that_stopped_an_action": 0,
+   "paused_share_of_agent_time": 0.498,
+   "paused_s_per_agent": {
+    "agent_01": 29.3,
+    "agent_02": 12.2,
+    "agent_03": 181.2,
+    "agent_04": 294.8,
+    "agent_05": 202.0,
+    "agent_06": 260.0,
+    "agent_07": 57.5,
+    "agent_08": 137.7
+   },
+   "decision_sources": {
+    "self": 83,
+    "bot": 34
+   },
+   "requests_by_trigger_aborted": {
+    "bot_responder|done": 1,
+    "cont|done": 82,
+    "cont|aborted": 15,
+    "convo|done": 24,
+    "convo|aborted": 2,
+    "memory|done": 66,
+    "self|done": 4,
+    "self|aborted": 1,
+    "stall|done": 4
+   },
+   "bot_responder_calls": 1,
+   "stall_prompts": 4
+  }
+ },
+ "Q17_convo_s2_INVALID_system_sleep": {
+  "metrics": {
+   "label": "Q17_convo_s2",
+   "routing": "queue_all",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 8.69,
+   "agents": 8,
+   "public_lines_per_min": 3.6,
+   "tagged_msgs_per_min": 3.3,
+   "agent_msgs_per_min": 2.1,
+   "llm_requests_per_min": 14.0,
+   "conv_requests_by_trigger": {
+    "stall": 5,
+    "self": 7,
+    "cont": 58,
+    "convo": 10
+   },
+   "chat_triggered_requests_per_min": 1.8,
+   "aborted_requests_per_min": 1.6,
+   "aborted_share": 0.115,
+   "wasted_work_share": 0.057,
+   "memory_summary_per_min": 4.7,
+   "p50_latency_s": 12.6,
+   "p90_latency_s": 15.3,
+   "decisions_per_agent_min": 1.02,
+   "decision_sources": {
+    "bot": 19,
+    "self": 52
+   },
+   "play_decisions_per_agent_min": 0.65,
+   "chat_decisions_share": 0.366,
+   "discards": {
+    "aborted_in_flight": 10
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 88,
+    "agent->queue": 114
+   },
+   "queue_flushes": 68,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 109.0,
+   "queue_block_chars_p90": 264.3,
+   "aware_all_p50_s": {
+    "human": 27.7,
+    "agent": 25.0
+   },
+   "aware_all_p90_s": {
+    "human": 44.4,
+    "agent": 37.7
+   },
+   "aware_all_never_share": {
+    "human": 0.216,
+    "agent": 0.198
+   },
+   "aware_target_p50_s": {
+    "human": 21.9,
+    "agent": 25.4
+   },
+   "aware_target_p90_s": {
+    "human": 25.0,
+    "agent": 32.1
+   },
+   "aware_target_never_share": {
+    "human": 0.333,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "2/6",
+    "agent": "3/6"
+   },
+   "reply_latency_p50_s": {
+    "human": 19.7,
+    "agent": 22.0
+   },
+   "chain_replies_max": 2,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 10,
+    "1": 4,
+    "2": 1
+   },
+   "convo_events": {
+    "convo_stall_prompt": 6,
+    "convo_recv": 18,
+    "convo_send": 18,
+    "convo_end": 12,
+    "convo_bot_responder": 1,
+    "convo_schedule": 1,
+    "convo_pause_self_prompt": 6,
+    "convo_resume_self_prompt": 6
+   },
+   "convo_actions_interrupted": 2
+  },
+  "metrics_convo": {
+   "label": "Q17_convo_s2",
+   "minutes": 8.69,
+   "convo_events": {
+    "convo_stall_prompt": 6,
+    "convo_recv": 18,
+    "convo_send": 18,
+    "convo_pause_self_prompt": 6,
+    "convo_end": 12,
+    "convo_resume_self_prompt": 6,
+    "convo_bot_responder": 1,
+    "convo_schedule": 1
+   },
+   "conversations_started_per_min": 0.69,
+   "convo_messages_sent_per_min": 2.07,
+   "convo_msgs_per_start": 3.0,
+   "recv_while_busy_share": 0.33,
+   "self_prompt_pauses": 6,
+   "pauses_that_stopped_an_action": 2,
+   "paused_share_of_agent_time": 0.516,
+   "paused_s_per_agent": {
+    "agent_01": 432.8,
+    "agent_02": 0.0,
+    "agent_03": 521.4,
+    "agent_04": 153.4,
+    "agent_05": 41.2,
+    "agent_06": 351.0,
+    "agent_07": 129.7,
+    "agent_08": 521.4
+   },
+   "decision_sources": {
+    "self": 52,
+    "bot": 19
+   },
+   "requests_by_trigger_aborted": {
+    "bot_responder|done": 1,
+    "cont|done": 49,
+    "cont|aborted": 9,
+    "convo|done": 8,
+    "convo|aborted": 2,
+    "memory|done": 40,
+    "memory|aborted": 1,
+    "self|done": 6,
+    "self|aborted": 1,
+    "stall|done": 4,
+    "stall|aborted": 1
+   },
+   "bot_responder_calls": 1,
+   "stall_prompts": 6
+  }
+ },
+ "smoke1": {
+  "metrics": {
+   "label": "smoke1",
+   "routing": "wake_mention",
+   "wake_s": 0.0,
+   "echo": "none",
+   "minutes": 0.54,
+   "agents": 3,
+   "public_lines_per_min": 7.5,
+   "tagged_msgs_per_min": 7.5,
+   "agent_msgs_per_min": 3.7,
+   "llm_requests_per_min": 29.9,
+   "conv_requests_by_trigger": {
+    "cont": 10,
+    "wake": 2
+   },
+   "chat_triggered_requests_per_min": 3.7,
+   "aborted_requests_per_min": 0.0,
+   "aborted_share": 0.0,
+   "wasted_work_share": 0.0,
+   "memory_summary_per_min": 7.5,
+   "p50_latency_s": 5.1,
+   "p90_latency_s": 6.0,
+   "decisions_per_agent_min": 6.22,
+   "decision_sources": {
+    "self": 9,
+    "bot": 1
+   },
+   "play_decisions_per_agent_min": 4.98,
+   "chat_decisions_share": 0.2,
+   "discards": {
+    "aborted_in_flight": 1,
+    "before_request": 1
+   },
+   "self_prompt_stops_no_cmd": 0,
+   "self_prompt_keepalive_restarts": 0,
+   "chat_in_routes": {
+    "human->queue": 5,
+    "agent->queue": 2,
+    "human->wake": 1,
+    "agent->wake": 2
+   },
+   "queue_flushes": 2,
+   "queue_skipped_msgs": 0,
+   "queue_block_chars_p50": 93.5,
+   "queue_block_chars_p90": 134.7,
+   "aware_all_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_all_p90_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_all_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "aware_target_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_target_p90_s": {
+    "human": null,
+    "agent": null
+   },
+   "aware_target_never_share": {
+    "human": 0.0,
+    "agent": 0.0
+   },
+   "reply_rate_by_target": {
+    "human": "0/0",
+    "agent": "0/0"
+   },
+   "reply_latency_p50_s": {
+    "human": null,
+    "agent": null
+   },
+   "chain_replies_max": 2,
+   "chains_ge3_per_min": 0.0,
+   "chain_reply_hist": {
+    "0": 2,
+    "2": 1
+   },
+   "convo_events": {},
+   "convo_actions_interrupted": 0
+  }
+ }
+}

@@ -1,0 +1,22 @@
+--- a/settings.js
++++ b/settings.js
+@@ -39,6 +39,7 @@
+     "chat_ingame": true, // bot responses are shown in minecraft chat
+     "language": "en", // translate to/from this language. Supports these language names: https://cloud.google.com/translate/docs/languages
+     "render_bot_view": false, // show bot's view in browser at localhost:3000, 3001...
++    "bot_view_distance": null, // chunk radius bots request: null = mineflayer default ('far' = 12, capped by the server's view-distance), or 'normal' (10), 'short' (8), 'tiny' (6), or a number
+ 
+     "allow_insecure_coding": false, // allows newAction command and model can write/run code on your computer. enable at own risk
+     "allow_vision": false, // allows vision model to interpret screenshots as inputs
+--- a/src/utils/mcdata.js
++++ b/src/utils/mcdata.js
+@@ -99,6 +99,9 @@
+         version: mc_version,
+         checkTimeoutInterval: 60000,  // 60s keep-alive check (default 30s) — reduces disconnects on slow servers
+     }
++    // Chunk radius the bot asks the server for (mineflayer default 'far' = 12; the server sends min(this, its view-distance)).
++    // Fewer chunks = less memory and chunk parsing, but blocks farther than radius*16 cannot be seen or searched.
++    if (settings.bot_view_distance) options.viewDistance = settings.bot_view_distance;
+     if (!mc_version || mc_version === "auto") {
+         delete options.version;
+     }

@@ -2,7 +2,8 @@
 
   python analysis/summarize.py
 
-One row per (stage, model, N/K, tick rate). Only the measured window counts (warm-up excluded).
+One row per run folder (stage, model, N/K, tick rate, repeat). Repeat runs are labelled _rep2, _rep3 ...;
+the recommendation and hours-per-world use the mean over repeats. Only the measured window counts (warm-up excluded).
 Stage B "decisions" = conversation-purpose LLM calls (the agent deciding what to say/do next). Memory-summary
 and bot-responder calls are counted in total calls/hour but not as decisions.
 """
@@ -20,6 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
 from benchlib import RAW, RESULTS, load_config  # noqa: E402
 
 SKIP_LABELS = ("_smoke", "_capture")  # test runs, not part of the results
+REP_RE = re.compile(r"_rep(\d+)")  # repeat runs of the same setup (--label rep2 ...)
+
+
+def rep_of(r: dict) -> int:
+    m = REP_RE.search(r["run_dir"])
+    return int(m.group(1)) if m else 1
 
 
 def skip(d: Path) -> bool:
@@ -32,7 +39,7 @@ FAIL_RE = re.compile(r"!!Code threw exception!!|\bfail(ed|ure)?\b|could ?n[o']t|
                      r"not enough|no \w+ (nearby|found|within)|not found|too far|timed? ?out|invalid|requires an? (crafting[ _]table|furnace)", re.I)
 PATH_RE = re.compile(r"stuck|no path|path ?find|couldn't reach|could not reach|unable to reach|cannot reach|took too long", re.I)
 
-FIELDS = ["stage", "model", "agents", "tick_rate", "run_dir", "measure_min", "decisions_per_agent_hour",
+FIELDS = ["stage", "model", "agents", "tick_rate", "run", "run_dir", "measure_min", "decisions_per_agent_hour",
           "total_calls_per_hour", "p50_latency_s", "p95_latency_s", "p50_ttft_s", "p50_prompt_tokens",
           "p50_output_tokens", "peak_mem_used_gb", "peak_swap_gb", "swap_start_gb", "swap_growth_gb", "worst_pressure", "tps_mean", "tps_min",
           "mspt_med_mean", "parse_failure_rate", "command_failure_rate", "stuck_events", "discarded_replies", "discarded_reply_rate", "aborted_in_flight", "agent_restarts",
@@ -233,48 +240,75 @@ def flags(r: dict, tg: dict) -> list[str]:
     return out
 
 
+def b_by_k(rows: list[dict], model: str) -> dict:
+    """Stage B (normal tick rate) for one model: K -> mean over repeat runs."""
+    out = {}
+    for r in rows:
+        if r["stage"] == "B" and r["model"] == model:
+            out.setdefault(r["agents"], []).append(r)
+    agg = {}
+    for k, rs in sorted(out.items()):
+        dphs = [r.get("decisions_per_agent_hour") or 0 for r in sorted(rs, key=rep_of)]
+        tps = [r["tps_mean"] for r in rs if r.get("tps_mean") not in ("", None)]
+        agg[k] = {"agents": k, "n_runs": len(rs), "dphs": dphs, "dph": rnd(statistics.mean(dphs), 1),
+                  "swap_growth": max((r.get("swap_growth_gb") or 0) for r in rs), "tps_mean": min(tps) if tps else None}
+    return agg
+
+
 def main() -> None:
     cfg = load_config()
     tg = cfg["targets"]
     rows = stage_a_rows() + stage_b_rows()
+    for r in rows:
+        r["run"] = rep_of(r)
+    order = lambda r: (r["stage"], r["model"], float(r["tick_rate"] or 20), r["agents"], r["run"])
     RESULTS.mkdir(exist_ok=True)
     with open(RESULTS / "summary.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
-        for r in sorted(rows, key=lambda r: (r["stage"], r["model"], float(r["tick_rate"] or 20), r["agents"])):
+        for r in sorted(rows, key=order):
             w.writerow({k: r.get(k) for k in FIELDS})
 
     L = ["# Capacity benchmark summary", "",
          f"Targets: ≥ {tg['min_decisions_per_agent_hour']} decisions/agent/hour, swap growth during the run ≤ {tg['max_swap_growth_gb']} GB, "
          f"mean TPS ≥ {tg['min_mean_tps']}. Hours/world assumes {tg['decisions_per_agent_per_world']} decisions per agent.", "",
-         "| stage | model | agents | tick | dec/agent/h | calls/h | p50 lat s | p95 lat s | p50 TTFT s | p50 in tok | p50 out tok | peak mem GB | swap GB (growth) | pressure | TPS mean/min | parse fail | cmd fail | hours/world |",
-         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for r in sorted(rows, key=lambda r: (r["stage"], r["model"], float(r["tick_rate"] or 20), r["agents"])):
+         "| stage | model | agents | tick | run | dec/agent/h | calls/h | p50 lat s | p95 lat s | p50 TTFT s | p50 in tok | p50 out tok | peak mem GB | swap GB (growth) | pressure | TPS mean/min | parse fail | cmd fail | hours/world |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in sorted(rows, key=order):
         dph = r.get("decisions_per_agent_hour") or 0
         hpw = rnd(tg["decisions_per_agent_per_world"] / dph, 1) if dph else None
         tps = f"{r.get('tps_mean')}/{r.get('tps_min')}" if r.get("tps_mean") not in ("", None) else ""
-        L.append(f"| {r['stage']} | {r['model']} | {r['agents']} | {r.get('tick_rate') or ''} | {r.get('decisions_per_agent_hour')} | "
+        L.append(f"| {r['stage']} | {r['model']} | {r['agents']} | {r.get('tick_rate') or ''} | {r['run']} | {r.get('decisions_per_agent_hour')} | "
                  f"{r.get('total_calls_per_hour')} | {r.get('p50_latency_s')} | {r.get('p95_latency_s')} | {r.get('p50_ttft_s') or ''} | "
                  f"{r.get('p50_prompt_tokens')} | {r.get('p50_output_tokens')} | {r.get('peak_mem_used_gb')} | {r.get('peak_swap_gb')} (+{r.get('swap_growth_gb')}) | "
                  f"{r.get('worst_pressure')} | {tps} | {r.get('parse_failure_rate')} | {r.get('command_failure_rate') or ''} | {hpw} |")
 
+    def runs_note(a: dict) -> str:
+        return f", mean of {a['n_runs']} runs: " + " / ".join(f"{x:g}" for x in a["dphs"]) if a["n_runs"] > 1 else ""
+
     L += ["", "## Recommended max agents per world (Stage B, normal tick rate)", ""]
     for model in sorted({r["model"] for r in rows}):
-        cand = [r for r in rows if r["stage"] == "B" and r["model"] == model]
-        ok = [r for r in cand if (r.get("decisions_per_agent_hour") or 0) >= tg["min_decisions_per_agent_hour"]
-              and (r.get("swap_growth_gb") or 0) <= tg["max_swap_growth_gb"]
-              and (r.get("tps_mean") in ("", None) or r["tps_mean"] >= tg["min_mean_tps"])]
-        if not cand:
+        agg = b_by_k(rows, model)
+        ok = [a for a in agg.values() if a["dph"] >= tg["min_decisions_per_agent_hour"]
+              and a["swap_growth"] <= tg["max_swap_growth_gb"]
+              and (a["tps_mean"] is None or a["tps_mean"] >= tg["min_mean_tps"])]
+        if not agg:
             L.append(f"- **{model}**: no Stage B runs yet.")
         elif not ok:
-            best = max(cand, key=lambda r: r.get("decisions_per_agent_hour") or 0)
-            L.append(f"- **{model}**: no tested K meets all targets. Best was K={best['agents']} at "
-                     f"{best.get('decisions_per_agent_hour')} decisions/agent/h. Consider fewer agents or a faster setup.")
+            best = max(agg.values(), key=lambda a: a["dph"])
+            L.append(f"- **{model}**: no tested K ({', '.join(map(str, agg))}) meets all targets. Best was K={best['agents']} at "
+                     f"{best['dph']} decisions/agent/h{runs_note(best)}. Consider fewer agents or a faster setup.")
         else:
-            best = max(ok, key=lambda r: r["agents"])
-            dph = best["decisions_per_agent_hour"]
-            L.append(f"- **{model}**: K = **{best['agents']}** ({dph} decisions/agent/h → "
+            best = max(ok, key=lambda a: a["agents"])
+            dph = best["dph"]
+            L.append(f"- **{model}**: K = **{best['agents']}** ({dph} decisions/agent/h{runs_note(best)} → "
                      f"~{tg['decisions_per_agent_per_world'] / dph:.1f} h per world at {tg['decisions_per_agent_per_world']} decisions/agent).")
+
+    L += ["", f"## Hours needed for one world (Stage B, normal tick rate, {tg['decisions_per_agent_per_world']} decisions per agent)", ""]
+    for model in sorted({r["model"] for r in rows if r["stage"] == "B"}):
+        parts = [f"K={a['agents']}: {tg['decisions_per_agent_per_world'] / a['dph']:.1f} h ({a['dph']:g}/agent/h{runs_note(a)})"
+                 for a in b_by_k(rows, model).values() if a["dph"]]
+        L.append(f"- **{model}**: " + "; ".join(parts))
 
     L += ["", "## Anything that broke or looked off (auto-flagged)", ""]
     any_flag = False

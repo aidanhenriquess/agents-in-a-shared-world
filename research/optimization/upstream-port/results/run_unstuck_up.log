@@ -1,0 +1,78 @@
+connected cond=up halfWidth=0.3 cornerFix=true upstream=true
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (600, -60, 500) to (603, -60, 498).
+
+[up] unstuck_open #0 OK  25.3s corr=2 fired_s=20.867 kill_s=null moved=3.45 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (600, -60, 500) to (603, -60, 498).
+
+[up] unstuck_open #1 OK  22.8s corr=1 fired_s=20.871 kill_s=null moved=3.45 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Found non-destructive path.
+Moved away from (600, -60, 500) to (603, -60, 498).
+
+[up] unstuck_open #2 OK  22.8s corr=1 fired_s=20.86 kill_s=null moved=3.45 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! I'm free. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Path not found, but attempting to navigate anyway using destructive movements.
+
+[up] unstuck_boxed #0 OK  61.4s corr=1 fired_s=null kill_s=null moved=0 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! Could not move 3 blocks away. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Path not found, but attempting to navigate anyway using destructive movements.
+
+[up] unstuck_boxed #1 OK  61.4s corr=1 fired_s=null kill_s=null moved=0 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! Could not move 3 blocks away. Respond accordingly.
+executing code...
+
+executing code...
+
+action "mode:unstuck" trying to interrupt current action "action:standStill"
+waiting for code to finish executing...
+Mode unstuck finished executing, code_return: Action output:
+Path not found, but attempting to navigate anyway using destructive movements.
+
+[up] unstuck_boxed #2 OK  61.4s corr=1 fired_s=null kill_s=null moved=0 kills=0 | (AUTO MESSAGE)Your previous action 'action:standStill' was interrupted by unstuck. Your behavior log: I'm stuck! Could not move 3 blocks away. Respond accordingly.
+executing code...
+
+[up] unstuck_dig #0 OK  51.6s corr=1 fired_s=null kills=0 | 
+executing code...
+
+[up] unstuck_dig #1 OK  51.6s corr=1 fired_s=null kills=0 | 
+executing code...
+
+[up] unstuck_dig #2 OK  51.4s corr=1 fired_s=null kills=0 | 
+
+SUMMARY
+up:unstuck_open              3/3 ok  median 22.8s  dug 0
+up:unstuck_boxed             3/3 ok  median 61.4s  dug 0
+up:unstuck_dig               3/3 ok  median 51.6s  dug 0

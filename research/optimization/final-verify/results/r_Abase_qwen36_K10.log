@@ -1,0 +1,39 @@
+keys.json not found. Defaulting to environment variables.
+Examples initialized.
+selected examples:
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+Example: bobby: Craft a plank
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: bobby: Craft a plank
+Example: You are self-prompting with the goal: "Get a wooden pickaxe". Respond:
+selected examples:
+Example: greg: Collect 10 wood
+Example: bobby: cook some chicken
+wrote <SCRATCH>/opt/final-verify/tok/renders/r_Abase_qwen36_K10.json empty,median,full_median,full_p90,pair_action,pair_query,pair_summary command lines 51

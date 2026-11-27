@@ -1,0 +1,947 @@
+{
+  "category": "movement_travel",
+  "functions": [
+    {
+      "name": "travelTo",
+      "layer": "command",
+      "description": "Path to x,y,z within a given range, with optional per-call flags for breaking blocks, placing scaffold blocks, parkour, sprinting, max drop distance, block types to route around, block types never to break, and a timeout. All flags default to the existing goToPosition behaviour.",
+      "params": [
+        {"name": "x", "type": "float", "description": "target x"},
+        {"name": "y", "type": "float", "description": "target y"},
+        {"name": "z", "type": "float", "description": "target z"},
+        {"name": "range", "type": "float", "description": "acceptable distance from target (default 1)"},
+        {"name": "canDig", "type": "boolean", "description": "allow breaking blocks en route"},
+        {"name": "canPlace", "type": "boolean", "description": "allow placing scaffold blocks en route"},
+        {"name": "allowParkour", "type": "boolean", "description": "allow gap jumps"},
+        {"name": "allowSprinting", "type": "boolean", "description": "allow sprint movement"},
+        {"name": "maxDropDown", "type": "int", "description": "max fall distance in blocks"},
+        {"name": "avoidBlocks", "type": "string[]", "description": "block names the route should avoid stepping through or next to"},
+        {"name": "blocksCantBreak", "type": "string[]", "description": "block names the route may not break"},
+        {"name": "timeoutSec", "type": "int", "description": "give up after N seconds"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder Movements (canDig, scafoldingBlocks, allow1by1towers, allowParkour, allowSprinting, maxDropDown, blocksToAvoid, blocksCantBreak, liquidCost) + goals.GoalNear + bot.pathfinder.goto",
+      "complexity": "S",
+      "example_uses": [
+        "Tunnel straight through a hillside to a mine entrance",
+        "Cross a ravine by parkour without placing anything",
+        "Walk to a coordinate while refusing to break any block",
+        "Bridge over a lake by scaffolding with cobblestone"
+      ],
+      "implementation_notes": "Clearly more general replacement for !goToCoordinates / skills.goToPosition; existing ones become the all-defaults case. Per-call overrides layer on top of the persistent profile from setMovementProfile. Return status success/partial/noPath/timeout from path_update. No default refusals are imposed.",
+      "merged_from": ["travelTo", "goToPositionWithMovementOptions"],
+      "raw_refs": ["d-movement", "d-terrain"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/commands/actions.js"
+      ]
+    },
+    {
+      "name": "setMovementProfile",
+      "layer": "command",
+      "description": "Persistently set pathfinder movement options used by all later travel: break blocks, place scaffold blocks (and which item names count as scaffold), build 1x1 towers, parkour, sprint, open doors, max drop, liquid cost, block names to avoid, block names never to break, and cost-penalised boxes.",
+      "params": [
+        {"name": "canDig", "type": "boolean?", "description": "allow breaking blocks while pathing"},
+        {"name": "canPlace", "type": "boolean?", "description": "allow placing scaffold blocks"},
+        {"name": "scaffoldingBlocks", "type": "string[]?", "description": "item names usable as scaffold"},
+        {"name": "allow1by1towers", "type": "boolean?", "description": "allow tower climbing"},
+        {"name": "allowParkour", "type": "boolean?", "description": "allow jumps over gaps"},
+        {"name": "allowSprinting", "type": "boolean?", "description": "allow sprint movement"},
+        {"name": "canOpenDoors", "type": "boolean?", "description": "allow opening doors en route"},
+        {"name": "maxDropDown", "type": "int?", "description": "max fall distance"},
+        {"name": "liquidCost", "type": "float?", "description": "extra path cost for liquids"},
+        {"name": "blocksToAvoid", "type": "string[]?", "description": "block names the path should avoid"},
+        {"name": "blocksCantBreak", "type": "string[]?", "description": "block names the path may not break"},
+        {"name": "avoidRegions", "type": "object[]?", "description": "boxes {x1,y1,z1,x2,y2,z2,cost} with extra path cost"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder Movements fields (canDig, digCost, placeCost, scafoldingBlocks, allow1by1towers, allowParkour, allowSprinting, canOpenDoors, maxDropDown, liquids, blocksToAvoid, blocksCantBreak, exclusionAreasStep/Break/Place) applied via bot.pathfinder.setMovements",
+      "complexity": "M",
+      "example_uses": [
+        "Avoid lava and cactus when crossing unfamiliar terrain",
+        "Add path cost to a box so routes go around it",
+        "Allow only cobblestone as scaffold so other blocks stay in inventory",
+        "Enable digging and towers for a long tunnelling trip"
+      ],
+      "implementation_notes": "Store profile on bot and apply in all goTo wrappers. Exposes behaviours hard-coded in Mindcraft's movement setup. Cost 100 in an exclusion function makes a move impossible. Unset fields keep current values; no block category is forbidden by default.",
+      "merged_from": ["setMovementProfile", "setMovementRules", "setTerrainModificationPolicy", "setPathfindingOptions"],
+      "raw_refs": ["d-movement", "d-mining", "d-building", "d-survival", "h-mineflayer-plugins"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/PrismarineJS/mineflayer-builder",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer-pathfinder/master/lib/goals.js",
+        "https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/modes.js"
+      ]
+    },
+    {
+      "name": "goToXZ",
+      "layer": "command",
+      "description": "Path to a horizontal x,z column at any height within a horizontal range, for long-range travel where Y is unknown or terrain is unloaded.",
+      "params": [
+        {"name": "x", "type": "float", "description": "target x"},
+        {"name": "z", "type": "float", "description": "target z"},
+        {"name": "range", "type": "float", "description": "horizontal tolerance (0 for exact column)"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder goals.GoalXZ / GoalNearXZ",
+      "complexity": "S",
+      "example_uses": [
+        "Walk to a coordinate read off a map without knowing its Y",
+        "Travel 1000 blocks toward a landmark",
+        "Approach the column above a surface feature"
+      ],
+      "implementation_notes": "Chunk-load resets are common; retry loop on path_reset reason chunk_loaded. Complements goToPosition, which needs Y.",
+      "merged_from": ["goToXZ", "goToColumn"],
+      "raw_refs": ["d-movement", "h-mineflayer-plugins"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/Karang/mineflayer-pathfinder"
+      ]
+    },
+    {
+      "name": "goToYLevel",
+      "layer": "command",
+      "description": "Reach a target Y level by whichever route is available (stairs, digging, towering, descending).",
+      "params": [
+        {"name": "y", "type": "int", "description": "target height"},
+        {"name": "canDig", "type": "boolean", "description": "allow breaking blocks"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder goals.GoalY",
+      "complexity": "S",
+      "example_uses": [
+        "Descend to y=-58 for mining",
+        "Climb to y=120 to survey terrain"
+      ],
+      "implementation_notes": "More general than !digDown / !goToSurface, which are special cases.",
+      "merged_from": ["goToYLevel"],
+      "raw_refs": ["d-movement"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer-pathfinder"]
+    },
+    {
+      "name": "goToAnyOf",
+      "layer": "skill",
+      "description": "Path to the cheapest-to-reach of several candidate positions or entities.",
+      "params": [
+        {"name": "targets", "type": "object[]", "description": "positions or entity ids with ranges"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder goals.GoalCompositeAny of GoalNear / GoalFollow",
+      "complexity": "S",
+      "example_uses": [
+        "Reach whichever of three chests is closest",
+        "Move to the nearest of several saved places"
+      ],
+      "implementation_notes": "Return which target was reached.",
+      "merged_from": ["goToAnyOf"],
+      "raw_refs": ["d-movement"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer-pathfinder"]
+    },
+    {
+      "name": "followRoute",
+      "layer": "command",
+      "description": "Visit a list of waypoints in order, optionally looping a number of times.",
+      "params": [
+        {"name": "waypoints", "type": "object[]", "description": "ordered x,y,z (or saved place names)"},
+        {"name": "loops", "type": "int", "description": "repeat count, -1 forever"},
+        {"name": "range", "type": "float", "description": "tolerance per waypoint"}
+      ],
+      "mineflayer_basis": "sequential bot.pathfinder.goto(GoalNear) with interrupt_code checks",
+      "complexity": "S",
+      "example_uses": [
+        "Circuit between farm, furnace and storage",
+        "Walk a perimeter loop of a build site"
+      ],
+      "implementation_notes": "Check bot.interrupt_code between legs; report waypoint index on failure.",
+      "merged_from": ["followRoute"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "goToEntity",
+      "layer": "command",
+      "description": "Path to within a range of any entity (by entity id, nearest type name, or player name) and optionally keep following it for a duration or until stopped.",
+      "params": [
+        {"name": "target", "type": "string", "description": "entity id, entity type, or player name"},
+        {"name": "range", "type": "float", "description": "stay within this distance (default 2)"},
+        {"name": "durationSec", "type": "int", "description": "0 = approach once, N = keep following N seconds, -1 = until stopped"},
+        {"name": "timeoutSec", "type": "int", "description": "give up approaching after N seconds"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder goals.GoalFollow(entity, range) with dynamic=true; goals.GoalNear for single approach; bot.entities[id]",
+      "complexity": "M",
+      "example_uses": [
+        "Walk up to a particular sheep chosen by id",
+        "Follow a boat or a wandering cow for 30 seconds to learn where it goes",
+        "Approach a dropped item entity or a specific villager found earlier"
+      ],
+      "implementation_notes": "More general than !followPlayer / !goToPlayer / !searchForEntity / skills.goToNearestEntity: addresses a specific id, any entity type, and a duration. Handle entity becoming invalid mid-follow.",
+      "merged_from": ["followEntity", "goToEntity", "goToEntityById"],
+      "raw_refs": ["d-movement", "d-animals", "d-villagers"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://github.com/PrismarineJS/prismarine-entity",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/trader.js",
+        "https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "keepDistanceFromEntity",
+      "layer": "command",
+      "description": "For a duration, hold distance to an entity inside a min-max band by moving away when closer than min and approaching when farther than max, optionally keeping line of sight.",
+      "params": [
+        {"name": "target", "type": "string", "description": "entity id, entity type, or player name"},
+        {"name": "minDist", "type": "float", "description": "back off below this"},
+        {"name": "maxDist", "type": "float", "description": "approach beyond this"},
+        {"name": "durationSec", "type": "int", "description": "seconds"},
+        {"name": "keepLineOfSight", "type": "boolean", "description": "prefer positions with line of sight"}
+      ],
+      "mineflayer_basis": "GoalInvert(GoalFollow) + GoalFollow combined in a polling loop; bot.setControlState back; bot.entities polling",
+      "complexity": "M",
+      "example_uses": [
+        "Hold 8-12 blocks from a skeleton while firing a bow",
+        "Stay 3-5 blocks behind a walking player",
+        "Stay conversational distance from a villager"
+      ],
+      "implementation_notes": "Generalises existing moveAwayFromEntity / followPlayer (single fixed distance) to a two-sided band over time; avoidEnemies uses the same inverted-goal pattern.",
+      "merged_from": ["keepDistanceFromEntity", "maintainDistanceFrom"],
+      "raw_refs": ["d-movement", "d-combat"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/PrismarineJS/mineflayer-pvp",
+        "https://unpkg.com/@nxg-org/mineflayer-custom-pvp@1.7.16/README.md",
+        "https://github.com/mindcraft-bots/mindcraft/blob/main/src/agent/library/skills.js"
+      ]
+    },
+    {
+      "name": "holdControls",
+      "layer": "command",
+      "description": "Set raw movement control states (forward, back, left, right, jump, sprint, sneak) without pathfinding: hold for a duration then release, hold until changed, release specific controls, or pulse (hold, release, repeat). Optionally face a yaw first.",
+      "params": [
+        {"name": "controls", "type": "string[]", "description": "control names from forward, back, left, right, jump, sprint, sneak"},
+        {"name": "state", "type": "string", "description": "hold | release | clear (default hold)"},
+        {"name": "durationTicks", "type": "int", "description": "ticks to hold, then release; omit to keep until changed"},
+        {"name": "repeat", "type": "int", "description": "number of hold/release pulses (default 1), e.g. jump N times"},
+        {"name": "gapTicks", "type": "int", "description": "ticks released between pulses"},
+        {"name": "yaw", "type": "float", "description": "optional yaw in degrees to face first"}
+      ],
+      "mineflayer_basis": "bot.setControlState, bot.clearControlStates, bot.waitForTicks, bot.look",
+      "complexity": "S",
+      "example_uses": [
+        "Strafe sideways along a wall",
+        "Sneak forward to the edge of a platform without falling",
+        "Sprint straight ahead for 3 seconds",
+        "Jump 5 times in place to climb out of a 1-block pit"
+      ],
+      "implementation_notes": "Pause/stop pathfinder while active; pathfinder controls overwrite these. Clear control states on completion or interrupt; auto-release timed holds so sneak/sprint cannot get stuck. Sneak also changes how right-click interacts with blocks (mechanic only). Subsumes persistent stance toggles (state=hold without duration).",
+      "merged_from": ["holdControl", "setStance", "jumpInPlace", "holdControls", "setControlStates", "setSneaking", "setControlState"],
+      "raw_refs": ["d-movement", "d-combat", "d-survival", "d-animals", "d-redstone", "h-mineflayer-api", "h-mineflayer-plugins", "h-mc-wiki"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Movement",
+        "https://minecraft.wiki/w/Controls",
+        "https://minecraft.wiki/w/Hunger",
+        "https://unpkg.com/@nxg-org/mineflayer-custom-pvp@1.7.16/README.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js"
+      ]
+    },
+    {
+      "name": "setLookDirection",
+      "layer": "command",
+      "description": "Face a yaw/pitch, a coordinate, or an entity.",
+      "params": [
+        {"name": "target", "type": "object", "description": "yaw+pitch, x,y,z or entity id"},
+        {"name": "force", "type": "boolean", "description": "skip smooth rotation"}
+      ],
+      "mineflayer_basis": "bot.look(yaw, pitch, force), bot.lookAt(vec3, force)",
+      "complexity": "S",
+      "example_uses": [
+        "Face straight up before using an item",
+        "Look at an animal before interacting with it"
+      ],
+      "implementation_notes": "More general than !lookAtPlayer / !lookAtPosition (adds yaw/pitch and entities).",
+      "merged_from": ["setLookDirection"],
+      "raw_refs": ["d-movement"],
+      "sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+    },
+    {
+      "name": "sprintJumpTo",
+      "layer": "skill",
+      "description": "Perform a precise sprint-jump to land on a given coordinate, e.g. across a gap.",
+      "params": [
+        {"name": "x", "type": "float", "description": "landing x"},
+        {"name": "y", "type": "float", "description": "landing y"},
+        {"name": "z", "type": "float", "description": "landing z"}
+      ],
+      "mineflayer_basis": "bot.lookAt target, setControlState forward/sprint/jump, wait for onGround",
+      "complexity": "M",
+      "example_uses": [
+        "Leap a 4-block gap",
+        "Hop onto a ledge faster than pathing"
+      ],
+      "implementation_notes": "Sprint-jump ~7.1 b/s; verify landing with entity.onGround and report a fall.",
+      "merged_from": ["sprintJumpTo"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://minecraft.wiki/w/Movement",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "swimTo",
+      "layer": "skill",
+      "description": "Move through water to a coordinate using sprint-swimming, surfacing for air when oxygen falls below a threshold.",
+      "params": [
+        {"name": "x", "type": "float", "description": "target x"},
+        {"name": "y", "type": "float", "description": "target y"},
+        {"name": "z", "type": "float", "description": "target z"},
+        {"name": "surfaceBelowOxygen", "type": "int", "description": "oxygen threshold that triggers surfacing"}
+      ],
+      "mineflayer_basis": "setControlState forward/sprint/jump + lookAt, bot.oxygenLevel, bot.isInWater",
+      "complexity": "M",
+      "example_uses": [
+        "Cross a lake faster than wading",
+        "Dive to an ocean floor position and return"
+      ],
+      "implementation_notes": "Sprint-swim ~3.9 b/s vs ~2.2 surface.",
+      "merged_from": ["swimTo"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://minecraft.wiki/w/Movement",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "climbToY",
+      "layer": "skill",
+      "description": "Ascend or descend along climbable blocks (ladders, vines, scaffolding) or bubble columns to a target Y.",
+      "params": [
+        {"name": "y", "type": "int", "description": "target height"}
+      ],
+      "mineflayer_basis": "setControlState forward/sneak/jump near climbable; pathfinder handles ladders",
+      "complexity": "M",
+      "example_uses": [
+        "Climb a tower of scaffolding",
+        "Descend a ladder shaft"
+      ],
+      "implementation_notes": "Ladder ~2.35 up / 3.0 down b/s; sneak holds position.",
+      "merged_from": ["climbToY"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://minecraft.wiki/w/Movement",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder"
+      ]
+    },
+    {
+      "name": "pillarUp",
+      "layer": "skill",
+      "description": "Jump and place a block beneath the agent repeatedly to rise a given number of blocks, leaving a vertical column.",
+      "params": [
+        {"name": "height", "type": "number", "description": "blocks to rise"},
+        {"name": "blockName", "type": "string", "description": "block to place (default any placeable scaffold item)"}
+      ],
+      "mineflayer_basis": "bot.setControlState jump, bot.placeBlock on block below, pathfinder allow1by1towers semantics",
+      "complexity": "S",
+      "example_uses": [
+        "Climb out of a pit",
+        "Reach a roof or high ledge",
+        "Build a lookout column"
+      ],
+      "implementation_notes": "Look down, jump, place at feet when airborne above target; verify Y increment each step.",
+      "merged_from": ["pillarUp"],
+      "raw_refs": ["d-mining", "d-terrain"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "mountEntity",
+      "layer": "command",
+      "description": "Move into range and ride an entity (boat, minecart, horse, donkey, pig, camel, strider, etc.) by entity id or nearest type name, optionally retrying; reports whether the bot is now riding it.",
+      "params": [
+        {"name": "target", "type": "string", "description": "entity id or nearest entity type name"},
+        {"name": "retries", "type": "int", "description": "mount attempts"}
+      ],
+      "mineflayer_basis": "bot.mount(entity), bot.activateEntity, bot.vehicle",
+      "complexity": "S",
+      "example_uses": [
+        "Board a boat to cross water",
+        "Repeatedly mount an untamed horse",
+        "Sit in a minecart on a rail"
+      ],
+      "implementation_notes": "Move within reach first; listen for mount event, read bot.vehicle. Occupant state is reported, not judged. Dismount is a separate function. Pathfinder does not work while mounted.",
+      "merged_from": ["mountEntity", "rideEntity (mount)"],
+      "raw_refs": ["d-movement", "d-farming", "d-animals", "d-redstone", "d-villagers", "h-mineflayer-api", "h-mineflayer-plugins", "gap-redstone-automation-logistics"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js",
+        "https://minecraft.wiki/w/Horse",
+        "https://minecraft.wiki/w/Boat",
+        "https://minecraft.wiki/w/Minecart",
+        "https://minecraft.wiki/w/Saddle",
+        "https://minecraft.wiki/w/Rail"
+      ]
+    },
+    {
+      "name": "dismountVehicle",
+      "layer": "command",
+      "description": "Leave the current vehicle or mount.",
+      "params": [],
+      "mineflayer_basis": "bot.dismount()",
+      "complexity": "S",
+      "example_uses": [
+        "Exit a boat at the shore",
+        "Get off a horse to open a door"
+      ],
+      "implementation_notes": "Wait for dismount event.",
+      "merged_from": ["dismountVehicle", "rideEntity (dismount)"],
+      "raw_refs": ["d-movement", "d-animals", "d-redstone", "d-villagers", "h-mineflayer-api", "gap-redstone-automation-logistics"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js"
+      ]
+    },
+    {
+      "name": "steerVehicle",
+      "layer": "command",
+      "description": "While mounted, send forward/back/left/right/sprint/jump input to the ridden vehicle toward a heading for a duration, with optional horse-style jump charge (0-100) and release.",
+      "params": [
+        {"name": "controls", "type": "string[]", "description": "controls to hold, e.g. forward, back, left, right, sprint, jump"},
+        {"name": "durationTicks", "type": "int", "description": "duration in ticks"},
+        {"name": "yaw", "type": "float", "description": "optional heading in degrees"},
+        {"name": "pitch", "type": "float", "description": "optional pitch in degrees"},
+        {"name": "jumpCharge", "type": "int", "description": "0-100 jump boost for rideable jump"}
+      ],
+      "mineflayer_basis": "bot.moveVehicle(left, forward), bot.look/lookAt, bot.setControlState; bot._client.write('entity_action', {actionId: 5 start_riding_jump, jumpBoost}) then actionId 6 to release (ids in minecraft-data 1.21.1 protocol)",
+      "complexity": "M",
+      "example_uses": [
+        "Sail across a river",
+        "Charge a horse jump over a fence then release",
+        "Move a mounted horse through a field of animals"
+      ],
+      "implementation_notes": "Requires mountEntity first; check getMountState. Pig/strider steering needs a carrot/warped fungus on a stick held. Needs 1.21.x validation of vehicle physics. Superset of d-redstone/d-animals steer variants and the controlMount jump-charge addition.",
+      "merged_from": ["steerVehicle", "steerMountedVehicle", "controlMount", "rideEntity (steer)"],
+      "raw_refs": ["d-movement", "d-animals", "d-redstone", "d-villagers", "h-mineflayer-plugins", "gap-animal-husbandry-pets-leads"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js",
+        "https://minecraft.wiki/w/Boat",
+        "https://minecraft.wiki/w/Horse",
+        "https://minecraft.wiki/w/Saddle"
+      ]
+    },
+    {
+      "name": "driveVehicleTo",
+      "layer": "skill",
+      "description": "Steer a mounted vehicle toward a coordinate by repeatedly aiming and holding forward (jumping when blocked) until within tolerance or timeout.",
+      "params": [
+        {"name": "x", "type": "float", "description": "target x"},
+        {"name": "y", "type": "float", "description": "target y"},
+        {"name": "z", "type": "float", "description": "target z"},
+        {"name": "range", "type": "float", "description": "arrival radius (default 3)"},
+        {"name": "timeoutSec", "type": "int", "description": "time limit"}
+      ],
+      "mineflayer_basis": "loop of bot.lookAt + bot.moveVehicle/forward toward target",
+      "complexity": "L",
+      "example_uses": [
+        "Sail to an island",
+        "Ride a horse to a coordinate"
+      ],
+      "implementation_notes": "Boats do not pathfind; simple steering with obstacle checks. Boats on ice reach ~40 b/s.",
+      "merged_from": ["driveVehicleTo"],
+      "raw_refs": ["d-movement", "d-animals"],
+      "sources": [
+        "https://minecraft.wiki/w/Boat",
+        "https://minecraft.wiki/w/Minecart",
+        "https://minecraft.wiki/w/Horse",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js",
+        "https://minecraft.wiki/w/Saddle"
+      ]
+    },
+    {
+      "name": "getMountState",
+      "layer": "query",
+      "description": "Report whether the bot or a given entity is riding, the vehicle id and type, the passengers in each seat, seat capacity of the vehicle type, and whether controls (saddle or steering item) are present.",
+      "params": [
+        {"name": "entity", "type": "string|number", "description": "entity id or 'self'"}
+      ],
+      "mineflayer_basis": "bot.vehicle, entity.vehicle, entity.passengers (set_passengers handler); capacity from registry/wiki; steering item from entity equipment and bot.heldItem",
+      "complexity": "S",
+      "example_uses": [
+        "Check whether a boat has a free seat before boarding",
+        "Confirm the bot is still on a horse after a dismount event"
+      ],
+      "implementation_notes": "Leash links also write entity.vehicle; filter by vehicle type or presence in the vehicle's passengers list.",
+      "merged_from": ["getMountState"],
+      "raw_refs": ["gap-animal-husbandry-pets-leads"],
+      "sources": [
+        "https://minecraft.wiki/w/Boat",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js"
+      ]
+    },
+    {
+      "name": "useItemTowards",
+      "layer": "command",
+      "description": "Equip an item, aim at a coordinate / yaw+pitch / entity, and use or hold it for N ticks (ender pearl, firework rocket, wind charge, trident, bow, snowball, shield, etc.).",
+      "params": [
+        {"name": "item", "type": "string", "description": "item name"},
+        {"name": "target", "type": "object", "description": "x,y,z or yaw+pitch or entity id"},
+        {"name": "holdTicks", "type": "int", "description": "ticks to hold use (0 = single use)"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.lookAt/look, bot.activateItem(), bot.deactivateItem()",
+      "complexity": "M",
+      "example_uses": [
+        "Throw a pearl to a far ledge",
+        "Point a wind charge downward to launch upward",
+        "Fire a bow at a marked position",
+        "Throw a snowball at an entity"
+      ],
+      "implementation_notes": "Generic use-item-with-aim; the item defines the effect. Respect cooldowns (pearl 1s, wind charge 0.5s); pearl impact costs 5 HP. Overlaps existing !useOn / useToolOn only in equip+use; this adds aiming and hold duration.",
+      "merged_from": ["useItemTowards"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://minecraft.wiki/w/Ender_Pearl",
+        "https://minecraft.wiki/w/Wind_Charge",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/examples/elytra.js"
+      ]
+    },
+    {
+      "name": "elytraControl",
+      "layer": "skill",
+      "description": "Equip elytra and control gliding: start a glide from a fall or jump, boost with a firework rocket, hold a pitch/yaw, glide for a duration, or land.",
+      "params": [
+        {"name": "action", "type": "string", "description": "start | boost | glide | land"},
+        {"name": "yaw", "type": "float", "description": "optional yaw degrees"},
+        {"name": "pitch", "type": "float", "description": "optional pitch degrees"},
+        {"name": "durationMs", "type": "int", "description": "glide duration for action=glide"}
+      ],
+      "mineflayer_basis": "bot.equip(elytra,'torso'), jump control, bot.elytraFly(), bot.fireworkRocketDuration, bot.activateItem for rocket, bot.look",
+      "complexity": "M",
+      "example_uses": [
+        "Launch off a cliff and glide to a lower area",
+        "Begin a glide after a wind-charge launch",
+        "Scan terrain from above while crossing a ravine"
+      ],
+      "implementation_notes": "elytraFly must be called in midair and throws on failure; needs chest slot swap. Elytra loses 1 durability/s; wall impact damage = 10*dv - 3.",
+      "merged_from": ["startGliding", "elytraFlight", "glideWithElytra"],
+      "raw_refs": ["d-movement", "d-combat", "h-mineflayer-api"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/examples/elytra.js",
+        "https://minecraft.wiki/w/Elytra",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "glideTo",
+      "layer": "skill",
+      "description": "Elytra navigation toward a coordinate with optional rocket boosts and a landing approach.",
+      "params": [
+        {"name": "x", "type": "float", "description": "target x"},
+        {"name": "y", "type": "float", "description": "target y"},
+        {"name": "z", "type": "float", "description": "target z"},
+        {"name": "useRockets", "type": "boolean", "description": "boost with fireworks"}
+      ],
+      "mineflayer_basis": "bot.look pitch/yaw control loop, bot.activateItem with firework, bot.fireworkRocketDuration, bot.elytraFly",
+      "complexity": "L",
+      "example_uses": [
+        "Cross a mountain range",
+        "Travel 2000 blocks to a coordinate"
+      ],
+      "implementation_notes": "~10 blocks forward per block of altitude, ~33.5 b/s with rocket; land at shallow angle to reduce fall damage.",
+      "merged_from": ["glideTo"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://minecraft.wiki/w/Elytra",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/examples/elytra.js"
+      ]
+    },
+    {
+      "name": "enterPortal",
+      "layer": "skill",
+      "description": "Walk into a portal block (nether portal, end portal, end gateway) and wait for the dimension change.",
+      "params": [
+        {"name": "x", "type": "int", "description": "portal block x"},
+        {"name": "y", "type": "int", "description": "portal block y"},
+        {"name": "z", "type": "int", "description": "portal block z"},
+        {"name": "waitSec", "type": "int", "description": "max wait"}
+      ],
+      "mineflayer_basis": "pathfinder GoalBlock + bot.once('respawn'), bot.game.dimension",
+      "complexity": "M",
+      "example_uses": [
+        "Travel to the nether",
+        "Return to the overworld"
+      ],
+      "implementation_notes": "Survival stand time ~4s (80 ticks).",
+      "merged_from": ["enterPortal"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://minecraft.wiki/w/Nether_portal",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "breakFall",
+      "layer": "skill",
+      "description": "Use a selected item just before ground impact (water bucket, boat, slime or hay block, wind charge).",
+      "params": [
+        {"name": "item", "type": "string", "description": "item to use"}
+      ],
+      "mineflayer_basis": "physicsTick velocity monitoring, bot.blockAt below, bot.activateItem/placeBlock",
+      "complexity": "M",
+      "example_uses": [
+        "Land from a cliff using water",
+        "Reduce impact at the end of an elytra flight"
+      ],
+      "implementation_notes": "Terminal velocity ~78 b/s.",
+      "merged_from": ["breakFall"],
+      "raw_refs": ["d-movement"],
+      "sources": [
+        "https://minecraft.wiki/w/Movement",
+        "https://minecraft.wiki/w/Wind_Charge",
+        "https://minecraft.wiki/w/Boat"
+      ]
+    },
+    {
+      "name": "getPathInfo",
+      "layer": "query",
+      "description": "Compute, without moving, whether a path exists to x,y,z (optionally from an entity's position) under given movement options, returning status (success/partial/noPath/timeout), path length, pathfinder cost, estimated travel time, and counts of blocks that would be broken and placed.",
+      "params": [
+        {"name": "x", "type": "number", "description": "destination x"},
+        {"name": "y", "type": "number", "description": "destination y"},
+        {"name": "z", "type": "number", "description": "destination z"},
+        {"name": "range", "type": "number", "description": "goal range"},
+        {"name": "allowDig", "type": "boolean", "description": "allow breaking blocks in the estimate"},
+        {"name": "allowPlace", "type": "boolean", "description": "allow placing scaffold in the estimate"},
+        {"name": "fromEntityId", "type": "number", "description": "optional entity whose position to start from"},
+        {"name": "timeoutMs", "type": "int", "description": "search timeout"}
+      ],
+      "mineflayer_basis": "bot.pathfinder.getPathTo(movements, goal, timeout) / getPathFromTo(movements, start, goal, {timeout}) returning {status, path, cost}; count move.toBreak / move.toPlace",
+      "complexity": "M",
+      "example_uses": [
+        "Check whether a destination is reachable on foot",
+        "Estimate how many blocks must be dug to cross a mountain",
+        "Compare route costs between two candidate destinations before leaving",
+        "Test whether a bridge is required to cross water"
+      ],
+      "implementation_notes": "Generalises world.isClearPath (straight-line boolean) with cost and requirements. Re-use mindcraft-ce searchPath(bot, movements, goal, timeoutMs). Reachability from a villager's position is approximate (different movement rules). Planning information only; returns summary, not the full path.",
+      "merged_from": ["getPathInfo", "estimatePath", "planPathTo", "findPathTo", "measurePathTo"],
+      "raw_refs": ["d-mining", "d-perception", "d-planning", "d-terrain", "h-mindcraft-forks", "gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://raw.githubusercontent.com/mindcraft-ce/mindcraft-ce/main/src/agent/library/world.js",
+        "https://github.com/mindcraft-ce/mindcraft-ce/blob/develop/src/agent/library/skills.js",
+        "https://minecraft.wiki/w/Villager",
+        "https://minecraft.wiki/w/Job_site"
+      ]
+    },
+    {
+      "name": "strafeAroundEntity",
+      "layer": "skill",
+      "description": "Move on a circle of given radius around an entity, clockwise or counterclockwise, for a duration while keeping the view on it.",
+      "params": [
+        {"name": "entity", "type": "string", "description": "entity id, type, or player name to circle"},
+        {"name": "radius", "type": "number", "description": "circle radius in blocks"},
+        {"name": "direction", "type": "string", "description": "cw or ccw"},
+        {"name": "seconds", "type": "number", "description": "duration"}
+      ],
+      "mineflayer_basis": "bot.setControlState left/right/forward, bot.lookAt each physicsTick",
+      "complexity": "M",
+      "example_uses": [
+        "Dodge a skeleton's arrows while closing in",
+        "Orbit a build to inspect it from all sides",
+        "Walk around a villager while watching it",
+        "Circle an animal to herd it in one direction"
+      ],
+      "implementation_notes": "Can be combined with attack or use-item functions; circular movement also changes projectile hit chance.",
+      "merged_from": ["strafeAroundEntity"],
+      "raw_refs": ["d-combat"],
+      "sources": [
+        "https://unpkg.com/@nxg-org/mineflayer-custom-pvp@1.7.16/README.md",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "goToTrailPoint",
+      "layer": "command",
+      "description": "Travel to an earlier point on the agent's own recorded trail, by index or by how long ago.",
+      "params": [
+        {"name": "ticks_ago", "type": "int", "description": "age of the point to return to"},
+        {"name": "index", "type": "int", "description": "alternative: trail index from getOwnTrail"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder GoalNear / goto on a position from stored trail",
+      "complexity": "S",
+      "example_uses": [
+        "Return to where a tunnel started",
+        "Go back to the position held before a fight"
+      ],
+      "implementation_notes": "Wrapper around existing skills.goToPosition using trail data (depends on the getOwnTrail memory function from the perception category); cross-dimension trail points should fail with a clear message.",
+      "merged_from": ["goToTrailPoint"],
+      "raw_refs": ["d-memory"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer-pathfinder"]
+    },
+    {
+      "name": "goToStandingSpot",
+      "layer": "command",
+      "description": "Travel to the nearest standable cell satisfying constraints (no fluid, light range, sky exposure, headroom, distance range).",
+      "params": [
+        {"name": "constraints", "type": "object", "description": "same schema as findCellsMatching"},
+        {"name": "maxDistance", "type": "number", "description": "search radius"}
+      ],
+      "mineflayer_basis": "findCellsMatching + pathfinder goals.GoalBlock",
+      "complexity": "M",
+      "example_uses": [
+        "Leave water for dry ground",
+        "Go to a lit area",
+        "Go somewhere with sky exposure"
+      ],
+      "implementation_notes": "Generalises goToSurface and moveAway. Depends on findCellsMatching from the perception category.",
+      "merged_from": ["goToStandingSpot"],
+      "raw_refs": ["d-survival"],
+      "sources": ["https://minecraft.wiki/w/Mob_spawning"]
+    },
+    {
+      "name": "exploreUntil",
+      "layer": "command",
+      "description": "Travel outward from the current position in a chosen pattern (heading by yaw / compass name / direction vector, outward spiral, or random walk) until a stop condition (block, entity, player, biome, or item entity observed) or a distance/time limit is reached; optionally digging along a direction vector.",
+      "params": [
+        {"name": "pattern", "type": "string", "description": "heading | spiral | randomWalk"},
+        {"name": "direction", "type": "object|number|string", "description": "for heading: yaw degrees, cardinal name, or {x,y,z} vector with components -1/0/1"},
+        {"name": "stopWhen", "type": "object", "description": "optional condition {block|entity|player|biome|item: name}"},
+        {"name": "maxDistance", "type": "number", "description": "maximum blocks to travel"},
+        {"name": "maxSeconds", "type": "number", "description": "time limit in seconds (default 60)"},
+        {"name": "canDig", "type": "boolean", "description": "allow digging along the direction vector"},
+        {"name": "stepSize", "type": "number", "description": "blocks per pathfinder leg (default 20)"}
+      ],
+      "mineflayer_basis": "mineflayer-pathfinder GoalNear/GoalXZ in a loop (Voyager exploreUntil pattern); bot.findBlock(s), bot.nearestEntity, bot.players, bot.world.getBiome polled for stop checks",
+      "complexity": "M",
+      "example_uses": [
+        "Walk east up to 500 blocks until a village-type structure block appears",
+        "Spiral outward until a named player is sighted",
+        "Dig straight down until an ore block is seen",
+        "Travel along a heading until a biome is observed"
+      ],
+      "implementation_notes": "Generalises Voyager exploreUntil; add per-leg jitter to avoid obstacles; return stop reason and final position. Supersedes !searchForBlock when the target is beyond its 64-block range. Complements goToCoordinates (which needs a known target).",
+      "merged_from": ["exploreInDirection", "exploreUntilFound", "exploreUntil"],
+      "raw_refs": ["d-exploration", "h-voyager-odyssey"],
+      "sources": [
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/exploreUntil.js",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/primitiveAPIs.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "exploreAreaGrid",
+      "layer": "skill",
+      "description": "Visit grid points covering a rectangle at a given spacing, loading chunks along the way and optionally recording what is seen.",
+      "params": [
+        {"name": "x1", "type": "number", "description": "first corner x"},
+        {"name": "z1", "type": "number", "description": "first corner z"},
+        {"name": "x2", "type": "number", "description": "opposite corner x"},
+        {"name": "z2", "type": "number", "description": "opposite corner z"},
+        {"name": "spacing", "type": "number", "description": "distance between sample points (default view-distance based)"},
+        {"name": "y", "type": "number", "description": "optional y (default surface)"}
+      ],
+      "mineflayer_basis": "pathfinder goals.GoalNearXZ per grid point (boustrophedon order), bot.waitForChunksToLoad, chunkColumnLoad event",
+      "complexity": "M",
+      "example_uses": [
+        "Sweep a 400x400 square to see everything in it",
+        "Survey a region before choosing a site",
+        "Record the contents of every chunk in a bounded area"
+      ],
+      "implementation_notes": "Use GoalNearXZ so height is free; skip unreachable points after timeout; emit visited-chunk memory events if a memory layer exists.",
+      "merged_from": ["exploreAreaGrid"],
+      "raw_refs": ["d-exploration"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "exploreToNearestUnvisited",
+      "layer": "skill",
+      "description": "Travel to the nearest chunk or area this agent has not yet been within view distance of.",
+      "params": [
+        {"name": "maxRadius", "type": "number", "description": "search radius in blocks"},
+        {"name": "count", "type": "number", "description": "how many successive unvisited areas to visit (default 1)"}
+      ],
+      "mineflayer_basis": "chunkColumnLoad events to maintain a visited set; pathfinder GoalNearXZ to the chunk centre",
+      "complexity": "M",
+      "example_uses": [
+        "Expand the known map outward from a saved place",
+        "Find unexplored ground near a cave entrance"
+      ],
+      "implementation_notes": "Depends on a visited-chunk store (d-memory findUnvisitedChunks); otherwise maintain a Set of loaded chunk keys on chunkColumnLoad. Skip chunks across water/lava obstacles via path timeout.",
+      "merged_from": ["exploreToNearestUnvisited"],
+      "raw_refs": ["d-exploration"],
+      "sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+    },
+    {
+      "name": "travelLeavingMarkers",
+      "layer": "skill",
+      "description": "Path to coordinates while placing a chosen block at fixed spacing along the route.",
+      "params": [
+        {"name": "x", "type": "number", "description": "destination x"},
+        {"name": "y", "type": "number", "description": "destination y"},
+        {"name": "z", "type": "number", "description": "destination z"},
+        {"name": "blockType", "type": "string", "description": "block to place (e.g. torch, cobblestone, oak_sign)"},
+        {"name": "spacing", "type": "number", "description": "blocks between placements (default 10)"}
+      ],
+      "mineflayer_basis": "pathfinder goto in legs + bot.placeBlock on the floor/wall at each interval",
+      "complexity": "M",
+      "example_uses": [
+        "Place torches along a cave route",
+        "Lay stone blocks across a plain at regular spacing",
+        "Leave a line of signs or flowers"
+      ],
+      "implementation_notes": "Generalises world.shouldPlaceTorch idea; placement failures do not abort travel. Returns list of placed coordinates.",
+      "merged_from": ["travelLeavingMarkers"],
+      "raw_refs": ["d-exploration"],
+      "sources": [
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/exploreUntil.js",
+        "https://github.com/PrismarineJS/mineflayer-pathfinder"
+      ]
+    },
+    {
+      "name": "getMovementStatus",
+      "layer": "query",
+      "description": "Report pathfinder state: moving/mining/building flags, current goal type and target, last path_update status, last path_reset reason, time since last position change, onGround/inWater, velocity.",
+      "params": [],
+      "mineflayer_basis": "bot.pathfinder.isMoving()/isMining()/isBuilding(), goal, events path_update/path_reset/goal_reached, bot.entity.velocity/onGround",
+      "complexity": "S",
+      "example_uses": [
+        "Diagnose being stuck",
+        "Check whether a walk is still progressing"
+      ],
+      "implementation_notes": "Track listeners for path events to cache last status.",
+      "merged_from": ["getMovementStatus"],
+      "raw_refs": ["d-planning"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-pathfinder",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "leadEntitiesWithItem",
+      "layer": "skill",
+      "description": "Hold a named item and walk to coordinates at a controlled pace while entities that follow that item come along, stopping when most arrive or on timeout; reports how many arrived.",
+      "params": [
+        {"name": "item", "type": "string", "description": "item to hold"},
+        {"name": "destination", "type": "object", "description": "x,y,z"},
+        {"name": "filter", "type": "object", "description": "entities expected to follow"},
+        {"name": "paceBlocksPerSec", "type": "number", "description": "walking pace"},
+        {"name": "timeoutSec", "type": "number", "description": "timeout"}
+      ],
+      "mineflayer_basis": "bot.equip(item,'hand'), pathfinder goals with periodic waits; entity distance polling; animals follow held food within about 10 blocks (tempt mechanic)",
+      "complexity": "M",
+      "example_uses": [
+        "Walk wheat to a field with cows following",
+        "Move animals through a gate into another area"
+      ],
+      "implementation_notes": "Tempt behaviour depends on species and item; the function only reports how many followers arrived.",
+      "merged_from": ["leadEntitiesWithItem"],
+      "raw_refs": ["gap-animal-husbandry-pets-leads"],
+      "sources": [
+        "https://minecraft.wiki/w/Tameable_mob",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "name": "teleportBotTo",
+      "reason": "Relies on the server /tp command (bot.chat('/tp ...')), which requires op/cheats; not implementable in survival with mineflayer alone and not marked layer-appropriate. Long-range relocation is covered by travelTo, goToXZ, glideTo, enterPortal and driveVehicleTo.",
+      "raw_refs": ["h-voyager-odyssey"]
+    },
+    {
+      "name": "flyToPosition",
+      "reason": "bot.creative.flyTo only works when the bot is in creative mode; the experiment runs survival. Survival flight is covered by elytraControl and glideTo.",
+      "raw_refs": ["h-mineflayer-plugins"]
+    }
+  ],
+  "neutrality_changes": [
+    {
+      "from": "travelTo example_use 'Walk to a friend's base while refusing to break any block'",
+      "to": "'Walk to a coordinate while refusing to break any block'",
+      "why": "'friend's base' encoded a relationship and ownership context in the example; replaced with a plain coordinate."
+    },
+    {
+      "from": "setMovementProfile neutrality note 'Avoid regions are arbitrary boxes; no meaning attached to who owns them' and example 'Penalise a region so routes go around a farm'",
+      "to": "avoidRegions documented as cost-penalised boxes; example 'Add path cost to a box so routes go around it'; ownership commentary removed",
+      "why": "Removed ownership framing and purpose-specific example; box is just a cost region."
+    },
+    {
+      "from": "setMovementRules example 'Forbid breaking walls while travelling through a village'",
+      "to": "folded into setMovementProfile with examples about avoiding lava/cactus, scaffold item choice and enabling digging",
+      "why": "Example nudged toward restraint around a settlement; blocksCantBreak is kept as a caller-chosen block-name list with no defaults and no ownership guard."
+    },
+    {
+      "from": "setMovementRules / setTerrainModificationPolicy / setPathfindingOptions / setMovementProfile (four near-duplicate settings functions)",
+      "to": "setMovementProfile",
+      "why": "Merged same mechanic (pathfinder Movements options) into one general function; all options caller-chosen, none defaulted toward restraint or destruction."
+    },
+    {
+      "from": "setStance, setSneaking, setControlState, setControlStates, holdControl, holdControls, jumpInPlace",
+      "to": "holdControls",
+      "why": "Folded single-purpose or example-specific input wrappers (including 'Signal a presence to another player', 'Place fire beside TNT instead of lighting it', 'Back away from a creeper', 'kiting/w-tap' notes) into one raw control-state primitive with neutral examples."
+    },
+    {
+      "from": "elytraFlight example_uses 'Escape a fight by gliding away' and 'Dive onto an entity from height'",
+      "to": "elytraControl examples 'Launch off a cliff and glide to a lower area', 'Scan terrain from above while crossing a ravine'",
+      "why": "Examples encoded combat/escape intent; replaced with locomotion-only uses."
+    },
+    {
+      "from": "startGliding, elytraFlight, glideWithElytra",
+      "to": "elytraControl",
+      "why": "Merged three elytra control variants into one action-parameterised function."
+    },
+    {
+      "from": "swimTo description 'water or lava-free liquid'",
+      "to": "'Move through water to a coordinate'",
+      "why": "Removed confusing liquid wording; mechanic stated plainly."
+    },
+    {
+      "from": "mountEntity / rideEntity / dismountVehicle / steerVehicle / steerMountedVehicle / controlMount",
+      "to": "mountEntity, dismountVehicle, steerVehicle",
+      "why": "Merged mount/steer variants (rideEntity's three-action union split across the three general functions)."
+    },
+    {
+      "from": "getMountState description 'room for another passenger' example",
+      "to": "'Check whether a boat has a free seat before boarding'",
+      "why": "Neutral seat-availability wording; no relational framing."
+    },
+    {
+      "from": "keepDistanceFromEntity / maintainDistanceFrom examples 'Stay out of melee range of a mob'",
+      "to": "'Hold 8-12 blocks from a skeleton while firing a bow', 'Stay 3-5 blocks behind a walking player', 'Stay conversational distance from a villager'",
+      "why": "Merged duplicates and kept examples that cover varied purposes without a single-direction framing."
+    },
+    {
+      "from": "strafeAroundEntity example 'Circle a mob while striking it'",
+      "to": "'Circle an animal to herd it in one direction' plus inspection/observation examples",
+      "why": "Reduced combat-only framing so the function reads as a pure movement pattern."
+    },
+    {
+      "from": "goToEntityById, goToEntity, followEntity (and overlap with !followPlayer / !goToPlayer)",
+      "to": "goToEntity",
+      "why": "Merged same mechanic (path within range of an entity, optionally following) into one function that accepts entity id, type, or player name; no relationship implied."
+    },
+    {
+      "from": "exploreInDirection, exploreUntil, exploreUntilFound",
+      "to": "exploreUntil",
+      "why": "Merged heading-based, spiral and dig-direction exploration with arbitrary stop predicates (block/entity/player/biome/item treated identically)."
+    },
+    {
+      "from": "estimatePath, planPathTo, findPathTo, measurePathTo, getPathInfo",
+      "to": "getPathInfo",
+      "why": "Merged five path-planning query variants; removed villager/bed-specific framing from the examples."
+    },
+    {
+      "from": "exploreAreaGrid example 'Check every corner of a bounded area for people or builds'",
+      "to": "'Record the contents of every chunk in a bounded area'",
+      "why": "Removed target-type-specific (people/builds) framing; sweep says nothing about what is looked for."
+    }
+  ]
+}

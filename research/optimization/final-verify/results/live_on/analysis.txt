@@ -1,0 +1,114 @@
+
+===== agent_01: 59 command results, 1 without text, agent_start=1, pids=[76708]
+  !stats                    / STATS / - Position: x: 0.50, y: -60.00, z: 0.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_pl
+  !inventory                / INVENTORY / - iron_sword: 1 / WEARING: Nothing / 
+  !nearbyBlocks             / NEARBY_BLOCKS: grass_block, dirt, bedrock / - Block Below: grass_block / - Block at Legs: air / - Block at Head: air / - First Solid Block Above Head: none / 
+  !travelTo                Action output: / travelTo: success. Reached 14, -60, 0 (distance 0.7). / 
+  !goToCoordinates         Action output: / Found non-destructive path. / You have reached at 16, -60, 4. / 
+  !digDown                 Action output: / Broke grass_block at x:16.0, y:-61.0, z:4.0. / Broke dirt at x:16.0, y:-62.0, z:4.0. / Dug down 2 blocks. / 
+  !goToSurface             Action output: / Found non-destructive path. / You have reached at 16, -62, 4. / Reached the surface at y=-62. / 
+  !travelTo                Action output: / travelTo: success. Reached 38, -60, 6 (distance 0.7). / 
+  !scanRegion              Region 29,-60,-2 to 37,-59,7: 180 cells scanned. / Counts: stone 148, air 32 / Unloaded cells: 0 / air (32): 30,-60,-2; 30,-60,-1; 30,-60,0; 30,-60,1; 30,-60,2; 30,-60,3; 30,-60,4; 30,-60,5; 30,-60,6; 31,-60,6; 32,-60,6; 33,-60,6; 34,-60,6; 35,-60,6; 36,-60,6; 37,-60,6; 30,-59,-2; 30,-59,-1; 30,-59,
+  !travelTo                Action output: / travelTo: success. Reached 5, -60, 9 (distance 1.7). / 
+  !collectBlocks           Action output: / Failed to collect oak_log: Timeout: Took to long to decide path to goal!. / Collected 3 oak_log blocks. Inventory change: oak_log x6. / 
+  !craftRecipe             Action output: / Successfully crafted oak_planks, you now have 12 oak_planks. / 
+  !craftRecipe             Action output: / Successfully crafted stick, you now have 4 stick. / 
+  !craftRecipe             Action output: / Successfully crafted crafting_table, you now have 1 crafting_table. / 
+  !craftRecipe             Action output: / Placed crafting_table at (7, -58, 12). / Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe. / Collected 1 crafting_table block. Inventory change: crafting_table x1, dirt x2. / 
+  !getEventLog             Events, newest first (last 2m; 10 of 452 lines): / 0-2s inventory net dirt +2, crafting_table +1 (7 slot changes; collect) / 0s playerCollect self picked up dirt at 5,-59,12 / 1s entitySpawn item#15 dirt at 5,-59,12 / 1s blockUpdate dirt->air at 5,-59,12 / 1s playerCollect self picked up dirt at 5,-
+  !collectBlocks           Action output: / Collected 11 stone blocks. Inventory change: cobblestone x13. / 
+  !craftRecipe             Action output: / Placed crafting_table at (1, -62, 18). / Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe. / Collected 1 crafting_table block. Inventory change: crafting_table x1. / 
+  !craftRecipe             Action output: / Placed crafting_table at (0, -62, 18). / Successfully crafted furnace, you now have 1 furnace. / Collected 1 crafting_table block. Inventory change: crafting_table x1. / 
+  !collectBlocks           !collectBlocks was interrupted by mode unstuck after 21 s. / Output before the interruption: / Failed to collect iron_ore: Error: Digging aborted. / Collected 0 iron_ore blocks. Inventory change: none.
+  !smeltItem               Action output: / Placed furnace at (0, -60, 15). / You do not have enough raw_iron to smelt. / Collected 1 furnace block. Inventory change: furnace x1. / 
+  !inventory                / INVENTORY / - coal: 2 / - iron_sword: 1 / - oak_log: 3 / - cobblestone: 3 / - oak_planks: 3 / - crafting_table: 1 / - dirt: 1 / - furnace: 1 / - stone_pickaxe: 1 / - wooden_pickaxe: 1 / WEARING: Nothing / 
+  !getEventLog             Events, newest first (last 5m; 15 of 590 lines): / 1s blockUpdate dirt->grass_block at 11,-62,0 / 3s chat self: [a1-21] !inventory / 3s inventory slot 42 empty->furnace (collect) / 3s playerCollect self picked up furnace at 0,-60,14 / 4s blockUpdate grass_block->dirt at 36,-61,1 / 4s windowClose fur
+  !inspectContainerAt      Action output: / chest at (8, -60, 20): 2/27 slots used. / - slot 0: 5 bread / - slot 1: 8 torch / (25 empty slots not listed) / 
+  !takeFromContainerAt     Action output: / Took 2 bread from chest at 8, -60, 20 (2 moved). / 
+  !putInContainerAt        Action output: / No iron_ingot in inventory to put in chest. / 
+  !viewChest               Action output: / Found non-destructive path. / You have reached at 8, -60, 20. / The chest contains: / 3 bread / 8 torch / 
+  !takeFromChest           Action output: / Found non-destructive path. / You have reached at 8, -60, 20. / Successfully took 4 torch from the chest. / 
+  !findBlocks              1 block(s) within 32 blocks, nearest first: / - chest at 8, -60, 20 (1.5m)
+  !sendMessage             Sent message to agent_02.
+  !startConversation       None
+  !endConversation         Converstaion with agent_02 ended.
+  !readMessageLog          Last 10 message(s), newest first: / 11s ago [chat] agent_02: (To agent_01) [a2-19] !readMessageLog(5, "*") / 30s ago [chat] agent_02: [a2-18] !stats / 42s ago [chat] agent_02: [a2-17] !readMessageLog(5, "*") / 54s ago [chat] agent_02: [a2-16] !stats / 66s ago [chat] agent_02: [a2-15] !readMessageLog
+  !findEntities            1 entity within 32 blocks: / - [2] player "agent_02" at 4.5, -60, 26.5 (7.6m)
+  !blockInfo               Block at 8, -60, 20: chest[waterlogged=false,type=single,facing=north] / - Light: block 0, sky 15 / - Biome: plains / - Distance: 1.5m
+  !rememberPlace           Stored place "chest" at (8, -60, 20). Note: bread and torches
+  !listPlaces              1 stored place(s)/region(s): / chest: (8, -60, 20), 0.7m away, saved 3s ago - bread and torches
+  !writeNote               Stored note "plan" (15 chars).
+  !readNotes               plan (3s ago): smelt more iron
+  !placeBlockAt            Action output: / Placed torch at (12, -60, 20). / 
+  !breakBlockAt            Action output: / Broke torch at (12, -60, 20). / 
+  !collectDroppedItems     Action output: / Collected 0 items within 8 blocks (0 item entities approached). / 
+  !equipToSlot             Action output: / Moved iron_sword to hand. / 
+  !tossItem                Action output: / Dropped 1 bread toward agent_02 (1 items). / 
+  !travelTo                !travelTo was interrupted by mode self_defense after 3 s. / Output before the interruption: / travelTo: interrupted at 4.5, -60.0, 30.3, 20.2 blocks from target.
+  !getEventLog             Events, newest first (last 2m; 10 of 111 lines): / 1s blockUpdate dirt->grass_block at 33,-61,6 / 2s blockUpdate grass_block->dirt at 7,-61,12 / 2s inventory slot 36 torch 3->2 / 2s blockUpdate air->torch at 4,-60,34 / 3s entityGone zombie#36 at 4,-60,37 / 4s entityGone experience_orb#37 at 4,-60,35
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 34.40 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !craftRecipe             Command is incorrectly formatted: could not read the arguments of !craftRecipe. Strings need double quotes ("like this"); numbers and true/false are written plainly, separated by commas. Usage: !craftRecipe("recipe_name", num)
+  !searchDocs              Commands matching "smelt": / !smeltItem: Smelt the given item the given number of times. / Params: / item_name: (string) The name of the input item to smelt. / num: (number) The number of times to smelt the item.
+  !goToBed                 Action output: / Could not find a bed to sleep in. / 
+  !consume                 Action output: / !!Code threw exception!! / Error: Error: Food is full / 
+  !attackEntity            Action output: / No zombie entity is within loaded range. / 
+  !goToPlayer              Action output: / Found non-destructive path. / You have reached agent_02. / 
+  !moveAway                Action output: / Found non-destructive path. / Moved away from (8, -60, 24) to (13, -60, 20). / 
+  !entities                 / NEARBY_ENTITIES / - Bot player: agent_02 / 
+  !craftable                / CRAFTABLE_ITEMS / - oak_planks / - oak_slab / - cobblestone_slab / - oak_button / - oak_pressure_plate / - bowl / - stick / 
+  !modes                   Agent Modes: / - self_preservation(ON): Respond to drowning, burning, and damage at low health. Interrupts all actions. / - unstuck(ON): Attempt to get unstuck when in the same place for a while. Interrupts some actions. / - cowardice(OFF): Run away from enemies. Interrupts all actions. / - self_def
+  !readMessageLog          Last 5 message(s), newest first: / 11s ago [chat] agent_02: [a2-25] !readMessageLog(5, "*") / 23s ago [chat] agent_02: [a2-24] !stats / 35s ago [chat] agent_02: [a2-23] !readMessageLog(5, "*") / 46s ago [system] server: agent_01 has made the advancement [Monster Hunter] / 47s ago [chat] agent_02: [a
+  !stats                    / STATS / - Position: x: 13.50, y: -60.00, z: 20.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_
+  mode activations: [('elbow_room', None), ('unstuck', 'action:collectBlocks'), ('torch_placing', None), ('item_collecting', None), ('self_defense', 'action:travelTo'), ('torch_placing', None), ('torch_placing', None)]
+  events: {'agent_start': 1, 'embedding_cache': 1, 'self_prompt_start': 1, 'self_prompt_kept': 5, 'mode_activation': 7, 'action_start': 39, 'action_end': 39, 'llm_call': 81, 'decision': 61, 'command_result': 59, 'docs_retrieved': 55, 'memory_summary_done': 20, 'response_discarded': 1}
+
+===== agent_02: 27 command results, 0 without text, agent_start=1, pids=[76709]
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !inventory                / INVENTORY: Nothing / WEARING: Nothing / 
+  !readMessageLog          Last 3 message(s), newest first: / 3s ago [chat] agent_01: [a1-01] !inventory / 5s ago [chat] agent_01: [a1-00] !stats / 6s ago [chat] agent_01: Hello world! I am agent_01 
+  !readMessageLog          Last 5 message(s), newest first: / 1s ago [chat] agent_01: [a1-06] !goToSurface / 4s ago [chat] agent_01: [a1-05] !digDown(2) / 7s ago [chat] agent_01: [a1-04] !goToCoordinates(16, -60, 4, 0) / 9s ago [chat] agent_01: [a1-03] !travelTo(14, -60, 0, 0) / 15s ago [chat] agent_01: [a1-02] !nearbyBlocks
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 7s ago [chat] agent_01: [a1-10] !collectBlocks("oak_log", 4) / 13s ago [chat] agent_01: [a1-09] !travelTo(5, -60, 9, 1) / 16s ago [chat] agent_01: [a1-08] !scanRegion(29, -60, -2, 37, -59, 7, "air") / 19s ago [chat] agent_01: [a1-07] !travelTo(38, -60, 6, 0, "dig=f
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 31s ago [chat] agent_01: [a1-10] !collectBlocks("oak_log", 4) / 37s ago [chat] agent_01: [a1-09] !travelTo(5, -60, 9, 1) / 40s ago [chat] agent_01: [a1-08] !scanRegion(29, -60, -2, 37, -59, 7, "air") / 43s ago [chat] agent_01: [a1-07] !travelTo(38, -60, 6, 0, "dig=
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 5s ago [chat] agent_01: [a1-14] !craftRecipe("wooden_pickaxe", 1) / 8s ago [chat] agent_01: [a1-13] !craftRecipe("crafting_table", 1) / 11s ago [chat] agent_01: [a1-12] !craftRecipe("stick", 1) / 14s ago [chat] agent_01: [a1-11] !craftRecipe("oak_planks", 3) / 55s 
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 13s ago [system] server: agent_01 has made the advancement [Stone Age] / 17s ago [chat] agent_01: [a1-16] !collectBlocks("stone", 11) / 20s ago [chat] agent_01: [a1-15] !getEventLog("*", 120, 0, 10) / 29s ago [chat] agent_01: [a1-14] !craftRecipe("wooden_pickaxe", 
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 1s ago [system] server: agent_01 has made the advancement [Getting an Upgrade] / 2s ago [chat] agent_01: [a1-17] !craftRecipe("stone_pickaxe", 1) / 37s ago [system] server: agent_01 has made the advancement [Stone Age] / 41s ago [chat] agent_01: [a1-16] !collectBlo
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 14s ago [chat] agent_01: [a1-19] !collectBlocks("iron_ore", 2) / 20s ago [chat] agent_01: [a1-18] !craftRecipe("furnace", 1) / 26s ago [system] server: agent_01 has made the advancement [Getting an Upgrade] / 26s ago [chat] agent_01: [a1-17] !craftRecipe("stone_pic
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 2s ago [chat] agent_01: [a1-23] !inspectContainerAt(8, -60, 20) / 5s ago [chat] agent_01: [a1-22] !getEventLog("*", 300, 0, 15) / 8s ago [chat] agent_01: [a1-21] !inventory / 13s ago [chat] agent_01: [a1-20] !smeltItem("raw_iron", 2) / 16s ago [chat] agent_01: I'm 
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 12s ago [chat] agent_01: [a1-30] !startConversation("agent_02", "Hello agent_02, can you come to 8 -60 20?") / 15s ago [whisper] agent_01: agent_01 here: the chest at 8 -60 20 has bread / 15s ago [chat] agent_01: [a1-29] !sendMessage("agent_02", "agent_01 here: the
+  !stats                    / STATS / - Position: x: 4.50, y: -60.00, z: 26.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 1s ago [chat] agent_01: [a1-40] !collectDroppedItems("*", 8) / 2s ago [chat] agent_01: Picking up item!  / 4s ago [chat] agent_01: [a1-39] !breakBlockAt(12, -60, 20) / 7s ago [chat] agent_01: [a1-38] !placeBlockAt("torch", 12, -60, 20) / 10s ago [chat] agent_01: [a
+  !stats                    / STATS / - Position: x: 8.50, y: -60.00, z: 22.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 4s ago [chat] agent_01: [a1-45] !stats / 7s ago [chat] agent_01: [a1-44] !getEventLog("*", 120, 0, 10) / 11s ago [system] server: agent_01 has made the advancement [Monster Hunter] / 14s ago [chat] agent_01: Fighting zombie!  / 16s ago [chat] agent_01: [a1-43] !tra
+  !stats                    / STATS / - Position: x: 8.50, y: -60.00, z: 22.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  !readMessageLog          Last 5 message(s), newest first: / 1s ago [chat] agent_01: [a1-54] !entities / 4s ago [chat] agent_01: [a1-53] !moveAway(6) / 7s ago [chat] agent_01: [a1-52] !goToPlayer("agent_02", 2) / 10s ago [chat] agent_01: [a1-51] !attackEntity("zombie", 5, 20) / 13s ago [chat] agent_01: [a1-50] !consume("brea
+  !stats                    / STATS / - Position: x: 8.50, y: -60.00, z: 22.50 / - Gamemode: survival / - Health: 20 / 20 / - Hunger: 20 / 20 / - Biome: plains / - Weather: Clear / - Time: Morning (tick 1000 of 24000) / - Current Action: Idle / Agent Modes on: self_preservation, unstuck, self_defense, item_collecting, torch_p
+  mode activations: [('item_collecting', None)]
+  events: {'agent_start': 1, 'embedding_cache': 1, 'self_prompt_start': 1, 'llm_call': 38, 'decision': 30, 'command_result': 27, 'docs_retrieved': 28, 'memory_summary_done': 8, 'response_discarded': 3, 'self_prompt_kept': 1, 'mode_activation': 1, 'action_start': 1, 'action_end': 1}
+
+process exits: 0 restarts: 0
+
+event schema vs <BENCH>/results/raw/stageB/qwen36_K10
+  action_end                 same fields        missing=[] new=[]
+  action_start               same fields        missing=[] new=[]
+  agent_process_exit         same fields        missing=None new=[]
+  agent_process_restart      same fields        missing=None new=[]
+  agent_start                same fields        missing=[] new=[]
+  clean_kill                 same fields        missing=None new=[]
+  command_result             same fields        missing=[] new=[]
+  decision                   same fields        missing=[] new=[]
+  docs_retrieved             fields differ      missing=[] new=['agent', 'event', 'names', 'pid', 'seq', 't_wall']
+  embedding_cache            fields differ      missing=[] new=['agent', 'disk_hits', 'event', 'file', 'loaded', 'misses', 'pid', 'saved', 'seq', 'sha256', 'sha256_at_load', 't_wall']
+  llm_call                   same fields        missing=[] new=[]
+  memory_summary_done        fields differ      missing=[] new=['agent', 'event', 'gate_wait_s', 'latency_s', 'pid', 'seq', 't_wall', 'turns']
+  mode_activation            same fields        missing=[] new=[]
+  response_discarded         same fields        missing=[] new=[]
+  self_prompt_kept           fields differ      missing=[] new=['action', 'agent', 'event', 'pid', 'reason', 'seq', 't_wall']
+  self_prompt_start          same fields        missing=[] new=[]

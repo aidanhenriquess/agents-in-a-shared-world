@@ -1,0 +1,4066 @@
+{
+ "mode": "command",
+ "ext": true,
+ "results": [
+  {
+   "rep": 0,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 214,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 386,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 260,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 340,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 296,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 859,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 748,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 762,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 469,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 969,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 371,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 1327,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 489,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 0,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6823,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 208,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 384,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 231,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 340,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 271,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 804,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 1018,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 734,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 349,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 1088,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 505,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 949,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 453,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 1,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6867,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 208,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 386,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 231,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 340,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 308,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 853,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 925,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 770,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 484,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 961,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 344,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 503,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 413,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 2,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 7007,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 208,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 439,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 231,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 335,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 275,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 1179,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 663,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 807,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 467,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 946,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 384,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 441,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 468,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 3,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6801,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 209,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 384,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 260,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 343,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 280,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 849,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 1058,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 791,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 482,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 988,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 375,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 452,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 492,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 4,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6759,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 207,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 380,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 231,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 346,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 276,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 848,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 1167,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 798,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 453,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 1011,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 396,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 1331,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 1293,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 5,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6693,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 208,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 385,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 230,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 379,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 283,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 903,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 1068,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 619,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 475,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 995,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 372,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 449,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 467,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 6,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6844,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 207,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 382,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 229,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 340,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 274,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 1186,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 728,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 815,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 470,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 994,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 346,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 430,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 461,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 7,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6825,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 208,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 391,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 231,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 337,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 275,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 783,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 1187,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 558,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 402,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 974,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 405,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 1328,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 427,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 8,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6795,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "planks x1",
+   "item": "oak_planks",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted oak_planks, you now have 4 oak_planks.",
+   "ms": 210,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     3,
+     2
+    ],
+    "oak_planks": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "planks x3",
+   "item": "oak_planks",
+   "count": 3,
+   "expected": 12,
+   "out": "Successfully crafted oak_planks, you now have 12 oak_planks.",
+   "ms": 397,
+   "immediate": 12,
+   "windowOpenAfter": null,
+   "client1s": 12,
+   "server1s": 12,
+   "server5s": 12,
+   "client5s": 12,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_log": [
+     5,
+     2
+    ],
+    "oak_planks": [
+     0,
+     12
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "sticks x1",
+   "item": "stick",
+   "count": 1,
+   "expected": 4,
+   "out": "Successfully crafted stick, you now have 4 stick.",
+   "ms": 263,
+   "immediate": 4,
+   "windowOpenAfter": null,
+   "client1s": 4,
+   "server1s": 4,
+   "server5s": 4,
+   "client5s": 4,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     1
+    ],
+    "stick": [
+     0,
+     4
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "sticks x2",
+   "item": "stick",
+   "count": 2,
+   "expected": 8,
+   "out": "Successfully crafted stick, you now have 8 stick.",
+   "ms": 340,
+   "immediate": 8,
+   "windowOpenAfter": null,
+   "client1s": 8,
+   "server1s": 8,
+   "server5s": 8,
+   "client5s": 8,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     6,
+     2
+    ],
+    "stick": [
+     0,
+     8
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "crafting_table x1",
+   "item": "crafting_table",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted crafting_table, you now have 1 crafting_table.",
+   "ms": 282,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     5,
+     1
+    ],
+    "crafting_table": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "wooden_pickaxe x1 (table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 683,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "wooden_pickaxe x2 (table)",
+   "item": "wooden_pickaxe",
+   "count": 2,
+   "expected": 2,
+   "out": "Successfully crafted wooden_pickaxe, you now have 2 wooden_pickaxe.",
+   "ms": 821,
+   "immediate": 2,
+   "windowOpenAfter": null,
+   "client1s": 2,
+   "server1s": 2,
+   "server5s": 2,
+   "client5s": 2,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     7,
+     1
+    ],
+    "stick": [
+     5,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     2
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "wooden_pickaxe x1 (split stacks)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 785,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     3,
+     0
+    ],
+    "stick": [
+     2,
+     0
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "wooden_pickaxe x1 (table pre-opened)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 466,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "wooden_pickaxe x1 (table 7 away)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Found crafting_table at (87, -60, 0). Navigating...\nFound non-destructive path.\nYou have reached at 87, -60, 0.\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.",
+   "ms": 937,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "stone_pickaxe x1 (table)",
+   "item": "stone_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted stone_pickaxe, you now have 1 stone_pickaxe.",
+   "ms": 440,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     5,
+     2
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "stone_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "furnace x1 (table)",
+   "item": "furnace",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted furnace, you now have 1 furnace.",
+   "ms": 367,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "cobblestone": [
+     9,
+     1
+    ],
+    "furnace": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "chest x1 (table)",
+   "item": "chest",
+   "count": 1,
+   "expected": 1,
+   "out": "Successfully crafted chest, you now have 1 chest.",
+   "ms": 505,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     9,
+     1
+    ],
+    "chest": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  },
+  {
+   "rep": 9,
+   "label": "wooden_pickaxe x1 (carried table)",
+   "item": "wooden_pickaxe",
+   "count": 1,
+   "expected": 1,
+   "out": "Placed crafting_table at (80, -60, 0).\nSuccessfully crafted wooden_pickaxe, you now have 1 wooden_pickaxe.\nCollected 1 crafting_table.",
+   "ms": 6273,
+   "immediate": 1,
+   "windowOpenAfter": null,
+   "client1s": 1,
+   "server1s": 1,
+   "server5s": 1,
+   "client5s": 1,
+   "clientServerMismatch5s": null,
+   "serverDelta": {
+    "oak_planks": [
+     4,
+     1
+    ],
+    "stick": [
+     3,
+     1
+    ],
+    "wooden_pickaxe": [
+     0,
+     1
+    ]
+   },
+   "pass": true
+  }
+ ]
+}

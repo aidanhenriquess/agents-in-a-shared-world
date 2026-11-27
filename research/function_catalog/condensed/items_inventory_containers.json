@@ -1,0 +1,926 @@
+{
+  "category": "items_inventory_containers",
+  "functions": [
+    {
+      "name": "inspectContainerAt",
+      "layer": "query",
+      "description": "Open the window-bearing block at x,y,z (chest, trapped chest, barrel, shulker box, ender chest, hopper, dropper, dispenser, furnace, brewing stand, crafter, etc.), return its slot-by-slot contents (slot index, slot role where known, item name, count, custom name) plus window type, slot count and free slots, then close the window.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"}
+      ],
+      "mineflayer_basis": "bot.blockAt + pathfinder GoalNear; bot.openContainer(block) / bot.openBlock(block) -> window.containerItems(), window.slots, window.inventoryStart, window.emptySlotCount, window.type/title; window.close()",
+      "complexity": "M",
+      "example_uses": [
+        "Count what is stored in a barrel at known coordinates before deciding what to craft",
+        "Read which bottles, ingredient and fuel are in a brewing stand, or a furnace's input/fuel/output slots",
+        "Read what is inside a dispenser or hopper next to a contraption to understand how it is loaded",
+        "Check how many free slots a shulker box has before adding more"
+      ],
+      "implementation_notes": "Clearly more general replacement for !viewChest / skills.viewChest, which only handle the nearest block named 'chest'. Works on any block openContainer supports; return window.type and a slot-role table keyed by window type (brewing_stand: 0-2 bottles, 3 ingredient, 4 fuel; furnace: 0 input, 1 fuel, 2 output; hopper/dispenser 0..n). Surface open failures (obstruction above, occupied) as plain error text. Servers send contents only to the opening client, so this is also the only way to read unopened containers.",
+      "merged_from": ["inspectContainerAt", "viewContainerAt", "openContainerAt"],
+      "raw_refs": ["d-containers", "gap-redstone-automation-logistics", "d-enchant-brew", "h-mineflayer-api"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/chest.js",
+        "https://github.com/PrismarineJS/prismarine-windows",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Brewing_Stand"
+      ]
+    },
+    {
+      "name": "surveyContainers",
+      "layer": "skill",
+      "description": "Open every container block inside a radius, a box region, or an explicit list of coordinates and return per-container contents plus total counts per item, optionally filtered to one item name.",
+      "params": [
+        {"name": "item", "type": "string", "description": "optional item name filter"},
+        {"name": "radius", "type": "number", "description": "optional search radius around the agent"},
+        {"name": "region", "type": "object", "description": "optional {x1,y1,z1,x2,y2,z2} box"},
+        {"name": "coordinates", "type": "array", "description": "optional explicit list of {x,y,z}"},
+        {"name": "maxOpens", "type": "number", "description": "cap on containers opened"}
+      ],
+      "mineflayer_basis": "bot.findBlocks (chest/barrel/shulker_box/etc.), pathfinder goto, bot.openContainer / window.containerItems() / close",
+      "complexity": "M",
+      "example_uses": [
+        "Find which barrel holds the redstone dust",
+        "Total up a currency item across every chest in a shop-sized room",
+        "Take inventory of a storage room before planning crafting"
+      ],
+      "implementation_notes": "Handle double chests once. Cost scales with container count, so cap opens. Can update a container ledger used for later recall.",
+      "merged_from": ["searchContainersForItem", "surveyContainersInRegion"],
+      "raw_refs": ["d-containers", "gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/prismarine-windows"
+      ]
+    },
+    {
+      "name": "putItemsInContainerAt",
+      "layer": "command",
+      "description": "Move a count of an item (or everything) from the agent inventory into the container block at x,y,z, optionally into a chosen slot. Reports how many actually moved.",
+      "params": [
+        {"name": "x", "type": "number", "description": "container x"},
+        {"name": "y", "type": "number", "description": "container y"},
+        {"name": "z", "type": "number", "description": "container z"},
+        {"name": "item", "type": "string", "description": "item name, or '*' for every item"},
+        {"name": "count", "type": "number", "description": "amount, -1 for all"},
+        {"name": "slot", "type": "number", "description": "optional destination container slot"}
+      ],
+      "mineflayer_basis": "bot.openContainer(block) -> window.deposit(itemType, null, count) or bot.transfer / bot.clickWindow for a chosen slot; window.close()",
+      "complexity": "S",
+      "example_uses": [
+        "Store spare logs in a barrel at the base",
+        "Load coal into a hopper that feeds a furnace",
+        "Place a stack of arrows into a dispenser slot"
+      ],
+      "implementation_notes": "Generalises !putInChest/skills.putInChest (nearest chest only). Coordinates address any container block including shulker boxes and ender chests. Report partial totals when the container is full.",
+      "merged_from": ["putItemsInContainerAt", "putIntoContainerAt", "depositItemIntoContainerAt"],
+      "raw_refs": ["d-containers", "d-enchant-brew", "h-mineflayer-api"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/chest.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/inventory.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "takeItemsFromContainerAt",
+      "layer": "command",
+      "description": "Move a count of an item (by name, '*' for everything, or from a given slot) from the container block at x,y,z into the agent inventory. Reports how many actually moved.",
+      "params": [
+        {"name": "x", "type": "number", "description": "container x"},
+        {"name": "y", "type": "number", "description": "container y"},
+        {"name": "z", "type": "number", "description": "container z"},
+        {"name": "item", "type": "string", "description": "item name, or '*' for every item"},
+        {"name": "count", "type": "number", "description": "amount, -1 for all"},
+        {"name": "slot", "type": "number", "description": "optional source container slot"}
+      ],
+      "mineflayer_basis": "bot.openContainer(block) -> window.withdraw(itemType, null, count), containerItems(), bot.transfer / clickWindow for slot-specific; window.close()",
+      "complexity": "S",
+      "example_uses": [
+        "Collect iron ingots from a storage barrel before crafting tools",
+        "Pull finished items from a furnace or brewing stand output slot",
+        "Retrieve one specific enchanted item from a named slot of a shulker box"
+      ],
+      "implementation_notes": "Generalises !takeFromChest/skills.takeFromChest (nearest chest only, no coordinates). Handle withdraw throwing when inventory is full by reporting partial totals.",
+      "merged_from": ["takeItemsFromContainerAt", "takeFromContainerAt", "withdrawItemFromContainerAt"],
+      "raw_refs": ["d-containers", "d-enchant-brew", "h-mc-wiki", "h-mineflayer-api"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/chest.js",
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/inventory.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "moveItemsBetweenContainers",
+      "layer": "skill",
+      "description": "Move up to a count of items matching a name or list of names from the container at source coordinates into the container at destination coordinates, carrying them through the inventory and looping around inventory capacity.",
+      "params": [
+        {"name": "from", "type": "object", "description": "{x,y,z} of source container"},
+        {"name": "to", "type": "object", "description": "{x,y,z} of destination container"},
+        {"name": "items", "type": "string|array|object", "description": "item name, list of names, '*', or map of name to count"},
+        {"name": "maxCount", "type": "number", "description": "maximum items to move, -1 for all"}
+      ],
+      "mineflayer_basis": "two openContainer sessions with withdraw/deposit, loop when inventory capacity is smaller than request; mineflayer-tool chestLocations concept",
+      "complexity": "M",
+      "example_uses": [
+        "Reorganise a warehouse by moving all ores from one chest to another",
+        "Restock a furnace input from a chest",
+        "Transfer a shulker box full of tools from a chest into an ender chest"
+      ],
+      "implementation_notes": "Composable from takeItemsFromContainerAt + putItemsInContainerAt but looping around inventory capacity is error-prone in LLM-written code, so provide as a skill. Existing putInChest/takeFromChest can remain thin wrappers.",
+      "merged_from": ["moveItemsBetweenContainers", "transferItemsBetweenContainers"],
+      "raw_refs": ["d-containers", "h-mineflayer-plugins", "h-voyager-odyssey", "h-research-frameworks", "h-mc-wiki"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/chest.js",
+        "https://github.com/TheDudeFromCI/mineflayer-tool",
+        "https://raw.githubusercontent.com/MineDojo/Voyager/main/voyager/control_primitives/useChest.js",
+        "https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/chestAPIs.js"
+      ]
+    },
+    {
+      "name": "applyContainerOps",
+      "layer": "skill",
+      "description": "Open the container at x,y,z once and run a list of operations in a single session: put N of an item (optionally into slot S), take N of an item (optionally from slot S), or move a stack between two slots. Returns per-operation results.",
+      "params": [
+        {"name": "x", "type": "number", "description": "container x"},
+        {"name": "y", "type": "number", "description": "container y"},
+        {"name": "z", "type": "number", "description": "container z"},
+        {"name": "ops", "type": "array", "description": "entries like {op:'put'|'take'|'move', item, count, slot?, toSlot?}"}
+      ],
+      "mineflayer_basis": "single bot.openContainer, repeated window.deposit/withdraw, bot.clickWindow / bot.simpleClick.leftMouse/rightMouse, bot.moveSlotItem, bot.transfer with destStart/destEnd; close at end",
+      "complexity": "M",
+      "example_uses": [
+        "Swap tools in a chest: take 2 pickaxes, put 64 cobblestone, in one visit",
+        "Fill a hopper with 1 filter item and fillers in exact slots",
+        "Rearrange the contents of a storage barrel slot by slot"
+      ],
+      "implementation_notes": "Saves repeated pathing and window open/close ticks, which matters for LLM step budget. Single-item placement via right-click on target slot; verify with window state afterwards. Return per-op result lines.",
+      "merged_from": ["transferItemsBatch", "loadContainerSlots"],
+      "raw_refs": ["d-containers", "gap-redstone-automation-logistics"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/examples/chest.js",
+        "https://github.com/PrismarineJS/prismarine-windows",
+        "https://minecraft.wiki/w/Item_sorter"
+      ]
+    },
+    {
+      "name": "clickWindowSlot",
+      "layer": "skill",
+      "description": "Click a slot in the agent inventory window or in the window of the block at x,y,z, selected by slot index or by a display-name substring, with a chosen mouse button and click mode (pick up, split, shift-move, swap-to-hotbar, drop).",
+      "params": [
+        {"name": "container", "type": "object", "description": "{x,y,z} of block to open, or null for the inventory / currently open window"},
+        {"name": "slot", "type": "number", "description": "window slot index (omit when using nameMatch)"},
+        {"name": "nameMatch", "type": "string", "description": "optional display-name substring to find the first matching slot"},
+        {"name": "button", "type": "number", "description": "0 left, 1 right"},
+        {"name": "mode", "type": "number", "description": "0 click, 1 shift, 2 number-key swap, 4 drop"},
+        {"name": "timeoutMs", "type": "number", "description": "how long to wait for the window to open"}
+      ],
+      "mineflayer_basis": "bot.clickWindow(slot, mouseButton, mode) / bot.simpleClick.leftMouse/rightMouse after bot.openContainer or bot.currentWindow; mineflayer-GUI Window.Click",
+      "complexity": "M",
+      "example_uses": [
+        "Split a stack of 64 into two stacks of 32 in the inventory",
+        "Pull one specific item out of a brewing stand or crafter window slot",
+        "Click a named entry in a server-provided menu window"
+      ],
+      "implementation_notes": "Low-level primitive that unlocks windows with no dedicated helper (brewing stand, crafter, grindstone, smithing, loom, cartography). Docs say only mode 0 is stable; modes 1-4 are experimental, so document and prefer simpleClick where possible. Slot numbering differs per window type; inspectContainerAt returns the numbering.",
+      "merged_from": ["clickWindowSlot", "clickGuiSlotByName"],
+      "raw_refs": ["d-containers", "gap-item-use-timing-and-1-21-features", "h-mineflayer-plugins"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/firejoust/mineflayer-GUI",
+        "https://minecraft.wiki/w/Crafter"
+      ]
+    },
+    {
+      "name": "arrangeItemSlots",
+      "layer": "skill",
+      "description": "Reorder and merge stacks in the agent inventory or in the container at x,y,z, by an explicit slot map or a sort key (name, count, category).",
+      "params": [
+        {"name": "container", "type": "object", "description": "optional {x,y,z}; null means own inventory"},
+        {"name": "slotMap", "type": "object", "description": "optional {itemName: slot}"},
+        {"name": "sortKey", "type": "string", "description": "name, count, or category"}
+      ],
+      "mineflayer_basis": "bot.moveSlotItem(source, dest), bot.putAway(slot), bot.clickWindow; openContainer for the container case",
+      "complexity": "M",
+      "example_uses": [
+        "Put sword, pickaxe and food in fixed hotbar slots",
+        "Group all ores together in a storage chest",
+        "Compact scattered partial stacks to free slots"
+      ],
+      "implementation_notes": "Requires window click ordering; run inventory case when no other window is open. Many clicks, so batch with small waits.",
+      "merged_from": ["arrangeInventory", "sortContainerAt"],
+      "raw_refs": ["d-containers"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://github.com/PrismarineJS/prismarine-windows"
+      ]
+    },
+    {
+      "name": "useBundle",
+      "layer": "skill",
+      "description": "Insert an item into a bundle in inventory, extract the newest (or selected) item from it, or throw out its contents.",
+      "params": [
+        {"name": "bundleSlot", "type": "number", "description": "inventory slot of the bundle"},
+        {"name": "action", "type": "string", "description": "'insert', 'extractLatest', 'throwOut'"},
+        {"name": "item", "type": "string", "description": "item name for insert"},
+        {"name": "count", "type": "number", "description": "count for insert"}
+      ],
+      "mineflayer_basis": "bot.clickWindow cursor sequences on the inventory window (insert, right-click extract), bot.activateItem for throw-out, raw select_bundle_item packet for selection",
+      "complexity": "L",
+      "example_uses": [
+        "Keep mixed small items in one inventory slot",
+        "Take the most recently added item back out of a bundle",
+        "Throw out a bundle's contents in the facing direction"
+      ],
+      "implementation_notes": "Bundle weight is 1/max_stack_size per item (64 total). Item selection in newer versions needs the select_bundle_item packet. Verify on the actual server version since bundles change between 1.21 releases; may require experimental feature flag on Paper.",
+      "merged_from": ["transferWithBundle", "useBundle"],
+      "raw_refs": ["d-containers", "gap-item-use-timing-and-1-21-features"],
+      "sources": [
+        "https://minecraft.wiki/w/Bundle",
+        "https://maven.fabricmc.net/docs/yarn-1.21.4+build.5/net/minecraft/network/packet/c2s/play/BundleItemSelectedC2SPacket.html"
+      ]
+    },
+    {
+      "name": "openWindowAtBlock",
+      "layer": "skill",
+      "description": "Open the window of any inventory-bearing block at x,y,z (furnace, brewing stand, enchanting table, anvil, beacon, smithing table, crafter, ender chest, shulker box, dispenser, etc.) and keep it open for further clicks, returning window type and slots.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "face", "type": "string", "description": "optional face to click"}
+      ],
+      "mineflayer_basis": "bot.openBlock(block) / bot.openContainer(block, direction, cursorPos) returning a Window; bot.currentWindow; bot.closeWindow(window)",
+      "complexity": "M",
+      "example_uses": [
+        "Open a brewing stand to load potion ingredients with follow-up clicks",
+        "Open an anvil to combine two tools",
+        "Open a placed shulker box to rearrange it"
+      ],
+      "implementation_notes": "General opener underneath inspectContainerAt and clearNearestFurnace for any block type. Unknown window types (e.g. crafter_3x3) may not be known to prismarine-windows; test and fall back to raw slot access. A solid block above an ender chest or chest prevents opening.",
+      "merged_from": ["openWindowAt", "openBlockAt"],
+      "raw_refs": ["gap-item-use-timing-and-1-21-features", "h-mc-wiki"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Container"
+      ]
+    },
+    {
+      "name": "inspectEntityInventory",
+      "layer": "query",
+      "description": "Open the inventory window of an entity (horse, donkey, mule, llama, camel, chest minecart, chest boat, hopper minecart) and list slot contents including saddle, armor and body slots, then close it.",
+      "params": [
+        {"name": "entityId", "type": "number", "description": "entity id"},
+        {"name": "method", "type": "string", "description": "auto, sneakUse, or mountedKey"}
+      ],
+      "mineflayer_basis": "bot.openEntity(entity) returning a Window, window.slots / containerItems(), window.close(); for equines sneak while using the entity (bot.setControlState('sneak', true)) because plain use mounts it",
+      "complexity": "M",
+      "example_uses": [
+        "Check what a donkey is carrying",
+        "List the contents of a chest minecart or chest boat",
+        "Check whether a horse has a saddle and armor equipped"
+      ],
+      "implementation_notes": "Existing !viewChest only handles blocks. openEntity windows for horses must be verified in a test world. May need the mounted open-inventory action while riding. Wandering trader llamas are normal llama entities.",
+      "merged_from": ["viewEntityInventory", "openEntityInventory"],
+      "raw_refs": ["d-animals", "d-villagers", "gap-animal-husbandry-pets-leads"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Horse",
+        "https://minecraft.wiki/w/Saddle"
+      ]
+    },
+    {
+      "name": "transferWithEntityInventory",
+      "layer": "command",
+      "description": "Open an entity's inventory window and move a named item and count between the agent inventory and that window (direction put or take), optionally to or from a named or numbered slot including saddle and armor slots.",
+      "params": [
+        {"name": "entity", "type": "string", "description": "entity id or type+nearest selector"},
+        {"name": "direction", "type": "string", "description": "'put' or 'take'"},
+        {"name": "item", "type": "string", "description": "item name, '*' or 'all'"},
+        {"name": "count", "type": "number", "description": "amount, -1 for all"},
+        {"name": "slot", "type": "string|number", "description": "optional window slot index or named slot (saddle, armor, body)"}
+      ],
+      "mineflayer_basis": "bot.openEntity(entity); window.deposit/withdraw or bot.clickWindow(slot, mouseButton, mode) / bot.transfer(options); window.close(). Slot mapping per window type via mcData.windows.",
+      "complexity": "M",
+      "example_uses": [
+        "Put a saddle and horse armor into a horse's equipment slots",
+        "Load supplies onto a llama before a journey",
+        "Unload a chest boat or chest minecart"
+      ],
+      "implementation_notes": "Entity-side counterpart to !putInChest/!takeFromChest (block-only). Same deposit/withdraw mechanics as block containers. Shears can also remove equipment when not ridden (see interactWithEntity).",
+      "merged_from": ["moveItemsWithEntityInventory", "transferItemsWithEntityInventory", "putInEntityInventory", "takeFromEntityInventory"],
+      "raw_refs": ["d-containers", "d-animals", "gap-animal-husbandry-pets-leads"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Horse",
+        "https://minecraft.wiki/w/Saddle",
+        "https://minecraft.wiki/w/Shears"
+      ]
+    },
+    {
+      "name": "getEntityEquipmentSlots",
+      "layer": "query",
+      "description": "List what an entity wears or holds per slot (main hand, off hand, head, chest, legs, feet, body/saddle where present) with item names and counts.",
+      "params": [
+        {"name": "entity", "type": "string|number", "description": "entity id or player name"}
+      ],
+      "mineflayer_basis": "entity.equipment array (entity_equipment packet), entity.heldItem; 1.21.5+ adds saddle and body slots as equipment entries; fall back to inspectEntityInventory window slots for equines",
+      "complexity": "S",
+      "example_uses": [
+        "Check whether a horse already has a saddle and armor before using an item on it",
+        "See what armor and weapon a nearby player is wearing"
+      ],
+      "implementation_notes": "Saddle is not in metadata (the 0x04 saddled flag is unused since 1.20.5) and is only visible as equipment on 1.21.5+; on earlier 1.21.x use the entity window. Document version behavior.",
+      "merged_from": ["getEntityEquipmentSlots"],
+      "raw_refs": ["gap-animal-husbandry-pets-leads"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/lib/plugins/entities.js",
+        "https://minecraft.wiki/w/Saddle"
+      ]
+    },
+    {
+      "name": "interactWithEntity",
+      "layer": "command",
+      "description": "Right-click an entity chosen by id, player name or nearest-match selector, optionally holding a named item in main or off hand, optionally at a hit position on the entity, optionally sneaking, optionally repeated.",
+      "params": [
+        {"name": "entity", "type": "string", "description": "entity id, player name, or type+nearest selector"},
+        {"name": "item", "type": "string", "description": "optional item name to hold first (empty for bare hand)"},
+        {"name": "hand", "type": "string", "description": "main or off"},
+        {"name": "at", "type": "object", "description": "optional {x,y,z} hit position on the entity"},
+        {"name": "sneak", "type": "boolean", "description": "sneak while clicking"},
+        {"name": "holdTicks", "type": "number", "description": "ticks to hold the use after clicking"},
+        {"name": "times", "type": "number", "description": "repeat count"}
+      ],
+      "mineflayer_basis": "bot.equip then bot.activateEntity(entity) / bot.activateEntityAt(entity, position) / bot.useOn(entity); bot.setControlState('sneak'); bot.deactivateItem",
+      "complexity": "M",
+      "example_uses": [
+        "Shear a sheep, saddle a horse, or attach a lead to a cow",
+        "Put a map into an item frame or a chestplate on an armor stand",
+        "Open a donkey's inventory with sneak+interact",
+        "Use a name tag or brush on an entity"
+      ],
+      "implementation_notes": "More precise and general than !useOn(nearest match) / skills.useToolOn: targets by id and supports off hand, hit offset and repetition. Armor-stand slot is chosen by item type. Return the window if one opened.",
+      "merged_from": ["useItemOnEntity", "interactWithEntity"],
+      "raw_refs": ["d-movement", "d-villagers", "gap-item-use-timing-and-1-21-features", "d-containers"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Item_frame",
+        "https://minecraft.wiki/w/Armor_Stand",
+        "https://minecraft.wiki/w/Brush"
+      ]
+    },
+    {
+      "name": "useItemOnBlockAt",
+      "layer": "skill",
+      "description": "Equip an item and use it against a block face at coordinates (bucket, flint and steel, bone meal, shears, glowstone, hoe, axe, shovel, etc.).",
+      "params": [
+        {"name": "itemName", "type": "string", "description": "item to use"},
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "face", "type": "string", "description": "optional face"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.lookAt, bot.activateItem or bot.activateBlock / placeBlock",
+      "complexity": "M",
+      "example_uses": [
+        "Place or scoop water with a bucket",
+        "Light a block with flint and steel",
+        "Use bone meal on a crop"
+      ],
+      "implementation_notes": "More general than skills.useToolOn; supports buckets (fluid place/collect), which placeBlock does not.",
+      "merged_from": ["useItemOnBlockAt"],
+      "raw_refs": ["d-survival"],
+      "sources": ["https://minecraft.wiki/w/Respawn_anchor", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+    },
+    {
+      "name": "tossItems",
+      "layer": "command",
+      "description": "Toss item(s) out of the inventory. Accepts an item name, list of names, or '*' with an exclusion list, and a count. Optionally faces a coordinate, entity, player name or yaw/pitch before tossing, optionally from a given standing position, optionally one stack at a time.",
+      "params": [
+        {"name": "items", "type": "array", "description": "item names or ['*']"},
+        {"name": "except", "type": "array", "description": "item names to keep when using '*'"},
+        {"name": "count", "type": "number", "description": "amount per item, -1 for all"},
+        {"name": "toward", "type": "string|object", "description": "optional entity id, player name, {x,y,z}, or 'yaw,pitch' to face before tossing"},
+        {"name": "approach", "type": "boolean", "description": "path to within 3 blocks of the target first"},
+        {"name": "standAt", "type": "object", "description": "optional {x,y,z} to stand at before tossing"},
+        {"name": "stackWise", "type": "boolean", "description": "toss as single stacks"}
+      ],
+      "mineflayer_basis": "bot.lookAt(point, true) then bot.toss(itemType, null, count) / bot.tossStack(item); pathfinder GoalNear for approach",
+      "complexity": "S",
+      "example_uses": [
+        "Toss 10 cobblestone toward a player standing at known coordinates",
+        "Clear the inventory of everything except tools and food",
+        "Drop items onto a pressure plate, into a hopper line, or onto a water stream by facing it",
+        "Drop an item on the ground at a spot to mark the location"
+      ],
+      "implementation_notes": "Replaces !discard/skills.discard (single item, no facing, drops in place). Thrown items have a 40 tick pickup delay and fly only a few blocks; report where the item entity landed (nearest item entity) as a neutral fact. Dropped items are ordinary entities that any entity can pick up.",
+      "merged_from": ["dropItems", "tossItems", "tossItemToward", "tossItemsTowardTarget", "tossItemAt"],
+      "raw_refs": ["d-containers", "d-farming", "d-communication", "gap-redstone-automation-logistics", "d-villagers", "d-redstone", "h-mineflayer-api"],
+      "sources": [
+        "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md",
+        "https://minecraft.wiki/w/Item_(entity)",
+        "https://minecraft.wiki/w/Pressure_Plate"
+      ]
+    },
+    {
+      "name": "collectDroppedItems",
+      "layer": "command",
+      "description": "Walk to and pick up dropped item entities, filtered by item name(s), within a radius of the agent, a radius of a point, or an axis-aligned region, up to a maximum count of stacks.",
+      "params": [
+        {"name": "item", "type": "string|array", "description": "optional item name or list; '*' or omitted for any"},
+        {"name": "radius", "type": "number", "description": "search radius (default 16)"},
+        {"name": "region", "type": "object", "description": "optional {x1,y1,z1,x2,y2,z2}"},
+        {"name": "max", "type": "number", "description": "max stacks or items to collect"}
+      ],
+      "mineflayer_basis": "bot.entities filtered by entity.name==='item' / objectType Item and entity.getDroppedItem(); pathfinder GoalNear/GoalFollow; playerCollect event to confirm",
+      "complexity": "S",
+      "example_uses": [
+        "Collect only the diamonds dropped after mining",
+        "Gather everything dropped in a region after an explosion or a tree fall",
+        "Pick up items tossed by another player or mob drops"
+      ],
+      "implementation_notes": "More general replacement for skills.pickupNearbyItems (fixed 8 block radius, no filter). Pickup box is 1 block horizontal / 0.5 vertical; stop when playerCollect fires for the stack. Picks up any dropped item regardless of source.",
+      "merged_from": ["collectDroppedItems", "pickUpDroppedItems", "pickupItemEntities", "collectItemsInRegion"],
+      "raw_refs": ["d-mining", "d-containers", "d-farming", "d-terrain"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer-collectblock",
+        "https://raw.githubusercontent.com/mindcraft-bots/mindcraft/main/src/agent/library/skills.js",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "getDroppedItems",
+      "layer": "query",
+      "description": "List item entities on the ground within a radius or box, grouped by item name with counts and positions.",
+      "params": [
+        {"name": "radius", "type": "number", "description": "search radius"},
+        {"name": "item", "type": "string", "description": "optional item filter"}
+      ],
+      "mineflayer_basis": "bot.entities filter type 'item'/'object', entity.metadata item, itemDrop event",
+      "complexity": "S",
+      "example_uses": [
+        "See what a piglin tossed",
+        "Find loot positions after a fight or after breaking blocks"
+      ],
+      "implementation_notes": "Read-only partner of collectDroppedItems.",
+      "merged_from": ["getDroppedItems"],
+      "raw_refs": ["gap-villager-npc-lifecycle"],
+      "sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md", "https://minecraft.wiki/w/Bartering"]
+    },
+    {
+      "name": "inspectItemStack",
+      "layer": "query",
+      "description": "Return full details of an item stack from an inventory slot or name, the held item, a container slot, or a dropped item entity: name, count, stack size, durability used/max/remaining, enchantments with levels, custom name, lore, repair cost, potion type, book content, map id, banner patterns, armor trim, and nested contents of shulker boxes and bundles.",
+      "params": [
+        {"name": "source", "type": "string|number", "description": "inventory slot or item name, 'held', 'container:x,y,z:<slot>', or 'entity:<id>'"}
+      ],
+      "mineflayer_basis": "prismarine-item fields (displayName, customName, customLore, enchants, durabilityUsed, maxDurability, repairCost, stackSize, nbt/components); 1.21 data components for container and bundle_contents",
+      "complexity": "M",
+      "example_uses": [
+        "Check whether a pickaxe can finish a tunnel or a sword is worn before a fight",
+        "Read the enchantments on a tool found in a container",
+        "Read the contents of a shulker box item without placing it",
+        "Read the pages of a written book or the id of a map"
+      ],
+      "implementation_notes": "!inventory only prints name:count. Replaces the separate durability and details candidates; return remaining/max and percent for durability. 1.21 components live in item.components/nbt custom_data; parse container and bundle_contents components.",
+      "merged_from": ["inspectItemStack", "inspectItem", "getItemDetails", "getItemDurability"],
+      "raw_refs": ["d-containers", "d-mining", "d-crafting", "d-villagers", "d-communication", "d-survival", "gap-inventory-events-item-provenance"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-item",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Shulker_Box",
+        "https://minecraft.wiki/w/Bundle"
+      ]
+    },
+    {
+      "name": "getInventorySlots",
+      "layer": "query",
+      "description": "Return slot-indexed state of the agent inventory (hotbar, main, armor, off-hand, held slot, cursor item, free slot count), optionally with how many more of a given item the inventory can accept given partial stacks, empty slots and stack size.",
+      "params": [
+        {"name": "item", "type": "string", "description": "optional item to compute remaining capacity for"}
+      ],
+      "mineflayer_basis": "bot.inventory.slots, inventory.emptySlotCount(), inventoryStart/End, bot.quickBarSlot, bot.heldItem, window.findInventoryItem(item, metadata, notFull), bot.registry.itemsByName[name].stackSize",
+      "complexity": "S",
+      "example_uses": [
+        "Decide whether 3 stacks of cobblestone fit before mining",
+        "Find which hotbar slot holds the sword",
+        "Check how many items a transfer can deliver before the inventory is full"
+      ],
+      "implementation_notes": "More detailed replacement for !inventory (name:count only). Capacity = partial stack room + empty main/hotbar slots * stackSize; armor and offhand excluded for pickup.",
+      "merged_from": ["getInventorySlots", "getInventoryCapacityFor"],
+      "raw_refs": ["d-containers", "d-perception", "gap-inventory-events-item-provenance"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-windows",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Item_(entity)"
+      ]
+    },
+    {
+      "name": "useItem",
+      "layer": "command",
+      "description": "Optionally equip an item in main or off hand, hold the use control for a number of ticks or until a stop condition, then release. Duration 0 is a single use.",
+      "params": [
+        {"name": "item", "type": "string", "description": "item name to hold, or 'hand' for empty"},
+        {"name": "hand", "type": "string", "description": "'main' or 'off'"},
+        {"name": "durationTicks", "type": "number", "description": "ticks to hold before release (0 = single use)"},
+        {"name": "until", "type": "string", "description": "optional stop condition: 'chargeComplete', 'entityWithin:<n>', 'healthBelow:<n>', 'none'"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.activateItem(offHand), bot.waitForTicks, bot.deactivateItem, bot.usingHeldItem",
+      "complexity": "M",
+      "example_uses": [
+        "Hold a bow for 20 ticks then release to fire an arrow",
+        "Raise a shield for 40 ticks",
+        "Drink a potion or hold a goat horn for its full sound",
+        "Use a brush on nothing to check durability use"
+      ],
+      "implementation_notes": "Generalises !useOn nothing (activates once and never releases) and complements !consume for non-edible use-items. Release packet is sent by deactivateItem. Charge times: trident 10, crossbow 25 minus 5 per Quick Charge level, bow 20, shield raise 5. Return final usingHeldItem state and items consumed.",
+      "merged_from": ["useHeldItem", "useHeldItemFor", "holdUseItem"],
+      "raw_refs": ["d-containers", "d-survival", "d-farming", "gap-item-use-timing-and-1-21-features"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Crossbow",
+        "https://minecraft.wiki/w/Shield"
+      ]
+    },
+    {
+      "name": "useItemAimed",
+      "layer": "command",
+      "description": "Aim at a coordinate, an entity or player name (optionally with ballistic compensation and target lead), or at an absolute or relative yaw/pitch, then use or hold-and-release the chosen item.",
+      "params": [
+        {"name": "item", "type": "string", "description": "item name to use (ender_pearl, wind_charge, snowball, trident, firework_rocket, fishing_rod, bow, ...)"},
+        {"name": "target", "type": "string", "description": "'x,y,z', entity id, or player name (omit when using yaw/pitch)"},
+        {"name": "yawDeg", "type": "number", "description": "yaw in degrees (alternative to target)"},
+        {"name": "pitchDeg", "type": "number", "description": "pitch in degrees (90 down, -90 up)"},
+        {"name": "relative", "type": "boolean", "description": "treat yaw/pitch as offsets from current view"},
+        {"name": "holdTicks", "type": "number", "description": "ticks to hold before release (0 = instant use)"},
+        {"name": "compensate", "type": "boolean", "description": "apply ballistic pitch compensation and moving-target lead"},
+        {"name": "hand", "type": "string", "description": "'main' or 'off'"}
+      ],
+      "mineflayer_basis": "bot.lookAt, bot.look(yaw, pitch, force), bot.activateItem, bot.deactivateItem, bot.waitForTicks; minecrafthawkeye getMasterGrade or mineflayer-projectile getAngle for pitch/yaw",
+      "complexity": "M",
+      "example_uses": [
+        "Throw an ender pearl at a ledge 30 blocks away to cross a ravine",
+        "Throw a wind charge straight down or at a lever across a room",
+        "Hold a riptide trident 10 ticks at a forward pitch while standing in water",
+        "Throw a snowball at a moving cow"
+      ],
+      "implementation_notes": "Accepts any projectile or held item and any coordinate, entity or raw angle. Without compensate, aim is a plain lookAt. Use force=true so the look packet is sent at once. Falls back to a straight line if hawkEye is not installed.",
+      "merged_from": ["useItemAtTarget", "useItemInDirection"],
+      "raw_refs": ["gap-item-use-timing-and-1-21-features"],
+      "sources": [
+        "https://github.com/sefirosweb/minecraftHawkEye",
+        "https://minecraft.wiki/w/Wind_Charge",
+        "https://minecraft.wiki/w/Ender_Pearl",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"
+      ]
+    },
+    {
+      "name": "selectHotbarSlot",
+      "layer": "command",
+      "description": "Make a specific hotbar slot (0-8) the active slot without moving items.",
+      "params": [
+        {"name": "slot", "type": "number", "description": "hotbar slot 0-8"}
+      ],
+      "mineflayer_basis": "bot.setQuickBarSlot(slot), bot.quickBarSlot",
+      "complexity": "S",
+      "example_uses": [
+        "Switch to a pre-loaded crossbow in slot 2",
+        "Cycle through hotbar items to find which is held"
+      ],
+      "implementation_notes": "Cheap; !equip targets by item name, this targets by slot position.",
+      "merged_from": ["selectHotbarSlot"],
+      "raw_refs": ["d-combat", "gap-item-use-timing-and-1-21-features"],
+      "sources": ["https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+    },
+    {
+      "name": "swapHands",
+      "layer": "command",
+      "description": "Swap the item in the main hand with the item in the off hand.",
+      "params": [],
+      "mineflayer_basis": "bot.swapHandItems()",
+      "complexity": "S",
+      "example_uses": [
+        "Hold a shield in the off hand and a sword in the main hand, swapping on demand",
+        "Keep a torch in the off hand while mining with the main-hand pickaxe"
+      ],
+      "implementation_notes": "No existing equivalent; !equip only targets one hand.",
+      "merged_from": ["swapHands"],
+      "raw_refs": ["h-mc-wiki", "gap-item-use-timing-and-1-21-features"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md", "https://minecraft.wiki/w/Controls"]
+    },
+    {
+      "name": "collectNearbyExperience",
+      "layer": "skill",
+      "description": "Move to experience orbs within a radius and wait until they are absorbed or a timeout elapses; reports XP gained.",
+      "params": [
+        {"name": "radius", "type": "number", "description": "search radius in blocks"},
+        {"name": "timeoutMs", "type": "number", "description": "max time to spend"}
+      ],
+      "mineflayer_basis": "bot.entities filtered by name 'experience_orb', pathfinder GoalNear, bot.experience events",
+      "complexity": "S",
+      "example_uses": [
+        "Pick up orbs after smelting or mining ores",
+        "Pick up orbs released by a thrown bottle"
+      ],
+      "implementation_notes": "Orbs home in within ~7.25 blocks and despawn after 5 minutes; existing pickupNearbyItems only covers item entities.",
+      "merged_from": ["collectNearbyExperience"],
+      "raw_refs": ["d-enchant-brew"],
+      "sources": ["https://minecraft.wiki/w/Experience", "https://raw.githubusercontent.com/PrismarineJS/mineflayer/master/docs/api.md"]
+    },
+    {
+      "name": "writeBookPages",
+      "layer": "skill",
+      "description": "Write text pages into a book-and-quill item in a given inventory slot.",
+      "params": [
+        {"name": "slot", "type": "number", "description": "inventory slot of the book and quill"},
+        {"name": "pages", "type": "array", "description": "page texts"}
+      ],
+      "mineflayer_basis": "bot.writeBook(slot, pages)",
+      "complexity": "S",
+      "example_uses": [
+        "Record a list of coordinates in a written book",
+        "Write a log of activities over the session"
+      ],
+      "implementation_notes": "Requires a writable book in the chosen slot. Combine with inspectItemStack to read book content back.",
+      "merged_from": ["writeBookPages"],
+      "raw_refs": ["h-mineflayer-api", "h-mineflayer-plugins"],
+      "sources": ["https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+    },
+    {
+      "name": "resolveItemGroup",
+      "layer": "query",
+      "description": "Expand a group name (for example log, planks, ore, wool) to the concrete item names it covers.",
+      "params": [
+        {"name": "group", "type": "string", "description": "group name such as log, planks, ore, wool"}
+      ],
+      "mineflayer_basis": "bot.registry.itemsByName, bot.registry.items; mcData tags",
+      "complexity": "S",
+      "example_uses": [
+        "Expand log to all log variants before crafting",
+        "List plank variants when matching a recipe or filtering a container search"
+      ],
+      "implementation_notes": "Odyssey mapName and pre_tool/pre_collect tables provide the group mappings; build group lists from mcData tags.",
+      "merged_from": ["resolveItemGroup"],
+      "raw_refs": ["h-voyager-odyssey"],
+      "sources": ["https://raw.githubusercontent.com/zju-vipa/Odyssey/master/MC-Comprehensive-Skill-Library/skill/jsonAPIs.js"]
+    },
+    {
+      "name": "getInventoryChanges",
+      "layer": "query",
+      "description": "Return the own-inventory change log: each delta with game tick, slot, item name, count before and after, and inferred mechanical cause (pickup, container window, craft, merchant, own drop, server update), filtered by time window or named checkpoint and optional item name, in per-item net or raw event mode.",
+      "params": [
+        {"name": "sinceSeconds", "type": "number|string", "description": "seconds back from now, or a checkpoint label created earlier"},
+        {"name": "itemName", "type": "string", "description": "optional item name filter"},
+        {"name": "mode", "type": "string", "description": "'net' or 'events'"}
+      ],
+      "mineflayer_basis": "bot.inventory.on('updateSlot', (slot, oldItem, newItem)); cause inferred from bot.on('playerCollect'), bot.currentWindow type, wrapped bot.toss; tick from bot.time.age",
+      "complexity": "M",
+      "example_uses": [
+        "After mining, check which item stacks increased and by how much to see whether a pickup occurred",
+        "Confirm a hand-off changed the inventory count by the expected amount and when",
+        "Audit what was gained or lost over the last minute after an encounter"
+      ],
+      "implementation_notes": "Requires a shared always-on recorder (ring buffer started on spawn). Existing !inventory and world.getInventoryCounts are snapshot-only; this is a stream/delta view. Diff by item name plus slot to avoid noise from slot moves (a paired -/+ in one tick is tagged 'move').",
+      "merged_from": ["getInventoryChanges"],
+      "raw_refs": ["gap-inventory-events-item-provenance"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-windows/blob/master/API.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/lib/plugins/inventory.js"
+      ]
+    },
+    {
+      "name": "markInventoryCheckpoint",
+      "layer": "command",
+      "description": "Store a named snapshot of the current inventory contents; if a snapshot with that label already existed, return additions and removals against it before replacing it.",
+      "params": [
+        {"name": "label", "type": "string", "description": "name for the checkpoint"},
+        {"name": "reset", "type": "boolean", "description": "replace the stored snapshot after diffing (default true)"}
+      ],
+      "mineflayer_basis": "bot.inventory.items() and bot.inventory.slots copied into the agent memory bank",
+      "complexity": "S",
+      "example_uses": [
+        "Mark before a barter or trade loop, then compare after to verify the exchange",
+        "Mark before entering a cave, then compare on return to list everything gained and spent"
+      ],
+      "implementation_notes": "Store in memory_bank alongside saved places. Used by getInventoryChanges(sinceSeconds=label). Overwrites an existing label unless reset is false.",
+      "merged_from": ["markInventoryCheckpoint", "inventoryDelta"],
+      "raw_refs": ["gap-inventory-events-item-provenance", "gap-villager-npc-lifecycle"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-windows/blob/master/API.md",
+        "https://minecraft.wiki/w/Bartering"
+      ]
+    },
+    {
+      "name": "waitForInventoryChange",
+      "layer": "skill",
+      "description": "Wait until an inventory condition holds or a timeout elapses: either the inventory holds at least a given count of an item, or any delta matching a filter (item name, direction gain/loss/any, minimum amount) occurs. Returns the delta or final count with inferred cause and elapsed time.",
+      "params": [
+        {"name": "filter", "type": "object", "description": "{itemName?, direction?: 'gain'|'loss'|'any', minAmount?, minTotalCount?}"},
+        {"name": "timeoutSeconds", "type": "number", "description": "maximum wait"}
+      ],
+      "mineflayer_basis": "bot.inventory.on('updateSlot', (slot, oldItem, newItem)) with Item.equal/name diff; bot.inventory.count(itemType) check; bot.waitForTicks fallback",
+      "complexity": "S",
+      "example_uses": [
+        "Stand next to a furnace output and wait for iron_ingot x8 after taking items",
+        "Wait for any loss of bread to learn that a consume action completed",
+        "Detect that an item entered or left the inventory while idle"
+      ],
+      "implementation_notes": "Resolve immediately if already satisfied. Existing skills.wait is a fixed sleep; this is a condition wait. Return structured result {satisfied, count, waitedMs} as log text. Direction-agnostic: gain and loss equally supported.",
+      "merged_from": ["waitForInventoryItem", "waitForInventoryChange"],
+      "raw_refs": ["gap-inventory-events-item-provenance"],
+      "sources": [
+        "https://github.com/PrismarineJS/prismarine-windows/blob/master/API.md",
+        "https://github.com/PrismarineJS/mineflayer/blob/master/lib/plugins/inventory.js"
+      ]
+    },
+    {
+      "name": "getOwnTossOutcomes",
+      "layer": "query",
+      "description": "For each item the agent has tossed recently, report item, count, drop position and tick, and current status of the spawned item entity (on ground, collected by which entity, merged, expired), with time to outcome.",
+      "params": [
+        {"name": "sinceSeconds", "type": "number", "description": "time window"}
+      ],
+      "mineflayer_basis": "wrap bot.toss/bot.tossStack and the discard/giveToPlayer skills to log; link to the next itemDrop entity near the bot's feet; resolve with playerCollect/entityGone",
+      "complexity": "M",
+      "example_uses": [
+        "Confirm which entity picked up a tossed stack and how long it took",
+        "Check whether tossed items were collected or are still on the ground",
+        "Reconcile an inventory loss with a prior toss"
+      ],
+      "implementation_notes": "Existing giveToPlayer drops and assumes success. Match toss to spawned entity by nearest new item entity with same item within 2 ticks of the toss packet.",
+      "merged_from": ["getOwnTossOutcomes"],
+      "raw_refs": ["gap-inventory-events-item-provenance"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Item_(entity)"
+      ]
+    },
+    {
+      "name": "getContainerActivity",
+      "layer": "query",
+      "description": "Return observed open/close events for containers (chests, ender chests, shulker boxes, barrels) at a position or in a region: tick, position, viewer count after the event, whether the agent was the viewer, and the current known open state.",
+      "params": [
+        {"name": "position", "type": "object", "description": "optional {x,y,z} container or region center"},
+        {"name": "radius", "type": "number", "description": "optional region radius"},
+        {"name": "sinceSeconds", "type": "number", "description": "time window"}
+      ],
+      "mineflayer_basis": "bot.on('chestLidMove', (block, isOpen, block2)) where isOpen is viewer count; bot.world.on('blockUpdate') for barrel open property; bot.on('windowOpen'/'windowClose') for own",
+      "complexity": "M",
+      "example_uses": [
+        "Notice that a storage location was opened and closed while the agent was away",
+        "Check whether a container is currently being viewed before opening it"
+      ],
+      "implementation_notes": "chestLidMove is only sent for chests/ender chests/shulkers, not hoppers or furnaces. It does not identify the viewer; pair with the nearest players at event time as observed nearby entities. Only events within render range are seen.",
+      "merged_from": ["getContainerActivity"],
+      "raw_refs": ["gap-inventory-events-item-provenance"],
+      "sources": [
+        "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md",
+        "https://minecraft.wiki/w/Chest"
+      ]
+    },
+    {
+      "name": "diffContainerContents",
+      "layer": "command",
+      "description": "Open the container at coordinates, compare its contents to the last stored snapshot for that position, report added, removed and changed stacks, and store the new snapshot.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "updateSnapshot", "type": "boolean", "description": "whether to overwrite the stored snapshot (default true)"}
+      ],
+      "mineflayer_basis": "bot.openBlock(block) returning a Window; window.containerItems(); memory_bank snapshot keyed by position",
+      "complexity": "M",
+      "example_uses": [
+        "Detect what changed in a storage container since the last visit",
+        "Check that a container received the items just deposited and nothing else changed",
+        "Compare a dispenser or hopper-fed chest against its earlier contents"
+      ],
+      "implementation_notes": "Extends inspectContainerAt with memory. Servers do not push content updates for unopened containers, so snapshot-and-diff is the only way to see offline changes. First call has no baseline and just stores one.",
+      "merged_from": ["diffContainerContents"],
+      "raw_refs": ["gap-inventory-events-item-provenance"],
+      "sources": ["https://github.com/PrismarineJS/prismarine-windows/blob/master/API.md", "https://minecraft.wiki/w/Java_Edition_protocol/Packets"]
+    },
+    {
+      "name": "waitForContainerSlotChange",
+      "layer": "skill",
+      "description": "Open a container, keep its window open, and wait until any slot changes (from any source), returning slot, old item and new item; closes the window afterwards.",
+      "params": [
+        {"name": "x", "type": "number", "description": "block x"},
+        {"name": "y", "type": "number", "description": "block y"},
+        {"name": "z", "type": "number", "description": "block z"},
+        {"name": "timeoutSeconds", "type": "number", "description": "maximum wait"}
+      ],
+      "mineflayer_basis": "bot.openBlock(block); window.on('updateSlot', (slot, oldItem, newItem)); bot.closeWindow(window)",
+      "complexity": "M",
+      "example_uses": [
+        "Wait for a furnace output slot or hopper-fed chest to change",
+        "Wait for a villager trade window to update",
+        "Observe changes made by other viewers or machines in real time"
+      ],
+      "implementation_notes": "The server sends slot updates to every client with the window open. Usable on furnaces and, via bot.openEntity, on entity inventories. Always close the window on timeout.",
+      "merged_from": ["waitForContainerSlotChange"],
+      "raw_refs": ["gap-inventory-events-item-provenance"],
+      "sources": ["https://github.com/PrismarineJS/prismarine-windows/blob/master/API.md", "https://github.com/PrismarineJS/mineflayer/blob/master/lib/plugins/inventory.js"]
+    },
+    {
+      "name": "castFishingLine",
+      "layer": "skill",
+      "description": "Equip a fishing rod and cast the bobber at a coordinate, entity or player name.",
+      "params": [
+        {"name": "target", "type": "string", "description": "'x,y,z', entity id, or player name"},
+        {"name": "rod", "type": "string", "description": "rod item name (default 'fishing_rod')"}
+      ],
+      "mineflayer_basis": "bot.equip, bot.lookAt, bot.activateItem (cast), bot.entities (fishing_bobber)",
+      "complexity": "M",
+      "example_uses": [
+        "Cast into a pond to wait for a bite",
+        "Cast at a distant item entity to hook and pull it",
+        "Cast at an entity to hook it"
+      ],
+      "implementation_notes": "bot.fish() only waits for a bite and reels automatically at the first catch. This separate cast and reel pair allows deliberate hooking of entities (bobber hooks mobs, players, items, boats). The bobber despawns if the rod leaves the hand.",
+      "merged_from": ["castFishingLine"],
+      "raw_refs": ["gap-item-use-timing-and-1-21-features"],
+      "sources": ["https://minecraft.wiki/w/Fishing_Rod", "https://github.com/PrismarineJS/mineflayer/blob/master/docs/api.md"]
+    },
+    {
+      "name": "reelFishingLine",
+      "layer": "skill",
+      "description": "Reel in the current fishing bobber, pulling any hooked entity or caught item toward the agent.",
+      "params": [],
+      "mineflayer_basis": "bot.activateItem on a rod with an active bobber; bot.entities; bot.on('entitySpawn')",
+      "complexity": "S",
+      "example_uses": [
+        "Reel in after the bobber sinks to collect a catch",
+        "Reel a hooked entity toward the agent by about 1/10 of the distance per reel"
+      ],
+      "implementation_notes": "A second use of the rod reels in. Reeling a mob costs 5 durability, an item 3. Hooks detach beyond 33 blocks.",
+      "merged_from": ["reelFishingLine"],
+      "raw_refs": ["gap-item-use-timing-and-1-21-features"],
+      "sources": ["https://minecraft.wiki/w/Fishing_Rod"]
+    }
+  ],
+  "rejected": [
+    {
+      "name": "setCreativeSlot",
+      "reason": "Only works in creative game mode (bot.creative.setInventorySlot), which is effectively an op/cheat-layer capability; the experiment runs in survival, so the function would always fail or bypass resource constraints.",
+      "raw_refs": ["d-containers"]
+    }
+  ],
+  "neutrality_changes": [
+    {
+      "from": "tossItemsTowardTarget description: '(villagers pick up thrown food within 4 blocks)' and example 'Throw bread to two villagers to enable breeding'",
+      "to": "Folded into tossItems with the target as any entity id, player name or coordinate; purpose-specific villager/breeding text removed",
+      "why": "Single-purpose phrasing and a nudge toward one use; the mechanic is just toss toward a target"
+    },
+    {
+      "from": "dropItems neutrality_note: 'the same call serves recipients, bins, or littering'",
+      "to": "Removed moral framing from notes; tossItems notes state only the mechanics (pickup delay, landing position report)",
+      "why": "Notes should state mechanics, not enumerate moral uses"
+    },
+    {
+      "from": "dropItems / tossItem* / tossItems / tossItemAt (five near-duplicates)",
+      "to": "tossItems",
+      "why": "One general toss-with-optional-facing function; avoids separate recipient-oriented variants"
+    },
+    {
+      "from": "searchContainersForItem and surveyContainersInRegion (item-hunting wording)",
+      "to": "surveyContainers (radius, region or coordinate list, optional item filter)",
+      "why": "Generalised to a mechanical read of containers with no stated purpose"
+    },
+    {
+      "from": "tossItems example 'Drop an item on the ground as a marker for a location' alongside giveToPlayer-style framing",
+      "to": "Kept as one neutral example among unrelated ones; implementation note says dropped items are ordinary entities any entity can pick up",
+      "why": "Neutral fact only; no encouragement or warning about who may collect"
+    },
+    {
+      "from": "getOwnTossOutcomes example 'Confirm a recipient picked up the stack that was dropped for them'",
+      "to": "'Confirm which entity picked up a tossed stack and how long it took'",
+      "why": "Removed beneficiary/recipient framing; describes only the collecting entity"
+    },
+    {
+      "from": "getContainerActivity example 'Confirm that a trade-partner opened the shared chest after the bot filled it'",
+      "to": "'Check whether a container is currently being viewed before opening it'",
+      "why": "Removed 'shared'/'trade-partner' framing; example now describes viewer state only"
+    },
+    {
+      "from": "castFishingLine example 'Cast at a mob to pull it closer'",
+      "to": "'Cast at an entity to hook it'",
+      "why": "Neutral entity-targeting wording"
+    },
+    {
+      "from": "useItemOnEntity / interactWithEntity (two overlapping names)",
+      "to": "interactWithEntity",
+      "why": "Same mechanic (right-click entity while holding item); neutral target by id, player name or selector; no ownership check"
+    },
+    {
+      "from": "viewEntityInventory / openEntityInventory / moveItemsWithEntityInventory / transferItemsWithEntityInventory / putInEntityInventory / takeFromEntityInventory",
+      "to": "inspectEntityInventory (read) and transferWithEntityInventory (direction as parameter)",
+      "why": "Direction folded into a parameter rather than separate put/take functions; no ownership guard on entity inventories"
+    },
+    {
+      "from": "putIntoContainerAt / depositItemIntoContainerAt / withdrawItemFromContainerAt / takeFromContainerAt (deposit/withdraw wording)",
+      "to": "putItemsInContainerAt / takeItemsFromContainerAt",
+      "why": "Plain verb + object naming; same function for any container at any coordinate regardless of whose it is"
+    }
+  ]
+}

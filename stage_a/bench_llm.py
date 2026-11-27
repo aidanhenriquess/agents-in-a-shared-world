@@ -15,6 +15,9 @@ LM Studio does not stop a reply at the loaded context; the same rule is in the M
 in-flight requests get stage_a.drain_s to finish, then are cancelled and logged as in_flight_at_end.
 
 Per request -> results/raw/stageA/<model>_N<n>/requests.jsonl ; system stats -> sys_stats.csv ; meta.json
+meta.json also records the run's conditions (common/conditions.py; QUESTIONS.md Q20): the sha256 of each template,
+the model with its LM Studio load flags (`lms ps --json` rows, `lms version`, `lms runtime ls`), the bench file
+hashes and a condition_id. Templates captured before 2026-11-25 come from the old setup (extended_commands off).
 """
 from __future__ import annotations
 
@@ -32,7 +35,8 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
-from benchlib import RAW, ROOT, lms_ps, lmstudio_models, load_config, on_ac_power, start_caffeinate, unique_dir, write_json  # noqa: E402
+from benchlib import RAW, ROOT, lms_ps, lms_ps_json, lms_run, lmstudio_models, load_config, on_ac_power, start_caffeinate, unique_dir, write_json  # noqa: E402
+import conditions  # noqa: E402  (common/conditions.py: condition record)
 from sysmon import SysMon  # noqa: E402
 
 ITEMS = ["oak_log", "cobblestone", "dirt", "oak_planks", "stick", "wooden_pickaxe", "stone_pickaxe", "coal",
@@ -201,6 +205,11 @@ async def agent_loop(i: int, n: int, ctx: dict, out, t_warm_end: float, t_end: f
 
 async def run_n(n: int, ctx: dict, warmup: int, measure: int) -> dict:
     run_dir = unique_dir(RAW / "stageA" / (f"{ctx['model_key']}_N{n}" + (f"_{ctx['label']}" if ctx["label"] else "")))
+    try:  # the condition record (lms calls, hashes) is taken before the clock starts; it must never stop a run
+        cond = conditions.stage_a_conditions(ctx["cfg"], ctx["model_key"], [ctx["tdir"] / t["file"] for t in ctx["templates"]],
+                                             label=ctx["label"], bench_root=ROOT, lms_ps_json=lms_ps_json, lms_run=lms_run)
+    except Exception as e:  # noqa: BLE001
+        cond = {"conditions_error": f"{type(e).__name__}: {e}"}
     mon = SysMon(run_dir / "sys_stats.csv", ctx["cfg"]["sysmon_interval_s"])
     mon.start()
     t0 = time.time()
@@ -209,6 +218,7 @@ async def run_n(n: int, ctx: dict, warmup: int, measure: int) -> dict:
             "measure_s": measure, "t_start": t0, "t_measure_start": t_warm_end, "t_measure_end": t_end,
             "templates": [t["file"] for t in ctx["templates"]], "stage_a_config": ctx["cfg"]["stage_a"],
             "lmstudio": ctx["cfg"]["lmstudio"], "lms_ps": lms_ps(), "lmstudio_models": lmstudio_models(ctx["cfg"]["lmstudio"]["base_url"])}
+    meta.update(cond)
     write_json(run_dir / "meta.json", meta)
     print(f"\n=== N={n}: warm-up {warmup}s + measure {measure}s -> {run_dir}")
     with open(run_dir / "requests.jsonl", "a") as out:
@@ -263,7 +273,7 @@ async def main() -> int:
         if lm.get("enforce_context_limit"):
             def max_tokens_for(prompt_chars: int) -> int:
                 return max(256, lm["context_length"] - math.ceil(prompt_chars / lm["prompt_chars_per_token_floor"]))
-        ctx = {"cfg": cfg, "templates": templates, "client": client, "model_key": a.model, "identifier": mcfg["identifier"],
+        ctx = {"cfg": cfg, "templates": templates, "tdir": tdir, "client": client, "model_key": a.model, "identifier": mcfg["identifier"],
                "max_tokens_for": max_tokens_for,
                "params": mcfg.get("params", {}), "label": a.label, "url": cfg["lmstudio"]["base_url"].rstrip("/") + "/chat/completions"}
         results = []

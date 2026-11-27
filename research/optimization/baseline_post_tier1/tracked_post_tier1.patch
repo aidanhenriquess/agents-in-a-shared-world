@@ -1,0 +1,886 @@
+diff --git a/settings.js b/settings.js
+index 1f838ce..bd2b4df 100644
+--- a/settings.js
++++ b/settings.js
+@@ -45,6 +45,7 @@ const settings = {
+     "blocked_actions" : ["!checkBlueprint", "!checkBlueprintLevel", "!getBlueprint", "!getBlueprintLevel"] , // commands to disable and remove from docs. Ex: ["!setMode"]
+     "code_timeout_mins": -1, // minutes code is allowed to run. -1 for no timeout
+     "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
++    "extended_commands": false, // adds the Tier 1 extended command set, event/message logs and memory store; see research/function_catalog/selection.md
+ 
+     "max_messages": 15, // max number of messages to keep in context
+     "num_examples": 2, // number of examples to give to the model
+diff --git a/src/agent/action_manager.js b/src/agent/action_manager.js
+index 3cf19e2..c415ceb 100644
+--- a/src/agent/action_manager.js
++++ b/src/agent/action_manager.js
+@@ -1,3 +1,4 @@
++import { benchLog } from '../bench/bench_log.js';
+ export class ActionManager {
+     constructor(agent) {
+         this.agent = agent;
+@@ -103,6 +104,10 @@ export class ActionManager {
+             }
+ 
+             // start the action
++            const _bench_t0 = Date.now();
++            const _bench_src = String(actionLabel).startsWith('mode:') ? 'mode' : 'command';
++            this._bench_t0 = _bench_t0;
++            benchLog('action_start', { label: actionLabel, source: _bench_src });
+             await actionFn();
+ 
+             // mark action as finished + cleanup
+@@ -122,6 +127,9 @@ export class ActionManager {
+                 this.agent.bot.emit('idle');
+             }
+ 
++            benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
++                success: true, interrupted: !!interrupted, timedout: !!timedout, duration_s: (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                output: String(output || '').slice(0, 1500) });
+             // return action status report
+             return { success: true, message: output, interrupted, timedout };
+         } catch (err) {
+@@ -142,6 +150,9 @@ export class ActionManager {
+                 'Stack trace:\n' + err.stack+'\n';
+ 
+             let interrupted = this.agent.bot.interrupt_code;
++            benchLog('action_end', { label: actionLabel, source: String(actionLabel).startsWith('mode:') ? 'mode' : 'command',
++                success: false, interrupted: !!interrupted, timedout: false, duration_s: (Date.now() - (this._bench_t0 || Date.now())) / 1000,
++                output: String(message || '').slice(0, 1500) });
+             this.agent.clearBotLogs();
+             if (!interrupted) {
+                 this.agent.bot.emit('idle');
+diff --git a/src/agent/agent.js b/src/agent/agent.js
+index 08064d5..0c8595e 100644
+--- a/src/agent/agent.js
++++ b/src/agent/agent.js
+@@ -1,4 +1,5 @@
+ import { History } from './history.js';
++import { benchLog, setBenchAgent, benchSelfPrompt } from '../bench/bench_log.js';
+ import { Coder } from './coder.js';
+ import { VisionInterpreter } from './vision/vision_interpreter.js';
+ import { Prompter } from '../models/prompter.js';
+@@ -8,6 +9,9 @@ import { containsCommand, commandExists, executeCommand, truncCommandMessage, is
+ import { ActionManager } from './action_manager.js';
+ import { NPCContoller } from './npc/controller.js';
+ import { MemoryBank } from './memory_bank.js';
++import { MemoryStore } from './ext/memory_store.js';
++import { MessageLog } from './ext/message_log.js';
++import { EventLog } from './ext/event_log.js';
+ import { SelfPrompter } from './self_prompter.js';
+ import convoManager from './conversation.js';
+ import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
+@@ -28,6 +32,8 @@ export class Agent {
+         this.actions = new ActionManager(this);
+         this.prompter = new Prompter(this, settings.profile);
+         this.name = (this.prompter.getName() || '').trim();
++        setBenchAgent(this.name);
++        benchLog('agent_start', { load_mem: !!load_mem, count_id });
+         console.log(`Initializing agent ${this.name}...`);
+         
+         // Validate Name Format
+@@ -58,6 +64,9 @@ export class Agent {
+         } else {
+             taskStart = Date.now();
+         }
++        if (settings.extended_commands === true) {
++            this._initExtMemory(save_data);
++        }
+         this.task = new Task(this, settings.task, taskStart);
+         this.blocked_actions = settings.blocked_actions.concat(this.task.blocked_actions || []);
+         blacklistCommands(this.blocked_actions);
+@@ -73,6 +82,7 @@ export class Agent {
+             // Log and Analyze
+             // handleDisconnection handles logging to console and server
+             const { type } = handleDisconnection(this.name, reason);
++            this._detachExt();
+      
+             process.exit(1);
+         };
+@@ -118,6 +128,9 @@ export class Agent {
+                 
+                 console.log(`${this.name} spawned.`);
+                 this.clearBotLogs();
++                if (settings.extended_commands === true) {
++                    this._attachExtLogs();
++                }
+               
+                 this._setupEventHandlers(save_data, init_message);
+                 this.startEvents();
+@@ -182,11 +195,32 @@ export class Agent {
+         this.bot.on('whisper', respondFunc);
+         
+         this.bot.on('chat', (username, message) => {
+-            if (serverProxy.getNumOtherAgents() > 0) return;
++            if (serverProxy.getNumOtherAgents() > 0) {
++                if (settings.extended_commands !== true) return;
++                // extended_commands: public chat is no longer dropped when other agents are connected.
++                // Chat from other agents is queued and shown at this agent's next turn (no reply is
++                // triggered, so agents do not answer each other in a loop); chat from players is
++                // answered as it is when this is the only agent.
++                if (convoManager.isOtherAgent(username)) {
++                    // messages of an ongoing conversation already arrive through the MindServer
++                    if (!convoManager.inConversation(username) && !ignore_messages.some((m) => String(message).startsWith(m)))
++                        this._queuePeerMessage('chat', username, message);
++                    return;
++                }
++            }
+             // only respond to open chat messages when there are no other agents
+             respondFunc(username, message);
+         });
+ 
++        if (settings.extended_commands === true) {
++            // Whispers from other agents (e.g. !sendMessage("name", ...)) are queued the same way.
++            // respondFunc above still handles (and ignores) them as before.
++            this.bot.on('whisper', (username, message) => {
++                if (convoManager.isOtherAgent(username) && !ignore_messages.some((m) => String(message).startsWith(m)))
++                    this._queuePeerMessage('whisper', username, message);
++            });
++        }
++
+         // Set up auto-eat
+         this.bot.autoEat.setOpts({
+             priority: 'foodPoints',
+@@ -217,6 +251,11 @@ export class Agent {
+         else {
+             this.openChat("Hello world! I am "+this.name);
+         }
++
++        if (benchSelfPrompt() && !save_data?.self_prompt) {
++            benchLog('self_prompt_start', { reason: 'bench_init', prompt: benchSelfPrompt() });
++            this.self_prompter.start(benchSelfPrompt());
++        }
+     }
+ 
+     checkAllPlayersPresent() {
+@@ -309,6 +348,12 @@ export class Agent {
+             await this.history.add('system', behavior_log);
+         }
+ 
++        if (settings.extended_commands === true) {
++            const peer_log = this._flushPeerMessages();
++            if (peer_log.length > 0)
++                await this.history.add('system', peer_log);
++        }
++
+         // Handle other user messages
+         await this.history.add(source, message);
+         this.history.save();
+@@ -321,6 +366,13 @@ export class Agent {
+             let res = await this.prompter.promptConvo(history);
+ 
+             console.log(`${this.name} full response to ${source}: ""${res}""`);
++            {
++                const _empty = res.trim().length === 0;
++                const _cmd = _empty ? null : containsCommand(res);
++                const _exists = _cmd ? commandExists(_cmd) : null;
++                benchLog('decision', { source: self_prompt ? 'self' : (from_other_bot ? 'bot' : 'user'), empty: _empty,
++                    command: _cmd, command_exists: _exists, is_action: _exists ? isAction(_cmd) : null, response_chars: res.length });
++            }
+ 
+             if (res.trim().length === 0) {
+                 console.warn('no response')
+@@ -363,6 +415,7 @@ export class Agent {
+                 let execute_res = await executeCommand(this, res);
+ 
+                 console.log('Agent executed:', command_name, 'and got:', execute_res);
++                benchLog('command_result', { command: command_name, result: execute_res == null ? null : String(execute_res).slice(0, 1500) });
+                 used_command = true;
+ 
+                 if (execute_res)
+@@ -458,6 +511,7 @@ export class Agent {
+         });
+         // Use connection handler for runtime disconnects
+         this.bot.on('end', (reason) => {
++            this._detachExt();
+             if (!this._disconnectHandled) {
+                 const { msg } = handleDisconnection(this.name, reason);
+                 this.cleanKill(msg);
+@@ -530,12 +584,82 @@ export class Agent {
+     
+ 
+     cleanKill(msg='Killing agent process...', code=1) {
++        benchLog('clean_kill', { msg: String(msg).slice(0, 500), code });
+         console.error(`[cleanKill] ${this.name}: ${msg} (exit code ${code})`);
+         this.history.add('system', msg);
+         this.bot.chat(code > 1 ? 'Restarting.': 'Exiting.');
+         this.history.save();
++        this._detachExt();
+         process.exit(code);
+     }
++
++    // ---- extended_commands (Tier 1) state: agent.ext = { memory, messages, events } ----
++
++    _initExtMemory(save_data) {
++        // Saved MemoryStore data, else saved MemoryBank data (legacy { name: [x, y, z] } format).
++        const saved = save_data?.memory_store ?? save_data?.memory_bank ?? this.memory_bank.getJson();
++        let memory;
++        try {
++            memory = MemoryStore.fromJSON(saved);
++        } catch (err) {
++            console.warn('extended_commands: could not load saved memory store, starting empty:', err?.message ?? err);
++            memory = new MemoryStore();
++        }
++        // The MemoryStore has the MemoryBank method surface, so the old commands
++        // (!rememberHere, !goToRememberedPlace, !savedPlaces) and the new ones share one store.
++        this.memory_bank = memory;
++        this.ext = { memory, messages: null, events: null };
++        this._peerMessages = [];
++    }
++
++    _attachExtLogs() {
++        if (!this.ext) this._initExtMemory(null);
++        // skill functions (library/ext/G6) reach the stores through the bot
++        this.bot.ext = this.ext;
++        try {
++            this.ext.messages = new MessageLog(this.bot, { max: 500 }).attach();
++        } catch (err) {
++            console.warn('extended_commands: message log not attached:', err?.message ?? err);
++        }
++        try {
++            this.ext.events = new EventLog(this.bot).attach();
++        } catch (err) {
++            console.warn('extended_commands: event log not attached:', err?.message ?? err);
++        }
++    }
++
++    _detachExt() {
++        if (!this.ext) return;
++        try { this.ext.messages?.detach(); } catch (err) { /* shutting down */ }
++        try { this.ext.events?.detach(); } catch (err) { /* shutting down */ }
++    }
++
++    _queuePeerMessage(channel, username, message) {
++        if (!message || username === this.name) return;
++        if (settings.only_chat_with.length > 0 && !settings.only_chat_with.includes(username)) return;
++        if (!this._peerMessages) this._peerMessages = [];
++        this._peerMessages.push({ channel, username, message: String(message) });
++        const MAX_QUEUED = 50;
++        if (this._peerMessages.length > MAX_QUEUED)
++            this._peerMessages.splice(0, this._peerMessages.length - MAX_QUEUED);
++    }
++
++    _flushPeerMessages() {
++        if (!this._peerMessages || this._peerMessages.length === 0) return '';
++        const queued = this._peerMessages;
++        this._peerMessages = [];
++        const MAX_SHOWN = 8;
++        const MAX_LINE = 160;
++        const shown = queued.slice(-MAX_SHOWN).map(m => {
++            const text = m.message.length > MAX_LINE ? m.message.slice(0, MAX_LINE) + '...' : m.message;
++            return `[${m.channel}] ${m.username}: ${text}`;
++        });
++        const skipped = queued.length - shown.length;
++        let out = 'Messages from other agents since your last turn:\n' + shown.join('\n');
++        if (skipped > 0)
++            out += `\n(${skipped} earlier message${skipped === 1 ? '' : 's'} not shown; use !readMessageLog for all.)`;
++        return out;
++    }
+     async checkTaskDone() {
+         if (this.task.data) {
+             let res = this.task.isDone();
+diff --git a/src/agent/coder.js b/src/agent/coder.js
+index ed7c579..d8e9ecf 100644
+--- a/src/agent/coder.js
++++ b/src/agent/coder.js
+@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
+ import { makeCompartment, lockdown } from './library/lockdown.js';
+ import * as skills from './library/skills.js';
+ import * as world from './library/world.js';
++import { getSkillNamespaces } from './library/index.js';
+ import { Vec3 } from 'vec3';
+ import {ESLint} from "eslint";
+ 
+@@ -175,10 +176,12 @@ export class Coder {
+         this.file_counter++;
+         
+         let write_result = await this._writeFilePromise('.' + this.fp + filename, src);
++        // With extended_commands off these are the skills.js / world.js namespaces, as before.
++        const namespaces = getSkillNamespaces();
+         const compartment = makeCompartment({
+-            skills,
++            skills: namespaces.skills,
+             log: skills.log,
+-            world,
++            world: namespaces.world,
+             Vec3,
+         });
+         const mainFn = compartment.evaluate(src);
+diff --git a/src/agent/commands/index.js b/src/agent/commands/index.js
+index 7ada040..5a14d96 100644
+--- a/src/agent/commands/index.js
++++ b/src/agent/commands/index.js
+@@ -1,6 +1,13 @@
+ import { getBlockId, getItemId } from "../../utils/mcdata.js";
+ import { actionsList } from './actions.js';
+ import { queryList } from './queries.js';
++import settings from '../settings.js';
++import * as extG1 from './ext/G1-movement.js';
++import * as extG2 from './ext/G2-blocks-building.js';
++import * as extG3 from './ext/G3-use-combat-equip.js';
++import * as extG4 from './ext/G4-items-containers.js';
++import * as extG5 from './ext/G5-perception.js';
++import * as extG6 from './ext/G6-memory-comm-meta.js';
+ 
+ let suppressNoDomainWarning = true;
+ 
+@@ -10,6 +17,37 @@ for (let command of commandList) {
+     commandMap[command.name] = command;
+ }
+ 
++// Extended (Tier 1) command set, only when settings.extended_commands is true.
++// With the flag off, commandList/commandMap/isAction are exactly as before.
++// Groups G1-G4 are actions, G5 are queries, G6 lists its own split.
++const extCommandGroups = [
++    { file: 'G1-movement', commands: extG1.commands, isAction: () => true },
++    { file: 'G2-blocks-building', commands: extG2.commands, isAction: () => true },
++    { file: 'G3-use-combat-equip', commands: extG3.commands, isAction: () => true },
++    { file: 'G4-items-containers', commands: extG4.commands, isAction: () => true },
++    { file: 'G5-perception', commands: extG5.commands, isAction: () => false },
++    { file: 'G6-memory-comm-meta', commands: extG6.commands, isAction: (name) => extG6.actionCommandNames.includes(name) },
++];
++const extActionNames = new Set();
++export const extendedCommandsEnabled = settings.extended_commands === true;
++if (extendedCommandsEnabled) {
++    for (const group of extCommandGroups) {
++        for (const command of group.commands || []) {
++            if (commandMap[command.name] !== undefined) {
++                console.warn(`extended_commands: ${command.name} from ext/${group.file}.js has the same name as an existing command; keeping the existing one.`);
++                continue;
++            }
++            const problems = validateCommandParams(command);
++            if (problems.length > 0)
++                console.warn(`extended_commands: ${problems.join(' ')}`);
++            commandList.push(command);
++            commandMap[command.name] = command;
++            if (group.isAction(command.name))
++                extActionNames.add(command.name);
++        }
++    }
++}
++
+ export function getCommand(name) {
+     return commandMap[name];
+ }
+@@ -109,18 +147,32 @@ export function parseCommandMessage(message) {
+ 
+     const params = commandParams(command);
+     const paramNames = commandParamNames(command);
+-    
+-    if (args.length !== params.length)
+-        return `Command ${command.name} was given ${args.length} args, but requires ${params.length} args.`;
++    const requiredCount = numRequiredParams(command);
++    const optionalCount = params.length - requiredCount;
+ 
+-    
+-    for (let i = 0; i < args.length; i++) {
++    if (optionalCount === 0) {
++        if (args.length !== params.length)
++            return `Command ${command.name} was given ${args.length} args, but requires ${params.length} args.`;
++    } else if (args.length < requiredCount || args.length > params.length) {
++        return `Command ${command.name} was given ${args.length} args, but requires ${requiredCount} args and accepts up to ${optionalCount} optional args (${requiredCount}-${params.length} total).`;
++    }
++
++    const givenCount = args.length;
++    for (let i = 0; i < params.length; i++) {
+         const param = params[i];
++        if (i >= givenCount) { // missing optional trailing param: use its default
++            args[i] = cloneDefault(param.default);
++            continue;
++        }
+         //Remove any extra characters
+         let arg = args[i].trim();
+         if ((arg.startsWith('"') && arg.endsWith('"')) || (arg.startsWith("'") && arg.endsWith("'"))) {
+             arg = arg.substring(1, arg.length-1);
+         }
++        if (i >= requiredCount && arg === '' && args[i].trim().startsWith('"')) { // "" for an optional param means its default
++            args[i] = cloneDefault(param.default);
++            continue;
++        }
+         
+         //Convert to the correct type
+         switch(param.type) {
+@@ -182,7 +234,7 @@ export function truncCommandMessage(message) {
+ }
+ 
+ export function isAction(name) {
+-    return actionsList.find(action => action.name === name) !== undefined;
++    return actionsList.find(action => action.name === name) !== undefined || extActionNames.has(name);
+ }
+ 
+ /**
+@@ -209,6 +261,80 @@ function numParams(command) {
+     return commandParams(command).length;
+ }
+ 
++/**
++ * Number of required (leading) params. Params marked `optional: true` only count as
++ * optional when every param after them is optional too (optional params must be trailing).
++ * @param {Object} command
++ * @returns {number}
++ */
++function numRequiredParams(command) {
++    // With extended_commands off every param is required (exact arity, as before P-1), so existing
++    // commands such as !getCraftingPlan parse and are documented exactly as before.
++    if (!extendedCommandsEnabled) return commandParams(command).length;
++    return declaredRequiredParams(command);
++}
++
++/** Required (leading) params as declared, regardless of the extended_commands flag. */
++function declaredRequiredParams(command) {
++    const params = commandParams(command);
++    let required = params.length;
++    while (required > 0 && params[required - 1].optional === true)
++        required--;
++    return required;
++}
++
++function cloneDefault(value) {
++    if (value !== null && typeof value === 'object')
++        return structuredClone(value);
++    return value;
++}
++
++/**
++ * Describes a command's params for callers that need the required/optional split.
++ * @param {Object} command
++ * @returns {{required: string[], optional: {name: string, default: any}[]}}
++ */
++export function getCommandParamInfo(command) {
++    const params = commandParams(command);
++    const names = commandParamNames(command);
++    const requiredCount = numRequiredParams(command);
++    return {
++        required: names.slice(0, requiredCount),
++        optional: names.slice(requiredCount).map((name, i) => ({ name, default: params[requiredCount + i].default })),
++    };
++}
++
++/**
++ * Checks a command definition against the argument contract. Returns a list of problems (empty if valid).
++ * @param {Object} command
++ * @returns {string[]}
++ */
++export function validateCommandParams(command) {
++    const problems = [];
++    const params = commandParams(command);
++    const names = commandParamNames(command);
++    const requiredCount = declaredRequiredParams(command);
++    for (let i = 0; i < requiredCount; i++) {
++        if (params[i].optional === true)
++            problems.push(`${command.name}: optional param '${names[i]}' is followed by a required param, so it is treated as required. Optional params must be trailing.`);
++    }
++    for (let i = requiredCount; i < params.length; i++) {
++        if (!('default' in params[i]))
++            problems.push(`${command.name}: optional param '${names[i]}' has no default (undefined will be passed).`);
++    }
++    return problems;
++}
++
++function formatDefault(value) {
++    if (typeof value === 'string')
++        return `"${value}"`;
++    if (value === undefined)
++        return 'none';
++    if (typeof value === 'object' && value !== null)
++        return JSON.stringify(value);
++    return String(value);
++}
++
+ export async function executeCommand(agent, message) {
+     let parsed = parseCommandMessage(message);
+     if (typeof parsed === 'string')
+@@ -243,6 +369,10 @@ export function getCommandDocs(agent) {
+     let docs = `\n*COMMAND DOCS\n You can use the following commands to perform actions and get information about the world. 
+     Use the commands with the syntax: !commandName or !commandName("arg1", 1.2, ...) if the command takes arguments.\n
+     Do not use codeblocks. Use double quotes for strings. Only use one command in each response, trailing commands and comments will be ignored.\n`;
++    const hasOptionalParams = commandList.some(command =>
++        !agent.blocked_actions.includes(command.name) && numRequiredParams(command) < numParams(command));
++    if (hasOptionalParams)
++        docs += `    Params marked optional can be left out from the end of the argument list; their default is used.\n`;
+     for (let command of commandList) {
+         if (agent.blocked_actions.includes(command.name)) {
+             continue;
+@@ -250,8 +380,14 @@ export function getCommandDocs(agent) {
+         docs += command.name + ': ' + command.description + '\n';
+         if (command.params) {
+             docs += 'Params:\n';
++            const requiredCount = numRequiredParams(command);
++            let index = 0;
+             for (let param in command.params) {
+-                docs += `${param}: (${typeTranslations[command.params[param].type]??command.params[param].type}) ${command.params[param].description}\n`;
++                const optionalNote = index >= requiredCount
++                    ? ` (optional, default ${formatDefault(command.params[param].default)})`
++                    : '';
++                docs += `${param}: (${typeTranslations[command.params[param].type]??command.params[param].type}) ${command.params[param].description}${optionalNote}\n`;
++                index++;
+             }
+         }
+     }
+diff --git a/src/agent/history.js b/src/agent/history.js
+index 04a72f7..59c96a9 100644
+--- a/src/agent/history.js
++++ b/src/agent/history.js
+@@ -89,6 +89,8 @@ export class History {
+                 taskStart: this.agent.task.taskStartTime,
+                 last_sender: this.agent.last_sender
+             };
++            if (this.agent.ext?.memory) // extended_commands: places, regions and notes
++                data.memory_store = this.agent.ext.memory.toJSON();
+             writeFileSync(this.memory_fp, JSON.stringify(data, null, 2));
+             console.log('Saved memory to:', this.memory_fp);
+         } catch (error) {
+diff --git a/src/agent/library/index.js b/src/agent/library/index.js
+index ae864b0..0d2e38f 100644
+--- a/src/agent/library/index.js
++++ b/src/agent/library/index.js
+@@ -1,5 +1,12 @@
+ import * as skills from './skills.js';
+ import * as world from './world.js';
++import settings from '../settings.js';
++import * as extG1 from './ext/G1-movement.js';
++import * as extG2 from './ext/G2-blocks-building.js';
++import * as extG3 from './ext/G3-use-combat-equip.js';
++import * as extG4 from './ext/G4-items-containers.js';
++import * as extG5 from './ext/G5-perception.js';
++import * as extG6 from './ext/G6-memory-comm-meta.js';
+ 
+ 
+ export function docHelper(functions, module_name) {
+@@ -15,9 +22,72 @@ export function docHelper(functions, module_name) {
+     return docArray;
+ }
+ 
++// Extended (Tier 1) library functions, used only when settings.extended_commands is true.
++// Each entry: module, the namespace each documented function goes into, and renames for
++// names that already exist in skills.js / world.js (the existing function always keeps its name).
++const EXT_LIBRARIES = [
++    { file: 'G1-movement', module: extG1, namespace: 'skills' },
++    { file: 'G2-blocks-building', module: extG2, namespace: 'skills', namespaces: { computeShapePositions: 'world' } },
++    // skills.attackEntity(bot, entity, kill) already exists; the spec's library name for T1-C12 is attackEntityUntil.
++    { file: 'G3-use-combat-equip', module: extG3, namespace: 'skills', renames: { attackEntity: 'attackEntityUntil' } },
++    { file: 'G4-items-containers', module: extG4, namespace: 'skills' },
++    { file: 'G5-perception', module: extG5, namespace: 'world' },
++    { file: 'G6-memory-comm-meta', module: extG6, namespace: 'skills' },
++];
++
++function isDocumented(fn) {
++    return typeof fn === 'function' && fn.toString().includes('/**');
++}
++
++let extEntriesCache = null;
++/**
++ * Documented ext functions as [{ namespace, name, fn, doc }]. Names that would shadow an existing
++ * skills.* / world.* function are renamed (EXT_LIBRARIES.renames) or skipped with a warning.
++ */
++function extLibraryEntries() {
++    if (extEntriesCache) return extEntriesCache;
++    const existing = { skills: new Set(Object.keys(skills)), world: new Set(Object.keys(world)) };
++    const taken = { skills: new Set(), world: new Set() };
++    const entries = [];
++    for (const lib of EXT_LIBRARIES) {
++        for (const [exportName, fn] of Object.entries(lib.module)) {
++            if (!isDocumented(fn)) continue;
++            const namespace = lib.namespaces?.[exportName] ?? lib.namespace;
++            const name = lib.renames?.[exportName] ?? exportName;
++            if (existing[namespace].has(name) || taken[namespace].has(name)) {
++                console.warn(`extended_commands: ${namespace}.${name} from library/ext/${lib.file}.js has the same name as an existing function; keeping the existing one.`);
++                continue;
++            }
++            taken[namespace].add(name);
++            const str = fn.toString();
++            let body = str.substring(str.indexOf('/**') + 3, str.indexOf('**/')).trim();
++            // Point the docstring's own examples at the namespace/name the function is exposed under.
++            body = body.replace(new RegExp(`\\b(?:skills|world)\\.${exportName}\\(`, 'g'), `${namespace}.${name}(`);
++            entries.push({ namespace, name, fn, doc: `${namespace}.${name}\n${body}` });
++        }
++    }
++    extEntriesCache = entries;
++    return entries;
++}
++
+ export function getSkillDocs() {
+     let docArray = [];
+     docArray = docArray.concat(docHelper(Object.values(skills), 'skills'));
+     docArray = docArray.concat(docHelper(Object.values(world), 'world'));
++    if (settings.extended_commands === true)
++        docArray = docArray.concat(extLibraryEntries().map(e => e.doc));
+     return docArray;
+ }
++
++/**
++ * The `skills` and `world` objects given to generated code. With extended_commands off these are the
++ * skills.js / world.js module namespaces themselves; with it on, copies with the ext functions added.
++ */
++export function getSkillNamespaces() {
++    if (settings.extended_commands !== true)
++        return { skills, world };
++    const merged = { skills: { ...skills }, world: { ...world } };
++    for (const e of extLibraryEntries())
++        merged[e.namespace][e.name] = e.fn;
++    return merged;
++}
+diff --git a/src/agent/modes.js b/src/agent/modes.js
+index fd7993e..a2c885a 100644
+--- a/src/agent/modes.js
++++ b/src/agent/modes.js
+@@ -1,4 +1,5 @@
+ import * as skills from './library/skills.js';
++import { benchLog } from '../bench/bench_log.js';
+ import * as world from './library/world.js';
+ import * as mc from '../utils/mcdata.js';
+ import settings from './settings.js'
+@@ -307,6 +308,7 @@ async function execute(mode, agent, func, timeout=-1) {
+     if (agent.self_prompter.isActive())
+         agent.self_prompter.stopLoop();
+     let interrupted_action = agent.actions.currentActionLabel;
++    benchLog('mode_activation', { mode: mode.name, interrupted_action: interrupted_action || null });
+     mode.active = true;
+     let code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {
+         await func();
+diff --git a/src/agent/self_prompter.js b/src/agent/self_prompter.js
+index 3251f0e..fb05d8f 100644
+--- a/src/agent/self_prompter.js
++++ b/src/agent/self_prompter.js
+@@ -1,3 +1,4 @@
++import { benchLog, benchKeepAlive } from '../bench/bench_log.js';
+ const STOPPED = 0
+ const ACTIVE = 1
+ const PAUSED = 2
+@@ -72,6 +73,7 @@ export class SelfPrompter {
+                     let out = `Agent did not use command in the last ${MAX_NO_COMMAND} auto-prompts. Stopping auto-prompting.`;
+                     this.agent.openChat(out);
+                     console.warn(out);
++                    benchLog('self_prompt_stopped', { reason: 'no_command_x3' });
+                     this.state = STOPPED;
+                     break;
+                 }
+@@ -87,6 +89,18 @@ export class SelfPrompter {
+     }
+ 
+     update(delta) {
++        // [bench] keep-alive: restart self-prompting if it was stopped and the agent sits idle for 10 s
++        if (benchKeepAlive() && this.state === STOPPED && this.prompt && !this.loop_active && this.agent.isIdle()) {
++            this._bench_idle = (this._bench_idle || 0) + delta;
++            if (this._bench_idle >= 10000) {
++                this._bench_idle = 0;
++                benchLog('self_prompt_restart', { reason: 'keep_alive', prompt: this.prompt });
++                this.start(this.prompt);
++                return;
++            }
++        } else {
++            this._bench_idle = 0;
++        }
+         // automatically restarts loop
+         if (this.state === ACTIVE && !this.loop_active && !this.interrupt) {
+             if (this.agent.isIdle())
+@@ -118,6 +132,7 @@ export class SelfPrompter {
+     }
+ 
+     async stop(stop_action=true) {
++        benchLog('self_prompt_stopped', { reason: 'stop_called' });
+         this.interrupt = true;
+         if (stop_action)
+             await this.agent.actions.stop();
+diff --git a/src/models/lmstudio.js b/src/models/lmstudio.js
+index 587068a..43ec0c8 100644
+--- a/src/models/lmstudio.js
++++ b/src/models/lmstudio.js
+@@ -1,5 +1,6 @@
+ import OpenAIApi from 'openai';
+ import { strictFormat } from '../utils/text.js';
++import { benchLog, benchCapturePrompt, benchMaxTokens, currentPurpose } from '../bench/bench_log.js';
+ 
+ export class LMStudio {
+     static prefix = 'lmstudio';
+@@ -12,7 +13,8 @@ export class LMStudio {
+         });
+     }
+ 
+-    async sendRequest(turns, systemMessage, stop_seq='***') {
++    // opts.signal (bench): AbortSignal from Prompter.promptConvo; aborting closes the request and LM Studio stops generating.
++    async sendRequest(turns, systemMessage, stop_seq='***', opts={}) {
+         let messages = [{ role: 'system', content: systemMessage }].concat(strictFormat(turns));
+         let model = this.model_name || 'andy-4.1';
+         let res = null;
+@@ -25,7 +27,38 @@ export class LMStudio {
+                 stop: stop_seq,
+                 ...(this.params || {})
+             };
+-            const completion = await this.openai.chat.completions.create(pack);
++            const _bench_t0 = Date.now();
++            const _bench_prompt_chars = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content).length), 0);
++            const _bench_max_tokens = benchMaxTokens(_bench_prompt_chars);
++            if (_bench_max_tokens && pack.max_tokens == null) pack.max_tokens = _bench_max_tokens;
++            let completion;
++            try {
++                completion = await this.openai.chat.completions.create(pack, opts.signal ? { signal: opts.signal } : undefined);
++            } catch (callErr) {
++                if (opts.signal?.aborted) {
++                    benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, aborted: true,
++                        latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                        max_tokens: pack.max_tokens ?? null });
++                    return '';
++                }
++                benchLog('llm_call', { purpose: currentPurpose(), model, ok: false, error: String(callErr?.message || callErr).slice(0, 500),
++                    latency_s: (Date.now() - _bench_t0) / 1000, n_messages: messages.length, prompt_chars: _bench_prompt_chars,
++                    max_tokens: pack.max_tokens ?? null });
++                throw callErr;
++            }
++            {
++                const _m = completion.choices?.[0]?.message || {};
++                const _reasoning = _m.reasoning_content || _m.reasoning || '';
++                benchLog('llm_call', { purpose: currentPurpose(), model, ok: true, latency_s: (Date.now() - _bench_t0) / 1000,
++                    prompt_tokens: completion.usage?.prompt_tokens ?? null,
++                    completion_tokens: completion.usage?.completion_tokens ?? null,
++                    reasoning_tokens: completion.usage?.completion_tokens_details?.reasoning_tokens ?? null,
++                    finish_reason: completion.choices?.[0]?.finish_reason ?? null,
++                    n_messages: messages.length, prompt_chars: _bench_prompt_chars, max_tokens: pack.max_tokens ?? null,
++                    response_chars: (_m.content || '').length, reasoning_chars: _reasoning.length,
++                    has_think_tag: (_m.content || '').includes('</think>') });
++                benchCapturePrompt({ model, request: pack, response_message: _m, usage: completion.usage ?? null });
++            }
+             if (completion.choices[0].finish_reason === 'length')
+                 throw new Error('Context length exceeded');
+             console.log('Received.');
+@@ -37,7 +70,7 @@ export class LMStudio {
+         } catch (err) {
+             if ((err.message === 'Context length exceeded' || err.code === 'context_length_exceeded') && turns.length > 1) {
+                 console.log('Context length exceeded, trying again with shorter context.');
+-                return await this.sendRequest(turns.slice(1), systemMessage, stop_seq);
++                return await this.sendRequest(turns.slice(1), systemMessage, stop_seq, opts);
+             } else {
+                 console.log(err);
+                 res = 'My brain disconnected, try again.';
+diff --git a/src/models/prompter.js b/src/models/prompter.js
+index d24b88b..690bde0 100644
+--- a/src/models/prompter.js
++++ b/src/models/prompter.js
+@@ -1,4 +1,5 @@
+ import { readFileSync, mkdirSync, writeFileSync} from 'fs';
++import { withPurpose, benchLog } from '../bench/bench_log.js';
+ import { Examples } from '../utils/examples.js';
+ import { getCommandDocs } from '../agent/commands/index.js';
+ import { SkillLibrary } from "../agent/library/skill_library.js";
+@@ -214,10 +215,23 @@ export class Prompter {
+     async promptConvo(messages) {
+         this.most_recent_msg_time = Date.now();
+         let current_msg_time = this.most_recent_msg_time;
++        // bench: from here on, any older promptConvo still waiting on the model is certain to be discarded (both
++        // discard checks compare against most_recent_msg_time), so cancel its request now instead of letting the
++        // model finish thinking for nothing. LM Studio stops generating when the HTTP request is aborted.
++        if (this._convo_abort) this._convo_abort.abort();
++        const abort = this._convo_abort = new AbortController();
++        try {
++            return await this._promptConvo(messages, current_msg_time, abort.signal);
++        } finally {
++            if (this._convo_abort === abort) this._convo_abort = null;
++        }
++    }
+ 
++    async _promptConvo(messages, current_msg_time, signal) {
+         for (let i = 0; i < 3; i++) { // try 3 times to avoid hallucinations
+             await this.checkCooldown();
+             if (current_msg_time !== this.most_recent_msg_time) {
++                benchLog('response_discarded', { when: 'before_request', attempt: i });
+                 return '';
+             }
+ 
+@@ -226,7 +240,12 @@ export class Prompter {
+             let generation;
+ 
+             try {
+-                generation = await this.chat_model.sendRequest(messages, prompt);
++                generation = await withPurpose('conversation', () => this.chat_model.sendRequest(messages, prompt, undefined, { signal }));
++                if (signal.aborted) {
++                    benchLog('response_discarded', { when: 'aborted_in_flight', attempt: i });
++                    console.warn(`${this.agent.name} received new message while generating, cancelled old request.`);
++                    return '';
++                }
+                 if (typeof generation !== 'string') {
+                     console.error('Error: Generated response is not a string', generation);
+                     throw new Error('Generated response is not a string');
+@@ -241,11 +260,13 @@ export class Prompter {
+ 
+             // Check for hallucination or invalid output
+             if (generation?.includes('(FROM OTHER BOT)')) {
++                benchLog('response_retry', { reason: 'hallucinated_other_bot', attempt: i, response_chars: generation.length });
+                 console.warn('LLM hallucinated message as another bot. Trying again...');
+                 continue;
+             }
+ 
+             if (current_msg_time !== this.most_recent_msg_time) {
++                benchLog('response_discarded', { when: 'after_generation', attempt: i, response_chars: generation.length });
+                 console.warn(`${this.agent.name} received new message while generating, discarding old response.`);
+                 return '';
+             }
+@@ -258,6 +279,7 @@ export class Prompter {
+             return generation;
+         }
+ 
++        benchLog('response_discarded', { when: 'retries_exhausted', attempt: 3 });
+         return '';
+     }
+ 
+@@ -271,7 +293,7 @@ export class Prompter {
+         let prompt = this.profile.coding;
+         prompt = await this.replaceStrings(prompt, messages, this.coding_examples);
+ 
+-        let resp = await this.code_model.sendRequest(messages, prompt);
++        let resp = await withPurpose('coding', () => this.code_model.sendRequest(messages, prompt));
+         this.awaiting_coding = false;
+         await this._saveLog(prompt, messages, resp, 'coding');
+         return resp;
+@@ -281,7 +303,7 @@ export class Prompter {
+         await this.checkCooldown();
+         let prompt = this.profile.saving_memory;
+         prompt = await this.replaceStrings(prompt, null, null, to_summarize);
+-        let resp = await this.chat_model.sendRequest([], prompt);
++        let resp = await withPurpose('memory_summary', () => this.chat_model.sendRequest([], prompt));
+         await this._saveLog(prompt, to_summarize, resp, 'memSaving');
+         if (resp?.includes('</think>')) {
+             const [_, afterThink] = resp.split('</think>')
+@@ -296,7 +318,7 @@ export class Prompter {
+         let messages = this.agent.history.getHistory();
+         messages.push({role: 'user', content: new_message});
+         prompt = await this.replaceStrings(prompt, null, null, messages);
+-        let res = await this.chat_model.sendRequest([], prompt);
++        let res = await withPurpose('bot_responder', () => this.chat_model.sendRequest([], prompt));
+         return res.trim().toLowerCase() === 'respond';
+     }
+ 
+@@ -304,7 +326,7 @@ export class Prompter {
+         await this.checkCooldown();
+         let prompt = this.profile.image_analysis;
+         prompt = await this.replaceStrings(prompt, messages, null, null, null);
+-        return await this.vision_model.sendVisionRequest(messages, prompt, imageBuffer);
++        return await withPurpose('vision', () => this.vision_model.sendVisionRequest(messages, prompt, imageBuffer));
+     }
+ 
+     async promptGoalSetting(messages, last_goals) {
+diff --git a/src/process/agent_process.js b/src/process/agent_process.js
+index c2f6c1e..10d8eca 100644
+--- a/src/process/agent_process.js
++++ b/src/process/agent_process.js
+@@ -1,4 +1,5 @@
+ import { spawn } from 'child_process';
++import { benchLog } from '../bench/bench_log.js';
+ import { fileURLToPath } from 'url';
+ import { logoutAgent } from '../mindcraft/mindserver.js';
+ 
+@@ -35,6 +36,7 @@ export class AgentProcess {
+         let last_restart = Date.now();
+         agentProcess.on('exit', (code, signal) => {
+             console.log(`Agent process exited with code ${code} and signal ${signal}`);
++            benchLog('agent_process_exit', { agent: this.name, code, signal });
+             this.running = false;
+             logoutAgent(this.name);
+ 
+@@ -50,6 +52,7 @@ export class AgentProcess {
+                     return;
+                 }
+                 console.log('Restarting agent...');
++                benchLog('agent_process_restart', { agent: this.name });
+                 this.start(true, 'Agent process restarted.', count_id, this.port);
+                 last_restart = Date.now();
+             }
