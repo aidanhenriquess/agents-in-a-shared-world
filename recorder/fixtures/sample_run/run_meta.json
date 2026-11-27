@@ -1,0 +1,62 @@
+{
+ "run_name": "w0001__base",
+ "status": "ok",
+ "t_mindcraft_start": 1795800003.0,
+ "t_measure_start": 1795800003.0,
+ "t_measure_end": 1795800090.0,
+ "t_stop_begin": 1795800090.0,
+ "k": 2,
+ "model": "haiku55_high_cache_noex",
+ "world": {
+  "pool_id": "fixture",
+  "world_id": "w0001",
+  "seed": -4172093487123456789,
+  "seed_reported": -4172093487123456789,
+  "world_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+ },
+ "world_setup": {
+  "requested": {
+   "border": {
+    "size": 512
+   }
+  },
+  "applied": {
+   "border": {
+    "size": 512
+   }
+  }
+ },
+ "spawn_layout": {
+  "layout": "ring",
+  "radius": 30
+ },
+ "recorder": {
+  "jar_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "counters": {
+   "written": 493,
+   "dropped": 0
+  }
+ },
+ "stop": {
+  "rule": "decisions_per_agent",
+  "n": 15,
+  "reason": "decisions_reached",
+  "decisions_at_stop": {
+   "agent_01": 15,
+   "agent_02": 15
+  },
+  "t_decision_n": {
+   "agent_01": 1795800088.0,
+   "agent_02": 1795800089.0
+  }
+ },
+ "campaign": {
+  "campaign_id": "fixture",
+  "condition": "base",
+  "batch": 1,
+  "attempt": 1
+ },
+ "flashback": {
+  "enabled": false
+ }
+}

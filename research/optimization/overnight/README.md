@@ -79,7 +79,8 @@ API instead of LM Studio, with the same bench runner, world, windows, arms and a
    credit or limit problem makes the API return errors; the kit then stops the API steps (below), but the Console
    limit is the only hard cap on the account.
 3. Same as for a local night: restart the Mac, plug in power, keep the lid open (or `sudo pmset -a disablesleep 1`).
-   Start the LM Studio server and load nothing: the kit loads only the embedding model (no LLM).
+   Start the LM Studio server and load nothing: the kit loads only the embedding model (no LLM). Not needed when
+   every model of the plan has `"embedding": null` (`haiku55_high_cache_noex`, `haiku55_high_cache_fixedex`; below).
 
 **Check the plan, then start it:**
 
@@ -191,6 +192,36 @@ Each model gets its own 1-agent smoke trial first. `comparison.md` then has a "P
 $ per agent-hour, $ and tokens per conversation call (uncached, cache read, cache write, output), the cache-read share
 and the behaviour columns of both layouts, with the Δ. The API per-trial table has a `layout` column. Before a model
 has a measured cost, the guard's prior for the `*_cache` entries is `cost_prior` x `cost_prior_scale` (0.83 medium, 0.86 high).
+
+**Conversation examples and no LM Studio (`haiku55_high_cache_noex`, `haiku55_high_cache_fixedex`).** The same as
+`haiku55_high_cache`, plus two optional keys of an `api_models.json` entry:
+- `"on_settings": {...}`: Mindcraft settings added to the `SETTINGS_JSON` of this model's ON-arm steps (smoke trial
+  included), after the arm's own settings and before `--settings-json` / `--on-settings-json`. The OFF arms stay the
+  pure baseline. These two set `conversation_examples` to `"none"` and `"fixed"` (Mindcraft
+  `src/models/ext/prompt_content.js`, extended_commands only; `"similar"`, the default, is the embedding/word-overlap
+  pick of 2 of the 29 balanced examples as before). `"none"`: no examples and no "Examples of how to respond:" header
+  (the `$EXAMPLES` line is left out). `"fixed"`: the same two balanced examples on every call for every agent, in the
+  same place (a self-prompted turn answered with one command, `!smeltItem`, and queued messages answered with
+  `!sendMessage`; the comment in prompt_content.js says why these two).
+- `"embedding": null`: the generated profiles have no `embedding` block, so Mindcraft has no embedding model
+  (examples are fixed or none; skill docs and `!searchDocs` go straight to their lexical ranking; no request to
+  127.0.0.1:1234, no embedding cache). The kit then calls no `lms` command and sends no request to LM Studio for
+  that model (no load, unload, `ps`, `ls`, server check; `run_stage_b`'s LM Studio listing is not fetched), and when
+  no model of the plan needs LM Studio, the preflight says `LM Studio: not used` and LM Studio need not be running.
+  `run_meta.json` records `conditions.model.embedding_available: false` and `embedding_configured: false` (whether or
+  not LM Studio runs), `api_model.embedding.configured: false`, the LM Studio records as N/A, and the setting in
+  `settings_json` / `effective_settings.merged` and the `promptContentInfo` gate (`conversation_examples_mode`), so
+  each entry has its own `condition_id`. Without these keys an entry works as before (embedding block kept, the
+  embedding model loaded in LM Studio).
+
+```bash
+./run_all.sh --plan api --models haiku55_high_cache_noex,haiku55_high_cache_fixedex --arms on --ks 10 \
+  --warmup-min 5 --measure-min 20 --max-usd 15 --dry-run      # then without --dry-run; LM Studio need not run
+```
+
+Mock check: `bash validate_api_mock.sh <paper_src> <out> no_embedding` runs both entries (K2, ON) against the fake
+API with the mock LM Studio running; it must get no request at all, the profiles have no embedding block, the agent
+logs show no embedding activity, the fake API sees no examples for `_noex` and the same two for `_fixedex`.
 
 **Other ways to run it:** `--plan core --models qwen36,haiku55` mixes both (the smoke trial comes first); `--only`
 drops the smoke trial unless you name `smoke-haiku55-K1-on`; `--smoke-warmup-s` / `--smoke-measure-s` change its

@@ -58,7 +58,7 @@ const WORDS = 'look at the stats and inventory then decide on the next command t
 
 const loaded = new Map();   // identifier -> instance
 const events = [];
-const stats = { chat: 0, embeddings: 0, done: 0, aborted: 0, errors: 0, crashed: 0 };
+const stats = { chat: 0, embeddings: 0, done: 0, aborted: 0, errors: 0, crashed: 0, requests: 0, by_path: {} }; // requests: every HTTP request but GET /stats
 const logStream = A.log ? fs.createWriteStream(A.log, { flags: 'a' }) : null;
 const evStream = A.events ? fs.createWriteStream(A.events, { flags: 'a' }) : null;
 function event(kind, data) {
@@ -238,6 +238,7 @@ const server = http.createServer((req, res) => {
     req.on('data', d => { raw += d; });
     req.on('end', () => {
         const url = req.url.split('?')[0];
+        if (url !== '/stats') { stats.requests++; const k = `${req.method} ${url}`; stats.by_path[k] = (stats.by_path[k] || 0) + 1; }
         let body = {};
         if (raw) { try { body = JSON.parse(raw); } catch { return sendJson(res, 400, { error: { message: 'bad json' } }); } }
         if (req.method === 'GET' && url === '/v1/models')

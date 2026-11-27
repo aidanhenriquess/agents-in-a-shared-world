@@ -35,6 +35,9 @@ Anthropic API models (the config's _kit.api is set; see api_models.json and over
   from the corrected record. run_meta.json gets an api_model block (provider, model, params, base URL, the embedding
   server state, where the key came from; never the key).
 - When LM Studio is not reachable (no embedding model; Mindcraft falls back to word overlap) no `lms` command runs.
+- A model with no embedding model configured (api_models.json "embedding": null; _kit.api.embedding.configured false):
+  LM Studio is not used at all. run_stage_b's LM Studio listing is not fetched (no request to its URL), no `lms`
+  command runs, and the records say N/A; conditions.model gets embedding_available false and embedding_configured false.
 """
 from __future__ import annotations
 
@@ -223,13 +226,23 @@ def api_lmstudio_models(orig, ident: str, keep: dict):
     return _models
 
 
+NOT_USED = ("N/A: no embedding model is configured for this API model (api_models.json embedding: null), so LM Studio "
+            "was not used: no request to it and no lms command")
+
+
+def no_lmstudio_models(_base_url: str) -> dict:
+    """run_stage_b's lmstudio_models() for a model that uses no LM Studio: an empty listing, without any request."""
+    return {"openai_models": {"object": "list", "data": []}}
+
+
 def api_meta_writer(write_json, keep: dict, api_block: dict):
     """write_json that puts the real LM Studio listing and the api_model block into run_meta.json."""
     def _write(path, obj, *a, **kw):
         if Path(path).name == "run_meta.json" and isinstance(obj, dict):
             if "snap" in keep:
-                obj["lmstudio_models"] = {"_note": "LM Studio's own listing (embedding model only; the LLM is an "
-                                                   "Anthropic API model, see api_model)", **keep["snap"]}
+                obj["lmstudio_models"] = {"_note": keep.get("note") or ("LM Studio's own listing (embedding model only; "
+                                                                        "the LLM is an Anthropic API model, see api_model)"),
+                                          **keep["snap"]}
             obj["api_model"] = api_block
         return write_json(path, obj, *a, **kw)
     return _write
@@ -239,6 +252,7 @@ def api_collect_conditions(orig, jsha, api: dict, model_key: str):
     """conditions.collect_conditions with the LM Studio-only parts recorded as N/A and the API model in the condition
     (condition_id recomputed)."""
     ident = api["model"]
+    configured = api.get("embedding", {}).get("configured") is not False
 
     def _collect(cfg, mk, repo, settings_json, profiles, **kw):
         res = orig(cfg, mk, repo, settings_json, profiles, **kw)
@@ -250,15 +264,21 @@ def api_collect_conditions(orig, jsha, api: dict, model_key: str):
                         "for adaptive-thinking models unless the profile params set max_tokens",
                 "profile_max_tokens": ((cfg["models"].get(mk) or {}).get("params") or {}).get("max_tokens")}
             model = dict(cond.get("model") or {})
+            # embedding_available = configured and available: false for a model with no embedding model, whether
+            # LM Studio runs or not (only a configured embedding model that LM Studio could not serve flips it)
             model.update({"api": "anthropic", "identifier": ident,
                           "load_flags": {"method": "api", "llm": LMS_NA.format(ident=ident)},
                           "embedding_available": bool(api.get("embedding", {}).get("available"))})
+            if not configured:
+                model["embedding_configured"] = False
             cond["model"] = model
             res["condition_id"] = jsha(cond, 12)
         lm = res.get("lmstudio_load")
         if isinstance(lm, dict):
             lm["lms_ps_row"] = LMS_NA.format(ident=ident)
-            if not api.get("embedding", {}).get("available"):
+            if not configured:
+                lm["embedding_ps_row"] = lm["lms_version"] = lm["lms_runtime_ls"] = NOT_USED
+            elif not api.get("embedding", {}).get("available"):
                 lm["embedding_ps_row"] = "N/A: LM Studio was not reachable; no embedding model (word-overlap examples)"
                 lm["lms_version"] = lm["lms_runtime_ls"] = "N/A: LM Studio was not reachable; lms was not called"
         return res
@@ -281,9 +301,18 @@ def setup_api(m, cfg: dict, lms_bin: str, key: str | None) -> None:
         sys.exit("bench_wrappers: a real API run must not set a base URL; refusing to run")
     m.subprocess = subprocess_with_child_env(extra)
     keep: dict = {}
-    m.lmstudio_models = api_lmstudio_models(m.lmstudio_models, ident, keep)
+    configured = api.get("embedding", {}).get("configured") is not False
+    if not configured:  # no embedding model: run_stage_b's listing is not fetched (no request to LM Studio's URL)
+        keep["note"] = NOT_USED
+        m.lmstudio_models = api_lmstudio_models(no_lmstudio_models, ident, keep)
+    else:
+        m.lmstudio_models = api_lmstudio_models(m.lmstudio_models, ident, keep)
     emb_ok = bool(api.get("embedding", {}).get("available"))
-    if emb_ok:
+    if not configured:
+        m.lms_ps = lambda: LMS_NA.format(ident=ident) + "; " + NOT_USED
+        m.lms_ps_json = lambda _ident: None
+        m.lms_run = lambda _args: None
+    elif emb_ok:
         real_ps = lms_ps_with(lms_bin)
         m.lms_ps = lambda: (LMS_NA.format(ident=ident) + ". `lms ps` (embedding model only):\n" + (real_ps() or ""))
     else:  # LM Studio not reachable: do not call lms at all (it could try to start the LM Studio service)

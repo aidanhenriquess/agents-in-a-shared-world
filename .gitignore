@@ -17,3 +17,18 @@ results/raw/_orphaned_bots/
 
 # API keys for the overnight kit (research/optimization/overnight reads ANTHROPIC_API_KEY from here)
 .env
+
+# --- public-release guards (2026-11-27, research/PUBLIC_RELEASE.md). Ignoring never untracks a file. ---
+# keys and server secrets, wherever a copy lands (server.properties holds management-server-secret)
+.env.*
+!.env.example
+keys.json
+server.properties
+# server binaries
+*.jar
+# macOS AppleDouble files (tar/zip on macOS add them)
+._*
+# dependencies, wherever a frozen tree lands
+node_modules/
+# tools/scrub_paths.py undo manifests hold the original absolute paths
+*.scrub-manifest.json

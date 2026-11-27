@@ -27,6 +27,10 @@ For an API model the kit loads no LLM (LM Studio keeps only the embedding model)
 scripts and the LM Studio variants, hands the API key only to the Mindcraft process (never written anywhere; the
 output folder is scanned for it after every step), stops on API errors that no retry fixes, and stops cleanly when
 the night's spend plus the projected cost of the remaining API steps would exceed --max-usd.
+An API model with "embedding": null in api_models.json (haiku55_high_cache_noex / _fixedex) gets profiles without an
+embedding block; its steps use no LM Studio at all, and a plan made only of such models runs no lms command, sends no
+request to LM Studio and does not need it running. "on_settings" in a model entry adds Mindcraft settings to that
+model's ON-arm steps (conversation_examples "none" / "fixed" for those two).
 """
 from __future__ import annotations
 
@@ -270,6 +274,8 @@ class Kit:
 
     def est_load(self, model: str | None = None) -> float:
         if model and self.is_api(model):
+            if not self.api_embedding(model):
+                return 0                     # nothing is loaded (no embedding model, LM Studio not used)
             return 10 if self.mock else 20   # only the embedding model is loaded
         return 30 if self.mock else 90
 
@@ -296,6 +302,24 @@ class Kit:
 
     def api_step(self, step: "Step") -> bool:
         return step.kind in ("stageB", "smoke") and self.is_api(step.model)
+
+    def api_embedding(self, model: str | None) -> bool:
+        """Does this API model's profile keep the embedding block (LM Studio's embedding model)? Yes unless its
+        api_models.json entry has "embedding": null (then Mindcraft has no embedding model and LM Studio is not used)."""
+        spec = self.api["models"].get(model or "") or {}
+        return not ("embedding" in spec and spec["embedding"] is None)
+
+    def needs_lms(self, step: "Step") -> bool:
+        """Does this step use LM Studio? Local-model steps (the LLM) and API steps of a model with an embedding model
+        do; the analysis and API steps of a model with "embedding": null do not."""
+        if step.kind == "analysis":
+            return False
+        if self.is_api(step.model):
+            return self.api_embedding(step.model)
+        return True
+
+    def plan_needs_lms(self, steps: list | None = None) -> bool:
+        return any(self.needs_lms(s) for s in (steps if steps is not None else getattr(self, "plan", [])))
 
     def est_latency(self) -> float:
         a = self.a
@@ -326,9 +350,9 @@ class Kit:
         v = getattr(self.a, "off_fixes_switches", None)
         return [x.strip() for x in v.split(",") if x.strip()] if v else list(conditions.FIX_SWITCHES)
 
-    def arm_overrides(self, arm: str, variant: str | None = None) -> dict:
-        """settings_overrides for one arm: the bench's, then the arm, then --settings-json (both arms), then
-        --on-settings-json (ON only), then a Mindcraft sim variant."""
+    def arm_overrides(self, arm: str, variant: str | None = None, model: str | None = None) -> dict:
+        """settings_overrides for one arm: the bench's, then the arm, then the API model's on_settings (api_models.json,
+        ON only), then --settings-json (both arms), then --on-settings-json (ON only), then a Mindcraft sim variant."""
         so = dict(self.cfg["mindcraft"]["settings_overrides"])
         if arm == "on":
             so["extended_commands"] = True
@@ -338,6 +362,8 @@ class Kit:
             so.update(conditions.fixes_settings(self.rules_root(), self.fix_switches()))
         else:
             raise ValueError(f"unknown arm {arm}")
+        if arm == "on" and model and self.is_api(model):
+            so.update(copy.deepcopy(self.api["models"][model].get("on_settings") or {}))  # the OFF arms stay the baseline
         if getattr(self.a, "settings_json", None):
             so.update(json.loads(self.a.settings_json))
         if arm == "on" and getattr(self.a, "on_settings_json", None):
@@ -448,10 +474,16 @@ class Kit:
             for m in dict.fromkeys(s.model for s in steps if self.api_step(s)):  # every API model, in plan order
                 spec = self.api["models"][m]
                 r_m, src_m = self.api_rate(m, "on", ledger)
+                emb = self.api_embedding(m)
                 lines.append(f"  API model {m}: {self.api_ident(m)}, params {json.dumps(spec.get('params'))}, prompt layout "
                              f"{api_kit.prompt_layout_of(spec.get('params'))}; ~${r_m * 3600:.2f} per agent-hour ({src_m}); "
-                             f"profiles = BENCH/profiles/{spec.get('profiles_from')} with the model block replaced; "
-                             "no LLM is loaded in LM Studio (only the embedding model)")
+                             f"profiles = BENCH/profiles/{spec.get('profiles_from')} with the model block replaced"
+                             + ("; no LLM is loaded in LM Studio (only the embedding model)" if emb else
+                                " and no embedding block; LM Studio is not used for this model")
+                             + (f"; ON-arm Mindcraft settings {json.dumps(spec['on_settings'])}" if spec.get("on_settings") else ""))
+            if not self.plan_needs_lms(steps):
+                lines.append("  LM Studio: not used by this plan (no embedding model, no local model): no lms command, "
+                             "no request to it; it need not be running")
         if any(s.kind == "stageB" for s in steps):
             rules = conditions.sub_setting_rules(self.rules_root())
             for arm in self.arms():
@@ -696,7 +728,7 @@ class Kit:
     def write_cfg(self, name: str, model: str, arm: str, variant: str | None, ident: str) -> Path:
         c = copy.deepcopy(self.cfg)
         c["mindcraft"]["dir"] = str(self.tree)
-        c["mindcraft"]["settings_overrides"] = self.arm_overrides(arm, variant)
+        c["mindcraft"]["settings_overrides"] = self.arm_overrides(arm, variant, model)
         c["mindcraft"]["mindserver_port"] = self.a.mindserver_port
         c["server"]["properties"]["server-port"] = str(self.a.mc_port)
         c["lmstudio"]["base_url"] = self.base_url
@@ -707,7 +739,8 @@ class Kit:
             c["lmstudio"]["enforce_context_limit"] = False
             c["lmstudio"]["concurrency_setting_as_recorded"] = (
                 f"N/A: {ident} is an Anthropic API model; no LM Studio LLM is loaded (LM Studio serves only the "
-                f"embedding model {c['lmstudio']['embedding_model']})")
+                f"embedding model {c['lmstudio']['embedding_model']})" if self.api_embedding(model) else
+                f"N/A: {ident} is an Anthropic API model with no embedding model; LM Studio is not used")
         c["models"][model]["identifier"] = ident
         c["_kit"] = {"mock": self.mock, "arm": arm, "variant": variant, "tree": str(self.tree), "out": str(self.out),
                      "tree_source": str(self.state.get("tree_source")), "kit": str(HERE),
@@ -758,7 +791,8 @@ class Kit:
     def api_profiles_dir(self, model: str, ident: str) -> Path:
         """BENCH/profiles/<profiles_from> (qwen36: same names, modes and static-first `conversing`), with each agent's
         whole model block replaced by {api, model, params} from api_models.json: no url (the SDK's default
-        https://api.anthropic.com), no sampling params. The embedding block (LM Studio's nomic model) is kept.
+        https://api.anthropic.com), no sampling params. The embedding block (LM Studio's nomic model) is kept, unless
+        the entry has "embedding": null: then it is left out (Mindcraft gets no embedding model; LM Studio not used).
         Mock mode: the model url is the fake Anthropic server, the embedding url the mock LM Studio.
         What they were written from (model block, source profiles' sha256, embedding url) is kept next to them in
         <model>.kit_spec.json and in state.json; on --resume, profiles written from anything else are moved aside
@@ -770,9 +804,12 @@ class Kit:
         block = {"api": spec["api"], "model": ident, "params": copy.deepcopy(spec.get("params") or {})}
         if self.mock:
             block["url"] = self.mock_anthropic
+        emb = self.api_embedding(model)
         want = {"model_block": block, "profiles_from": spec["profiles_from"],
                 "source_sha256": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(src.glob("*.json"))},
-                "embedding_url": self.base_url if self.mock else None}
+                "embedding_url": self.base_url if self.mock and emb else None}
+        if not emb:
+            want["embedding_block"] = "left out (api_models.json embedding: null)"
         spec_path = d / f"{model}.kit_spec.json"
         if dst.exists():
             try:
@@ -793,11 +830,14 @@ class Kit:
             prof = json.loads(f.read_text())
             if f.name.startswith("agent_") and isinstance(prof.get("model"), dict):
                 prof["model"] = copy.deepcopy(block)   # replaced, not merged (no url, temperature or other leftovers)
-                if self.mock and isinstance(prof.get("embedding"), dict):
+                if not emb:
+                    prof.pop("embedding", None)        # no embedding model: Mindcraft never calls LM Studio
+                elif self.mock and isinstance(prof.get("embedding"), dict):
                     prof["embedding"]["url"] = self.base_url
             elif f.name == "profiles_meta.json":
                 prof.update({"model_key": model, "identifier": ident, "api": spec["api"],
-                             "derived_from": f"profiles/{spec['profiles_from']} (model block replaced by the overnight kit)",
+                             "derived_from": f"profiles/{spec['profiles_from']} (model block replaced by the overnight kit"
+                                             + ("" if emb else "; embedding block left out") + ")",
                              "model_block": block})
             (dst / f.name).write_text(json.dumps(prof, indent=4) + "\n")
         text = "".join(p.read_text() for p in dst.glob("*.json"))
@@ -814,8 +854,20 @@ class Kit:
     def prepare_api(self, model: str) -> str:
         """API step: no LLM. If LM Studio answers: unload all, load only the embedding model, and make sure no LLM is
         resident. If it does not answer: warn, call no lms command, and record it (Mindcraft falls back to word-overlap
-        example selection). Returns the API model id."""
+        example selection). A model with "embedding": null (api_models.json) has no embedding model: LM Studio is not
+        used, so nothing is asked of it (no request, no lms command) and embedding_available is false whether it runs or
+        not. Returns the API model id."""
         ident = self.api_ident(model)
+        if not self.api_embedding(model):
+            self.api_lms_ok = False   # no unload after the step either
+            self.emb_state = {"configured": False, "available": False, "server": None, "model": None,
+                              "reason": "no embedding model configured (api_models.json embedding: null); LM Studio "
+                                        "is not used"}
+            self.last_load = {"method": "api", "provider": "anthropic",
+                              "llm": f"N/A: {ident} runs on the Anthropic API; no LM Studio LLM is loaded",
+                              "embedding_argv": None}
+            self.log(f"  {model}: no embedding model configured; LM Studio is not used (no lms command, no request)")
+            return ident
         emb = self.cfg["lmstudio"]["embedding_model"]
         st: dict = {"server": self.base_url, "model": emb, "available": False}
         ids = self.listed_ids()
@@ -1298,16 +1350,23 @@ class Kit:
         item("OK" if nv and nv.startswith("22.") else "FAIL", "node", f"v{nv}")
         java = resolve_java(self.cfg)
         item("OK" if java else "FAIL", "java", str(java))
-        # an API-only plan needs LM Studio only for the embedding model; without it Mindcraft uses word overlap
+        # an API-only plan needs LM Studio only for the embedding model; without it Mindcraft uses word overlap. A plan
+        # whose every step is an API model with "embedding": null does not use LM Studio at all: no lms call, no request
         needs_lms = any(s.kind in ("stageB", "latency", "sim", "probe") and not self.is_api(s.model) for s in self.plan)
+        uses_lms = self.plan_needs_lms()
         miss = "FAIL" if needs_lms else "WARN"
-        item("OK" if Path(self.lms).exists() else miss, "lms CLI", self.lms + (" (MOCK)" if self.mock else ""))
-        ids = self.listed_ids()
-        item("OK" if ids is not None else miss, "LM Studio server" + (" (MOCK)" if self.mock else ""),
-             f"{self.base_url} answers; loaded now: {ids}" if ids is not None else f"{self.base_url} does not answer "
-             "(start LM Studio and its server: lms server start)" + ("" if needs_lms else
-             "; API trials then run without the embedding model (word-overlap example selection, recorded)"))
-        if not self.mock and (ids is not None or needs_lms):
+        if not uses_lms:
+            item("OK", "LM Studio", "not used: every model of the plan runs on the Anthropic API with no embedding model "
+                 "(api_models.json embedding: null); no lms command, no request to LM Studio, it need not run")
+            ids = None
+        else:
+            item("OK" if Path(self.lms).exists() else miss, "lms CLI", self.lms + (" (MOCK)" if self.mock else ""))
+            ids = self.listed_ids()
+            item("OK" if ids is not None else miss, "LM Studio server" + (" (MOCK)" if self.mock else ""),
+                 f"{self.base_url} answers; loaded now: {ids}" if ids is not None else f"{self.base_url} does not answer "
+                 "(start LM Studio and its server: lms server start)" + ("" if needs_lms else
+                 "; API trials then run without the embedding model (word-overlap example selection, recorded)"))
+        if uses_lms and not self.mock and (ids is not None or needs_lms):
             rc, out = self.lms_cmd("ls", timeout=60)
             for m in self.models():
                 if self.is_api(m):
@@ -1678,7 +1737,8 @@ class Kit:
                     ok, msg = False, f"{type(e).__name__}: {e}"
                 finally:
                     self.cleanup_processes(f"after {step.name}")
-                    if not self.api_step(step) or self.api_lms_ok:  # API step without LM Studio: no lms call
+                    # API step without LM Studio (not reachable, or no embedding model configured): no lms call
+                    if not self.api_step(step) or (self.api_lms_ok and self.needs_lms(step)):
                         try:
                             self.unload_all()
                         except Exception as e:  # noqa: BLE001

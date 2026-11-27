@@ -1,5 +1,5 @@
 {
-  "_comment": "Anthropic API models for the overnight kit. Kit-side only: bench.config.json and setup/gen_profiles.py stay LM Studio only. For a step of one of these models the kit adds models.<key> to the config it writes for that step, and builds the agent profiles from BENCH/profiles/<profiles_from> with the whole model block replaced by {api, model, params} (no url: the SDK's default https://api.anthropic.com; in --mock mode the fake server's URL). Edit params here to change effort (thinking stays adaptive; claude.js never disables it). params.prompt_layout \"state_after_history\" (the *_cache entries; research/optimization/cache-layout.md) is a claude.js wrapper-only param: conversation requests send the static prompt as system (cached), the history (cached up to its last block) and then the per-call state as a {role: system} message; the same text as the default layout. It is in the profiles and in run_meta.json (conditions.model.params, api_model.params), so it gets its own condition_id. cost_prior_scale (default 1): the cost_prior below times this, for the dry-run estimate and the guard before a measured cost exists (the replay estimates of research/optimization/cache-layout.md at K10: 0.83 at effort medium, 0.86 at effort high).",
+  "_comment": "Anthropic API models for the overnight kit. Kit-side only: bench.config.json and setup/gen_profiles.py stay LM Studio only. For a step of one of these models the kit adds models.<key> to the config it writes for that step, and builds the agent profiles from BENCH/profiles/<profiles_from> with the whole model block replaced by {api, model, params} (no url: the SDK's default https://api.anthropic.com; in --mock mode the fake server's URL). Edit params here to change effort (thinking stays adaptive; claude.js never disables it). params.prompt_layout \"state_after_history\" (the *_cache entries; research/optimization/cache-layout.md) is a claude.js wrapper-only param: conversation requests send the static prompt as system (cached), the history (cached up to its last block) and then the per-call state as a {role: system} message; the same text as the default layout. It is in the profiles and in run_meta.json (conditions.model.params, api_model.params), so it gets its own condition_id. cost_prior_scale (default 1): the cost_prior below times this, for the dry-run estimate and the guard before a measured cost exists (the replay estimates of research/optimization/cache-layout.md at K10: 0.83 at effort medium, 0.86 at effort high). on_settings (optional): Mindcraft settings added to the SETTINGS_JSON of this model's ON-arm steps (smoke trial included), after the arm's own settings and before --settings-json / --on-settings-json; the OFF arms stay the pure baseline. The *_noex / *_fixedex entries set conversation_examples \"none\" / \"fixed\" (mindcraft-ce/src/models/ext/prompt_content.js; extended_commands only). embedding (optional): null = the generated profiles have no embedding block, so Mindcraft has no embedding model (examples by word overlap, or none / fixed; skill docs and !searchDocs lexical) and the kit makes no lms call and no request to LM Studio for this model; LM Studio need not run when no model of the plan needs it. Not set = the profiles keep the embedding block of profiles_from (LM Studio nomic) and the kit loads the embedding model as before.",
   "models": {
     "haiku55": {
       "label": "Claude Haiku 5.5 (Anthropic API)",
@@ -34,6 +34,28 @@
       "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"},
       "profiles_from": "qwen36",
       "cost_prior_scale": 0.86
+    },
+    "haiku55_high_cache_noex": {
+      "label": "Claude Haiku 5.5 (Anthropic API), effort high, cache-friendly prompt layout, no conversation examples, no embedding model",
+      "api": "anthropic",
+      "identifier": "claude-haiku-5-5",
+      "prompt_order": "static_first",
+      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"},
+      "profiles_from": "qwen36",
+      "cost_prior_scale": 0.86,
+      "on_settings": {"conversation_examples": "none"},
+      "embedding": null
+    },
+    "haiku55_high_cache_fixedex": {
+      "label": "Claude Haiku 5.5 (Anthropic API), effort high, cache-friendly prompt layout, the same 2 conversation examples on every call, no embedding model",
+      "api": "anthropic",
+      "identifier": "claude-haiku-5-5",
+      "prompt_order": "static_first",
+      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"},
+      "profiles_from": "qwen36",
+      "cost_prior_scale": 0.86,
+      "on_settings": {"conversation_examples": "fixed"},
+      "embedding": null
     }
   },
   "pricing": {

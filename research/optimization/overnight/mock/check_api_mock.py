@@ -3,8 +3,8 @@
 
   CHECK_FAKE_KEY=<the fake key> python check_api_mock.py <scenario> <out_dir> <fake_api_stats.json> [<mock_lms_events.jsonl>]
 
-Scenarios: main, guard_boundary, guard_mid, key_leak, no_lmstudio, rate_limits, smoke_transient, cache_layout. The fake
-key comes from the environment and is never printed or written.
+Scenarios: main, guard_boundary, guard_mid, key_leak, no_lmstudio, rate_limits, smoke_transient, cache_layout,
+no_embedding. The fake key comes from the environment and is never printed or written.
 """
 from __future__ import annotations
 
@@ -95,6 +95,98 @@ def api_meta_checks(name: str, meta: dict, emb_available: bool, params: dict | N
           f"(condition_id {meta.get('condition_id')})")
 
 
+# conversation_examples "fixed" (mindcraft-ce/src/models/ext/prompt_content.js FIXED_EXAMPLE_FIRST_TURNS), as the fake API
+# logs them: the first line of "Example 1:" and "Example 2:" (src/utils/text.js stringifyTurns)
+FIXED_FIRST_LINES = ["System output: You are self-prompting with the goal: 'Make iron ingots'. Respond:",
+                     "System output: Messages since your last turn:"]
+NO_EMB = {"haiku55_high_cache_noex": "none", "haiku55_high_cache_fixedex": "fixed"}
+
+
+def no_embedding_checks(out: Path, state: dict, log: str, steps: dict, metas: dict) -> None:
+    """haiku55_high_cache_noex / _fixedex (api_models.json embedding: null, on_settings conversation_examples none /
+    fixed), K2 ON trials with the mock LM Studio running: LM Studio (the mock standing in for 127.0.0.1:1234) gets no
+    request at all, from the kit, the bench runner or Mindcraft."""
+    want = [f"smoke-{m}-K1-on" for m in NO_EMB] + [f"B-{m}-K2-on" for m in NO_EMB]
+    check(all(steps.get(s, {}).get("status") == "done" for s in want), f"all steps done {[(s, steps.get(s, {}).get('status')) for s in want]}")
+    check("ALL DONE" in log and "failed steps: none" in log, "kit finished with no failed step")
+    lst = json.loads((out / "mock_lms_stats.json").read_text()) if (out / "mock_lms_stats.json").exists() else {}
+    check(lst.get("requests") == 0 and lst.get("embeddings") == 0 and lst.get("chat") == 0 and not lst.get("loaded"),
+          f"mock LM Studio (standing in for 127.0.0.1:1234) got no request at all: {lst.get('requests')} requests "
+          f"{lst.get('by_path')}, {lst.get('embeddings')} embeddings, loaded {lst.get('loaded')}")
+    pw = (out / "port1234_watch.txt").read_text() if (out / "port1234_watch.txt").exists() else ""
+    # listen mode: every connection; lsof mode (LM Studio was running): connections of node or python processes
+    conns = [ln for ln in pw.splitlines() if ln.startswith("CONNECTION")
+             or (ln.startswith("LSOF") and len(ln.split()) > 2 and ln.split()[2].lower().startswith(("node", "python")))]
+    check(pw.startswith("MODE") and not conns,
+          f"127.0.0.1:1234: no connection during the scenario ({pw.splitlines()[0] if pw else 'no watch file'}; {conns[:2]})")
+    lms_lines = [ln for ln in log.splitlines() if "]   lms " in ln or ln.startswith("  lms ")]
+    check(not lms_lines and "[OK] LM Studio: not used" in log, f"the kit ran no lms command and says LM Studio is not used {lms_lines[:2]}")
+    lay = {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"}
+    ids = {}
+    for m, mode in NO_EMB.items():
+        prof = sorted((out / "profiles" / "api" / m).glob("agent_*.json"))
+        ps = [json.loads(p.read_text()) for p in prof]
+        check(len(ps) == 10 and all("embedding" not in p and p["model"] == {"api": "anthropic", "model": "claude-haiku-5-5",
+              "params": lay, "url": (state.get("args") or {}).get("mock_anthropic")} for p in ps),
+              f"{m}: 10 profiles with no embedding block, model block of haiku55_high_cache")
+        for name, meta in metas.items():
+            if f"/{m}_K" not in "/" + name:
+                continue
+            api_meta_checks(name, meta, False, lay)
+            cm = (meta.get("conditions") or {}).get("model") or {}
+            eff = meta.get("effective_settings") or {}
+            pci = (eff.get("gates") or {}).get("promptContentInfo") or {}
+            lm = meta.get("lmstudio_load") or {}
+            check(cm.get("embedding_available") is False and cm.get("embedding_configured") is False
+                  and ((meta.get("api_model") or {}).get("embedding") or {}).get("configured") is False
+                  and str(lm.get("embedding_ps_row", "")).startswith("N/A: no embedding model")
+                  and "no embedding model" in str(meta.get("lms_ps")),
+                  f"{name}: embedding not configured and not available, LM Studio records N/A (not used)")
+            check((meta.get("settings_json") or {}).get("conversation_examples") == mode
+                  and (eff.get("merged") or {}).get("conversation_examples") == mode
+                  and (meta.get("conditions") or {}).get("settings", {}).get("conversation_examples") == mode
+                  and pci.get("conversation_examples_mode") == mode,
+                  f"{name}: conversation_examples {mode} in settings_json, effective_settings, conditions and the "
+                  f"promptContentInfo gate {pci.get('conversation_examples_mode')}")
+            if name.startswith("stageB/"):
+                ids[m] = meta.get("condition_id")
+            run = out / name
+            ev = [json.loads(x) for p in sorted((run / "mindcraft").glob("*.jsonl")) for x in p.read_text().splitlines()
+                  if x.strip()]
+            emb_ev = [e for e in ev if e.get("event") == "embedding_cache"]
+            ce = [e for e in ev if e.get("event") == "conversation_examples"]
+            n_agents = len(list((run / "mindcraft").glob("agent_*.jsonl")))
+            check(not emb_ev and len(ce) >= n_agents > 0 and all(e.get("mode") == mode and e.get("embedding_model") is False for e in ce),
+                  f"{name}: agent logs: no embedding_cache event, {len(ce)} conversation_examples events "
+                  f"(mode {mode}, embedding_model false)")
+            con = (run / "mindcraft_console.log").read_text(errors="replace") if (run / "mindcraft_console.log").exists() else ""
+            bad = [x for x in ("Error with embedding model", "selected examples:", "127.0.0.1:1234", "embeddings")
+                   if x in con]
+            check(con and "Received." in con and not bad,
+                  f"{name}: Mindcraft console has API replies and no embedding activity or example selection {bad}")
+    check(len(ids) == 2 and len(set(ids.values())) == 2, f"the two entries get different condition_ids {ids}")
+    # what the fake API received: no examples at all for _noex, the same two on every call for _fixedex
+    reqs = [json.loads(x) for x in (out / "mock_api_requests.jsonl").read_text().splitlines() if x.strip()]
+    spans = {}
+    for name, meta in metas.items():
+        for m in NO_EMB:
+            if f"/{m}_K" in "/" + name:
+                spans[name] = (m, meta.get("started") or 0, meta.get("t_end") or 1e18)
+    seen = {m: [] for m in NO_EMB}
+    for r in reqs:
+        if r.get("purpose") != "conversation":
+            continue
+        for _, (m, t0, t1) in spans.items():
+            if t0 <= r.get("t", 0) <= t1:
+                seen[m].append(r.get("examples"))
+    noex, fixed = seen["haiku55_high_cache_noex"], seen["haiku55_high_cache_fixedex"]
+    check(noex and all(e is None for e in noex), f"fake API: {len(noex)} _noex conversation requests, none with an "
+          "\"Examples of how to respond:\" block")
+    check(fixed and all(e == FIXED_FIRST_LINES for e in fixed),
+          f"fake API: {len(fixed)} _fixedex conversation requests, each with the same two examples "
+          f"{sorted({json.dumps(e) for e in fixed})[:3]}")
+
+
 def main() -> int:
     scenario, out, stats_p = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
     events_p = Path(sys.argv[4]) if len(sys.argv) > 4 and sys.argv[4] else None
@@ -113,8 +205,11 @@ def main() -> int:
     if events_p and events_p.exists():
         ev = [json.loads(x) for x in events_p.read_text().splitlines() if x.strip()]
         loads = [e for e in ev if e.get("kind") == "load"]
-        check(loads and all(e.get("modelKey") == "text-embedding-nomic-embed-text-v1.5" for e in loads),
-              f"mock LM Studio: {len(loads)} loads, all of them the embedding model (no LLM ever loaded)")
+        if scenario == "no_embedding":
+            check(not ev, f"mock LM Studio: no load, unload or other event ({len(ev)} events)")
+        else:
+            check(loads and all(e.get("modelKey") == "text-embedding-nomic-embed-text-v1.5" for e in loads),
+                  f"mock LM Studio: {len(loads)} loads, all of them the embedding model (no LLM ever loaded)")
     if scenario == "main":
         want = ["smoke-haiku55-K1-on", "B-haiku55-K10-on", "B-haiku55-K10-off", "B-haiku55-K3-off", "B-haiku55-K3-on"]
         check(all(steps.get(s, {}).get("status") == "done" for s in want), f"all API steps done {[(s, steps.get(s, {}).get('status')) for s in want]}")
@@ -269,6 +364,8 @@ def main() -> int:
               and "**Δ state_after_history vs default**" in cmp and "state_after_history (haiku55_cache)" in cmp,
               "comparison.md has the Prompt layout table with the Δ row")
         check("| layout |" in cmp, "the API per-trial table has the layout column")
+    elif scenario == "no_embedding":
+        no_embedding_checks(out, state, log, steps, metas)
     print(f"== {scenario}: {'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     return 1 if FAILS else 0
 

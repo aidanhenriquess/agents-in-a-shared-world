@@ -23,6 +23,13 @@
 9. The cache-friendly prompt layout entries (haiku55_cache, haiku55_high_cache; research/optimization/cache-layout.md):
    each is its partner plus params.prompt_layout, the plan and the dry run list them, the profiles carry the param,
    the cost prior is scaled, every model gets its own condition_id, and the analysis pairs the two layouts.
+10. The entries without LM Studio (haiku55_high_cache_noex / _fixedex: api_models.json "embedding": null, on_settings
+   conversation_examples "none" / "fixed"): each is haiku55_high_cache plus those two keys; the ON arm gets the setting
+   and the OFF arm does not; the profiles have no embedding block; a plan of only these needs no LM Studio, its dry run
+   names no lms step, prepare_api calls no lms command and no URL, and run_stage_b's preflight through bench_wrappers
+   sends no request to LM Studio's URL and runs no lms (a counting listener and a recording lms stand-in; the same
+   preflight for haiku55_high_cache does reach them); the condition record has the setting, embedding_available false
+   and embedding_configured false, and each entry gets its own condition_id.
 """
 from __future__ import annotations
 
@@ -787,6 +794,196 @@ def test_layout() -> None:
         check(analyze.layout_section(rows[:1]) == [], "no Prompt layout table without a pair")
 
 
+def test_no_embedding() -> None:
+    """10. haiku55_high_cache_noex / _fixedex: no embedding model, no LM Studio, conversation_examples none / fixed."""
+    print("10. API models without LM Studio (haiku55_high_cache_noex, haiku55_high_cache_fixedex)")
+    import os
+    import socket
+    import threading
+    import api_kit as K
+    import bench_wrappers as W
+    sys.path.insert(0, str(BENCH / "common"))
+    import conditions as C
+    api = K.load_api_models()
+    base = api["models"]["haiku55_high_cache"]
+    modes = {"haiku55_high_cache_noex": "none", "haiku55_high_cache_fixedex": "fixed"}
+    for key, mode in modes.items():
+        a = api["models"].get(key) or {}
+        same = {k: v for k, v in a.items() if k not in ("label", "on_settings", "embedding")} == \
+            {k: v for k, v in base.items() if k != "label"}
+        check(same and a.get("on_settings") == {"conversation_examples": mode} and "embedding" in a and a["embedding"] is None,
+              f"api_models.json {key} = haiku55_high_cache + on_settings conversation_examples {mode} + embedding null")
+    plan_models = "haiku55_high_cache_noex,haiku55_high_cache_fixedex"
+    kit = overnight.Kit(_ns(plan="api", models=plan_models, arms="on", ks="10", warmup_min=5, measure_min=20))
+    steps = kit.build_plan()
+    check([s.name for s in steps] == ["smoke-haiku55_high_cache_noex-K1-on", "smoke-haiku55_high_cache_fixedex-K1-on",
+                                      "B-haiku55_high_cache_noex-K10-on", "B-haiku55_high_cache_fixedex-K10-on", "analysis"],
+          f"plan for the real test {[s.name for s in steps]}")
+    mixed = overnight.Kit(_ns(plan="api", models=plan_models + ",haiku55_high_cache", arms="on", ks="10"))
+    local = overnight.Kit(_ns(plan="core", models="qwen36,haiku55_high_cache_noex", ks="10"))
+    check(not kit.api_embedding("haiku55_high_cache_noex") and kit.api_embedding("haiku55_high_cache")
+          and not kit.plan_needs_lms(steps) and mixed.plan_needs_lms(mixed.build_plan())
+          and local.plan_needs_lms(local.build_plan()),
+          "LM Studio is needed only by a local model or an API model with an embedding model")
+    check(kit.est_load("haiku55_high_cache_noex") == 0 and kit.est_load("haiku55_high_cache") > 0,
+          "no load time for a model without an embedding model")
+    on = kit.arm_overrides("on", None, "haiku55_high_cache_noex")
+    off = kit.arm_overrides("off", None, "haiku55_high_cache_noex")
+    check(on.get("conversation_examples") == "none" and on.get("extended_commands") is True
+          and "conversation_examples" not in off and off == kit.arm_overrides("off")
+          and "conversation_examples" not in kit.arm_overrides("on")
+          and kit.arm_overrides("on", None, "haiku55_high_cache") == kit.arm_overrides("on"),
+          "on_settings reach only that model's ON arm; the OFF arm stays the pure baseline; other models unchanged")
+    r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--models", plan_models,
+                        "--arms", "on", "--ks", "10", "--warmup-min", "5", "--measure-min", "20", "--max-usd", "15"],
+                       capture_output=True, text=True)
+    out = r.stdout
+    check(r.returncode == 0 and "LM Studio: not used by this plan" in out and "only the embedding model" not in out
+          and not re.search(r"\blms (load|unload|ps|ls)\b", out) and out.count("no embedding block") == 2
+          and '"conversation_examples": "none"' in out and '"conversation_examples": "fixed"' in out,
+          "dry run of the real-test plan: no lms step, LM Studio not used, both models with their setting")
+    with tempfile.TemporaryDirectory() as td:
+        real = overnight.Kit(_ns(plan="api", models=plan_models, out=str(Path(td) / "real"), mc_port=25999, mindserver_port=8999))
+        real.log = lambda msg="": None
+        calls = []
+        real.listed_ids = lambda: calls.append("listed_ids")
+        real.lms_cmd = lambda *a, **k: (calls.append(("lms",) + a), (0, ""))[1]
+        ident = real.prepare_api("haiku55_high_cache_noex")
+        check(ident == "claude-haiku-5-5" and not calls and real.api_lms_ok is False
+              and real.emb_state.get("configured") is False and real.emb_state.get("available") is False
+              and real.last_load.get("embedding_argv") is None,
+              f"prepare_api: no lms command, no LM Studio URL, recorded as not configured {calls} {real.emb_state}")
+        cfgp = real.write_cfg("B-haiku55_high_cache_noex-K2-on", "haiku55_high_cache_noex", "on", None, ident)
+        c = json.loads(cfgp.read_text())
+        check(c["mindcraft"]["settings_overrides"].get("conversation_examples") == "none"
+              and c["_kit"]["api"]["embedding"]["configured"] is False
+              and "LM Studio is not used" in c["lmstudio"]["concurrency_setting_as_recorded"],
+              "step config: the setting in settings_overrides, embedding not configured, LM Studio N/A")
+        d = real.api_profiles_dir("haiku55_high_cache_noex", ident) / "haiku55_high_cache_noex"
+        src = BENCH / "profiles" / "qwen36"
+        bad = []
+        for p in sorted(d.glob("agent_*.json")):
+            a, b = json.loads(p.read_text()), json.loads((src / p.name).read_text())
+            if "embedding" in a or a["model"] != {"api": "anthropic", "model": ident, "params": base["params"]}:
+                bad.append(p.name)
+            if {k: v for k, v in a.items() if k != "model"} != {k: v for k, v in b.items() if k not in ("model", "embedding")}:
+                bad.append(p.name + " (other keys)")
+        hc = real.api_profiles_dir("haiku55_high_cache", ident) / "haiku55_high_cache"
+        check(len(list(d.glob("agent_*.json"))) == 10 and not bad and "embedding" in json.loads((hc / "agent_01.json").read_text())
+              and "embedding_block" in json.loads((d.parent / "haiku55_high_cache_noex.kit_spec.json").read_text()),
+              f"profiles: qwen36 without the embedding block (haiku55_high_cache keeps it) {bad[:3]}")
+        mk = overnight.Kit(_ns(plan="api", models=plan_models, out=str(Path(td) / "mock"), mock="http://127.0.0.1:18999/v1",
+                               mock_anthropic="http://127.0.0.1:18998"))
+        pm = json.loads((mk.api_profiles_dir("haiku55_high_cache_fixedex", ident) / "haiku55_high_cache_fixedex"
+                         / "agent_02.json").read_text())
+        check("embedding" not in pm and pm["model"].get("url") == "http://127.0.0.1:18998",
+              "mock profiles: fake API url, no embedding block")
+
+        # run_stage_b's preflight through bench_wrappers (dry run): LM Studio's URL is a listener that counts connections,
+        # the lms CLI a stand-in that records its calls. The noex step must reach neither; haiku55_high_cache does.
+        hits = []
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(16)
+        port = srv.getsockname()[1]
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    return
+                hits.append(1)
+                try:
+                    conn.recv(4096)
+                    conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\n"
+                                 b"Connection: close\r\n\r\n{\"data\":[]}")
+                except OSError:
+                    pass
+                finally:
+                    conn.close()
+        threading.Thread(target=serve, daemon=True).start()
+        lms_log = Path(td) / "lms_calls.txt"
+        fake_lms = Path(td) / "lms"
+        fake_lms.write_text(f"#!/bin/sh\necho \"$@\" >> '{lms_log}'\necho '[]'\n")
+        fake_lms.chmod(0o755)
+        results = {}
+        for key in ("haiku55_high_cache_noex", "haiku55_high_cache"):
+            k2 = overnight.Kit(_ns(plan="api", models=key, out=str(Path(td) / f"w_{key}"), mc_port=25999, mindserver_port=8999))
+            k2.log = lambda msg="": None
+            k2.api_key, k2.api_key_source = "sk-ant-FAKE-selftest-0123456789abcdef", "test"
+            if key == "haiku55_high_cache":   # as prepare_api records it when LM Studio serves the embedding model
+                k2.emb_state = {"server": f"http://127.0.0.1:{port}/v1", "model": "nomic", "available": True}
+                k2.last_load = {"method": "api", "llm": "N/A", "embedding_argv": ["load", "nomic", "-y"]}
+            else:
+                def refuse(*a, **k):
+                    raise AssertionError("LM Studio asked")
+                k2.lms_cmd = refuse
+                k2.listed_ids = refuse
+                k2.prepare_api(key)
+            cp = k2.write_cfg(f"B-{key}-K2-on", key, "on", None, ident)
+            c2 = json.loads(cp.read_text())
+            c2["lmstudio"]["base_url"] = f"http://127.0.0.1:{port}/v1"
+            c2["mindcraft"]["dir"] = str(overnight.REPO)
+            (Path(td) / f"c_{key}.json").write_text(json.dumps(c2))
+            pd = k2.api_profiles_dir(key, ident)
+            before = len(hits)
+            lms_log.write_text("")
+            r = subprocess.run([sys.executable, str(HERE / "bench_wrappers.py"), "stage_b", "--cfg", str(Path(td) / f"c_{key}.json"),
+                                "--out-root", str(Path(td) / f"wout_{key}"), "--server-dir", str(Path(td) / "srv"),
+                                "--profiles-dir", str(pd), "--lms-bin", str(fake_lms), "--key-stdin", "--", "--model", key,
+                                "--k", "2", "--dry-run"],
+                               capture_output=True, text=True, timeout=300, input="sk-ant-FAKE-k\n",
+                               env={k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")})
+            o = r.stdout + r.stderr
+            probs = o.split("PREFLIGHT PROBLEMS:")[1].split("(dry run")[0] if "PREFLIGHT PROBLEMS:" in o else ""
+            results[key] = (r.returncode, len(hits) - before, lms_log.read_text().strip(), probs, o[-400:])
+        srv.close()
+        rc, n, lc, probs, tail = results["haiku55_high_cache_noex"]
+        check(rc == 0 and n == 0 and lc == "" and "does not list" not in probs and "profile missing" not in probs
+              and "conversing prompt differs" not in probs,
+              f"run_stage_b preflight for haiku55_high_cache_noex: 0 connections to LM Studio's URL, no lms call, "
+              f"profiles accepted (rc {rc}, {n} connections, lms calls {lc!r})" + ("" if rc == 0 else f" {tail}"))
+        rc2, n2, _, _, _ = results["haiku55_high_cache"]
+        check(rc2 == 0 and n2 >= 1, f"control: the same preflight for haiku55_high_cache does reach LM Studio's URL "
+              f"({n2} connections), so the counter works")
+
+        # the condition record (bench_wrappers' API wrapper over common/conditions.py)
+        cfg = json.loads((BENCH / "bench.config.json").read_text())
+        cfg_api = json.loads(json.dumps(cfg))
+        ids, recs = {}, {}
+        for key in ("haiku55_high_cache", *modes):
+            k3 = overnight.Kit(_ns(plan="api", models=key, out=str(Path(td) / "cond")))
+            k3.log = lambda msg="": None
+            profs = sorted((k3.api_profiles_dir(key, ident) / key).glob("agent_*.json"))[:2]
+            cfg_api["models"][key] = {**api["models"][key], "identifier": ident}
+            emb = {"configured": False, "available": False} if key in modes else {"available": True}
+            wrapped = W.api_collect_conditions(C.collect_conditions, C._jsha, {"model": ident, "embedding": emb}, key)
+            rec = wrapped(cfg_api, key, overnight.REPO, k3.arm_overrides("on", None, key), [str(x) for x in profs],
+                          bench_root=BENCH, tick_rate=20)
+            ids[key], recs[key] = rec["condition_id"], rec
+        bad = []
+        for key, mode in modes.items():
+            rec = recs[key]
+            cm = rec["conditions"]["model"]
+            pci = (rec["effective_settings"].get("gates") or {}).get("promptContentInfo") or {}
+            if not (rec["effective_settings"]["merged"].get("conversation_examples") == mode
+                    and rec["conditions"]["settings"].get("conversation_examples") == mode
+                    and pci.get("conversation_examples_mode") == mode
+                    and cm.get("embedding_available") is False and cm.get("embedding_configured") is False
+                    and rec["conditions"]["profiles"][0]["embedding"] == {"name": None}
+                    and str(rec["lmstudio_load"].get("embedding_ps_row", "")).startswith("N/A: no embedding model")):
+                bad.append((key, pci, cm))
+        hrec = recs["haiku55_high_cache"]
+        hcm = hrec["conditions"]["model"]
+        hpci = (hrec["effective_settings"].get("gates") or {}).get("promptContentInfo") or {}
+        check(not bad and "embedding_configured" not in hcm and hcm.get("embedding_available") is True
+              and "conversation_examples_mode" not in hpci and "conversation_examples" not in hrec["conditions"]["settings"],
+              f"condition record: the setting (settings, effective_settings, promptContentInfo gate), embedding_available "
+              f"false and embedding_configured false; haiku55_high_cache's record has none of it {bad[:1]}")
+        check(len(set(ids.values())) == 3, f"3 different condition_ids {ids}")
+
+
 class Step_local:  # a local-model step for the guard test
     kind, model, arm, k, name, variant = "stageB", "qwen36", "on", 3, "B-qwen36-K3-on", None
 
@@ -801,5 +998,6 @@ if __name__ == "__main__":
     test_api()
     test_review_fixes()
     test_layout()
+    test_no_embedding()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     sys.exit(1 if FAILS else 0)

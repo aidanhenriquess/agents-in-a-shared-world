@@ -117,6 +117,18 @@ function textOf(content) {
     if (Array.isArray(content)) return content.map(b => (typeof b?.text === 'string' ? b.text : '')).join('');
     return '';
 }
+// The conversation examples a request carries (Mindcraft's "Examples of how to respond:" block, wherever the prompt
+// layout puts it): null when there is no such header, else the first line of each "Example N:" (for the kit's checks
+// of the conversation_examples setting: "none" -> null, "fixed" -> the same two every time).
+function examplesOf(body) {
+    const texts = [typeof body.system === 'string' ? body.system : textOf(body.system || [])];
+    for (const m of body.messages || []) texts.push(typeof m.content === 'string' ? m.content : textOf(m.content || []));
+    const all = texts.join('\n');
+    const i = all.indexOf('Examples of how to respond:');
+    if (i < 0) return null;
+    return [...all.slice(i).matchAll(/^Example \d+:\n(.*)$/gm)].map(m => m[1].slice(0, 120));
+}
+
 function purposeOf(systemText) {
     if (/Update your memory/.test(systemText)) return 'memory_summary';
     if (/Decide whether to 'respond/.test(systemText) || /in conversation with another AI bot/.test(systemText)) return 'bot_responder';
@@ -300,7 +312,7 @@ function messages(req, res, body) {
             last_role: body.messages[body.messages.length - 1].role,
             breakpoints: segments(body).filter(x => x.cc).length,
             effort, thinking: body.thinking?.type ?? null, max_tokens: body.max_tokens, stop_reason: stop, usage,
-            key_ok: true }) + '\n');
+            examples: examplesOf(body), key_ok: true }) + '\n');
         send(res, 200, { id, type: 'message', role: 'assistant', model: body.model, content, stop_reason: stop,
             stop_sequence: null, ...(stopDetails ? { stop_details: stopDetails } : {}), usage });
     }, latency);

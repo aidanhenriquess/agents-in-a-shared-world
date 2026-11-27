@@ -20,6 +20,10 @@
 #   cache_layout    haiku55 and haiku55_cache (claude.js params.prompt_layout state_after_history), one K3 ON trial each:
 #                   the fake API accepts the per-call system message, reads the history from its cache (20-block
 #                   lookback), the two get different condition_ids and comparison.md pairs them
+#   no_embedding    haiku55_high_cache_noex and haiku55_high_cache_fixedex (api_models.json embedding: null,
+#                   conversation_examples none / fixed), one K2 ON trial each, with the mock LM Studio running: it must
+#                   get no request at all; mock/port_watch.py also records any connection to 127.0.0.1:1234; the fake
+#                   API sees no examples for _noex and the same two for _fixedex
 # Each scenario writes <out_root>/<scenario>/ and is checked by mock/check_api_mock.py (or sim_pairs.py).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -27,7 +31,7 @@ BENCH="$(cd "$HERE/../../.." && pwd)"
 PY="$BENCH/.venv/bin/python"
 PAPER_SRC="${1:?paper source dir with jar, libraries/, cache/, eula.txt (not the bench server/live)}"
 ROOT="${2:-$HERE/runs/$(date +%Y%m%d-%H%M)_validate_API_MOCK}"
-SCEN="${3:-main guard_boundary guard_mid key_leak no_lmstudio rate_limits smoke_transient bad_key pair_1_7x pair_1_8x cache_layout}"
+SCEN="${3:-main guard_boundary guard_mid key_leak no_lmstudio rate_limits smoke_transient bad_key pair_1_7x pair_1_8x cache_layout no_embedding}"
 LMS_PORT=18623; API_PORT=18624; MC_PORT=25623; MS_PORT=8623
 FAKE_KEY="sk-ant-FAKE-mock-$(openssl rand -hex 16)"
 mkdir -p "$ROOT"
@@ -49,6 +53,11 @@ run_scenario() {
   MOCK_ANTHROPIC_EXPECT_KEY="$FAKE_KEY" node "$HERE/mock/mock_anthropic.mjs" --port $API_PORT --leak-key-at $leak \
     --refusal-at 12 --p429 0.03 --p529 0.01 ${extra[@]+"${extra[@]}"} --log "$out/mock_api_requests.jsonl" > "$out/mock_api_console.log" 2>&1 &
   api_pid=$!; PIDS+=("$api_pid")
+  local watch_pid=""
+  if [ "$name" = "no_embedding" ]; then  # every connection to LM Studio's port during the scenario (expected: none)
+    "$PY" "$HERE/mock/port_watch.py" "$out/port1234_watch.txt" 1234 &
+    watch_pid=$!; PIDS+=("$watch_pid")
+  fi
   sleep 1
   if [ "$name" = "smoke_transient" ]; then  # end the outage once the kit has decided to retry the smoke trial
     ( until grep -q "runs once more after" "$out/kit_log.txt" 2>/dev/null; do sleep 1; done
@@ -64,7 +73,7 @@ run_scenario() {
   echo "overnight.py exit code: $rc" | tee "$out/exit_code.txt"
   curl -s "http://127.0.0.1:$API_PORT/__mock/stats" > "$out/mock_api_stats.json"
   [ -n "$lms_pid" ] && curl -s "http://127.0.0.1:$LMS_PORT/stats" > "$out/mock_lms_stats.json"
-  kill "$api_pid" 2>/dev/null; [ -n "$lms_pid" ] && kill "$lms_pid" 2>/dev/null
+  kill "$api_pid" 2>/dev/null; [ -n "$lms_pid" ] && kill "$lms_pid" 2>/dev/null; [ -n "$watch_pid" ] && kill "$watch_pid" 2>/dev/null
   wait "$api_pid" 2>/dev/null; [ -n "$lms_pid" ] && wait "$lms_pid" 2>/dev/null
   local want=0; [ "$name" = "key_leak" ] && want=3; [ "$name" = "guard_boundary" ] && want=1; [ "$name" = "guard_mid" ] && want=1
   [ "$name" = "rate_limits" ] && want=1
@@ -115,6 +124,8 @@ for s in $SCEN; do
     key_leak)       run_scenario key_leak --plan api --only smoke-haiku55-K1-on ;;
     no_lmstudio)    run_scenario no_lmstudio --plan api --only smoke-haiku55-K1-on ;;
     cache_layout)   run_scenario cache_layout --plan api --models haiku55,haiku55_cache --arms on --ks 3 --max-usd 15 ;;
+    no_embedding)   run_scenario no_embedding --plan api --models haiku55_high_cache_noex,haiku55_high_cache_fixedex \
+                      --arms on --ks 2 --max-usd 15 ;;
     *) echo "unknown scenario $s"; OVERALL=1 ;;
   esac
 done

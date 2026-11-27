@@ -151,3 +151,15 @@ You accepted every Part 1 recommendation. Built already: the new unstuck mode (Q
 - Real runs use Claude Haiku 5.5 at effort `high` with `"prompt_layout": "state_after_history"`: the kit's `haiku55_high_cache` entry in `overnight/api_models.json`. This replaces "effort medium" from 2026-11-25.
 - Evidence (10 agents, 20 min per run): Haiku thinks before 86% of turns (44-48% with the default layout at high, 11% at medium), at the same cost per decision as high with the default layout (about $0.00056) and about $0.19 per agent-hour. Runs `overnight/runs/20261126-1114_effort` and `overnight/runs/20261126-1239_cache`.
 - The same setting is used in every condition. Only conversation requests change layout; memory summaries keep their prompt.
+
+## Decided 2026-11-27: recording, privacy, seeds, live viewing, timeouts (from the launch review)
+- **Q56, public chat:** nothing is posted automatically; only `!sendMessage` reaches other players (`chat_ingame: false`). Whispers are private. One fact line in the neutral persona tells agents this.
+- **Q62, thinking summaries:** not for now. Thinking text is not recorded.
+- **Q39, seeds (in part):** every world gets a new, screened random seed from a pre-generated pool (`setup/make_world_pool.py`). The seed Paper actually reports is recorded. Spawn layout, border and pairing of seeds across conditions are still open.
+- **Q64, behaviour logging:** a custom recorder plugin (McRec, `recorder/`) instead of CoreProtect. It logs every block, container, item, damage, chat and whisper event, attributed to the player who caused it, plus positions at 4 Hz, mobs and map tiles. Agents also log their command arguments, reply text, chat text, messages sent, perceived events and state.
+- **Replay:** a browser replay that also works live (`viewer/`), and a 3D replay through the Flashback Server plugin (watched with the Flashback client mod).
+- **Live observer:** the user can join with their own client (1.21.11). The recorder puts the configured observer name into spectator mode and hides it fully from agents (no player-list entry, no join message, its chat and commands never reach agents). Agent whispers are mirrored to the observer as `[spy]` lines.
+- **Request timeout:** Claude calls time out at 90 s with 3 retries (`timeout_ms`, `max_retries` in the model params). The machine-wide summary gate, sized for LM Studio, is off for API runs.
+- **Example conversations and LM Studio:** runs no longer use LM Studio. Examples are either none or a fixed neutral pair, decided by a Haiku test without LM Studio (result recorded below when it's in).
+- **Saving the code:** Mindcraft changes are committed on the local-only branch `experiment-haiku`. The bench repo is pushed to the user's private GitHub repo on the branch `experiment-haiku`.
+- **Study design (Q63):** the user is writing it.
