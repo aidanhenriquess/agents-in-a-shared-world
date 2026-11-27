@@ -1,0 +1,6 @@
+# scratch servers, logs and build outputs (never commit)
+test/_server/
+test/_logs/
+build/classes/
+build/test-classes/
+build/MANIFEST.MF

@@ -1,0 +1,2 @@
+{"enabled": false,
+ "_comment": "McRec does nothing unless enabled. Real runs pass -Dmcrec.config=<abs path to mcrec_config.yml> (JSON, see INTERFACES.md section 2). If you enable it here instead, use the same JSON keys."}

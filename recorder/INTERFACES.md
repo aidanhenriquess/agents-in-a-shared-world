@@ -25,11 +25,12 @@
 > - `setup_applied.gamerules` reads back every game rule, not only the requested ones.
 > - `recorder_status.json` adds `seq`, `tiles_written`, `tiles_dropped`, `write_failed`.
 > - Tools-mode JSON (§3/§7):
->   - `PREGEN_DONE` adds `generated`, `total`, `seed`, `force_loaded`, `plugin_tickets`, `loaded`.
->   - `SCREEN` uses the §7 key names with the requested radius as the suffix (`land_frac_r64`, `trees_r64`, `y_range_r64`; `lava_r32` is fixed). It also adds `radius`, `seed`, `spawn`, `samples`, `ms`, `force_loaded`.
+>   - `PREGEN_DONE` adds `generated`, `total`, `seed` (string), `force_loaded`, `plugin_tickets`, `loaded`.
+>   - `SCREEN` uses the §7 key names with the requested radius as the suffix (`land_frac_r64`, `trees_r64`, `y_range_r64`; `lava_r32` is fixed). It also adds `radius`, `seed` (string), `spawn`, `samples`, `ms`, `force_loaded`.
 >   - `STATUS` adds `seq`, `mode`, `errors`.
 >   - New console command `mcrec gamerules` prints `GAMERULES [names]`.
 > - Map tiles (§5) are written for the overworld (`dim:"o"`) only.
+> - Observers (§2): a teleport adds a vanilla chunk ticket at the destination, which loads and generates chunks whatever `spectators_generate_chunks` says. So the plugin refuses an observer teleport unless the destination chunk is already loaded at ticking level by the agents. `/tp <agent>` and `/spectate` still work.
 
 These formats are shared by four builders: the recorder plugin, the Mindcraft agent logging, the world pool/runner/kit, and the viewer. Change them only by editing this file and telling the other owners. Sample files following these formats are in `fixtures/sample_run/`, made by `fixtures/make_sample_run.py`. `BENCH` means `mc-capacity-bench/`.
 

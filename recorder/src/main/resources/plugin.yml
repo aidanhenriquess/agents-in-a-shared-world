@@ -1,0 +1,15 @@
+name: McRec
+version: 1.0.0
+main: bench.mcrec.McRecPlugin
+api-version: '1.21'
+load: POSTWORLD
+description: Records everything in the world for the multi-agent study; hidden observer; one-time world setup.
+commands:
+  mcrec:
+    description: McRec console commands (mark, status, flush, pregen, screen). Console only.
+    usage: /mcrec mark <label> [json] | status | flush | pregen <r> | screen <r>
+    permission: mcrec.console
+permissions:
+  mcrec.console:
+    description: Use /mcrec. The command also refuses every player sender; "op" (not "false") so the console has it.
+    default: op
