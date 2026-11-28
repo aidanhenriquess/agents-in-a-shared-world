@@ -41,6 +41,7 @@
 >
 >   `stop.reason` is one of `decisions_reached`, `max_wall`, `budget`, `api_error`, `stop_request` (or another word written into `STOP_REQUEST`), `sigint`, `error`, `mindcraft_exited`, `server_exited`, `recorder_write_error`.
 > - §1 run folder may also hold `kit_step.json` (kit), `STOP_REQUEST` (the kit's budget guard), and `profiles_used/` (as in Stage B).
+> - The campaign passes `recorder.observers` to the agents as the Mindcraft setting `observer_names` (logging only). `common/conditions.py` lists it in `INFRA_SETTINGS`, so it does not change `condition_id`. A campaign file may not set `observer_names` itself.
 
 > **Note 2026-11-27 (recorder builder): clarifications and additive fields only; no existing field was renamed or removed.**
 > - `seq` (§4): assigned only to accepted records, so it never has gaps. `dropped` counts records that never got a `seq`.

@@ -25,6 +25,7 @@
 #                   get no request at all; mock/port_watch.py also records any connection to 127.0.0.1:1234; the fake
 #                   API sees no examples for _noex and the same two for _fixedex
 # Each scenario writes <out_root>/<scenario>/ and is checked by mock/check_api_mock.py (or sim_pairs.py).
+# The haiku55 scenarios name --models haiku55: since 2026-11-27 --plan api defaults to haiku55_high_cache_noex.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BENCH="$(cd "$HERE/../../.." && pwd)"
@@ -111,18 +112,18 @@ sim_pairs() {  # $1 = 1.7x | 1.8x
 
 for s in $SCEN; do
   case "$s" in
-    main)           run_scenario main --plan api --max-usd 15 ;;
-    guard_boundary) run_scenario guard_boundary --plan api --max-usd 0.05 --cost-prior-usd-per-agent-hour 0.001 \
+    main)           run_scenario main --plan api --models haiku55 --max-usd 15 ;;
+    guard_boundary) run_scenario guard_boundary --plan api --models haiku55 --max-usd 0.05 --cost-prior-usd-per-agent-hour 0.001 \
                       --smoke-warmup-s 30 --smoke-measure-s 100 ;;
-    rate_limits)    run_scenario rate_limits --plan api --max-usd 15 --smoke-warmup-s 30 --smoke-measure-s 60 ;;
-    smoke_transient) run_scenario smoke_transient --plan api --ks 3 --arms on --max-usd 15 --smoke-retry-wait-s 15 ;;
+    rate_limits)    run_scenario rate_limits --plan api --models haiku55 --max-usd 15 --smoke-warmup-s 30 --smoke-measure-s 60 ;;
+    smoke_transient) run_scenario smoke_transient --plan api --models haiku55 --ks 3 --arms on --max-usd 15 --smoke-retry-wait-s 15 ;;
     bad_key)        bad_key ;;
     pair_1_7x)      sim_pairs 1.7x ;;
     pair_1_8x)      sim_pairs 1.8x ;;
-    guard_mid)      run_scenario guard_mid --plan api --only B-haiku55-K10-on --max-usd 0.03 --guard-every-s 20 \
+    guard_mid)      run_scenario guard_mid --plan api --models haiku55 --only B-haiku55-K10-on --max-usd 0.03 --guard-every-s 20 \
                       --cost-prior-usd-per-agent-hour 0.001 ;;
-    key_leak)       run_scenario key_leak --plan api --only smoke-haiku55-K1-on ;;
-    no_lmstudio)    run_scenario no_lmstudio --plan api --only smoke-haiku55-K1-on ;;
+    key_leak)       run_scenario key_leak --plan api --models haiku55 --only smoke-haiku55-K1-on ;;
+    no_lmstudio)    run_scenario no_lmstudio --plan api --models haiku55 --only smoke-haiku55-K1-on ;;
     cache_layout)   run_scenario cache_layout --plan api --models haiku55,haiku55_cache --arms on --ks 3 --max-usd 15 ;;
     no_embedding)   run_scenario no_embedding --plan api --models haiku55_high_cache_noex,haiku55_high_cache_fixedex \
                       --arms on --ks 2 --max-usd 15 ;;

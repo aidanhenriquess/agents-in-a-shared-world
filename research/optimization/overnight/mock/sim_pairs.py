@@ -15,6 +15,10 @@ multiple of the prior rate, so the guard's numbers are exact:
         K10-off + the K3 pair = $15.84) skipped K10-off and left K10-on unpaired; the pair rule must run it ($12.20)
         and skip the K3 pair ($15.87).
 For every decision the old rule's answer (spend + all remaining API steps > cap) is printed next to the new one.
+The dollar figures above are at the cost prior of 2026-11-25 ($0.572 per agent-hour). Every cost here is linear in
+the prior, so since the prior was set to the measured values (2026-11-27, about $0.18 per agent-hour) the cap is
+scaled the same way (cap = $15 x current prior / that prior): the guard sees the same ratios and must make the same
+decisions.
 No network, no process other than this one (and caffeinate on macOS).
 """
 from __future__ import annotations
@@ -34,6 +38,10 @@ import overnight  # noqa: E402
 import api_kit  # noqa: E402
 
 FAILS: list[str] = []
+# the cost_prior these scenarios were designed at (api_models.json before 2026-11-27); the cap scales with the prior
+PRIOR_2026_11_25 = {"calls_per_agent_hour": 900, "input_tokens_per_call": 4700, "cache_read_share": 0.45,
+                    "cache_write_tokens_per_call": 250, "output_tokens_per_call": 700}
+CAP_AT_THAT_PRIOR = 15.0
 
 
 def check(cond, what: str) -> None:
@@ -62,6 +70,9 @@ def main() -> int:
     os.environ["ANTHROPIC_API_KEY"] = "sk-ant-FAKE-sim-" + os.urandom(8).hex()  # never sent anywhere (no network)
     kit = overnight.Kit(namespace(out))
     prior_h = api_kit.prior_usd_per_agent_hour(kit.api, kit.api_ident("haiku55"))
+    old_api = {**kit.api, "cost_prior": {**kit.api["cost_prior"], **PRIOR_2026_11_25}}
+    old_h = api_kit.prior_usd_per_agent_hour(old_api, kit.api_ident("haiku55"))
+    kit.max_usd = CAP_AT_THAT_PRIOR * prior_h / old_h
     spec = kit.api["models"]["haiku55"]
 
     def mult(step) -> float:
@@ -125,7 +136,7 @@ def main() -> int:
     dec = {d["step"]: d for d in decisions}
     if scenario == "1.7x":
         check(dec["B-haiku55-K10-on"]["old_rule"] == "skip", "the old rule would have skipped every trial at B-haiku55-K10-on "
-              f"(spend + all remaining ${dec['B-haiku55-K10-on']['old_rule_total']:.2f} > $15)")
+              f"(spend + all remaining ${dec['B-haiku55-K10-on']['old_rule_total']:.2f} > ${kit.max_usd:.2f})")
         check(status["B-haiku55-K10-on"] == "done" and status["B-haiku55-K10-off"] == "done",
               "the K10 pair fits under the cap and both trials ran")
         check(status["B-haiku55-K3-off"] == "skipped" and status["B-haiku55-K3-on"] == "skipped"
@@ -133,7 +144,7 @@ def main() -> int:
               f"the K3 pair does not fit and was skipped whole ({st['B-haiku55-K3-off'].get('note')})")
     else:
         check(dec["B-haiku55-K10-off"]["old_rule"] == "skip", "the old rule would have skipped B-haiku55-K10-off and left "
-              f"B-haiku55-K10-on unpaired (spend + all remaining ${dec['B-haiku55-K10-off']['old_rule_total']:.2f} > $15)")
+              f"B-haiku55-K10-on unpaired (spend + all remaining ${dec['B-haiku55-K10-off']['old_rule_total']:.2f} > ${kit.max_usd:.2f})")
         check(status["B-haiku55-K10-on"] == "done" and status["B-haiku55-K10-off"] == "done",
               "the started K10 pair was completed (K10-off checked against its own cost)")
         check(status["B-haiku55-K3-off"] == "skipped" and status["B-haiku55-K3-on"] == "skipped",

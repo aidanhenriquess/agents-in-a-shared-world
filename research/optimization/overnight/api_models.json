@@ -1,5 +1,5 @@
 {
-  "_comment": "Anthropic API models for the overnight kit. Kit-side only: bench.config.json and setup/gen_profiles.py stay LM Studio only. For a step of one of these models the kit adds models.<key> to the config it writes for that step, and builds the agent profiles from BENCH/profiles/<profiles_from> with the whole model block replaced by {api, model, params} (no url: the SDK's default https://api.anthropic.com; in --mock mode the fake server's URL). Edit params here to change effort (thinking stays adaptive; claude.js never disables it). params.prompt_layout \"state_after_history\" (the *_cache entries; research/optimization/cache-layout.md) is a claude.js wrapper-only param: conversation requests send the static prompt as system (cached), the history (cached up to its last block) and then the per-call state as a {role: system} message; the same text as the default layout. It is in the profiles and in run_meta.json (conditions.model.params, api_model.params), so it gets its own condition_id. cost_prior_scale (default 1): the cost_prior below times this, for the dry-run estimate and the guard before a measured cost exists (the replay estimates of research/optimization/cache-layout.md at K10: 0.83 at effort medium, 0.86 at effort high). on_settings (optional): Mindcraft settings added to the SETTINGS_JSON of this model's ON-arm steps (smoke trial included), after the arm's own settings and before --settings-json / --on-settings-json; the OFF arms stay the pure baseline. The *_noex / *_fixedex entries set conversation_examples \"none\" / \"fixed\" (mindcraft-ce/src/models/ext/prompt_content.js; extended_commands only). embedding (optional): null = the generated profiles have no embedding block, so Mindcraft has no embedding model (examples by word overlap, or none / fixed; skill docs and !searchDocs lexical) and the kit makes no lms call and no request to LM Studio for this model; LM Studio need not run when no model of the plan needs it. Not set = the profiles keep the embedding block of profiles_from (LM Studio nomic) and the kit loads the embedding model as before.",
+  "_comment": "Anthropic API models for the overnight kit. Kit-side only: bench.config.json and setup/gen_profiles.py stay LM Studio only. For a step of one of these models the kit adds models.<key> to the config it writes for that step, and builds the agent profiles from BENCH/profiles/<profiles_from> with the whole model block replaced by {api, model, params} (no url: the SDK's default https://api.anthropic.com; in --mock mode the fake server's URL). Edit params here to change effort (thinking stays adaptive; claude.js never disables it). params.prompt_layout \"state_after_history\" (the *_cache entries; research/optimization/cache-layout.md) is a claude.js wrapper-only param: conversation requests send the static prompt as system (cached), the history (cached up to its last block) and then the per-call state as a {role: system} message; the same text as the default layout. It is in the profiles and in run_meta.json (conditions.model.params, api_model.params), so it gets its own condition_id. cost_prior_scale (default 1): the cost_prior below times this, for the dry-run estimate and the guard before a measured cost exists (the replay estimates of research/optimization/cache-layout.md at K10: 0.83 at effort medium, 0.86 at effort high). on_settings (optional): Mindcraft settings added to the SETTINGS_JSON of this model's ON-arm steps (smoke trial included), after the arm's own settings and before --settings-json / --on-settings-json; the OFF arms stay the pure baseline. The *_noex / *_fixedex entries set conversation_examples \"none\" / \"fixed\" (mindcraft-ce/src/models/ext/prompt_content.js; extended_commands only). The haiku55_high_cache* entries (2026-11-27) also set summary_max_in_flight 0 (the machine-wide summary gate was sized for LM Studio; 0 = no limit) and params timeout_ms 90000 and max_retries 3 (claude.js reads and strips both: a hung request is given up after 90 s, then the SDK retries at most 3 times; before, no timeout and 5 retries). embedding (optional): null = the generated profiles have no embedding block, so Mindcraft has no embedding model (examples by word overlap, or none / fixed; skill docs and !searchDocs lexical) and the kit makes no lms call and no request to LM Studio for this model; LM Studio need not run when no model of the plan needs it. Not set = the profiles keep the embedding block of profiles_from (LM Studio nomic) and the kit loads the embedding model as before.",
   "models": {
     "haiku55": {
       "label": "Claude Haiku 5.5 (Anthropic API)",
@@ -31,19 +31,20 @@
       "api": "anthropic",
       "identifier": "claude-haiku-5-5",
       "prompt_order": "static_first",
-      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"},
+      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history", "timeout_ms": 90000, "max_retries": 3},
       "profiles_from": "qwen36",
-      "cost_prior_scale": 0.86
+      "cost_prior_scale": 1.0,
+      "on_settings": {"summary_max_in_flight": 0}
     },
     "haiku55_high_cache_noex": {
       "label": "Claude Haiku 5.5 (Anthropic API), effort high, cache-friendly prompt layout, no conversation examples, no embedding model",
       "api": "anthropic",
       "identifier": "claude-haiku-5-5",
       "prompt_order": "static_first",
-      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"},
+      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history", "timeout_ms": 90000, "max_retries": 3},
       "profiles_from": "qwen36",
-      "cost_prior_scale": 0.86,
-      "on_settings": {"conversation_examples": "none"},
+      "cost_prior_scale": 1.0,
+      "on_settings": {"conversation_examples": "none", "summary_max_in_flight": 0},
       "embedding": null
     },
     "haiku55_high_cache_fixedex": {
@@ -51,10 +52,10 @@
       "api": "anthropic",
       "identifier": "claude-haiku-5-5",
       "prompt_order": "static_first",
-      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"},
+      "params": {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history", "timeout_ms": 90000, "max_retries": 3},
       "profiles_from": "qwen36",
-      "cost_prior_scale": 0.86,
-      "on_settings": {"conversation_examples": "fixed"},
+      "cost_prior_scale": 1.0,
+      "on_settings": {"conversation_examples": "fixed", "summary_max_in_flight": 0},
       "embedding": null
     }
   },
@@ -69,11 +70,13 @@
     }
   },
   "cost_prior": {
-    "_note": "Only for the dry-run estimate and for the cost guard before any API call of the night has been measured; after the smoke trial the guard projects with the measured cost per agent-second. Assumptions: calls_per_agent_hour 900 (the kit's mock LLM at about 1.5 s per call gave 1,050-1,125 calls per agent-hour at K=2 in validation/part1_review_mock; Haiku with adaptive thinking is likely a bit slower). input_tokens_per_call 4,700 (Stage B conversation prompts are about 12-13k characters, 3.3-3.6k Qwen tokens; Haiku 5.5's tokenizer counts about 30% more tokens than older Claude tokenizers, so about 2.8 characters per token). cache_read_share 0.45 and cache_write_tokens_per_call 250 (claude.js caches the static-first prefix up to the first changed stats line; examples and history come after it). output_tokens_per_call 700 (adaptive thinking at effort medium plus a short reply; the most uncertain number).",
-    "calls_per_agent_hour": 900,
-    "input_tokens_per_call": 4700,
-    "cache_read_share": 0.45,
-    "cache_write_tokens_per_call": 250,
-    "output_tokens_per_call": 700
+    "_note": "Only for the dry-run estimate and for the cost guard before any API call of the night has been measured; after the smoke trial the guard projects with the measured cost per agent-second. Measured 2026-11-26 (runs/20261126-1239_cache, haiku55_high_cache, K10, 20-min window): 480 calls per agent-hour (conversation calls and memory summaries), about 7,000 input tokens per conversation call of which about 70% are cache reads and about 750 cache writes, about 190 output tokens per call (thinking included); 335 decisions per agent-hour; $0.188 per agent-hour, about $0.00056 per decision. At Haiku 5.5 prices these assumptions give about $0.18 per agent-hour. Since 2026-11-27 the haiku55_high_cache* entries have cost_prior_scale 1.0 (this prior was measured on that layout and effort); the other entries keep their older scale.",
+    "calls_per_agent_hour": 480,
+    "input_tokens_per_call": 7000,
+    "cache_read_share": 0.70,
+    "cache_write_tokens_per_call": 750,
+    "output_tokens_per_call": 190,
+    "usd_per_decision": 0.00056,
+    "decisions_per_agent_hour": 335
   }
 }

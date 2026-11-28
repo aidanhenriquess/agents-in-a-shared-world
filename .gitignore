@@ -7,6 +7,8 @@ mindcraft-ce/
 # Minecraft server binaries and worlds (large; recreated by setup/prepare_server.py)
 server/live/
 server/clean_world/
+# screened random-seed world pools (large; recreated by setup/make_world_pool.py; the seeds are in each index.json)
+server/world_pool/
 
 # per-run world copies and bot memory (large); the JSONL/CSV logs next to them ARE committed
 results/raw/**/world_final/

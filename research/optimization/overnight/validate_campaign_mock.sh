@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# End-to-end validation of the kit's campaign mode (--plan campaign) with real Paper, real Mindcraft agents, the McRec
+# recorder and the FAKE Anthropic API (mock/mock_anthropic.mjs --script social); no real API call, no LM Studio:
+#   bash validate_campaign_mock.sh [paper_src] [out_root] [scenarios]
+# paper_src: where the kit copies the Paper files from (default BENCH/server/live, read only).
+# Ports: Paper 25633, MindServer 8633, fake API 18634 (other ports than the other validations). The world pool
+# "campval" (3 worlds, BENCH/server/world_pool/campval/, git-ignored) is made first if it does not exist.
+# Every Paper run takes BENCH/.paper_lock (mkdir; waits while another run holds it) only while Paper runs.
+# Scenarios (default: all, in this order):
+#   main      2 pool worlds x 2 conditions, K=2, N=15, the recorder on, --gzip-logs keep; the kit is SIGKILLed during
+#             the 4th cell and resumed with --resume (the cell runs again from a fresh pool copy); checks seeds, setup,
+#             spawn ring, ledger order, key scans before gzip, no command text in public chat, recorder files
+#   budget    the same campaign with max_usd_total 0.02: the smoke cell runs (its in-cell guard keeps a margin of
+#             20 decisions per agent), every block after it is skipped (each needs about $0.034 at the prior)
+#   key_leak  the fake API echoes the key into one reply of the smoke cell: the key scan stops the campaign (exit 3)
+#             before any gzip
+# Each scenario writes <out_root>/<scenario>/ and is checked by mock/check_campaign_mock.py.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+BENCH="$(cd "$HERE/../../.." && pwd)"
+PY="$BENCH/.venv/bin/python"
+PAPER_SRC="${1:-$BENCH/server/live}"
+ROOT="${2:-$HERE/runs/$(date +%Y%m%d-%H%M)_validate_CAMPAIGN_MOCK}"
+SCEN="${3:-main budget key_leak}"
+API_PORT=18634; MC_PORT=25633; MS_PORT=8633; LMS_URL="http://127.0.0.1:18633/v1"
+POOL=campval
+OWNER=campaign-mock-validate
+FAKE_KEY="sk-ant-FAKE-camp-$(openssl rand -hex 16)"
+mkdir -p "$ROOT"
+OVERALL=0
+PIDS=()
+cleanup() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; }
+trap cleanup EXIT
+
+if [ ! -f "$BENCH/server/world_pool/$POOL/index.json" ] || \
+   [ "$("$PY" -c "import json,sys; print(json.load(open(sys.argv[1])).get('passed',0))" "$BENCH/server/world_pool/$POOL/index.json")" -lt 3 ]; then
+  echo "=== making world pool $POOL (3 worlds, recorder tools mode) ($(date +%T))"
+  "$PY" "$BENCH/setup/make_world_pool.py" --pool-id $POOL --n 3 --max-tries 12 --port $MC_PORT \
+    --lock-owner $OWNER | tee "$ROOT/make_world_pool.txt" || { echo "pool generation failed"; exit 1; }
+fi
+
+campaign_file() {  # $1 = out file, $2 = max_usd_total
+  cat > "$1" <<EOF
+{"schema": "mcrec-campaign/1", "campaign_id": "mockval", "model": "haiku55_high_cache_noex", "k": 2,
+ "pool": "$POOL", "worlds": {"from_pool": 2}, "smoke_world": "w0001",
+ "smoke": {"k": 1, "decisions_per_agent": 5, "max_wall_min": 10},
+ "stop": {"decisions_per_agent": 15, "count": "non_empty", "when": "all", "max_wall_min": 15},
+ "base_arm": "on", "base_settings": {"chat_ingame": false},
+ "world_setup": {"difficulty": "easy", "time_of_day": 1000, "border": {"size": 256, "center": "spawn"},
+                 "gamerules": {"keep_inventory": false, "players_sleeping_percentage": 100},
+                 "spawn": {"layout": "ring", "radius": 12, "angle0_deg": 0, "respawn": "layout", "method": "spawn_event"}},
+ "conditions": [{"name": "base", "settings": {}, "world_setup": {}},
+                {"name": "alt", "settings": {"max_messages": 20},
+                 "world_setup": {"difficulty": "peaceful", "spawn": {"radius": 8, "angle0_deg": 90}}}],
+ "order": {"scheme": "world_blocks", "rotate": true},
+ "budget": {"max_usd_total": $2, "usd_per_decision_prior": 0.00056},
+ "recorder": {"observers": ["CampWatcher"], "spy_whispers": true},
+ "flashback": {"enabled": true, "segment_min": 15},
+ "disk": {"min_free_gb": 2}}
+EOF
+}
+
+start_api() {  # $1 = out dir, rest = extra mock args
+  local out="$1"; shift
+  MOCK_ANTHROPIC_EXPECT_KEY="$FAKE_KEY" node "$HERE/mock/mock_anthropic.mjs" --port $API_PORT --script social \
+    --refusal-at 0 --p429 0.02 --p529 0.0 "$@" --log "$out/mock_api_requests.jsonl" > "$out/mock_api_console.log" 2>&1 &
+  API_PID=$!; PIDS+=("$API_PID")
+  sleep 1
+}
+
+KIT_ARGS=(--plan campaign --mock "$LMS_URL" --mock-anthropic "http://127.0.0.1:$API_PORT" --mc-port $MC_PORT
+          --mindserver-port $MS_PORT --server-src "$PAPER_SRC" --allow-battery --paper-lock "$BENCH/.paper_lock"
+          --lock-owner $OWNER --guard-every-s 20)
+kit() {  # $1 = out dir (unused here), rest = kit args; runs in the foreground
+  shift
+  ANTHROPIC_API_KEY="$FAKE_KEY" "$PY" "$HERE/overnight.py" "${KIT_ARGS[@]}" "$@"
+}
+
+finish() {  # $1 = scenario, $2 = out, $3 = exit code
+  curl -s "http://127.0.0.1:$API_PORT/__mock/stats" > "$2/mock_api_stats.json"
+  kill "$API_PID" 2>/dev/null; wait "$API_PID" 2>/dev/null
+  echo "overnight.py exit code: $3" | tee "$2/exit_code.txt"
+  CHECK_FAKE_KEY="$FAKE_KEY" "$PY" "$HERE/mock/check_campaign_mock.py" "$1" "$2" "$2/campaign.json" \
+    "$2/mock_api_stats.json" "$3" | tee "$2/checks.txt"
+  [ "${PIPESTATUS[0]}" = "0" ] || OVERALL=1
+}
+
+scenario_main() {
+  local out="$ROOT/main"; mkdir -p "$out"
+  campaign_file "$out/campaign.json" 5
+  start_api "$out"
+  echo "=== scenario main -> $out ($(date +%T))"
+  # a plain command in the background, so $! is the kit's own Python process (not a subshell)
+  ANTHROPIC_API_KEY="$FAKE_KEY" "$PY" "$HERE/overnight.py" "${KIT_ARGS[@]}" --campaign "$out/campaign.json" \
+    --out "$out" --gzip-logs keep > "$out/overnight_stdout.txt" 2>&1 &
+  local kpid=$!
+  # kill the kit (SIGKILL: no clean-up of its own) once the 4th cell has started and made a few decisions
+  local killed=0
+  while kill -0 $kpid 2>/dev/null; do
+    sleep 3
+    local n4; n4=$(grep -c '"event":"start"' "$out/campaign_ledger.jsonl" 2>/dev/null || echo 0)
+    if [ "$n4" -ge 4 ]; then
+      local cell; cell=$("$PY" -c "import json,sys; L=[json.loads(l) for l in open(sys.argv[1]) if l.endswith('\n')]; print([r for r in L if r['event']=='start'][3]['cell'])" "$out/campaign_ledger.jsonl")
+      local nd; nd=$(cat "$out/worlds/$cell/mindcraft/"agent_*.jsonl 2>/dev/null | grep -c '"event":"decision"' || true)
+      if [ "${nd:-0}" -ge 3 ]; then
+        echo "  SIGKILL the kit (pid $kpid: $(ps -o command= -p $kpid | cut -c1-80)) during $cell ($nd decisions so far) ($(date +%T))" | tee "$out/killed.txt"
+        kill -9 $kpid; killed=1; break
+      fi
+    fi
+  done
+  wait $kpid 2>/dev/null
+  [ $killed = 1 ] || echo "  FAIL the kit ended before it could be killed" | tee -a "$out/killed.txt"
+  sleep 5
+  if pgrep -f "overnight.py.*$out" > /dev/null; then echo "  FAIL a kit process of $out survived the SIGKILL" | tee -a "$out/killed.txt"; killed=0; fi
+  pgrep -fl "bench_wrappers.py.*$out" | cut -c1-120 | sed 's/^/  orphaned cell process (the resume must stop it): /' | tee -a "$out/killed.txt"
+  echo "  resume ($(date +%T))"
+  kit "$out" --resume "$out" --gzip-logs keep > "$out/overnight_stdout_resume.txt" 2>&1
+  local rc=$?
+  cat "$out/overnight_stdout_resume.txt" >> "$out/overnight_stdout.txt"
+  finish main "$out" $rc
+  [ $killed = 1 ] || OVERALL=1
+}
+
+scenario_budget() {
+  local out="$ROOT/budget"; mkdir -p "$out"
+  campaign_file "$out/campaign.json" 0.02
+  start_api "$out"
+  echo "=== scenario budget -> $out ($(date +%T))"
+  kit "$out" --campaign "$out/campaign.json" --out "$out" > "$out/overnight_stdout.txt" 2>&1
+  finish budget "$out" $?
+}
+
+scenario_key_leak() {
+  local out="$ROOT/key_leak"; mkdir -p "$out"
+  campaign_file "$out/campaign.json" 5
+  start_api "$out" --leak-key-at 3
+  echo "=== scenario key_leak -> $out ($(date +%T))"
+  kit "$out" --campaign "$out/campaign.json" --out "$out" --gzip-logs keep > "$out/overnight_stdout.txt" 2>&1
+  finish key_leak "$out" $?
+}
+
+for s in $SCEN; do
+  case "$s" in
+    main) scenario_main ;;
+    budget) scenario_budget ;;
+    key_leak) scenario_key_leak ;;
+    *) echo "unknown scenario $s"; OVERALL=1 ;;
+  esac
+done
+echo "=== validate_campaign_mock: $([ $OVERALL = 0 ] && echo 'ALL OK' || echo 'SOME CHECKS FAILED') ($ROOT)"
+exit $OVERALL

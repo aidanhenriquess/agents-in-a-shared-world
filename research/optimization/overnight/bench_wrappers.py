@@ -3,9 +3,12 @@
 
   bench_wrappers.py stage_b --cfg CFG.json --out-root OUT --server-dir DIR --profiles-dir DIR --lms-bin LMS \
                             [--clean-world DIR] [--allow-battery] -- --model qwen36 --k 10 --label on [...]
+  bench_wrappers.py world   --cfg CFG.json --out-root OUT --server-dir DIR --profiles-dir DIR --lms-bin LMS \
+                            [--allow-battery] [--key-stdin] -- --model M --k 6 --world <pool world> [...]
   bench_wrappers.py lmstudio_check --cfg CFG.json --out-root OUT --lms-bin LMS -- --model qwen36
 
-How: the bench module (stage_b/run_stage_b.py or common/lmstudio_check.py) is imported as it is, and only the names
+How: the bench module (stage_b/run_stage_b.py, stage_w/run_world.py for the campaign mode's cells, or
+common/lmstudio_check.py) is imported as it is, and only the names
 it looks up in its own module globals are replaced in memory: load_config (-> the kit's config with the
 extended_commands setting, ports, tree path, LM Studio URL), RAW (-> the kit's output folder instead of
 results/raw), LIVE_DIR (-> the kit's own Paper working directory instead of server/live), PROFILES_DIR,
@@ -56,6 +59,7 @@ HERE = Path(__file__).resolve().parent
 BENCH = HERE.parent.parent.parent
 sys.path.insert(0, str(BENCH / "common"))
 sys.path.insert(0, str(BENCH / "stage_b"))
+sys.path.insert(0, str(BENCH / "stage_w"))
 sys.path.insert(0, str(HERE))
 import api_kit  # noqa: E402  (this kit)
 
@@ -333,7 +337,7 @@ def main() -> int:
     split = sys.argv.index("--")
     own, passthru = sys.argv[1:split], sys.argv[split + 1:]
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["stage_b", "lmstudio_check"])
+    ap.add_argument("what", choices=["stage_b", "world", "lmstudio_check"])
     ap.add_argument("--cfg", required=True)
     ap.add_argument("--out-root", required=True)
     ap.add_argument("--lms-bin", required=True)
@@ -347,14 +351,19 @@ def main() -> int:
     guard_mock(cfg, a.lms_bin, a.profiles_dir)
     out_root = Path(a.out_root)
     api = cfg.get("_kit", {}).get("api")
-    if api and a.what != "stage_b":
+    if api and a.what == "lmstudio_check":
         sys.exit("bench_wrappers: lmstudio_check does not apply to an API model")
     # API step: take the key (and every ANTHROPIC_* variable) out of this process's environment first, so nothing the
     # bench runner records or starts sees it; only the Mindcraft child gets it (setup_api). Local steps are unchanged.
     api_key = take_api_key(sys.stdin if a.key_stdin else None) if api else None
 
-    if a.what == "stage_b":
-        import run_stage_b as m  # BENCH/stage_b/run_stage_b.py, unchanged
+    if a.what in ("stage_b", "world"):
+        # BENCH/stage_b/run_stage_b.py (unchanged) or BENCH/stage_w/run_world.py (a campaign cell): both keep the same
+        # module globals, so the same names are swapped
+        if a.what == "stage_b":
+            import run_stage_b as m
+        else:
+            import run_world as m
         m.load_config = lambda: json.loads(json.dumps(cfg))
         m.RAW = out_root
         m.LIVE_DIR = Path(a.server_dir)
@@ -373,7 +382,7 @@ def main() -> int:
         if api:
             setup_api(m, cfg, a.lms_bin, api_key)
             del api_key
-        sys.argv = ["run_stage_b.py", *passthru]
+        sys.argv = [Path(m.__file__).name, *passthru]
         return m.main()
 
     import lmstudio_check as m  # BENCH/common/lmstudio_check.py, unchanged

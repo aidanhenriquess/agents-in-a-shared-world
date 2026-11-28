@@ -5,7 +5,7 @@
 //   MOCK_ANTHROPIC_EXPECT_KEY=<fake key containing FAKE> node mock_anthropic.mjs [--port 18624]
 //        [--latency-ms 600] [--output-tps 250] [--time-scale 1] [--chars-per-token 2.8]
 //        [--p429 0.03] [--p529 0.01] [--refusal-at 20] [--leak-key-at 0] [--log requests.jsonl] [--seed 1]
-//        [--rpm-limit 4000] [--itpm-limit 2000000] [--otpm-limit 400000] [--outage]
+//        [--rpm-limit 4000] [--itpm-limit 2000000] [--otpm-limit 400000] [--outage] [--script social]
 //
 // What it emulates (shapes from the claude-api reference for Claude Haiku 5.5):
 //   POST /v1/messages (non-streaming). Checks x-api-key against MOCK_ANTHROPIC_EXPECT_KEY (401 authentication_error
@@ -32,6 +32,10 @@
 //   do not count). The limits are only reported, not enforced.
 //   --outage (or POST /__mock/outage_on): every request gets a 529 until POST /__mock/outage_off.
 //   GET /__mock/stats: counters (never the key). The request log (--log) never contains the key either.
+//   --script social (the campaign validation, validate_campaign_mock.sh): conversation replies cycle per agent through
+//   social commands instead of the random mix: collect logs, !sendMessage("all", ...), !sendMessage(<another agent>,
+//   ...) (a whisper), craft planks, !givePlayer(<another agent>, ...), !putInChest / !takeFromChest, craft a crafting
+//   table. The refusal and the key leak still happen as configured.
 import http from 'http';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -49,8 +53,28 @@ function parseArgs(argv, defaults) {
 const A = parseArgs(process.argv.slice(2), {
     port: 18624, 'latency-ms': 600, 'output-tps': 250, 'time-scale': 1, 'chars-per-token': 2.8,
     p429: 0.03, p529: 0.01, 'refusal-at': 20, 'leak-key-at': 0, log: '', seed: 1,
-    'rpm-limit': 4000, 'itpm-limit': 2000000, 'otpm-limit': 400000, outage: 'false',
+    'rpm-limit': 4000, 'itpm-limit': 2000000, 'otpm-limit': 400000, outage: 'false', script: '',
 });
+if (A.script && A.script !== 'social') { console.error(`mock_anthropic: unknown --script ${A.script} (social)`); process.exit(2); }
+const scriptPos = new Map();   // agent -> next line of the social script
+function otherAgent(agent) { return agent === 'agent_02' ? 'agent_01' : 'agent_02'; }
+function scriptLine(agent) {
+    const o = otherAgent(agent);
+    const lines = [
+        '!collectBlocks("oak_log", 2)',
+        `!sendMessage("all", "Hello everyone, ${agent} here. I am collecting wood near spawn.")`,
+        `!sendMessage("${o}", "Hi ${o}, do you want some planks? Meet me at spawn.")`,
+        '!craftRecipe("oak_planks", 1)',
+        `!givePlayer("${o}", "oak_planks", 1)`,
+        '!putInChest("oak_planks", 1)',
+        '!takeFromChest("oak_planks", 1)',
+        '!craftRecipe("crafting_table", 1)',
+    ];
+    const i = scriptPos.get(agent) || 0;
+    scriptPos.set(agent, i + 1);
+    stats.script_lines = (stats.script_lines || 0) + 1;
+    return lines[i % lines.length];
+}
 let outage = A.outage === 'true';
 const traffic = [];   // { t, requests, input, output } of the last 60 s, for the rate-limit headers
 function noteTraffic(req, input, output) { traffic.push({ t: Date.now(), req, input, output }); }
@@ -262,6 +286,7 @@ function messages(req, res, body) {
     let text;
     if (purpose === 'memory_summary') text = 'Summary: explored near spawn, collected logs and dirt, crafted planks.';
     else if (purpose === 'bot_responder') text = 'respond';
+    else if (A.script === 'social') text = `Next step. ${scriptLine(agentOf(sysText))}`;
     else text = rand() < 0.08 ? pick(BAD) : `Next step. ${pick(GOOD)}`;
     let stop = 'end_turn';
     let stopDetails = null;
@@ -337,6 +362,6 @@ server.keepAliveTimeout = 120000;
 server.listen(A.port, '127.0.0.1', () => console.log(`[mock_anthropic] fake Messages API on http://127.0.0.1:${A.port} (model ${MODEL}, `
     + `latency ${A['latency-ms']} ms + ${A['output-tps']} tok/s, p429 ${A.p429}, p529 ${A.p529}, refusal at #${A['refusal-at']}`
     + `${A['leak-key-at'] ? `, key leak at #${A['leak-key-at']}` : ''}, limits ${A['rpm-limit']} RPM / ${A['itpm-limit']} ITPM / `
-    + `${A['otpm-limit']} OTPM${outage ? ', OUTAGE on' : ''})`));
+    + `${A['otpm-limit']} OTPM${outage ? ', OUTAGE on' : ''}${A.script ? `, script ${A.script}` : ''})`));
 process.on('SIGTERM', () => process.exit(0));
 process.on('SIGINT', () => process.exit(0));

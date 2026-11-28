@@ -1,0 +1,80 @@
+{
+ "campaign_id": "mockval",
+ "spent_usd": 0.002106,
+ "max_usd_total": 5,
+ "batches": [
+  1
+ ],
+ "cells": [
+  {
+   "cell": "w0001__smoke",
+   "block": 0,
+   "world": "w0001",
+   "condition": "smoke",
+   "attempts": 1,
+   "status": "done",
+   "stop_reason": "decisions_reached",
+   "decisions": 5,
+   "usd": 0.002106,
+   "wall_s": 28.1,
+   "seed": "4047068734543027623",
+   "run_dir": "worlds/w0001__smoke"
+  },
+  {
+   "cell": "w0001__base",
+   "block": 1,
+   "world": "w0001",
+   "condition": "base",
+   "attempts": 0,
+   "status": "not run",
+   "stop_reason": null,
+   "decisions": null,
+   "usd": null,
+   "wall_s": null,
+   "seed": null,
+   "run_dir": null
+  },
+  {
+   "cell": "w0001__alt",
+   "block": 1,
+   "world": "w0001",
+   "condition": "alt",
+   "attempts": 0,
+   "status": "not run",
+   "stop_reason": null,
+   "decisions": null,
+   "usd": null,
+   "wall_s": null,
+   "seed": null,
+   "run_dir": null
+  },
+  {
+   "cell": "w0002__alt",
+   "block": 2,
+   "world": "w0002",
+   "condition": "alt",
+   "attempts": 0,
+   "status": "not run",
+   "stop_reason": null,
+   "decisions": null,
+   "usd": null,
+   "wall_s": null,
+   "seed": null,
+   "run_dir": null
+  },
+  {
+   "cell": "w0002__base",
+   "block": 2,
+   "world": "w0002",
+   "condition": "base",
+   "attempts": 0,
+   "status": "not run",
+   "stop_reason": null,
+   "decisions": null,
+   "usd": null,
+   "wall_s": null,
+   "seed": null,
+   "run_dir": null
+  }
+ ]
+}

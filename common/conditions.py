@@ -54,7 +54,9 @@ PROMPT_KEYS = ["conversing", "coding", "saving_memory", "bot_responder", "image_
 # Settings that only say where things run or what is logged; they are recorded in effective_settings but are not
 # part of the condition (the kit uses other ports and paths than the bench for the same condition).
 INFRA_SETTINGS = {"host", "port", "mindserver_port", "auto_open_ui", "profiles", "profile", "render_bot_view",
-                  "log_all_prompts"}
+                  "log_all_prompts", "observer_names"}
+# observer_names (2026-11-27): the hidden observers' names, a logging-only canary in the agents (observer_seen); who
+# watches a run is not part of its condition
 
 # --------------------------------------------------------------------------------------------- sub-settings
 # Rules the Mindcraft code uses for the switches that come with extended_commands (src/utils/*_fixes.js,

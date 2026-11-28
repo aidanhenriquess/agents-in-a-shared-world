@@ -30,6 +30,12 @@
    sends no request to LM Studio's URL and runs no lms (a counting listener and a recording lms stand-in; the same
    preflight for haiku55_high_cache does reach them); the condition record has the setting, embedding_available false
    and embedding_configured false, and each entry gets its own condition_id.
+11. The 2026-11-27 kit fixes: --plan api defaults to haiku55_high_cache_noex (DEFAULT_API_MODEL); every haiku55_high_cache*
+   entry has params timeout_ms 90000 and max_retries 3 (claude.js reads and strips them) and on_settings
+   summary_max_in_flight 0; cost_prior holds the measured values (about $0.18 per agent-hour, $0.00056 per decision).
+12. Campaign mode: test_campaign.py (campaign.py schema, order, ledger replay and resume, budget skip, gzip; the
+   decision counter common/decisions.py; the world runner's recorder config) and a --plan campaign dry run (smoke cell,
+   world blocks with the conditions rotated; a condition with extended_commands false is refused).
 """
 from __future__ import annotations
 
@@ -363,7 +369,7 @@ def test_api() -> None:
         check(K.call_cost_usd({"ok": False, "status": 429}, price) == 0.0 and K.call_cost_usd({"ok": False, "aborted": True}, price) is None,
               "failed calls cost 0, aborted calls have no usage")
         pr = K.prior_usd_per_agent_hour(api, "claude-haiku-5-5")
-        check(0.2 < pr < 2.0, f"prior ${pr:.3f} per agent-hour")
+        check(0.1 < pr < 0.5, f"prior ${pr:.3f} per agent-hour (cost_prior = the 2026-11-26 measurement, $0.188)")
         calls = [
             {"event": "llm_call", "t_wall": 10, "ok": True, "model": "claude-haiku-5-5", "attempts": 2, "http_errors": [429],
              "latency_s": 2.0, **{k: v for k, v in rec.items() if k != "ok"}, "finish_reason": "end_turn"},
@@ -605,12 +611,13 @@ def test_review_fixes() -> None:
                   f"simulated night {sc} (real Kit loop, exact costs): " + " / ".join(
                       ln.strip()[5:] for ln in r.stdout.splitlines() if ln.strip().startswith("ok") or "FAIL" in ln)[:400])
         check("SIGHUP handled like SIGTERM" in sims["1.7x"] and "ok   SIGHUP" in sims["1.7x"], "SIGHUP gets the same clean wrap-up")
-        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--max-usd", "8"],
-                           capture_output=True, text=True)
+        # at the measured prior (about $0.18 per agent-hour): smoke + K10 pair ~$2.13, + K3 pair ~$2.77
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--models", "haiku55",
+                            "--max-usd", "2.5"], capture_output=True, text=True)
         k3 = [ln for ln in r.stdout.splitlines() if ln.strip().startswith("B-haiku55-K3")]
         k10 = [ln for ln in r.stdout.splitlines() if ln.strip().startswith("B-haiku55-K10")]
-        check(all("skip" in ln for ln in k3) and not any("skip" in ln for ln in k10),
-              "dry run with --max-usd 8: the K10 pair runs, the K3 pair is marked as skipped by the guard")
+        check(all("skip" in ln for ln in k3) and not any("skip" in ln for ln in k10) and
+              bool(k3) and bool(k10), "dry run with --max-usd 2.5: the K10 pair runs, the K3 pair is marked as skipped by the guard")
 
         # M2a: rate limits from the smoke trial's headers
         rl = {"requests-limit": 60, "requests-remaining": 50, "input-tokens-limit": 2000000, "output-tokens-limit": 400000,
@@ -718,9 +725,11 @@ def test_layout() -> None:
         a, b = api["models"].get(key) or {}, api["models"][base]
         ok = (a.get("identifier") == b["identifier"] and a.get("prompt_order") == b["prompt_order"]
               and a.get("profiles_from") == b["profiles_from"] and a.get("api") == b["api"]
-              and a.get("params") == {**b["params"], "prompt_layout": "state_after_history"}
+              and a.get("params") == {**b["params"], "prompt_layout": "state_after_history",
+                                      **(HIGH_CACHE_REQUEST if key == "haiku55_high_cache" else {})}
               and K.prompt_layout_of(a.get("params")) == "state_after_history" and K.prompt_layout_of(b["params"]) == "default")
-        check(ok, f"api_models.json {key} = {base} + params.prompt_layout state_after_history")
+        check(ok, f"api_models.json {key} = {base} + params.prompt_layout state_after_history"
+              + (f" (+ {HIGH_CACHE_REQUEST})" if key == "haiku55_high_cache" else ""))
     ident = api["models"]["haiku55_cache"]["identifier"]
     p0, p1 = K.prior_usd_per_agent_hour(api, ident), K.prior_usd_per_agent_hour(api, ident, "5m", "haiku55_cache")
     scale = api["models"]["haiku55_cache"]["cost_prior_scale"]
@@ -810,8 +819,9 @@ def test_no_embedding() -> None:
     for key, mode in modes.items():
         a = api["models"].get(key) or {}
         same = {k: v for k, v in a.items() if k not in ("label", "on_settings", "embedding")} == \
-            {k: v for k, v in base.items() if k != "label"}
-        check(same and a.get("on_settings") == {"conversation_examples": mode} and "embedding" in a and a["embedding"] is None,
+            {k: v for k, v in base.items() if k not in ("label", "on_settings")}
+        check(same and a.get("on_settings") == {**base.get("on_settings", {}), "conversation_examples": mode}
+              and "embedding" in a and a["embedding"] is None,
               f"api_models.json {key} = haiku55_high_cache + on_settings conversation_examples {mode} + embedding null")
     plan_models = "haiku55_high_cache_noex,haiku55_high_cache_fixedex"
     kit = overnight.Kit(_ns(plan="api", models=plan_models, arms="on", ks="10", warmup_min=5, measure_min=20))
@@ -832,7 +842,8 @@ def test_no_embedding() -> None:
     check(on.get("conversation_examples") == "none" and on.get("extended_commands") is True
           and "conversation_examples" not in off and off == kit.arm_overrides("off")
           and "conversation_examples" not in kit.arm_overrides("on")
-          and kit.arm_overrides("on", None, "haiku55_high_cache") == kit.arm_overrides("on"),
+          and kit.arm_overrides("on", None, "haiku55") == kit.arm_overrides("on")
+          and kit.arm_overrides("on", None, "haiku55_high_cache") == {**kit.arm_overrides("on"), "summary_max_in_flight": 0},
           "on_settings reach only that model's ON arm; the OFF arm stays the pure baseline; other models unchanged")
     r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--models", plan_models,
                         "--arms", "on", "--ks", "10", "--warmup-min", "5", "--measure-min", "20", "--max-usd", "15"],
@@ -984,6 +995,84 @@ def test_no_embedding() -> None:
         check(len(set(ids.values())) == 3, f"3 different condition_ids {ids}")
 
 
+HIGH_CACHE_REQUEST = {"timeout_ms": 90000, "max_retries": 3}
+
+
+def test_haiku_fixes() -> None:
+    """11. 2026-11-27 kit fixes: the default API model, request timeout and retries, the summary gate, the cost prior."""
+    print("11. Kit fixes 2026-11-27 (default model, timeouts, summary gate, measured cost prior)")
+    import api_kit as K
+    api = K.load_api_models()
+    check(overnight.DEFAULT_API_MODEL == "haiku55_high_cache_noex" and overnight.DEFAULT_MODELS["api"] == overnight.DEFAULT_API_MODEL,
+          f"--plan api defaults to --models {overnight.DEFAULT_API_MODEL} (one constant)")
+    hc = [k for k in api["models"] if k.startswith("haiku55_high_cache")]
+    check(len(hc) == 3 and all({**api["models"][k]["params"], **HIGH_CACHE_REQUEST} == api["models"][k]["params"]
+                               and (api["models"][k].get("on_settings") or {}).get("summary_max_in_flight") == 0 for k in hc)
+          and not any("timeout_ms" in (api["models"][k].get("params") or {}) for k in api["models"] if k not in hc),
+          f"every haiku55_high_cache* entry has params timeout_ms 90000 / max_retries 3 and on_settings summary_max_in_flight 0 {hc}")
+    claude = (overnight.REPO / "src" / "models" / "claude.js").read_text()
+    check("max_retries, timeout_ms, stream, ...apiParams" in claude and "this.params.timeout_ms" in claude,
+          "claude.js reads timeout_ms / max_retries and strips them from the request body")
+    pr = api["cost_prior"]
+    ph = K.prior_usd_per_agent_hour(api, "claude-haiku-5-5", "5m", "haiku55_high_cache_noex")
+    check(pr["calls_per_agent_hour"] == 480 and pr["input_tokens_per_call"] == 7000 and pr["output_tokens_per_call"] == 190
+          and abs(pr["cache_read_share"] - 0.70) < 1e-9 and 0.16 < ph < 0.20 and abs(pr["usd_per_decision"] - 0.00056) < 1e-9,
+          f"cost_prior = the measured values: ${ph:.3f} per agent-hour for haiku55_high_cache_noex, $0.00056 per decision")
+    r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api"], capture_output=True, text=True)
+    check(r.returncode == 0 and "API model haiku55_high_cache_noex" in r.stdout and "B-haiku55_high_cache_noex-K10-on" in r.stdout,
+          "a dry run of --plan api without --models plans haiku55_high_cache_noex")
+
+
+def test_campaign() -> None:
+    """12. Campaign mode: campaign.py and common/decisions.py unit tests (test_campaign.py), the campaign dry run."""
+    print("12. Campaign mode (campaign.py, common/decisions.py, --plan campaign dry run)")
+    r = subprocess.run([sys.executable, str(HERE / "test_campaign.py")], capture_output=True, text=True, timeout=300)
+    n_ok = r.stdout.count("\n  ok ")
+    fails = [ln for ln in r.stdout.splitlines() if "FAIL" in ln]
+    check(r.returncode == 0 and "ALL OK" in r.stdout and not fails,
+          f"test_campaign.py: {n_ok} checks ok" + (f"; {fails[:3]}" if fails else "") + (r.stderr[-300:] if r.returncode else ""))
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "camp"
+        cf = Path(td) / "c.json"
+        cf.write_text(json.dumps(CAMPAIGN_EXAMPLE))
+        pool = Path(td) / "pool"
+        for i in (1, 2):
+            w = pool / f"w{i:04d}"
+            (w / "world").mkdir(parents=True)
+            (w / "world_meta.json").write_text(json.dumps({"world_id": w.name, "pool_id": "selftest", "seed": str(-17 - i),
+                                                           "screen": {"pass": True}}))
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "campaign", "--campaign",
+                            str(cf), "--pool-root", str(pool.parent), "--out", str(out)], capture_output=True, text=True)
+        txt = r.stdout + r.stderr
+        order = re.findall(r"^\s+(w\d{4}__\w+)", r.stdout, re.M)
+        check(r.returncode == 0 and order == ["w0001__smoke", "w0001__a", "w0001__b", "w0002__b", "w0002__a"]
+              and not out.exists() and "chat_ingame" in txt,
+              f"campaign dry run: smoke, then world blocks with the conditions rotated; nothing created {order} {txt[-300:] if r.returncode else ''}")
+        bad = dict(CAMPAIGN_EXAMPLE, conditions=[{"name": "off", "settings": {"extended_commands": False}}])
+        cf.write_text(json.dumps(bad))
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "campaign", "--campaign",
+                            str(cf), "--pool-root", str(pool.parent), "--out", str(out)], capture_output=True, text=True)
+        check(r.returncode == 2 and "extended_commands false is not allowed" in r.stdout + r.stderr,
+              "a condition with extended_commands false is refused")
+    sys.path.insert(0, str(BENCH / "common"))
+    import conditions as C
+    check("observer_names" in C.INFRA_SETTINGS and "chat_ingame" not in C.INFRA_SETTINGS,
+          "observer_names (who watches) is infrastructure, not part of the condition_id; chat_ingame is part of it")
+
+
+CAMPAIGN_EXAMPLE = {"schema": "mcrec-campaign/1", "campaign_id": "selftest", "model": "haiku55_high_cache_noex", "k": 2,
+                    "pool": "pool", "worlds": {"from_pool": 2}, "smoke_world": "w0001",
+                    "stop": {"decisions_per_agent": 15, "count": "non_empty", "when": "all", "max_wall_min": 20},
+                    "base_arm": "on", "base_settings": {"chat_ingame": False},
+                    "world_setup": {"difficulty": "easy", "border": {"size": 256, "center": "spawn"},
+                                    "spawn": {"layout": "ring", "radius": 12}},
+                    "conditions": [{"name": "a", "settings": {}}, {"name": "b", "settings": {"num_examples": 2}}],
+                    "order": {"scheme": "world_blocks", "rotate": True},
+                    "budget": {"max_usd_total": 1.0, "usd_per_decision_prior": 0.00056},
+                    "recorder": {"observers": [], "spy_whispers": True}, "flashback": {"enabled": False},
+                    "disk": {"min_free_gb": 1}}
+
+
 class Step_local:  # a local-model step for the guard test
     kind, model, arm, k, name, variant = "stageB", "qwen36", "on", 3, "B-qwen36-K3-on", None
 
@@ -999,5 +1088,7 @@ if __name__ == "__main__":
     test_review_fixes()
     test_layout()
     test_no_embedding()
+    test_haiku_fixes()
+    test_campaign()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     sys.exit(1 if FAILS else 0)

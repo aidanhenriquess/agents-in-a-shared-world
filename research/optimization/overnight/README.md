@@ -91,18 +91,25 @@ cd "<BENCH>/research/optimization/overnight"
 mkdir -p runs && nohup ./run_all.sh --plan api --max-usd 15 > runs/api_$(date +%Y%m%d).out 2>&1 &
 ```
 
-**What `--plan api` runs** (about 2 h 45 min; `--models` defaults to `haiku55`):
+**What `--plan api` runs** (about 2 h 45 min; `--models` defaults to `haiku55_high_cache_noex`, the constant
+`DEFAULT_API_MODEL` in `overnight.py`; provisional, the examples test may switch it to `haiku55_high_cache_fixedex`):
 
 | # | Step | Windows | Est. time | Est. cost |
 |---|---|---|---|---|
-| 1 | `smoke-haiku55-K1-on`: 1 agent, new setup | 1 min warm-up + 2 min measured | 7 min | ~$0.03 |
-| 2 | `B-haiku55-K10-on`, `B-haiku55-K10-off`, `B-haiku55-K3-off`, `B-haiku55-K3-on` (ABBA, as for the local models) | the bench's 5 + 30 min | 4 × 39 min | ~$3.40 per K10 trial, ~$1.00 per K3 trial |
+| 1 | `smoke-<model>-K1-on`: 1 agent, new setup | 1 min warm-up + 2 min measured | 7 min | ~$0.01 |
+| 2 | `B-<model>-K10-on`, `B-<model>-K10-off`, `B-<model>-K3-off`, `B-<model>-K3-on` (ABBA, as for the local models) | the bench's 5 + 30 min | 4 × 39 min | ~$1.06 per K10 trial, ~$0.32 per K3 trial |
 | 3 | `analysis` | | 1 min | |
 
-The cost estimate (about **$9 for the plan**) assumes about $0.57 per agent-hour: 900 calls per agent-hour of about
-4,700 input tokens (45% read from the prompt cache) and 700 output tokens (thinking included) at Haiku 5.5 prices. The
-assumptions are in `api_models.json` (`cost_prior`); the real figure is not known until the smoke trial, which is why
-the guard re-projects with the measured cost.
+The cost estimate (about **$2.80 for the plan**) uses the measured cost of 2026-11-26 (`runs/20261126-1239_cache`,
+haiku55_high_cache, K10): about 480 calls per agent-hour of about 7,000 input tokens (about 70% read from the prompt
+cache, about 750 cache writes) and 190 output tokens (thinking included), about $0.18 per agent-hour at Haiku 5.5 prices
+(measured $0.188; 335 decisions per agent-hour, about $0.00056 per decision). The assumptions are in `api_models.json`
+(`cost_prior`); a night's own cost is known after its smoke trial, and the guard then re-projects with it.
+
+**Requests (2026-11-27).** The `haiku55_high_cache*` entries add `"timeout_ms": 90000, "max_retries": 3` to their params
+(claude.js reads and strips both: a hung request is given up after 90 s and retried at most 3 times; before, no
+timeout and 5 retries) and `"summary_max_in_flight": 0` to their `on_settings` (the machine-wide gate on background
+memory summaries was sized for LM Studio; 0 = no limit). Both change these entries' condition_id.
 
 **How the API steps differ from the local ones:**
 - **Model and profiles.** The model entry lives only in the kit (`api_models.json`; `bench.config.json` and
@@ -138,10 +145,10 @@ the guard re-projects with the measured cost.
   pair** (ON and OFF at one K, run back to back): a pair starts only if spend + the projected cost of its trials still
   to run (not those done in an earlier session or cut by `--deadline`) fits under the cap; a pair that does not fit is
   skipped whole, so no trial is left without its partner. The K10 pair comes first, so the K3 pair is dropped first.
-  The smoke trial only needs its own cost to fit. Before the smoke trial the projection is the prior (about $0.57 per
+  The smoke trial only needs its own cost to fit. Before the smoke trial the projection is the prior (about $0.18 per
   agent-hour), after it the measured cost per agent-second (per arm once there is enough data). At the default $15 the
-  whole plan runs up to about 1.7× the prior; up to about 2.2× the K10 pair runs and the K3 pair is skipped; above
-  that the K3 pair runs instead. The dry run marks the trials the guard would skip at the estimate. During a trial,
+  whole plan runs up to about 5× the prior (`mock/sim_pairs.py` checks the pair rule with the cap scaled to the
+  prior). The dry run marks the trials the guard would skip at the estimate. During a trial,
   every `--guard-every-s` (60 s): if spend + the rest of this trial (+ 2 minutes of margin) > the cap, the trial is
   stopped cleanly (SIGINT, set aside) and the API steps stop. The guard's checks also stop a trial when they fail
   3 times in a row.
@@ -236,6 +243,143 @@ Studio with a fake key, a bad-key refusal, and two simulated nights for the per-
 runs haiku55 and haiku55_cache side by side (K3, ON): the fake API checks the mid-conversation system message rules and
 reads a growing history through its 20-block lookback; see `../cache-layout.md`.
 
+## Campaign mode (real worlds: conditions × pool worlds)
+
+`--plan campaign` runs the experiment proper. Each cell is one pool world × one condition: K agents (Claude Haiku 5.5)
+play a fresh copy of a screened random-seed world until every agent has made N decisions. The formats (run folder,
+recorder config, world pool, campaign file, ledger, run_meta) are frozen in `BENCH/recorder/INTERFACES.md`, sections
+1, 2, 7 and 8.
+
+**1. Make a world pool** (once; about 20 s per world; takes `BENCH/.paper_lock` only while its Paper runs):
+
+```bash
+cd "<BENCH>"
+.venv/bin/python setup/make_world_pool.py --pool-id p1 --n 20            # run again with a larger --n to add worlds
+```
+
+Each try draws a new seed (`secrets.randbits(64)`, a signed long). It generates the world in a scratch Paper folder
+copied from `server/live`, pregenerates 96 blocks around spawn and screens it with the McRec plugin in tools mode
+(`mcrec pregen` / `mcrec screen`). It checks the seed with Paper's `seed` command, then moves the world to
+`server/world_pool/p1/wNNNN/` with `world_meta.json` (or to `_rejected/xNNNN/`), and updates `index.json`.
+
+The default criteria are:
+- no ocean at spawn;
+- `land_frac_r64` ≥ 0.75;
+- `trees_r64` ≥ 5;
+- `lava_r32` = 0.
+
+Change them with `--criteria '{"min_trees_r64": 20}'`. The pool folder is git-ignored. Without the McRec jar
+(`--console-fallback`), only the ocean test runs.
+
+**2. Write the campaign file** (INTERFACES.md section 8). For example `campaigns/example_pilot.json` (a template: the study design, Q63, decides the conditions):
+
+```json
+{"schema": "mcrec-campaign/1", "campaign_id": "pilot1", "model": "haiku55_high_cache_noex", "k": 6,
+ "pool": "p1", "worlds": {"from_pool": 2}, "smoke_world": "w0001",
+ "smoke": {"k": 1, "decisions_per_agent": 10, "max_wall_min": 20},
+ "stop": {"decisions_per_agent": 500, "count": "non_empty", "when": "all", "max_wall_min": 150},
+ "base_arm": "on", "base_settings": {"chat_ingame": false},
+ "world_setup": {"difficulty": "easy", "time_of_day": 0, "border": {"size": 512, "center": "spawn"},
+                 "gamerules": {}, "spawn": {"layout": "ring", "radius": 30, "angle0_deg": 0, "respawn": "layout",
+                                             "method": "spawn_event"}},
+ "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
+ "order": {"scheme": "world_blocks", "rotate": true},
+ "budget": {"max_usd_total": 60, "usd_per_decision_prior": 0.00056},
+ "recorder": {"observers": ["YourMinecraftName"], "spy_whispers": true},
+ "flashback": {"enabled": false},
+ "disk": {"min_free_gb": 5}}
+```
+
+The kit checks the file against the frozen tree before anything starts. It refuses:
+- a Mindcraft setting that the tree's `settings.js` does not know (its defaults, the switches documented in its
+  comments, and the `common/conditions.py` sub-settings all count as known);
+- `extended_commands: false` anywhere, because agent conversations would then bypass the server;
+- `chat_ingame: true`. Every cell gets `chat_ingame: false`, so replies are not posted to public chat and only
+  `!sendMessage` reaches chat;
+- a model that is not in `api_models.json`;
+- more worlds than the pool has.
+
+`worlds` can also be `{"ids": ["w0003", "w0007"]}`, and `"smoke_world": null` skips the smoke cell. A condition's
+`world_setup` is merged over the campaign's.
+
+**Observers.** The names in `recorder.observers` can log in with a normal Minecraft client to
+`127.0.0.1:<mc-port>` while a cell runs. McRec makes them invisible spectators and copies whispers to them as
+`[spy] a -> b: text` (when `spy_whispers` is set). Agents never see them. Observers see only the chunks the agents
+keep loaded. The same names go to the agents as the setting `observer_names`: logging only, an agent that ever
+perceives an observer writes `observer_seen` to its log. `observer_names` is not part of the condition_id. The setup runs in the plugin, before anyone joins: difficulty, time, border, gamerules
+(snake_case 1.21.11 names; `mcrec gamerules` lists them), and the ring spawn.
+
+**3. Check, run, resume:**
+
+```bash
+cd "<BENCH>/research/optimization/overnight"
+./run_all.sh --plan campaign --campaign campaigns/example_pilot.json --out runs/pilot1 --dry-run   # cells, order, $ per cell
+./run_all.sh --plan campaign --campaign campaigns/example_pilot.json --out runs/pilot1            # batch 1
+./run_all.sh --plan campaign --resume runs/pilot1                                           # the next batch
+```
+
+- **Order.** The smoke cell comes first: K=1, small N, the first condition. Then come the world blocks. Each world runs
+  every condition back to back, and the condition order rotates by one per world.
+- **One frozen tree and one `server_work` for the whole campaign.** A `--resume` of the same folder reuses both. The
+  McRec jar (and a Flashback jar) is pinned in `<out>/jars/`, installed into `server_work/plugins/`, and its sha256 is
+  kept in `state.json`. A resume uses the pinned copy: it refuses a different `--recorder-jar`, and it warns when
+  `recorder/build/McRec.jar` has changed since.
+- **Each cell runs `stage_w/run_world.py`**, through `bench_wrappers.py world`, with the same in-memory swaps as
+  Stage B. The API key reaches only `node main.js`. The cell:
+  1. copies the pool world and checks its sha256;
+  2. writes `recorder/mcrec_config.yml`;
+  3. starts Paper with `-Dmcrec.config`;
+  4. waits for `[McRec] READY`;
+  5. checks the seed three ways (pool, Paper's `seed`, the recorder's `stream_start`);
+  6. marks `agents_start`;
+  7. starts Mindcraft, and stops once every agent has N decisions (status `ok`, `stop.reason: decisions_reached`).
+     `max_wall_min` or a `STOP_REQUEST` stops it early as `stopped: <reason>`.
+- **Ledger.** `<out>/campaign_ledger.jsonl` is append-only and fsynced, with a start and an end record per attempt.
+  A resume skips done cells, and partial cells that stopped at `max_wall`. A cell whose attempt has no end record
+  (the kit was killed) gets an end record with status `failed` and reason crashed. Its folder is moved to
+  `_set_aside/`, and the cell runs again from a fresh pool copy. Cells skipped by the budget run on a later resume
+  when the budget allows. Each session is a new `batch`. Failed cells are set aside, never deleted.
+- **Budget** (`budget.max_usd_total`, across all batches, from the same API ledger as `--max-usd`). Before each block,
+  the kit adds spend so far to K × N × USD-per-decision for every cell of the block still to run. If that does not
+  fit, the whole block is skipped and recorded as `skipped`. USD per decision is the prior until the campaign has
+  measured 100 decisions. Inside a cell, every `--guard-every-s`, the kit checks spend + the rest of the cell + 20
+  decisions per agent of margin. Over the cap, it writes `STOP_REQUEST` (the cell ends `stopped: budget`), with SIGINT
+  as a fallback after 180 s. An API error that no retry fixes stops the same way and ends the campaign.
+- **Disk.** Before each cell, `disk.min_free_gb` must be free. With plain logs, plan about 80–120 MB per cell.
+- **After each cell, the key scan comes first.** It covers the cell's folder plus every shared folder a cell writes
+  to; the whole output folder is scanned after setup and at the end. A hit stops the campaign (exit 3) and nothing is
+  compressed. Compression comes next and is opt-in: `--gzip-logs keep` writes `.gz` next to `events.jsonl`,
+  `map_tiles.jsonl` and the agent logs, and `--gzip-logs replace` removes each original once its `.gz` reads back
+  identical. The default is `off` (INTERFACES.md change 4). Readers accept `.gz`, and the plain file wins when both
+  exist.
+- **`--paper-lock BENCH/.paper_lock`** holds the shared lock only while a cell's Paper runs.
+- **Ctrl-C** ends the current cell cleanly (`interrupted by user`; it runs again on resume). `touch <out>/STOP`
+  stops after the current cell.
+
+**Results.** Each cell is in `<out>/worlds/<world>__<condition>/`, laid out as in INTERFACES.md section 1:
+- `run_meta.json`, with the whole Stage B condition record plus `world`, `world_setup`, `spawn_layout`, `recorder`,
+  `stop`, `campaign` and `flashback`;
+- `recorder/`, `mindcraft/`, the console logs, `world_final/` and `bots/`.
+
+The campaign also writes `campaign_summary.md` / `.json` and `kit_log.txt`.
+
+To watch a campaign or a cell, live or afterwards: `BENCH/viewer/serve.py --root <out>` (127.0.0.1:8765; see
+`BENCH/viewer/`).
+
+For 3D replay, the Flashback Server plugin is not installed: no usable official build exists. See
+`BENCH/recorder/third_party/flashback/SOURCE.md` and `HOW_TO_WATCH.md`. The runner and kit support it once a jar is
+placed there, with telemetry turned off in its config before its first start.
+
+**Validation (fake API only):** `bash validate_campaign_mock.sh` runs real Paper, real Mindcraft agents, McRec and
+`mock/mock_anthropic.mjs --script social`. In the `social` script, replies cycle through `!sendMessage("all", …)`, a
+whisper, `!givePlayer`, `!putInChest` / `!takeFromChest` and crafting. The script runs three scenarios:
+- `main`: 2 pool worlds × 2 conditions, K=2, N=15. The kit is SIGKILLed mid-cell and resumed.
+- `budget`: a tiny budget, so blocks are skipped.
+- `key_leak`: the scan finds a key the fake API leaked, so the campaign stops before any gzip.
+
+`mock/check_campaign_mock.py` checks the results. Unit tests: `test_campaign.py`, also run by `selftest.py` (section
+12).
+
 ## Expected duration (from `--dry-run`; real model loads take about 10 s plus a 1 min check)
 
 | Command | Steps | Time |
@@ -244,7 +388,8 @@ reads a growing history through its 20-block lookback; see `../cache-layout.md`.
 | `./run_all.sh --plan core` | only the 8 live trials, then analysis | about 5 h 20 min |
 | `./run_all.sh --plan quick` | everything, with 3 + 15 min trials and 8 min sims | about 5 h 30 min |
 | `./run_all.sh --plan latency` | only the latency scripts | about 3 h 10 min |
-| `./run_all.sh --plan api` | Claude Haiku 5.5 over the Anthropic API: smoke trial, 4 live trials, analysis (see "API (Haiku 5.5)") | about 2 h 45 min, about $9 (estimate) |
+| `./run_all.sh --plan api` | Claude Haiku 5.5 over the Anthropic API: smoke trial, 4 live trials, analysis (see "API (Haiku 5.5)") | about 2 h 45 min, about $2.80 (estimate) |
+| `./run_all.sh --plan campaign --campaign <file>` | conditions × pool worlds until N decisions per agent (see "Campaign mode") | about 1.5 h per cell at K6, N500 (335 decisions per agent-hour) |
 | `--deadline HH:MM` | skips any step that would end after HH:MM; the analysis always runs | — |
 
 Order: the steps with the highest priority run first. That means K10 before K3, the two models alternating, and the

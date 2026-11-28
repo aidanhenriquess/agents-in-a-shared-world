@@ -12,3 +12,7 @@ validation/**/server_work/
 validation/**/world_final/
 validation/**/bots/
 validation/**/cwd/
+# campaign runs nest the heavy material one level deeper (runs/<campaign>/<scenario>/tree, worlds/*/...)
+runs/**/tree/
+runs/**/server_work/
+runs/**/cwd/

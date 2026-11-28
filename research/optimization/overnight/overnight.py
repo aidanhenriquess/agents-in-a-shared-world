@@ -60,11 +60,17 @@ sys.path.insert(0, str(BENCH / "common"))
 from benchlib import WORLD_DIRS, lms_bin as bench_lms_bin, load_config, node_version, on_ac_power, resolve_java  # noqa: E402
 import run_health  # noqa: E402  (BENCH/common/run_health.py, read-only use)
 import conditions  # noqa: E402  (BENCH/common/conditions.py: sub-setting rules, OFF-arm baseline, gate check)
+import worldpool  # noqa: E402  (BENCH/common/worldpool.py: pool worlds, seeds)
+from decisions import DecisionTailer  # noqa: E402  (BENCH/common/decisions.py: decision counts of a running cell)
+from paperlock import PaperLock  # noqa: E402  (BENCH/common/paperlock.py: the shared BENCH/.paper_lock)
 sys.path.insert(0, str(HERE))
 import api_kit  # noqa: E402  (this kit: API prices, cost from llm_call records, key handling and scan)
+import campaign  # noqa: E402  (this kit: campaign file, cell order, ledger, budget; pure functions)
 
 ARMS = ("on", "off", "off_fixes")
-DEFAULT_MODELS = {"api": "haiku55"}   # --models default per plan; every other plan: qwen36,andy42
+# The API model of the real runs (provisional, 2026-11-27: the examples test may switch it to haiku55_high_cache_fixedex).
+DEFAULT_API_MODEL = "haiku55_high_cache_noex"
+DEFAULT_MODELS = {"api": DEFAULT_API_MODEL}   # --models default per plan; every other plan: qwen36,andy42
 LOCAL_DEFAULT_MODELS = "qwen36,andy42"
 API_STOP_S = 30   # agent time after a trial's measured window until Mindcraft is stopped (cost projection)
 
@@ -301,7 +307,7 @@ class Kit:
         return self.api["models"][model]["identifier"]
 
     def api_step(self, step: "Step") -> bool:
-        return step.kind in ("stageB", "smoke") and self.is_api(step.model)
+        return step.kind in ("stageB", "smoke", "cell") and self.is_api(step.model)
 
     def api_embedding(self, model: str | None) -> bool:
         """Does this API model's profile keep the embedding block (LM Studio's embedding model)? Yes unless its
@@ -725,10 +731,17 @@ class Kit:
         self.log("WARNING: " + msg)
 
     # ---------------------------------------------------------------- setup
-    def write_cfg(self, name: str, model: str, arm: str, variant: str | None, ident: str) -> Path:
+    def write_cfg(self, name: str, model: str, arm: str, variant: str | None, ident: str,
+                  extra_settings: dict | None = None, server_seed=None, extra_kit: dict | None = None) -> Path:
+        """The config of one step. Campaign cells add extra_settings (the campaign's base and condition settings,
+        after the arm's), server_seed (the pool world's seed, recorded as conditions.world.seed) and extra_kit."""
         c = copy.deepcopy(self.cfg)
         c["mindcraft"]["dir"] = str(self.tree)
         c["mindcraft"]["settings_overrides"] = self.arm_overrides(arm, variant, model)
+        if extra_settings:
+            c["mindcraft"]["settings_overrides"].update(copy.deepcopy(extra_settings))
+        if server_seed is not None:
+            c["server"]["seed"] = worldpool.seed_str(server_seed)
         c["mindcraft"]["mindserver_port"] = self.a.mindserver_port
         c["server"]["properties"]["server-port"] = str(self.a.mc_port)
         c["lmstudio"]["base_url"] = self.base_url
@@ -747,6 +760,8 @@ class Kit:
                      "fix_switches": self.fix_switches() if arm == "off_fixes" else None}
         if self.last_load:
             c["_kit"]["load"] = dict(self.last_load)  # common/conditions.py records it as the LM Studio load flags
+        if extra_kit:
+            c["_kit"].update(copy.deepcopy(extra_kit))
         if self.is_api(model):
             c["_kit"]["api"] = {"provider": "anthropic", "model_key": model, "model": ident,
                                 "base_url": self.mock_anthropic if self.mock else None,
@@ -908,7 +923,7 @@ class Kit:
     def api_run_dirs(self) -> list[Path]:
         """Every run folder of this night that may hold API calls (trials, the smoke trial, set-aside attempts)."""
         out: list[Path] = []
-        for pat in ("stageB/*", "smoke/stageB/*", "_set_aside/*"):
+        for pat in ("stageB/*", "smoke/stageB/*", "worlds/*", "_set_aside/*"):
             out += [d for d in sorted(self.out.glob(pat)) if (d / "mindcraft").is_dir()]
         return out
 
@@ -958,6 +973,9 @@ class Kit:
                 "estimate from api_models.json cost_prior" + (f" x {scale:g} (cost_prior_scale)" if scale not in (None, 1) else ""))
 
     def project_usd(self, step: Step, ledger: list[dict]) -> float:
+        if step.kind == "cell":   # campaign cell: K x N decisions at the campaign's USD per decision
+            return campaign.project_cell_usd(step.kw["cell"], getattr(self, "camp_rate", None) or
+                                             float(self.api["cost_prior"].get("usd_per_decision", 0.00056)))
         rate, _ = self.api_rate(step.model, step.arm, ledger)
         return rate * step.k * (self.window_s(step.kind == "smoke") + API_STOP_S)
 
@@ -1657,6 +1675,8 @@ class Kit:
         return None
 
     def run(self) -> int:
+        if self.a.plan == "campaign":
+            return self.run_campaign()
         has_api = any(self.api_step(s) for s in self.build_plan())
         if self.a.dry_run:
             self.log = lambda msg="": print(msg, flush=True)
@@ -1812,6 +1832,626 @@ class Kit:
             return 3
         return 1 if failed or skipped else 0
 
+    # ================================================================ campaign mode (--plan campaign)
+    # A campaign runs conditions x pool worlds (recorder/INTERFACES.md section 8). The rules are in campaign.py; this
+    # part runs them: one frozen tree and one server_work for the whole campaign (a --resume of the same folder reuses
+    # both), the McRec (and Flashback) jars pinned in <out>/jars/ and installed into server_work/plugins/, each cell
+    # through bench_wrappers.py world -> stage_w/run_world.py, the append-only ledger, the budget across batches, a key
+    # scan after every cell (then the optional gzip), and the disk check before every cell.
+    def pool_root(self) -> Path:
+        return Path(self.a.pool_root).resolve() if getattr(self.a, "pool_root", None) else BENCH / "server" / "world_pool"
+
+    def campaign_file(self) -> Path | None:
+        if getattr(self.a, "campaign", None):
+            return Path(self.a.campaign).resolve()
+        f = (self.state.get("campaign") or {}).get("file")
+        return Path(f) if f else None
+
+    def campaign_load(self, tree: Path) -> tuple[dict, list[str]]:
+        """The campaign file, validated against `tree`'s settings.js and the pool. (normalized, errors)."""
+        f = self.campaign_file()
+        if not f or not f.exists():
+            return {}, [f"campaign file not found: {f}"]
+        try:
+            raw = campaign.load(f)
+        except (OSError, ValueError) as e:
+            return {}, [f"{f}: {type(e).__name__}: {e}"]
+        errs: list[str] = []
+        try:
+            defaults = conditions.settings_defaults(tree)
+            keys = campaign.settings_keys(defaults, (tree / "settings.js").read_text(), conditions.sub_setting_rules(tree))
+        except Exception as e:  # noqa: BLE001
+            keys = set()
+            errs.append(f"could not read {tree}/settings.js: {type(e).__name__}: {e}")
+        pool = self.pool_root() / str(raw.get("pool") or "")
+        pool_ws = worldpool.pool_worlds(pool) if raw.get("pool") and pool.is_dir() else []
+        if raw.get("pool") and not pool.is_dir():
+            errs.append(f"pool {pool} not found (make it with setup/make_world_pool.py --pool-id {raw.get('pool')} --n ...)")
+        n, verrs = campaign.validate(raw, settings_keys=keys, api_models=set(self.api["models"]), pool_worlds=pool_ws,
+                                     max_agents=int(self.cfg["mindcraft"].get("max_agents", 10)))
+        n["_file"] = str(f)
+        n["_pool_dir"] = str(pool)
+        return n, errs + verrs
+
+    @staticmethod
+    def campaign_identity(n: dict) -> str:
+        """sha256 of the campaign without its budget (a --resume may raise or lower the budget, nothing else)."""
+        core = {k: v for k, v in n.items() if k not in ("budget", "_file", "_pool_dir", "_comment", "description")}
+        return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()[:16]
+
+    def campaign_steps(self, n: dict) -> list[Step]:
+        cells = campaign.plan_cells(n)
+        return [Step("cell", c["cell"], 60 + 90 + c["max_wall_s"], model=n["model"], k=c["k"], arm="on", cell=c, n=c["n"])
+                for c in cells]
+
+    def print_campaign_plan(self, n: dict, errs: list[str]) -> None:
+        log = self.log or print
+        rate = float(n.get("budget", {}).get("usd_per_decision_prior") or 0.00056)
+        cap = float(n.get("budget", {}).get("max_usd_total") or 0)
+        lines = [f"campaign '{n.get('campaign_id')}' ({n.get('_file')}){' (MOCK)' if self.mock else ''} -> {self.out}",
+                 f"  model {n.get('model')}, K={n.get('k')}, stop at {n.get('stop', {}).get('decisions_per_agent')} "
+                 f"decisions per agent ({n.get('stop', {}).get('count')}, all agents) or {n.get('stop', {}).get('max_wall_min')} "
+                 f"min; pool {n.get('pool')} ({n.get('_pool_dir')}), worlds {n.get('_worlds')}",
+                 f"  budget ${cap:.2f} in all (all batches), prior ${rate:.5f} per decision; a block is skipped whole when "
+                 "spend + K x N x USD/decision for its cells does not fit",
+                 f"  Mindcraft settings: arm on (+ the model's on_settings) + base_settings {json.dumps(n.get('base_settings'))} "
+                 f"+ the condition's; forced {json.dumps(campaign.FORCED_SETTINGS)}",
+                 "  cell                               block    K     N   est. max     est. $"]
+        spent, ok_blocks = 0.0, []
+        for blk in campaign.blocks(campaign.plan_cells(n)) if not errs else []:
+            go, need, _ = campaign.block_decision(spent, blk, rate, cap)
+            if go:
+                spent += need
+            for c in blk:
+                lines.append(f"  {c['cell']:<34}{c['block']:>6}{c['k']:>5}{c['n']:>6}{dur(c['max_wall_s']):>11}"
+                             f"   ~${campaign.project_cell_usd(c, rate):7.3f}" + ("" if go else "  (budget at this estimate: skip)"))
+            ok_blocks.append(go)
+        for cd in n.get("conditions") or []:
+            lines.append(f"  condition {cd.get('name')}: settings {json.dumps(campaign.cell_settings(n, cd))}; world_setup "
+                         f"{json.dumps(campaign.cell_setup(n, cd))}")
+        if errs:
+            lines.append("  CAMPAIGN FILE PROBLEMS:\n    - " + "\n    - ".join(errs))
+        log("\n".join(lines))
+
+    def session_guard(self) -> str | None:
+        """One kit session per campaign folder: refuse to start while the session recorded in kit_session.json is
+        still alive (an overnight.py process), so a --resume can never run next to the session it resumes."""
+        import psutil
+        p = self.out / "kit_session.json"
+        try:
+            prev = json.loads(p.read_text())
+        except (OSError, ValueError):
+            prev = None
+        if prev and prev.get("pid") != os.getpid():
+            try:
+                cmd = " ".join(psutil.Process(int(prev["pid"])).cmdline())
+            except (psutil.Error, ValueError, TypeError, KeyError):
+                cmd = ""
+            if "overnight.py" in cmd:
+                return (f"another kit session (pid {prev['pid']}, started {prev.get('started_iso')}) is still running on "
+                        f"{self.out}; stop it first (Ctrl-C, or kill -INT {prev['pid']})")
+        p.write_text(json.dumps({"pid": os.getpid(), "started": now(), "started_iso": time.strftime("%F %T"),
+                                 "argv": sys.argv[1:]}, indent=1))
+        return None
+
+    def kill_orphans(self) -> None:
+        """A --resume after the kit was killed: its cell process (bench_wrappers.py with this folder's config) may still
+        run Paper and Mindcraft. SIGINT lets it shut down cleanly (Paper saves, the run folder is archived); SIGTERM /
+        SIGKILL after 4 min."""
+        import psutil
+        mine = []
+        for p in psutil.process_iter(["pid", "cmdline"]):
+            try:
+                cmd = " ".join(p.info["cmdline"] or [])
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+            if p.pid != os.getpid() and "bench_wrappers.py" in cmd and str(self.out) in cmd:
+                mine.append(p)
+        if not mine:
+            return
+        self.log(f"resume: {len(mine)} cell process(es) of an earlier session still run ({[p.pid for p in mine]}); "
+                 "stopping them cleanly (SIGINT)")
+        for p in mine:
+            try:
+                p.send_signal(signal.SIGINT)
+            except psutil.NoSuchProcess:
+                pass
+        gone, alive = psutil.wait_procs(mine, timeout=240)
+        for p in alive:
+            try:
+                p.terminate()
+            except psutil.NoSuchProcess:
+                pass
+        gone, alive = psutil.wait_procs(alive, timeout=30)
+        for p in alive:
+            try:
+                p.kill()
+            except psutil.NoSuchProcess:
+                pass
+
+    def campaign_jars(self, n: dict) -> tuple[Path | None, Path | None]:
+        """Pin the recorder (and Flashback) jar in <out>/jars/ when the campaign starts, and install the pinned copies
+        into server_work/plugins/. A resume uses the pinned copies: it refuses an explicit --recorder-jar /
+        --flashback-jar that differs, and warns when the default build changed since. Returns (recorder jar,
+        flashback jar) as pinned (None = not used)."""
+        def sha(p: Path) -> str:
+            return hashlib.sha256(p.read_bytes()).hexdigest()
+
+        jars = self.out / "jars"
+        jars.mkdir(exist_ok=True)
+        st = self.state.setdefault("campaign", {}).setdefault("jars", {})
+        plugins = self.server_dir / "plugins"
+        plugins.mkdir(parents=True, exist_ok=True)
+
+        def install(pinned: Path, name: str) -> None:
+            dst = plugins / name
+            if not dst.exists() or sha(dst) != sha(pinned):
+                if dst.exists():
+                    shutil.move(str(dst), str(self.out / "_set_aside" / f"{name}.replaced_{time.strftime('%Y%m%d-%H%M%S')}"))
+                shutil.copy2(pinned, dst)
+
+        (self.out / "_set_aside").mkdir(exist_ok=True)
+        rec = fb = None
+        if not self.a.no_recorder:
+            default = BENCH / "recorder" / "build" / "McRec.jar"
+            src = Path(self.a.recorder_jar).resolve() if self.a.recorder_jar else default
+            pinned = jars / "McRec.jar"
+            if pinned.exists():
+                have = sha(pinned)
+                if st.get("mcrec") and st["mcrec"] != have:
+                    raise RuntimeError(f"{pinned} changed since the campaign pinned it ({st['mcrec'][:12]} -> {have[:12]})")
+                if self.a.recorder_jar and (not src.exists() or sha(src) != have):
+                    raise RuntimeError(f"this campaign runs McRec.jar {have[:12]} (pinned in {pinned}); --recorder-jar "
+                                       f"{src} is {'missing' if not src.exists() else sha(src)[:12]}. A campaign keeps one "
+                                       "recorder build: resume without --recorder-jar, or start a new campaign folder")
+                if not self.a.recorder_jar and default.exists() and sha(default) != have:
+                    self.warn(f"{default} ({sha(default)[:12]}) differs from the jar this campaign pinned ({have[:12]}); "
+                              "the campaign keeps its pinned copy")
+            else:
+                if not src.exists():
+                    raise RuntimeError(f"recorder jar {src} not found (build it: recorder/build.sh)")
+                shutil.copy2(src, pinned)
+                self.log(f"campaign: pinned {src} -> {pinned} ({sha(pinned)[:12]})")
+            rec = pinned
+            st["mcrec"] = sha(pinned)
+            st.setdefault("mcrec_source", str(src))
+            install(pinned, "McRec.jar")
+        if (n.get("flashback") or {}).get("enabled"):
+            cands = [Path(self.a.flashback_jar).resolve()] if self.a.flashback_jar else \
+                sorted((BENCH / "recorder" / "third_party" / "flashback").glob("*.jar"))
+            pinned_fb = sorted(jars.glob("Flashback*.jar"))
+            if pinned_fb:
+                fb = pinned_fb[0]
+                have = sha(fb)
+                if st.get("flashback") and st["flashback"] != have:
+                    raise RuntimeError(f"{fb} changed since the campaign pinned it")
+                if self.a.flashback_jar and (not cands[0].exists() or sha(cands[0]) != have):
+                    raise RuntimeError(f"this campaign runs Flashback jar {have[:12]}; --flashback-jar {cands[0]} differs")
+            elif len(cands) == 1 and cands[0].exists():
+                fb = jars / (cands[0].name if cands[0].name.startswith("Flashback") else f"Flashback-{cands[0].name}")
+                shutil.copy2(cands[0], fb)
+            else:
+                self.warn("the campaign enables Flashback, but there is not exactly one plugin jar in BENCH/recorder/"
+                          "third_party/flashback/ (see SOURCE.md there): the cells run without 3D replay "
+                          "(run_meta flashback.enabled false)")
+            if fb:
+                st["flashback"] = sha(fb)
+                install(fb, fb.name)
+        self.save_state()
+        return rec, fb
+
+    def campaign_spend(self) -> float:
+        return sum(r["usd"] for r in self.api_ledger())
+
+    def campaign_rate(self, n: dict, records: list[dict]) -> tuple[float, str]:
+        """USD per decision: measured over the campaign once there are enough decisions, else the prior."""
+        spent = self.campaign_spend()
+        dec = sum(int(r.get("decisions") or 0) for r in records if r.get("event") == "end")
+        return campaign.usd_per_decision(float(n["budget"]["usd_per_decision_prior"]), spent, dec)
+
+    def campaign_scan(self, run_dir: Path, when: str) -> bool:
+        """The key scan after a cell: the cell's folder plus everything shared that a cell writes to (logs, configs,
+        profiles, server_work logs and plugins, the frozen tree, state, kit log, ledger). A full scan of the output
+        folder runs after setup and at the end."""
+        if not self.api_key:
+            return True
+        t0 = now()
+        paths = [run_dir, self.out / "logs", self.out / "configs", self.out / "profiles", self.server_dir / "logs",
+                 self.server_dir / "plugins", self.tree, self.out / "state.json", self.out / "kit_log.txt",
+                 self.out / "campaign_ledger.jsonl"]
+        hits = campaign.scan_paths(paths, self.api_key, api_kit.scan_for_secret)
+        took = now() - t0
+        self.state.setdefault("key_scans", []).append({"when": when, "t": now(), "files_with_key": len(hits),
+                                                      "took_s": round(took, 1)})
+        if not hits:
+            self.log(f"  key scan ({when}): the API key is in no file of the cell or the shared folders ({took:.0f} s)")
+            self.save_state()
+            return True
+        rel = [str(Path(h).relative_to(self.out)) if str(h).startswith(str(self.out)) else str(h) for h in hits]
+        self.halt_all = f"the API key was found in {len(hits)} file(s) ({when})"
+        self.state["key_leak"] = {"when": when, "files": rel[:200]}
+        self.save_state()
+        bar = "#" * 110
+        self.log(bar)
+        self.log(f"### API KEY FOUND ON DISK ({when}): {len(hits)} file(s) contain the API key:")
+        for h in rel[:50]:
+            self.log(f"###   {h}")
+        self.log("### Stopping the campaign now: no further cell runs, nothing is compressed. Nothing was deleted or "
+                 "changed. Treat the key as exposed: redact these files yourself and rotate the key.")
+        self.log(bar)
+        return False
+
+    def campaign_monitor(self, n: dict, cell: dict, run_dir: Path):
+        """While a cell runs: every 15 s, an API error that no retry fixes; every --guard-every-s, the budget (spend
+        of the whole campaign + the rest of this cell + a margin vs max_usd_total). Either writes STOP_REQUEST into the
+        run folder (run_world.py stops cleanly, status "stopped: <reason>"); if the cell has not stopped 180 s later,
+        the monitor returns a reason and run_proc sends SIGINT."""
+        st = {"err": 0.0, "cost": now(), "stop_t": None}
+        every = float(getattr(self.a, "guard_every_s", 60))
+        tail = DecisionTailer(run_dir / "mindcraft", cell["count"])
+        cap = float(n["budget"]["max_usd_total"])
+
+        def request_stop(why: str) -> None:
+            if st["stop_t"] is None:
+                (run_dir / "STOP_REQUEST").write_text(why + "\n")
+                st["stop_t"] = now()
+                self.log(f"  -> STOP_REQUEST ({why}) written for {cell['cell']}; SIGINT if it has not stopped in 180 s")
+
+        def _mon() -> str | None:
+            t = now()
+            if st["stop_t"] is not None:
+                return "STOP_REQUEST not honoured within 180 s" if t - st["stop_t"] > 180 else None
+            if self.stop_requested:
+                return None   # run_proc sends SIGINT itself
+            if t - st["err"] < 15 or not run_dir.is_dir():
+                return None
+            st["err"] = t
+            fatal = api_kit.fatal_api_error(api_kit.read_llm_calls(run_dir), cell["kind"] == "smoke")
+            if fatal:
+                self.api_halt = f"{cell['cell']}: {fatal}"
+                self.log(f"  !! {self.api_halt}")
+                request_stop("api_error")
+                return None
+            if t - st["cost"] < every:
+                return None
+            st["cost"] = t
+            spent = self.campaign_spend()
+            tail.poll()
+            done = sum(min(cell["n"], v) for v in tail.counts.values())
+            over, rest = campaign.in_cell_over(spent, cell, done, self.camp_rate, cap)
+            self.log(f"  budget guard: ${spent:.4f} spent by the campaign; {done}/{cell['k'] * cell['n']} decisions of "
+                     f"{cell['cell']}, rest ~${rest:.4f}; cap ${cap:.2f} (${self.camp_rate:.6f}/decision, {self.camp_rate_src})")
+            if over:
+                self.camp_budget_stop = f"budget: ${spent:.4f} spent + ~${rest:.4f} for the rest of {cell['cell']} > ${cap:.2f}"
+                self.log(f"  !! {self.camp_budget_stop}")
+                request_stop("budget")
+            return None
+        return _mon
+
+    def run_cell(self, n: dict, cell: dict, attempt: int, batch: int, ledger: Path, rec_jar: Path | None,
+                 fb_jar: Path | None) -> str:
+        """One cell (one world x one condition). Returns its ledger status."""
+        a = self.a
+        run_dir = self.out / "worlds" / cell["cell"]
+        if run_dir.exists():
+            self.set_aside(run_dir, f"before_attempt{attempt}")
+        free = shutil.disk_usage(self.out).free / 1e9
+        if free < float(n["disk"]["min_free_gb"]):
+            self.camp_halt = f"disk: {free:.1f} GB free < disk.min_free_gb {n['disk']['min_free_gb']}"
+            return "halt"
+        pool = Path(n["_pool_dir"])
+        wdir = pool / cell["world"]
+        wmeta = worldpool.read_world_meta(wdir)
+        model = n["model"]
+        ident = self.prepare_api(model)
+        name = f"{cell['cell']}__a{attempt}"
+        cmeta = {"campaign_id": n["campaign_id"], "condition": cell["condition"], "batch": batch, "attempt": attempt,
+                 "cell": cell["cell"], "kind": cell["kind"], "block": cell["block"], "world_id": cell["world"],
+                 "pool_id": n["pool"], "campaign_file_sha16": self.campaign_identity(n)}
+        cfgp = self.write_cfg(name, model, "on", None, ident, extra_settings=cell["settings"], server_seed=wmeta.get("seed"),
+                              extra_kit={"campaign": cmeta})
+        prof = self.api_profiles_dir(model, ident)
+        cdir = self.out / "configs"
+        (cdir / f"{name}.setup.json").write_text(json.dumps(cell["world_setup"], indent=1))
+        (cdir / f"{name}.recorder.json").write_text(json.dumps(campaign.recorder_overrides(n), indent=1))
+        (cdir / f"{name}.campaign.json").write_text(json.dumps(cmeta, indent=1))
+        cmd = [sys.executable, HERE / "bench_wrappers.py", "world", "--cfg", cfgp, "--out-root", self.out,
+               "--server-dir", self.server_dir, "--profiles-dir", prof, "--lms-bin", self.lms, "--key-stdin"]
+        if a.allow_battery:
+            cmd += ["--allow-battery"]
+        cmd += ["--", "--model", model, "--k", str(cell["k"]), "--world", wdir, "--label", cell["condition"],
+                "--cell", cell["cell"], "--setup", cdir / f"{name}.setup.json",
+                "--recorder-config", cdir / f"{name}.recorder.json", "--stop-decisions", str(cell["n"]),
+                "--count", cell["count"], "--max-wall-s", str(int(cell["max_wall_s"])),
+                "--campaign-meta", cdir / f"{name}.campaign.json"]
+        cmd += ["--recorder-jar", rec_jar] if rec_jar else ["--no-recorder"]
+        if fb_jar:
+            cmd += ["--flashback-jar", fb_jar, "--flashback-segment-min", str(n["flashback"].get("segment_min", 15))]
+        start = campaign.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"],
+                                                "seed": worldpool.seed_str(wmeta.get("seed")), "condition": cell["condition"],
+                                                "attempt": attempt, "event": "start", "status": None, "stop_reason": None,
+                                                "run_dir": str(run_dir.relative_to(self.out)), "kind": cell["kind"],
+                                                "k": cell["k"], "n": cell["n"]})
+        lock = PaperLock(Path(a.paper_lock), a.lock_owner, log=self.log) if getattr(a, "paper_lock", None) else None
+        t0 = now()
+        usd0 = self.campaign_spend()
+        rc = None
+        try:
+            if lock and not lock.acquire(should_stop=lambda: self.stop_requested):
+                rc = "no lock"
+            else:
+                rc = self.run_proc(cmd, self.out / "logs" / f"{name}.log", cell["max_wall_s"] + 1500, HERE, self.api_env(),
+                                   monitor=self.campaign_monitor(n, cell, run_dir), stdin_data=(self.api_key or "") + "\n")
+        finally:
+            if lock:
+                lock.release()
+            self.cleanup_processes(f"after {cell['cell']}")
+        try:
+            meta = json.loads((run_dir / "run_meta.json").read_text())
+        except (OSError, ValueError):
+            meta = None
+        status, reason = campaign.cell_status(meta)
+        if rc == "no lock":
+            status, reason = "failed", "stopped while waiting for the Paper lock"
+        hrc, hmsg = run_health.check(run_dir) if run_dir.exists() else (2, "missing")
+        if status == "done" and hrc != 0:
+            status, reason = "failed", f"health: {hmsg}"
+        if cell["kind"] == "smoke" and run_dir.exists():
+            arc, amsg = self.api_health(run_dir, True)
+            if arc != 0 and not self.api_halt:
+                self.api_halt = f"the campaign's smoke cell failed the API check ({amsg}); no further cell was started"
+        usd_cell = 0.0
+        if run_dir.exists():
+            calls = api_kit.read_llm_calls(run_dir)
+            usd_cell = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta))["usd_total"]
+        decisions = sum(((meta or {}).get("stop") or {}).get("decisions_at_stop", {}).values()) if meta and \
+            isinstance((meta.get("stop") or {}).get("decisions_at_stop"), dict) else 0
+        wall = ((meta or {}).get("t_stop_begin") or now()) - ((meta or {}).get("t_mindcraft_start") or t0) if meta else now() - t0
+        step = {"cell": cell, "attempt": attempt, "batch": batch, "rc": rc, "status": status, "stop_reason": reason,
+                "health": hmsg, "usd": usd_cell, "decisions": decisions, "t_start": t0, "t_end": now(), "config": str(cfgp),
+                "campaign_spend_before": usd0, "mock": self.mock}
+        scan_ok = self.campaign_scan(run_dir, f"after {cell['cell']} attempt {attempt}") if run_dir.exists() else True
+        if scan_ok and run_dir.exists() and a.gzip_logs != "off":
+            step["gzip"] = [campaign.gzip_file(p, a.gzip_logs) for p in campaign.gzip_targets(run_dir)]
+            self.log(f"  gzip ({a.gzip_logs}): {len(step['gzip'])} file(s) of {cell['cell']} after the key scan")
+        final_dir = run_dir
+        keep = status == "done" or (status == "partial" and reason in campaign.KEEP_PARTIAL)
+        if run_dir.exists():
+            (run_dir / "kit_step.json").write_text(json.dumps(step, indent=1, default=str))
+            if not keep:
+                dest = self.out / "_set_aside" / f"{cell['cell']}__a{attempt}_{status}_{time.strftime('%Y%m%d-%H%M%S')}"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(run_dir), str(dest))
+                final_dir = dest
+                self.log(f"  set aside {cell['cell']} -> {dest.relative_to(self.out)}")
+        campaign.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"],
+                                        "seed": start["seed"], "condition": cell["condition"], "attempt": attempt,
+                                        "event": "end", "status": status, "stop_reason": reason,
+                                        "run_dir": str(final_dir.relative_to(self.out)), "usd": round(usd_cell, 6),
+                                        "decisions": decisions, "wall_s": round(wall, 1), "kind": cell["kind"]})
+        self.log(f"### {'DONE' if status == 'done' else status.upper()} {cell['cell']} (attempt {attempt}) - {reason}; "
+                 f"{decisions} decisions, ${usd_cell:.4f}, {dur(wall)}; {hmsg}")
+        return status
+
+    def run_campaign(self) -> int:
+        a = self.a
+        n, errs = self.campaign_load(self.rules_root())
+        if a.dry_run:
+            self.log = lambda msg="": print(msg, flush=True)
+            self.log(f"### OVERNIGHT KIT campaign dry run {'(MOCK)' if self.mock else ''}")
+            self.print_campaign_plan(n, errs)
+            if not errs:
+                err = self.load_api_key()
+                self.log(f"  API key: {'found in ' + self.api_key_source if not err else 'MISSING - ' + err}")
+                self.api_key = None
+            self.log("(dry run: nothing started, nothing loaded, no request sent, no folder created)")
+            return 2 if errs else 0
+        if errs:
+            print("### NOT STARTED: campaign file problems:\n  - " + "\n  - ".join(errs), flush=True)
+            return 2
+        err = self.load_api_key()
+        if err:
+            print(f"### NOT STARTED: {err}. Nothing was created or started.", flush=True)
+            return 2
+        prev = self.state.get("campaign") or {}
+        if prev.get("identity") and prev["identity"] != self.campaign_identity(n):
+            print(f"### NOT STARTED: {self.out} holds campaign {prev.get('campaign_id')} ({prev['identity']}); "
+                  f"{n['_file']} differs in more than its budget ({self.campaign_identity(n)}). Use a new --out.", flush=True)
+            return 2
+        self.out.mkdir(parents=True, exist_ok=True)
+        busy = self.session_guard()
+        if busy:
+            print(f"### NOT STARTED: {busy}", flush=True)
+            return 2
+        self.log = Log(self.out / "kit_log.txt")
+        self.state.setdefault("started", self.t_start)
+        self.state["args"] = vars(a)
+        self.state["mock"] = self.mock
+        self.state.setdefault("campaign", {}).update({"file": n["_file"], "campaign_id": n["campaign_id"],
+                                                     "identity": self.campaign_identity(n), "budget": n["budget"]})
+        shutil.copy2(n["_file"], self.out / f"campaign_{time.strftime('%Y%m%d-%H%M%S')}.json")
+        self.max_usd = float(n["budget"]["max_usd_total"])
+        self.a.models = n["model"]
+        self.plan = self.campaign_steps(n)
+        self.camp_halt: str | None = None
+        self.camp_budget_stop: str | None = None
+        ledger = self.out / "campaign_ledger.jsonl"
+        records = campaign.ledger_read(ledger)
+        batch = campaign.next_batch(records)
+        self.log(f"### OVERNIGHT KIT campaign {n['campaign_id']} batch {batch} {time.strftime('%F %T')} "
+                 f"{'(MOCK - not real measurements)' if self.mock else ''}")
+        self.print_campaign_plan(n, [])
+        self.save_state()
+        caff = None
+        if sys.platform == "darwin" and shutil.which("caffeinate"):
+            caff = subprocess.Popen(["caffeinate", "-i", "-m", "-s", "-w", str(os.getpid())])
+        signal.signal(signal.SIGINT, self._on_signal)
+        signal.signal(signal.SIGTERM, self._on_signal)
+        signal.signal(signal.SIGHUP, self._on_signal)
+        setup_error = None
+        counts: dict = {}
+        try:
+            try:
+                self.kill_orphans()
+                self.cleanup_processes("campaign start")
+                self.freeze_tree()
+                n2, errs2 = self.campaign_load(self.tree)   # the frozen tree's settings.js decides
+                if errs2:
+                    raise RuntimeError("campaign file vs the frozen tree: " + "; ".join(errs2))
+                n = n2
+                self.prepare_server()
+                rec_jar, fb_jar = self.campaign_jars(n)
+                self.state["campaign"]["jars_used"] = {"mcrec": str(rec_jar) if rec_jar else None,
+                                                       "flashback": str(fb_jar) if fb_jar else None}
+                if not self.preflight() and not a.force:
+                    setup_error = "preflight has [FAIL] items (see above; or pass --force)"
+            except Exception as e:  # noqa: BLE001
+                setup_error = f"{type(e).__name__}: {e}"
+            if not setup_error and not self.scan_key("after setup, before any cell"):
+                setup_error = self.halt_all
+            if setup_error:
+                self.log(f"### SETUP FAILED - {setup_error}. Nothing was run.")
+                self.state["setup_error"] = setup_error
+                return 2
+            cells = campaign.plan_cells(n)
+            state = campaign.replay(records)
+            # crashed attempts of an earlier session: an end record, the folder set aside; the cell runs again
+            for c in cells:
+                act, att, why = campaign.next_action(state.get(c["cell"]), a.cell_max_attempts)
+                s = state.get(c["cell"]) or {}
+                if s.get("open"):
+                    d = self.out / "worlds" / c["cell"]
+                    dest = None
+                    if d.exists():
+                        dest = self.out / "_set_aside" / f"{c['cell']}__a{s['open']}_crashed_{time.strftime('%Y%m%d-%H%M%S')}"
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.move(str(d), str(dest))
+                    campaign.ledger_append(ledger, {"batch": batch, "cell": c["cell"], "world_id": c["world"],
+                                                    "seed": None, "condition": c["condition"], "attempt": s["open"],
+                                                    "event": "end", "status": "failed",
+                                                    "stop_reason": "crashed (no end record; found on resume)",
+                                                    "run_dir": str(dest.relative_to(self.out)) if dest else None,
+                                                    "usd": None, "decisions": None, "wall_s": None, "kind": c["kind"]})
+                    self.log(f"resume: {c['cell']} attempt {s['open']} has no end record (crash); set aside "
+                             f"{dest.relative_to(self.out) if dest else '(no folder)'}; it runs again")
+            records = campaign.ledger_read(ledger)
+            for blk in campaign.blocks(cells):
+                state = campaign.replay(campaign.ledger_read(ledger))
+                todo = []
+                for c in blk:
+                    act, att, why = campaign.next_action(state.get(c["cell"]), a.cell_max_attempts)
+                    if act == "skip":
+                        self.log(f"### SKIPPED {c['cell']} ({why})")
+                        counts["kept"] = counts.get("kept", 0) + 1
+                    else:
+                        todo.append((c, att, why))
+                if not todo:
+                    continue
+                stop = ("STOP file" if (self.out / "STOP").exists() else "stop requested (Ctrl-C)" if self.stop_requested
+                        else self.halt_all or self.api_halt or self.camp_halt)
+                if stop:
+                    self.log(f"### NOT RUN block {blk[0]['block']} ({', '.join(c['cell'] for c, _, _ in todo)}): {stop}")
+                    counts["not_run"] = counts.get("not_run", 0) + len(todo)
+                    continue
+                self.camp_rate, self.camp_rate_src = self.campaign_rate(n, campaign.ledger_read(ledger))
+                spent = self.campaign_spend()
+                go, need, msg = campaign.block_decision(spent, [c for c, _, _ in todo], self.camp_rate,
+                                                        float(n["budget"]["max_usd_total"]))
+                self.log(f"  block {blk[0]['block']} ({blk[0]['world']}): {msg} (${self.camp_rate:.6f}/decision, "
+                         f"{self.camp_rate_src})")
+                if not go:
+                    for c, att, _ in todo:
+                        campaign.ledger_append(ledger, {"batch": batch, "cell": c["cell"], "world_id": c["world"],
+                                                        "seed": None, "condition": c["condition"], "attempt": 0,
+                                                        "event": "end", "status": "skipped", "stop_reason": msg,
+                                                        "run_dir": None, "usd": 0, "decisions": 0, "wall_s": 0,
+                                                        "kind": c["kind"]})
+                        self.log(f"### SKIPPED {c['cell']} ({msg})")
+                    counts["skipped"] = counts.get("skipped", 0) + len(todo)
+                    continue
+                for c, att, why in todo:
+                    stop = ("STOP file" if (self.out / "STOP").exists() else "stop requested (Ctrl-C)" if self.stop_requested
+                            else self.halt_all or self.api_halt or self.camp_halt)
+                    if stop:
+                        self.log(f"### NOT RUN {c['cell']} ({stop})")
+                        counts["not_run"] = counts.get("not_run", 0) + 1
+                        continue
+                    retries_left = int(a.retries)
+                    while True:
+                        self.log(f"### START {c['cell']} (block {c['block']}, attempt {att}: {why}) {time.strftime('%F %T')}")
+                        try:
+                            st = self.run_cell(n, c, att, batch, ledger, rec_jar, fb_jar)
+                        except Exception as e:  # noqa: BLE001  (one failed cell must not end the campaign)
+                            self.log(f"### FAILED {c['cell']} - {type(e).__name__}: {e}")
+                            campaign.ledger_append(ledger, {"batch": batch, "cell": c["cell"], "world_id": c["world"],
+                                                            "seed": None, "condition": c["condition"], "attempt": att,
+                                                            "event": "end", "status": "failed",
+                                                            "stop_reason": f"kit error: {type(e).__name__}: {e}"[:300],
+                                                            "run_dir": None, "usd": None, "decisions": None,
+                                                            "wall_s": None, "kind": c["kind"]})
+                            st = "failed"
+                        counts[st] = counts.get(st, 0) + 1
+                        if st == "failed" and att < a.cell_max_attempts and retries_left > 0 and not (
+                                self.stop_requested or self.halt_all or self.api_halt or self.camp_halt):
+                            retries_left -= 1
+                            att += 1
+                            why = "retry after a failure"
+                            continue
+                        break
+        finally:
+            self.log("### WRAP-UP: stopping leftovers, the campaign summary")
+            self.cleanup_processes("wrap-up")
+            if self.api_key and not self.halt_all and not setup_error:
+                self.scan_key("wrap-up (the whole output folder)")
+            try:
+                self.campaign_summary(n)
+            except Exception as e:  # noqa: BLE001
+                self.log(f"  summary failed: {type(e).__name__}: {e}")
+            if (self.out / "STOP").exists():
+                (self.out / "STOP").rename(self.out / f"STOP.used_{time.strftime('%Y%m%d-%H%M%S')}")
+            self.state["ended"] = now()
+            self.state.setdefault("campaign", {})["batches"] = sorted(set(
+                [*(self.state["campaign"].get("batches") or []), batch]))
+            self.state["campaign"]["last_counts"] = counts
+            for why in (self.api_halt, self.camp_halt, self.camp_budget_stop):
+                if why:
+                    self.log(f"### campaign stopped early: {why}")
+            self.save_state()
+            self.log(f"### CAMPAIGN BATCH {batch} ENDED after {dur(now() - self.t_start)}: {json.dumps(counts)}; "
+                     f"spend ${self.campaign_spend():.4f} of ${self.max_usd:.2f}. Ledger: {ledger}")
+            if self.halt_all:
+                self.log(f"### STOPPED: {self.halt_all}. See the ### API KEY FOUND ON DISK lines above.")
+            if caff:
+                caff.terminate()
+        if self.halt_all:
+            return 3
+        return 0 if not (set(counts) - {"done", "kept"}) else 1
+
+    def campaign_summary(self, n: dict) -> None:
+        """campaign_summary.json / .md: the latest end record of every cell, spend, the batches."""
+        recs = campaign.ledger_read(self.out / "campaign_ledger.jsonl")
+        st = campaign.replay(recs)
+        rows = []
+        for c in campaign.plan_cells(n):
+            e = (st.get(c["cell"]) or {}).get("last_end") or {}
+            rows.append({"cell": c["cell"], "block": c["block"], "world": c["world"], "condition": c["condition"],
+                         "attempts": (st.get(c["cell"]) or {}).get("attempts", 0), "status": e.get("status") or "not run",
+                         "stop_reason": e.get("stop_reason"), "decisions": e.get("decisions"), "usd": e.get("usd"),
+                         "wall_s": e.get("wall_s"), "seed": e.get("seed"), "run_dir": e.get("run_dir")})
+        spent = self.campaign_spend()
+        summ = {"campaign_id": n.get("campaign_id"), "spent_usd": round(spent, 6), "max_usd_total": n["budget"]["max_usd_total"],
+                "batches": sorted({r.get("batch") for r in recs if r.get("batch")}), "cells": rows}
+        (self.out / "campaign_summary.json").write_text(json.dumps(summ, indent=1))
+        L = [f"# Campaign {n.get('campaign_id')}", "", f"Spend ${spent:.4f} of ${n['budget']['max_usd_total']:.2f}; "
+             f"batches {summ['batches']}.", "", "| cell | block | status | stop | decisions | $ | wall | attempts |",
+             "|---|---|---|---|---|---|---|---|"]
+        for r in rows:
+            money = "" if r["usd"] is None else f"{r['usd']:.4f}"
+            wall = dur(r["wall_s"]) if r["wall_s"] else ""
+            L.append(f"| {r['cell']} | {r['block']} | {r['status']} | {r['stop_reason'] or ''} | {r['decisions'] or ''} | "
+                     f"{money} | {wall} | {r['attempts']} |")
+        (self.out / "campaign_summary.md").write_text("\n".join(L) + "\n")
+
     def _on_signal(self, signum, frame) -> None:  # noqa: ANN001
         if not self.stop_requested:
             self.stop_requested = True
@@ -1823,12 +2463,28 @@ class Kit:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--plan", choices=["full", "core", "latency", "quick", "variants", "api"], default="full",
+    ap.add_argument("--plan", choices=["full", "core", "latency", "quick", "variants", "api", "campaign"], default="full",
                     help="full = live trials + latency scripts; core = live trials only; latency = latency scripts only; "
                          "quick = full with shorter windows; variants = only the --variants steps; api = the Anthropic "
-                         "API plan: a 1-agent smoke trial, then the live trials of the API model (default haiku55)")
-    ap.add_argument("--models", default=None, help="comma list; default qwen36,andy42 (plan api: haiku55). API models "
-                    "come from api_models.json")
+                         f"API plan: a 1-agent smoke trial, then the live trials of the API model (default "
+                         f"{DEFAULT_API_MODEL}); campaign = conditions x pool worlds from --campaign <file.json> "
+                         "(stage_w/run_world.py per cell; see README.md 'Campaign mode')")
+    ap.add_argument("--models", default=None, help=f"comma list; default qwen36,andy42 (plan api: {DEFAULT_API_MODEL}). "
+                    "API models come from api_models.json")
+    ap.add_argument("--campaign", default=None, help="campaign file (plan campaign; recorder/INTERFACES.md section 8)")
+    ap.add_argument("--pool-root", default=None, help="world pools folder (default BENCH/server/world_pool)")
+    ap.add_argument("--recorder-jar", default=None, help="McRec plugin jar for a new campaign (default "
+                    "BENCH/recorder/build/McRec.jar); a resumed campaign keeps its own copy and refuses another jar")
+    ap.add_argument("--no-recorder", action="store_true", help="campaign testing only: cells run without McRec")
+    ap.add_argument("--flashback-jar", default=None, help="Flashback Server jar (default: the one jar in "
+                    "BENCH/recorder/third_party/flashback/, if the campaign enables flashback)")
+    ap.add_argument("--gzip-logs", choices=["off", "keep", "replace"], default="off", help="campaign: compress "
+                    "events.jsonl, map_tiles.jsonl and the agent logs after each cell's key scan; keep = .gz next to "
+                    "the file, replace = the original is removed once the .gz reads back identical (default off)")
+    ap.add_argument("--paper-lock", default=None, help="campaign: hold this lock folder (mkdir; e.g. BENCH/.paper_lock) "
+                    "only while a cell's Paper runs")
+    ap.add_argument("--lock-owner", default="overnight-campaign", help="owner tag written into the lock folder")
+    ap.add_argument("--cell-max-attempts", type=int, default=3, help="campaign: attempts per cell across batches")
     ap.add_argument("--ks", default="3,10", help="agent counts for the live trials")
     ap.add_argument("--arms", default="on,off", help="on = new setup (extended_commands true); off = pure baseline "
                     "(extended_commands and every sub-setting off); off_fixes = old setup + the fix switches")
@@ -1898,6 +2554,8 @@ def main() -> int:
     a.mindserver_port = a.mindserver_port or int(cfg["mindcraft"]["mindserver_port"])
     if a.plan == "variants" and not a.variants:
         ap.error("--plan variants needs --variants")
+    if a.plan == "campaign" and not a.campaign and not a.resume:
+        ap.error("--plan campaign needs --campaign <file.json> (a --resume reuses the file the campaign started with)")
     return Kit(a).run()
 
 

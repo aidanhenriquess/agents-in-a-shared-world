@@ -121,7 +121,8 @@ def no_embedding_checks(out: Path, state: dict, log: str, steps: dict, metas: di
           f"127.0.0.1:1234: no connection during the scenario ({pw.splitlines()[0] if pw else 'no watch file'}; {conns[:2]})")
     lms_lines = [ln for ln in log.splitlines() if "]   lms " in ln or ln.startswith("  lms ")]
     check(not lms_lines and "[OK] LM Studio: not used" in log, f"the kit ran no lms command and says LM Studio is not used {lms_lines[:2]}")
-    lay = {"output_config": {"effort": "high"}, "prompt_layout": "state_after_history"}
+    # haiku55_high_cache's params as api_models.json has them (since 2026-11-27 with timeout_ms / max_retries)
+    lay = api_kit.load_api_models()["models"]["haiku55_high_cache"]["params"]
     ids = {}
     for m, mode in NO_EMB.items():
         prof = sorted((out / "profiles" / "api" / m).glob("agent_*.json"))
