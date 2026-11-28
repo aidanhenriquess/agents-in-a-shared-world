@@ -774,7 +774,7 @@ def _a_decision(n, r, t, a):
     pre = pre if isinstance(pre, str) and pre.strip() else None
     rest, whole = reply, True
     if pre and isinstance(reply, str) and reply.startswith(pre):
-        rest, whole = reply[len(pre):], False
+        rest, whole = reply[len(pre):].lstrip(), False   # agents log pre_text trimmed, so a space may lead the rest
     ev = {'t': t, 'k': 'decision', 'a': a, 'cmd': r.get('command'), 'args': r.get('args'),
           'src': r.get('source'), 'act': r.get('is_action')}
     if n.previews and ((pre and len(pre) > PREVIEW_CAP) or (isinstance(rest, str) and len(rest) > PREVIEW_CAP)):

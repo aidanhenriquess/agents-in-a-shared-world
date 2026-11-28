@@ -213,7 +213,7 @@ class FixtureTests(unittest.TestCase):
                          {'agent_01': 15, 'agent_02': 15})
         d = next(d for d in dec if d.get('pre'))
         self.assertEqual((d['cmd'], d['args'], d['pre'], d['reply']),
-                         ('!sendMessage', ['agent_01', "I'm west of spawn."], 'Replying. ',
+                         ('!sendMessage', ['agent_01', "I'm west of spawn."], 'Replying.',
                           '!sendMessage("agent_01", "I\'m west of spawn.")'))
         counts = {k: len(by_kind(ev, k)) for k in ('message_sent', 'chat_in', 'state', 'llm', 'agent_death',
                                                     'agent_respawn', 'command', 'craft', 'block_place',

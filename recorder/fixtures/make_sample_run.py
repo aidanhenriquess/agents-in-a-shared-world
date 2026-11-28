@@ -198,7 +198,7 @@ def main():
                 log.add(t - 1000, "decision", source="self", empty=False, command="!sendMessage", command_exists=True,
                         is_action=False, response_chars=60, args=["agent_01", "I'm west of spawn."],
                         parse_error=None, reply='Replying. !sendMessage("agent_01", "I\'m west of spawn.")',
-                        pre_text="Replying. ")
+                        pre_text="Replying.")
                 log.add(15000, "message_sent", to="agent_01", channel="whisper", text="I'm west of spawn.", chunks=1,
                         truncated=False)
             elif name == "agent_01" and k == 4:
@@ -225,7 +225,7 @@ def main():
     a1.add(15100, "chat_in", channel="whisper", **{"from": "agent_02"}, from_agent=True, route="queue", chars=18,
            text="I'm west of spawn.")
     a2.add(50000, "world_event", kind="entityHurt", id=55, type="player", name="agent_02", x=-18.0, y=70.0, z=3.0,
-           source="zombie", **{"self": True}, health=17.0)
+           source={"id": 901, "type": "zombie"}, tick=1000, **{"self": True}, health=17.0)
     a2.add(61000, "death", pos=path_pos("agent_02", 58), dim="o", msg="agent_02 was slain by Zombie")
     a2.add(64000, "respawn", pos=[-30.5, 70.0, 0.5], dim="o")
     for log in (a1, a2):

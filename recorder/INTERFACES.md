@@ -7,6 +7,40 @@
 > 4. **Logs are not gzipped automatically.** The project rule is never to delete files, and gzip replaces the original. Compression is a separate, opt-in step (`--gzip-logs`, default off). Readers still accept `.jsonl.gz`; when both exist, the plain file wins.
 > 5. **Name-or-object fields:** `whisper.from`/`to`, `pickup.thrower`/`src_player` and `mobs[].target` are names (strings). `mobs[].target` may also be an eid (int). `player`/`victim`/`attacker`/`killer` are objects.
 > 6. **Agent `seq` restarts with the agent process.** Merge and order by `t_wall`, never by `seq`.
+> 7. **Agent logs (from the agent-logging builder):**
+>    - `world_event.source` is the EventLog's object `{id,type,name?}`, and records carry an extra `tick`.
+>    - New events: `world_event_dropped{dropped,by_kind,window_s,max_per_s}` (every 60 s, only when the rate limit dropped any) and `observer_seen{name,where}`, a canary that should never fire.
+>    - `pre_text` is trimmed. `reply`, `pre_text` and `message_sent.text` are capped at 4000.
+>    - The agent setting `observer_names` is infrastructure, not part of the condition.
+
+> **Note 2026-11-27 (world pool / runner / kit builder): additive fields and conventions only. No field was renamed or removed, and the 2026-11-27 Changes above are followed.**
+> - §7 pool:
+>   - Rejected worlds are `_rejected/xNNNN/`, and each has a `world_meta.json` with `screen.pass:false` and `reasons`.
+>   - `index.json` `tries[]` adds `try`, `seed_reported`, `took_s` and `dir`. The index adds `pregen_radius`, `screen_method` (`mcrec`|`console_fallback`), `passed` and `updated`.
+>   - `world_meta` adds `paper_version`, `paper_build`, `pregen` (the `PREGEN_DONE` JSON), `try`, `screen_method`, `recorder_jar_sha256`, `criteria`, `took_s`, `console_log` and `screen.raw` (the `SCREEN` JSON).
+>   - `tree_sha256` hashes (relative path, file sha256) over `world*/`, leaving out `session.lock` and `uid.dat`.
+> - §8 campaign file adds optional keys:
+>   - `smoke: {k, decisions_per_agent, max_wall_min}` (default 1 / 10 / 20);
+>   - `"smoke_world": null` (no smoke cell);
+>   - `worlds: {"ids": [...]}` as an alternative to `from_pool`;
+>   - `flashback.segment_min`;
+>   - `conditions[].description`.
+>
+>   Only `stop.when: "all"` and `base_arm: "on"` are accepted.
+> - §8 ledger:
+>   - Records add `kind` (`smoke`|`cell`); start records add `k` and `n`.
+>   - A block skipped by the budget gets one `end` record per cell, with `status:"skipped"`, `attempt:0` and no `start`.
+>   - An attempt that has a `start` but no `end` (the kit was killed) is closed on resume by an `end` with `status:"failed"` and `stop_reason:"crashed (…)"`. That record carries the new batch number and the set-aside folder as `run_dir`.
+>   - `run_dir` is relative to `<campaign_out>`. Cells that are not done are moved to `_set_aside/` before their `end` record, and partial cells stopped at `max_wall` are kept.
+> - §8 `run_meta.json` adds:
+>   - `plan`, `run_name`, `k`, `model` (as in the fixture);
+>   - `world.{pool_tree_sha256, sha_matches_pool, seed_check, seeds_agree, source, screen}`;
+>   - `recorder.{enabled, config_path, stream_start, ready}`;
+>   - `stop.{max_wall_s, agents_reached, decisions_final, last_decision_t, stalled_agents, bad_lines}` (`stalled_agents`: no counted decision for 10 min);
+>   - `flashback.{jar, segment_min, files, log}`.
+>
+>   `stop.reason` is one of `decisions_reached`, `max_wall`, `budget`, `api_error`, `stop_request` (or another word written into `STOP_REQUEST`), `sigint`, `error`, `mindcraft_exited`, `server_exited`, `recorder_write_error`.
+> - §1 run folder may also hold `kit_step.json` (kit), `STOP_REQUEST` (the kit's budget guard), and `profiles_used/` (as in Stage B).
 
 > **Note 2026-11-27 (recorder builder): clarifications and additive fields only; no existing field was renamed or removed.**
 > - `seq` (§4): assigned only to accepted records, so it never has gaps. `dropped` counts records that never got a `seq`.
