@@ -98,3 +98,52 @@ Today an agent sees every agent within 64 blocks by name, labelled "Bot player".
   - Whispers work only to names you have been told.
   - The strongest reading of "they have to introduce themselves". But no real game works this way, there is no way to tell two strangers apart, and it needs perception changes throughout Mindcraft.
 - **Either way:** the ring spawn puts everyone within about 60 blocks at the start. A larger radius (e.g. 100+) makes first meetings happen in play rather than in the first prompt. Rec: radius 120, inside the 512 border.
+
+## 6. As built (2026-11-28)
+Built in `mindcraft-ce` (branch `experiment-haiku`, not committed) as decided on 2026-11-28 (DECISIONS.md Q67-Q70). Everything is on exactly when `extended_commands` is on; there is no new switch. With the flag off every prompt and doc is byte-identical (`flag_off_all.sh` 18/18). The central module is `src/agent/ext/agent_view.js`; the prompt texts are in `profiles/defaults/extended/neutral_view.json`. Tests: `tests/ext_agent_view.test.js` (new) and the updated flag-on tests; the full suite passes.
+
+**Rendered prompt:** `research/agent_view_rendered/` holds the first turn, a later turn (readable `.txt` and the request `.json`), the compact and full command docs, the memory-summary prompt and the status / `!modes` / `!listPlayers` outputs, rendered offline with the study's settings (`haiku55_high_cache_noex`, `chat_ingame` false) and drawn-style names. `render_view.mjs` there re-renders them.
+
+**Prompt (§2), as drafted:**
+- One cached system block: "Your name is $NAME. This is a Minecraft world.", the two lines about commands and `!sendMessage`, then the command docs. There is no second block (no goal line).
+- Per call (not cached): "Your notes:'…'", then STATS, NEARBY_ENTITIES, NEARBY_BLOCKS and INVENTORY. The modes line is gone from the status (`!modes` lists the modes).
+- Each self-prompted turn is "Your turn. Reply with one command." Command results (unknown commands too) start "Result: ". No history entry gets "SYSTEM: " (`src/utils/text.js strictFormat`). Queued messages keep "Messages since your last turn:".
+- Gone: the persona, `YOUR CURRENT ASSIGNED GOAL`, the style rules, "(FROM OTHER BOT)" and its retry, "Conversation Begin:". The profile's `conversing` and `saving_memory` are not used. The self-prompter keeps the bench's `self_prompt` internally to keep looping; it is never shown.
+- The memory-summary prompt is the drafted sentence, followed by `Old notes: '…'`, `Recent events:` (turns labelled "Game:", "You:", "Messages:") and "Reply with only the new notes." These three framing lines replace the old "Old Memory"/"Recent conversation"/"respond only with the unwrapped memory text" lines.
+- "Other players see only what you send…" is in the prompt only with `chat_ingame` false. Otherwise it would not be true, so it is left out.
+- After a restart the history gets "You rejoined the game." instead of "Agent process restarted.". cleanKill's message ("Killing agent process…") is no longer put in the history.
+- `conversation_examples` other than `"none"` still works, but the example set was written for the old prompt (goal lines, "Agent stopped.", `agent_NN` names). Renamed calls are mapped, and examples that call removed commands are left out. A warning and a `view_examples_not_neutral` record say so. The study uses `"none"`. The kit's `haiku55_high_cache` and `_fixedex` entries are therefore not neutral.
+
+**Names (Q67):**
+- Nearby players are "- Player: Name" (64 blocks, no bot/human split).
+- `!listPlayers` ("Names of all players online (like the Tab list).") is in the core docs. It lists every name in the server's player list, your own included, sorted. Names in `observer_names` are dropped as a second guard.
+- Join and leave messages are as vanilla gives them.
+
+**Commands (§3):**
+- Renamed in the Tier 1 sources: `!dropItem`, `!hitEntity`, `!moveToContainerAt` / `!moveFromContainerAt`, and `!goToEntity`'s `trackSeconds`.
+- Renamed by override: `!listVillagerOffers` / `!useVillagerOffer`, with new mechanics-only texts and action labels under the new names.
+- The 15 commands are removed. Old and removed names get "Command !x does not exist." with no hint at all: edit distance alone would have pointed `!givePlayer` to `!goToPlayer`. Hints remain only for misspelt mechanics names (`!craftItem`, `!placeHere`, `!collectBlock`, …).
+- `!getCraftingPlan` says "the item to craft". `!stop` returns "Stopped.". `!sendMessage` to yourself says "recipient is you".
+- Skill texts that say "bot" or "give" sit in files owned by the restart builder. Every command result passes through `agent_view.js OUTPUT_REWRITES`:
+  - "Target is this bot" becomes "Target is you".
+  - "the bot is standing in" becomes "you are standing in".
+  - goToEntity's "following" / "Followed" become "tracking" / "Tracked".
+  - giveToPlayer's "Tossed N X toward Y", "Y received X", "Failed to give…" and "…to give." become drop and pickup wording.
+  - Once the sources say the same, the rewrites match nothing.
+
+**Modes (§4):**
+- Visible names: `auto_escape_hazards`, `auto_move_from_monsters`, `auto_hit_monsters`, `auto_hit_animals`, `auto_pickup_items`, `auto_step_from_players`. `unstuck`, `torch_placing` and `idle_staring` keep their names. The internal names stay, because skills call `bot.modes.pause('self_defense')`.
+- `!setMode` takes only the visible names; old names and `cheat` "do not exist". `cheat` is not listed.
+- Descriptions are mechanics only (distances, triggers, what is done).
+- Behaviour lines read "auto_hit_monsters: zombie", "auto_escape_hazards: low health", "unstuck: no progress". The interrupted-action message reads "!collectBlocks was interrupted by mode auto_hit_monsters." followed by the turn line.
+- `auto_hit_monsters` and `auto_move_from_monsters` target `HOSTILE_MONSTERS`: every 1.21.11 hostile mob except the following, which the earlier list also hit:
+  - **neutral ones:** enderman, zombified piglin, piglin (neutral with gold armour);
+  - **the wither:** player-built;
+  - **the ender dragon:** summoned by players;
+  - **passive mobs of type `mob`:** allay, copper golem, iron and snow golem, cod, salmon, pufferfish, tropical fish, tadpole.
+- `auto_hit_animals` no longer hits llamas (tameable).
+- Every mode execution writes `mode_start` / `mode_end` with `wall_ms` (the recorder's clock), `game_time` (`bot.time.age`) and a `run` id that pairs them (`recorder/INTERFACES.md` 2026-11-28 note). These records replace the "tag hits and breaks with the mode" idea: recorder events are joined by player and time window.
+
+**Left for the other builders:**
+- **Restart and crash builder:** reword the source lines in `library/ext/G1-movement.js` ("Target is this bot", "following", "Followed for"), `library/ext/G2-blocks-building.js` ("the bot is standing in") and `library/ext/G6-memory-comm-meta.js` ("…or the agent has not spawned"), and `skills.js` giveToPlayer / tossToward. The `OUTPUT_REWRITES` list gives the target wording.
+- **Code-writing builder:** `!searchDocs` still says "(and skill functions, when coding is on)", and its skill results say "(for !newAction code)". Both are in `commands/ext/G6-memory-comm-meta.js` and should name the renamed code command. The view's forbidden-word test runs with `allow_insecure_coding` false, so the code command's own texts are not checked by it.

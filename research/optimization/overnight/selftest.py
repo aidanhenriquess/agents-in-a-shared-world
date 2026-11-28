@@ -43,12 +43,24 @@
    world's slot to the next pool world; the budget ends the campaign before a world that does not fit, counting the
    excluded world's spend; a world found open on resume (the kit was killed) is excluded and its slot reused;
    max_worlds; the names list is pinned; the resume command; the API spend ledger counts an excluded world's calls.
+14. Parallel worlds and the capacity ramp in the kit (2026-11-28, Q37; fake worlds and fake Paper copies, no Paper,
+   no agents): runner slots (ports free and distinct, a Paper copy and a tree copy per slot, equal by content hash,
+   slots.json); the shared Paper lock taken once for several worlds and given back after the last; a world's
+   HALT_TRIP line and the monitors: the other running worlds get STOP_REQUEST stopped_by_halt within a poll, the
+   failing world does not, the budget breach reaches every game-day world; run_cell classifies a stopped_by_halt world
+   (excluded, not an error, the choice recorded) and its own error (excluded, halts); a capacity world is never
+   excluded; the scheduler runs two worlds at once, halts both on one error (code 5, the halt record names the error
+   world, the stopped_by_halt world and the policy), resumes the freed slots in order, and holds a world back while the
+   running worlds' reservations leave no room; records without the home folder (configs, state.json, kit_step, logs,
+   the resume command); the capacity dry run (cost estimate, stop rules; nothing created) and a ramp step's metrics
+   and verdict from fake run folders.
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import os
 import re
 import subprocess
 import sys
@@ -1213,6 +1225,372 @@ def test_cycle_kit() -> None:
         check(line.startswith("CAMPAIGN HALTED: ") and "fix, then resume with" in line, "the halt line")
 
 
+def test_parallel_kit() -> None:
+    """14. Parallel worlds and the capacity ramp in the kit (fake worlds, fake Paper copies)."""
+    print("14. Parallel worlds and the capacity ramp in the kit (fake worlds: no Paper, no agents)")
+    import threading
+    import time as _t
+    import campaign as CP
+    import relpaths as RP
+    home = str(Path.home())
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        pools = td / "pools"
+        for i in range(1, 9):
+            w = pools / "par" / f"w{i:04d}"
+            (w / "world").mkdir(parents=True)
+            (w / "world_meta.json").write_text(json.dumps({"world_id": w.name, "pool_id": "par", "seed": str(2000 + i),
+                                                           "screen": {"pass": True}}))
+        camp = {"schema": "mcrec-campaign/1", "campaign_id": "parself", "model": "haiku55_high_cache_noex", "k": 2,
+                "pool": "par", "smoke_world": None, "lengths_cycle": [0.5, 1], "until_budget": True,
+                "parallel": {"worlds": 2}, "stop": {"max_wall_factor": 2}, "base_arm": "on",
+                "base_settings": {"chat_ingame": False}, "world_setup": {"difficulty": "easy"},
+                "conditions": [{"name": "base", "settings": {}}],
+                "budget": {"max_usd_total": 5.0, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
+                "halt": {"notify": False}, "recorder": {"observers": [], "spy_whispers": True},
+                "flashback": {"enabled": False}, "disk": {"min_free_gb": 0}}
+        cf = td / "c.json"
+        cf.write_text(json.dumps(camp))
+        # fake Paper source and a fake frozen tree
+        cfg = overnight.load_config()
+        src = td / "paper_src"
+        src.mkdir()
+        (src / cfg["server"]["paper_jar"]).write_text("not a jar")
+        (src / "eula.txt").write_text("eula=true\n")
+        (src / "bukkit.yml").write_text("settings:\n  connection-throttle: 4000\n")
+        (src / "plugins").mkdir()
+        out = td / "out"
+        lockdir = td / ".paper_lock"
+        kit = overnight.Kit(_ns(plan="campaign", campaign=str(cf), pool_root=str(pools), out=str(out), allow_battery=True,
+                                no_recorder=True, gzip_logs="off", paper_lock=str(lockdir), lock_owner="selftest-par",
+                                cell_max_attempts=3, mc_port=26111, mindserver_port=9111, retries=0, server_src=str(src),
+                                guard_every_s=60))
+        out.mkdir()
+        logs: list[str] = []
+        kit.log = lambda m="": logs.append(str(m))
+        tree = kit.tree
+        (tree / "src").mkdir(parents=True)
+        (tree / "src" / "a.js").write_text("export const a = 1;\n")
+        (tree / "main.js").write_text("// main\n")
+        (tree / "settings.js").write_text("export default {};\n")
+        (tree / "profiles").mkdir()
+        (tree / "bots").mkdir()
+        (tree / "bots" / "execTemplate.js").write_text("// t\n")
+        (tree / "bots" / "Emily").mkdir()
+        os.symlink(str(BENCH / "mindcraft-ce" / "node_modules"), tree / "node_modules")
+        busy = __import__("socket").socket()
+        busy.bind(("127.0.0.1", 26112))
+        busy.listen(1)
+        try:
+            slots = kit.prepare_slots(3)
+        finally:
+            busy.close()
+        ports = [p_ for sl in slots for p_ in (sl["mc_port"], sl["mindserver_port"])]
+        props2 = (slots[1]["server_dir"] / "server.properties").read_text()
+        check([sl["slot"] for sl in slots] == [1, 2, 3] and slots[0]["mc_port"] == 26111 and 26112 not in ports
+              and len(set(ports)) == 6 and f"server-port={slots[1]['mc_port']}" in props2
+              and slots[1]["server_dir"] == kit.out / "slots" / "s2" / "server_work" and slots[0]["server_dir"] == kit.server_dir
+              and "connection-throttle: -1" in (slots[2]["server_dir"] / "bukkit.yml").read_text(),
+              f"runner slots: slot 1 = server_work/, the busy port 26112 skipped, 6 distinct ports, own server.properties "
+              f"{[(sl['mc_port'], sl['mindserver_port']) for sl in slots]}")
+        t2 = slots[1]["tree"]
+        check((t2 / "main.js").exists() and (t2 / "bots" / "execTemplate.js").exists() and not (t2 / "bots" / "Emily").exists()
+              and (t2 / "node_modules").is_symlink()
+              and overnight.conditions.tree_hash(t2, overnight.conditions.CODE_PATHS)["sha256_16"]
+              == overnight.conditions.tree_hash(tree, overnight.conditions.CODE_PATHS)["sha256_16"],
+              "slot trees: a copy of the frozen tree (same content hash, the bots' templates only, node_modules linked)")
+        sj = json.loads((out / "slots.json").read_text())
+        check(sj["worlds_at_once"] == 3 and len(sj["slots"]) == 3 and not RP.home_paths(sj)
+              and [r["mc_port"] for r in sj["slots"]] == [sl["mc_port"] for sl in slots],
+              "slots.json lists the slots with their ports (no home folder in it)")
+        kit.prepare_slots(2)   # again: reuses the copies
+        check(any("tree: reusing" in x for x in logs), "a resume reuses an equal slot tree")
+        # the shared Paper lock
+        check(kit.lock_enter() and lockdir.is_dir() and kit.lock_enter() and kit._lock_refs == 2, "lock: the first world takes it, the second shares it")
+        kit.lock_exit()
+        check(lockdir.is_dir(), "lock: still held while one world runs")
+        kit.lock_exit()
+        check(not lockdir.exists() and kit._lock_refs == 0, "lock: given back after the last world")
+        # monitors: a HALT_TRIP line stops the other running worlds, not the failing one
+        n, errs = kit.campaign_load(overnight.REPO)
+        check(not errs and CP.parallel_worlds(n) == 2, f"parallel campaign loads {errs}")
+        kit.camp_halt = None
+        kit.camp_budget_stop = None
+        kit.camp_rate, kit.camp_rate_src = 0.00056, "prior"
+        ca = CP.cycle_cell(n, "w0001", 0, 0.5, 0.2)
+        cb = CP.cycle_cell(n, "w0002", 1, 1.0, 0.4)
+        ra, rb = out / "worlds" / ca["cell"], out / "worlds" / cb["cell"]
+        ra.mkdir(parents=True)
+        rb.mkdir(parents=True)
+        ma, mb = kit.campaign_monitor(n, ca, ra), kit.campaign_monitor(n, cb, rb)
+        kit.trip_hook(cb)("server ready\n")
+        check(ma() is None and mb() is None and not (ra / "STOP_REQUEST").exists() and kit.halt_pending is None,
+              "no halt: the monitors write nothing")
+        kit.trip_hook(ca)("HALT_TRIP agent_exit: agent Emily exited (code null, signal SIGKILL)\n")
+        ma(), mb()
+        check(kit.halt_pending == {"cell": ca["cell"], "why": "agent_exit: agent Emily exited (code null, signal SIGKILL)"}
+              and kit.halt_origin == ca["cell"] and (rb / "STOP_REQUEST").read_text().strip() == "stopped_by_halt"
+              and not (ra / "STOP_REQUEST").exists() and ca["cell"] in kit.stopped_by_halt.get(cb["cell"], ""),
+              "HALT_TRIP in w0001: w0002 gets STOP_REQUEST stopped_by_halt at its next poll; w0001 (stopping itself) none")
+        kit.halt_pending, kit.halt_origin, kit.stopped_by_halt = None, None, {}
+        (rb / "STOP_REQUEST").unlink()
+        kit.camp_budget_stop = "budget: over"
+        mb2 = kit.campaign_monitor(n, cb, rb)
+        mb2()
+        check((rb / "STOP_REQUEST").read_text().strip() == "budget_cap_exceeded",
+              "a budget breach seen by one world's monitor stops every game-day world (budget_cap_exceeded)")
+        kit.camp_budget_stop = None
+        # the in-world guard of a game-day world (n is None) with decisions counted: it runs, and spend > cap stops it
+        (rb / "STOP_REQUEST").unlink()
+        (rb / "mindcraft").mkdir(exist_ok=True)
+        (rb / "mindcraft" / "Emily.jsonl").write_text("".join(json.dumps({"event": "decision", "agent": "Emily",
+                                                                          "t_wall": 1.0 + i, "command": "!stay"}) + "\n"
+                                                              for i in range(5)))
+        kit.a.guard_every_s = 0
+        real_spend = kit.campaign_spend
+        kit.campaign_spend = lambda: 4.0
+        logs.clear()
+        mg = kit.campaign_monitor(n, cb, rb)
+        errs_before = [x for x in logs if "monitor error" in x]
+        try:
+            r_ = mg()
+            ok_ = True
+        except Exception as e:  # noqa: BLE001
+            r_, ok_ = repr(e), False
+        check(ok_ and r_ is None and not (rb / "STOP_REQUEST").exists() and any("budget guard: $4.0000 spent" in x for x in logs)
+              and not errs_before, f"the game-day guard runs with decisions counted (no min(None, n) error) {r_}")
+        kit.campaign_spend = lambda: 5.01
+        mg2 = kit.campaign_monitor(n, cb, rb)
+        mg2()
+        check((rb / "STOP_REQUEST").read_text().strip() == "budget_cap_exceeded" and kit.camp_budget_stop,
+              "spend > max_usd_total during a game-day world: STOP_REQUEST budget_cap_exceeded")
+        kit.campaign_spend = real_spend
+        kit.camp_budget_stop = None
+        kit.a.guard_every_s = 60
+        import shutil as _sh
+        _sh.rmtree(out / "worlds")
+        # run_cell's classification with a fake world process (run_world replaced by a fake run_meta)
+        ledger = out / "campaign_ledger.jsonl"
+        fake_status = {}
+
+        def fake_proc(cmd, log_path, timeout, cwd, env=None, monitor=None, stdin_data=None, line_hook=None):
+            cell_name = cmd[cmd.index("--cell") + 1]
+            rd = out / "worlds" / cell_name
+            st = fake_status[cell_name]
+            (rd / "mindcraft").mkdir(parents=True, exist_ok=True)
+            reason = st.split(": ")[1] if st.startswith(("error: ", "stopped: ")) else "game_days_reached"
+            (rd / "run_meta.json").write_text(json.dumps({"status": st, "k": 2, "stop": {"reason": reason.split(":")[0],
+                                                                                        "decisions_at_stop": {"A": 3, "B": 4}},
+                                                          "agents": [{"name": "A"}, {"name": "B"}]}))
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_text(f"run folder {rd}\n")
+            return 0
+        kit.run_proc = fake_proc
+        kit.a.paper_lock = None
+        kit.halt_pending = {"cell": "w0009__base", "why": "agent_exit: x"}
+        kit.halt_origin = "w0009__base"
+        kit.stopped_by_halt[cb["cell"]] = "w0009__base: agent_exit: x"
+        fake_status[cb["cell"]] = "stopped: stopped_by_halt"
+        cb["_slot"] = slots[1]
+        r1 = kit.run_cell(n, cb, 1, 1, ledger, None, None)
+        recs = CP.ledger_read(ledger)
+        e1 = [r for r in recs if r.get("event") == "end"][-1]
+        s1 = [r for r in recs if r.get("event") == "start"][-1]
+        mk = (out / "worlds" / cb["cell"] / "EXCLUDED").read_text()
+        check(r1 == "stopped_by_halt" and e1["status"] == "excluded" and e1["stop_reason"] == "stopped_by_halt"
+              and e1["stopped_by_halt"] is True and e1["exclusion_policy"] == CP.STOPPED_BY_HALT_POLICY
+              and "w0009__base" in e1["halted_by"] and kit.camp_halt is None and "stopped_by_halt" in mk
+              and s1["runner_slot"] == 2 and s1["mc_port"] == slots[1]["mc_port"],
+              f"run_cell: a world stopped by the halt is excluded as stopped_by_halt (not an error, no new halt; the "
+              f"choice in the ledger), started in runner slot 2 ({r1}, {e1.get('stop_reason')})")
+        cfgs = sorted((out / "configs").glob(f"{cb['cell']}__a1.json"))
+        ctext = cfgs[0].read_text() if cfgs else ""
+        cj = json.loads(ctext) if ctext else {}
+        check(ctext and home not in ctext and cj["mindcraft"]["dir"] == RP.rec_path(slots[1]["tree"])
+              and (BENCH / cj["mindcraft"]["dir"]).resolve() == slots[1]["tree"].resolve()
+              and cj["server"]["properties"]["server-port"] == str(slots[1]["mc_port"])
+              and cj["mindcraft"]["mindserver_port"] == slots[1]["mindserver_port"] and cj["_kit"]["runner_slot"] == 2,
+              "the world's config: slot 2's tree (relative to BENCH, resolves), ports; no home folder in it")
+        ks = json.loads((out / "worlds" / cb["cell"] / "kit_step.json").read_text())
+        check(not RP.home_paths(ks) and ks["runner_slot"] == 2 and "_slot" not in ks["cell"],
+              "kit_step.json: no home folder, the runner slot (not the slot's paths)")
+        kit.halt_pending, kit.halt_origin, kit.stopped_by_halt = None, None, {}
+        fake_status[ca["cell"]] = "error: agent_exit: agent A exited"
+        ca["_slot"] = slots[0]
+        r2 = kit.run_cell(n, ca, 1, 1, ledger, None, None)
+        e2 = [r for r in CP.ledger_read(ledger) if r.get("event") == "end"][-1]
+        check(r2 == "excluded" and e2["status"] == "excluded" and not e2.get("stopped_by_halt")
+              and kit.camp_halt and ca["cell"] in kit.camp_halt and kit.halt_origin == ca["cell"],
+              f"run_cell: its own error excludes the world and halts the campaign ({kit.camp_halt})")
+        kit.camp_halt, kit.halt_origin = None, None
+        capc = CP.capacity_cell(n, "w0003", 2, 1, 0.05, 0.01)
+        fake_status[capc["cell"]] = "error: paper_freeze: no reply"
+        capc["_slot"] = slots[1]
+        r3 = kit.run_cell(n, capc, 1, 1, ledger, None, None)
+        e3 = [r for r in CP.ledger_read(ledger) if r.get("event") == "end"][-1]
+        check(r3 == "failed" and e3["kind"] == "capacity" and e3["w"] == 2 and (out / "worlds" / capc["cell"]).is_dir()
+              and not (out / "worlds" / capc["cell"] / "EXCLUDED").exists() and kit.camp_halt is None,
+              "a capacity world that fails is kept as it is (not excluded, not set aside, no campaign halt)")
+        st_txt = (out / "state.json").read_text() if (out / "state.json").exists() else ""
+        kit.save_state()
+        st_txt = (out / "state.json").read_text()
+        check(home not in st_txt, "state.json without the home folder")
+        # the scheduler with two fake worlds at once
+        _sh.rmtree(out / "worlds")
+        ledger.unlink()
+        kit.run_cell = None
+        ran: list = []
+        lk = threading.Lock()
+        spend = {"usd": 0.0}
+        fate: dict = {"w0002": "fails"}
+
+        def fake_run_cell(n_, cell, attempt, batch, ledger_, rec_jar, fb_jar):
+            rd = out / "worlds" / cell["cell"]
+            rd.mkdir(parents=True)
+            CP.ledger_append(ledger_, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"], "attempt": 1,
+                                       "event": "start", "kind": "cell", "slot": cell["slot"],
+                                       "length_days": cell["game_days"], "runner_slot": cell["_slot"]["slot"],
+                                       "run_dir": f"worlds/{cell['cell']}"})
+            with lk:
+                ran.append((cell["world"], cell["slot"], cell["_slot"]["slot"], _t.time()))
+            f = fate.get(cell["world"], "done")
+            t_end = _t.time() + 8
+            status, extra, ret = "done", {}, "done"
+            if f == "fails":
+                while _t.time() < t_end and sum(1 for r in ran if r[3]) < 2:
+                    _t.sleep(0.05)
+                _t.sleep(0.3)
+                kit.trip_hook(cell)("HALT_TRIP agent_exit: x\n")
+                _t.sleep(0.3)
+                CP.mark_excluded(rd, "agent_exit: x")
+                kit.set_halt(f"{cell['cell']} did not end ok and is excluded: agent_exit: x", cell["cell"])
+                status, ret = "excluded", "excluded"
+            else:
+                while _t.time() < t_end and not kit.halt_active(cell["cell"]) and f != "quick":
+                    _t.sleep(0.05)
+                    if f == "done" and _t.time() > t_end - 7.5:
+                        break
+                if kit.halt_active(cell["cell"]):
+                    status, ret = "excluded", "stopped_by_halt"
+                    extra = {"stopped_by_halt": True, "halted_by": kit.halt_active(cell["cell"]),
+                             "exclusion_policy": CP.STOPPED_BY_HALT_POLICY, "stop_reason": "stopped_by_halt"}
+                    CP.mark_excluded(rd, "stopped_by_halt: x", {"stopped_by_halt": True})
+            usd = 0.05
+            spend["usd"] += usd
+            CP.ledger_append(ledger_, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"], "attempt": 1,
+                                       "event": "end", "status": status, "kind": "cell", "usd": usd, "slot": cell["slot"],
+                                       "length_days": cell["game_days"], "run_dir": f"worlds/{cell['cell']}", **extra})
+            return ret
+        kit.run_cell = fake_run_cell
+        kit.campaign_spend = lambda: spend["usd"]
+        kit.spend_by_dir = lambda: {}
+        fate = {"w0001": "slow", "w0002": "fails"}
+        counts: dict = {}
+        kit.slots = slots[:2]
+        e1 = kit.run_cycle(n, ledger, 1, None, None, counts)
+        recs = CP.ledger_read(ledger)
+        starts = [r for r in recs if r.get("event") == "start"]
+        ends = [r for r in recs if r.get("event") == "end"]
+        hl = [r for r in recs if r.get("event") == "halt"]
+        overlap = len(starts) == 2 and recs.index(starts[1]) < recs.index(ends[0]) if len(ends) else False
+        check(e1["code"] == 5 and overlap and sorted(r["runner_slot"] for r in starts) == [1, 2]
+              and [r["slot"] for r in starts] == [0, 1] and counts.get("excluded") == 1 and counts.get("stopped_by_halt") == 1,
+              f"two worlds at once (slots 1 and 2, cycle slots 0 and 1); w0002 fails -> both stop, code 5 {e1} {counts}")
+        check(hl and hl[0]["halted_by"] == "w0002__base" and hl[0]["stopped_by_halt"] == ["w0001__base"]
+              and hl[0]["stopped_by_halt_policy"] == CP.STOPPED_BY_HALT_POLICY and hl[0]["parallel_worlds"] == 2
+              and "w0002__base" in hl[0]["errors"][0] and "w0002" in e1["detail"] and "w0001" not in e1["detail"],
+              f"the halt record names the error world, the stopped_by_halt world and the policy {hl[:1]}")
+        kit.camp_halt = None
+        fate = {}
+        e2 = kit.run_cycle(dict(n, max_worlds=2), ledger, 2, None, None, counts)
+        recs = CP.ledger_read(ledger)
+        st2 = [r for r in recs if r.get("event") == "start" and r.get("batch") == 2]
+        check(e2["code"] == 0 and e2["reason"] == "max_worlds" and [(r["world_id"], r["slot"]) for r in st2]
+              == [("w0003", 0), ("w0004", 1)],
+              f"resume: the freed cycle slots 0 and 1 go to the next pool worlds w0003, w0004 in order; max_worlds {e2}")
+        # the budget holds a world back while the running world's reservation leaves no room
+        ledger.unlink()
+        _sh.rmtree(out / "worlds")
+        ran.clear()
+        spend["usd"] = 0.0
+        fate = {"w0001": "slow"}
+        u, _ = CP.project_world_usd(n, 0.5, [])
+        nb = dict(n, budget=dict(n["budget"], max_usd_total=u * 2.6), max_worlds=2)
+        e3 = kit.run_cycle(nb, ledger, 1, None, None, {})
+        recs = CP.ledger_read(ledger)
+        starts = [r for r in recs if r.get("event") == "start"]
+        ends = [r for r in recs if r.get("event") == "end"]
+        check(len(starts) == 2 and recs.index(starts[1]) > recs.index(ends[0]) and e3["reason"] == "max_worlds"
+              and any("waiting for 1 running world" in x for x in logs),
+              f"budget ${u * 2.6:.3f}: the 1-day world (~${2 * u:.3f}) waits while the first world reserves ${u:.3f}; "
+              f"once it has ended ($0.05 spent, measured cost) it fits {e3}")
+        kit.campaign_spend = overnight.Kit.campaign_spend.__get__(kit)
+        # log lines, the resume command
+        lg = overnight.Log(td / "kit_log.txt")
+        lg(f"$ python {BENCH}/x.py --out {out}")
+        lt = (td / "kit_log.txt").read_text()
+        check(home not in lt and "~/" in lt or not str(BENCH).startswith(home), f"kit_log.txt shows the home folder as ~ ({lt.strip()[:80]})")
+        old_argv = sys.argv
+        sys.argv = ["overnight.py", "--plan", "campaign", "--campaign", "c.json", "--out", str(out)]
+        try:
+            rc = kit.resume_command()
+        finally:
+            sys.argv = old_argv
+        check(home not in rc and rc.startswith("cd ~/") and "--resume" in rc, f"resume command without the home folder ({rc[:110]})")
+        # the capacity dry run and one ramp step's metrics from fake run folders
+        capout = td / "capout"
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--plan", "capacity", "--campaign", str(cf),
+                            "--pool-root", str(pools), "--out", str(capout), "--ramp-max", "3", "--dry-run"],
+                           capture_output=True, text=True)
+        txt = r.stdout + r.stderr
+        check(r.returncode == 0 and "COST ESTIMATE" in txt and "W=3: $" in txt and "6 x 1 x 20/60 x 2 x 430 x $0.00056" in txt
+              and "TPS over its day < 19.5" in txt and "more than 15% below W=1" in txt and not capout.exists()
+              and home not in txt, f"capacity dry run: cost estimate (formula), stop rules; nothing created {txt[-300:] if r.returncode else ''}")
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--plan", "capacity", "--campaign", str(cf),
+                            "--pool-root", str(pools), "--out", str(capout), "--ramp-max", "9", "--dry-run"],
+                           capture_output=True, text=True)
+        check(r.returncode == 2 and "--ramp-max must be 1..8" in r.stdout, "capacity: --ramp-max above 8 refused")
+        kit2 = overnight.Kit(_ns(plan="capacity", campaign=str(cf), pool_root=str(pools), out=str(td / "cap2"),
+                                 allow_battery=True, no_recorder=True, gzip_logs="off", paper_lock=None, lock_owner="x",
+                                 mc_port=26211, mindserver_port=9211, ramp_max=2, ramp_days=0.05, ramp_rules=None))
+        (td / "cap2").mkdir()
+        kit2.log = lambda m="": logs.append(str(m))
+        kit2.slots = [dict(sl) for sl in slots[:2]]
+        n2, _ = kit2.campaign_load(overnight.REPO)
+        rules, _ = CP.capacity_rules()
+
+        def fake_cap_cell(n_, cell, attempt, batch, ledger_, rec_jar, fb_jar):
+            rd = td / "cap2" / "worlds" / cell["cell"]
+            (rd / "mindcraft").mkdir(parents=True)
+            tps = 20.0 if cell["slot"] == 0 else 19.2
+            (rd / "run_meta.json").write_text(json.dumps({"status": "ok", "k": 2, "stop": {"reason": "game_days_reached",
+                                                          "wall_s": 60.0, "decisions_at_stop": {"A": 6, "B": 6}},
+                                                          "clock_at_agents_start": {"wall": 0.0, "gametime": 0},
+                                                          "clock_at_stop": {"wall": 60.0, "gametime": int(tps * 60)},
+                                                          "halt": {"verdicts": {}, "counts": {}}}))
+            n429 = 2 if cell["slot"] == 1 else 0
+            (rd / "mindcraft" / "A.jsonl").write_text("".join(json.dumps({"event": "llm_call", "ok": True, "latency_s": 0.5,
+                                                                          "t_wall": i, "http_errors": [429] if i < n429 else []})
+                                                              + "\n" for i in range(50)))
+            return "done"
+        kit2.run_cell = fake_cap_cell
+        led2 = td / "cap2" / "campaign_ledger.jsonl"
+        plan = CP.capacity_plan(n2, 2, 0.05)
+        rec1 = kit2.run_capacity_step(n2, 1, plan[0]["cells"], 1, led2, None, None, rules, None)
+        rec2 = kit2.run_capacity_step(n2, 2, plan[1]["cells"], 1, led2, None, None, rules, rec1)
+        check(rec1["stop_reasons"] == [] or all(x.startswith(("memory_pressure", "swap")) for x in rec1["stop_reasons"]),
+              f"ramp step W=1 from fake run folders: TPS 20, 360 decisions/agent-hour (machine rules aside) {rec1['stop_reasons']}")
+        check(any(x.startswith("tps:") and "w0002__capW2" in x for x in rec2["stop_reasons"])
+              and any(x.startswith("api_errors:") for x in rec2["stop_reasons"]) and rec2["calls"] == 100
+              and rec2["calls_429_529"] == 2 and (td / "cap2" / "capacity" / "W2_machine.csv").exists()
+              and [r["event"] for r in CP.ledger_read(led2)] == ["capacity_step_start", "capacity_step"] * 2,
+              f"ramp step W=2: the second world's 19.2 TPS and 2% 429s stop the ramp; machine samples kept {rec2['stop_reasons']}")
+        kit2.capacity_summary(n2, rules, 2, 0.05, [rec1, rec2], {"reason": "limit", "w": 2, "recommended_w": 1})
+        md = (td / "cap2" / "capacity_summary.md").read_text()
+        check("| 2 | 2/2 |" in md and "recommended worlds at once: 1" in md and home not in md,
+              "capacity_summary.md: the table and the recommended number of worlds")
+
+
 CAMPAIGN_EXAMPLE = {"schema": "mcrec-campaign/1", "campaign_id": "selftest", "model": "haiku55_high_cache_noex", "k": 2,
                     "pool": "pool", "worlds": {"from_pool": 2}, "smoke_world": "w0001",
                     "stop": {"decisions_per_agent": 15, "count": "non_empty", "when": "all", "max_wall_min": 20},
@@ -1244,5 +1622,6 @@ if __name__ == "__main__":
     test_haiku_fixes()
     test_campaign()
     test_cycle_kit()
+    test_parallel_kit()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     sys.exit(1 if FAILS else 0)

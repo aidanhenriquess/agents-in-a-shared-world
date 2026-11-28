@@ -46,3 +46,7 @@ recorder/third_party/flashback/src/.git/
 # Flashback replays in run folders (<cell>/flashback/replays/*.flashback, about 5-30 MB per agent and segment): heavy
 # like world_final/; each run's run_meta.json flashback.files lists them
 *.flashback
+
+# the hidden observer's Minecraft name (2026-11-28: no personal handle in a committed file); the template
+# local_observers.json.example next to it is committed
+research/optimization/overnight/campaigns/local_observers.json

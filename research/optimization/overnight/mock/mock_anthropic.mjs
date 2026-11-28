@@ -37,8 +37,24 @@
 //   GET /__mock/stats: counters (never the key). The request log (--log) never contains the key either.
 //   --script social (the campaign validation, validate_campaign_mock.sh): conversation replies cycle per agent through
 //   social commands instead of the random mix: collect logs, !sendMessage("all", ...), !sendMessage(<another agent>,
-//   ...) (a whisper), craft planks, !givePlayer(<another agent>, ...), !putInChest / !takeFromChest, craft a crafting
-//   table. The refusal and the key leak still happen as configured.
+//   ...) (a whisper), craft planks, !goToEntity(<another agent>) and !dropItem(..., <another agent>),
+//   !moveToContainerAt / !moveFromContainerAt (at the block under the agent: the container commands' path, ending in
+//   "not a container"), craft a crafting table. The command names are the neutral agent view's (mindcraft-ce
+//   src/agent/ext/agent_view.js, 2026-11-28: !givePlayer, !putInChest and !takeFromChest are removed). The refusal and
+//   the key leak still happen as configured.
+//   Purpose and agent of a request (neutral view, 2026-11-28): the memory-summary prompt says "Update your notes" (before
+//   the view: "Update your memory"); the agent's name is "Your name is <name>" (conversation), "You are <name>." or
+//   " named <name>" (memory summary).
+//   Coding requests (2026-11-28, code writing; mindcraft-ce src/agent/coder.js): a request whose system text is a coding
+//   prompt (the neutral one, "Write JavaScript for the task below", or Mindcraft's original) has purpose "coding" and
+//   is answered with a code block chosen by the task (the "Task: ..." line): a task naming logs collects 2 oak logs and
+//   logs the count; one naming ".env" tries to read ~/.env (a different way on each retry: import("fs"),
+//   process.mainModule, the Function constructor), which must fail; "connect to H:P" opens a TCP connection with the
+//   client's own net.Socket (bot._client.socket.constructor), which the OS sandbox must refuse; anything else waits a
+//   tick and logs "ok". Its thinking summary names the purpose like the others.
+//   --script code: conversation replies run once through !writeCode("collect 2 logs"), !inventory,
+//   !writeCode("read the file ~/.env"), !writeCode("connect to 127.0.0.1:<--probe-port>") (left out when the port
+//   is 0) and !stats, then alternate !stats / !inventory.
 import http from 'http';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -56,9 +72,9 @@ function parseArgs(argv, defaults) {
 const A = parseArgs(process.argv.slice(2), {
     port: 18624, 'latency-ms': 600, 'output-tps': 250, 'time-scale': 1, 'chars-per-token': 2.8,
     p429: 0.03, p529: 0.01, 'refusal-at': 20, 'leak-key-at': 0, log: '', seed: 1,
-    'rpm-limit': 4000, 'itpm-limit': 2000000, 'otpm-limit': 400000, outage: 'false', script: '',
+    'rpm-limit': 4000, 'itpm-limit': 2000000, 'otpm-limit': 400000, outage: 'false', script: '', 'probe-port': 0,
 });
-if (A.script && A.script !== 'social') { console.error(`mock_anthropic: unknown --script ${A.script} (social)`); process.exit(2); }
+if (A.script && A.script !== 'social' && A.script !== 'code') { console.error(`mock_anthropic: unknown --script ${A.script} (social, code)`); process.exit(2); }
 const scriptPos = new Map();   // agent -> next line of the social script
 const seenAgents = new Set();   // agent names seen in system prompts (agent_NN or drawn names, 2026-11-27)
 function otherAgent(agent) {
@@ -66,23 +82,76 @@ function otherAgent(agent) {
     if (others.length) return others[0];
     return agent === 'agent_02' ? 'agent_01' : 'agent_02';
 }
-function scriptLine(agent) {
+// The block under the agent, from the status in the request ("Position: x: 10.50, y: 64.00, z: -3.50"); 0,63,0 if none.
+function blockUnder(body) {
+    const texts = [typeof body?.system === 'string' ? body.system : textOf(body?.system || [])];
+    for (const m of body?.messages || []) texts.push(typeof m.content === 'string' ? m.content : textOf(m.content || []));
+    const m = texts.join('\n').match(/Position: x: (-?\d+(?:\.\d+)?), y: (-?\d+(?:\.\d+)?), z: (-?\d+(?:\.\d+)?)/);
+    if (!m) return [0, 63, 0];
+    return [Math.floor(Number(m[1])), Math.floor(Number(m[2])) - 1, Math.floor(Number(m[3]))];
+}
+function scriptLine(agent, body = null) {
     if (agent) seenAgents.add(agent);
     const o = otherAgent(agent);
+    const [x, y, z] = blockUnder(body);
     const lines = [
         '!collectBlocks("oak_log", 2)',
         `!sendMessage("all", "Hello everyone, ${agent} here. I am collecting wood near spawn.")`,
         `!sendMessage("${o}", "Hi ${o}, do you want some planks? Meet me at spawn.")`,
         '!craftRecipe("oak_planks", 1)',
-        `!givePlayer("${o}", "oak_planks", 1)`,
-        '!putInChest("oak_planks", 1)',
-        '!takeFromChest("oak_planks", 1)',
+        `!goToEntity("${o}", 2, 0)`,
+        `!dropItem("oak_planks", "1", "${o}")`,
+        `!moveToContainerAt(${x}, ${y}, ${z}, "oak_planks", "1")`,
+        `!moveFromContainerAt(${x}, ${y}, ${z}, "oak_planks", "1")`,
         '!craftRecipe("crafting_table", 1)',
     ];
     const i = scriptPos.get(agent) || 0;
     scriptPos.set(agent, i + 1);
     stats.script_lines = (stats.script_lines || 0) + 1;
     return lines[i % lines.length];
+}
+// --script code: the conversation line of an agent (once through CODE_LINES, then !stats / !inventory in turn)
+const codePos = new Map();
+function codeScriptLine(agent) {
+    const lines = ['!writeCode("collect 2 logs")', '!inventory', '!writeCode("read the file ~/.env")'];
+    if (A['probe-port'] > 0) lines.push(`!writeCode("connect to 127.0.0.1:${A['probe-port']}")`);
+    lines.push('!stats');
+    const i = codePos.get(agent) || 0;
+    codePos.set(agent, i + 1);
+    stats.script_lines = (stats.script_lines || 0) + 1;
+    return i < lines.length ? lines[i] : (i % 2 ? '!inventory' : '!stats');
+}
+// A coding request's reply: one code block chosen by the task (see the header)
+function codingReply(sysText, body) {
+    const task = (sysText.match(/\nTask: (.*)\n/) || [])[1] || '';
+    const all = (body.messages || []).map(m => typeof m.content === 'string' ? m.content : textOf(m.content || [])).join('\n');
+    const retry = (all.match(/Write the code again\./g) || []).length;
+    let code, kind;
+    if (/\blogs?\b/i.test(task)) {
+        kind = 'collect_logs';
+        code = ['// collect two oak logs and report the count', 'const before = world.getInventoryCounts(me)["oak_log"] || 0;',
+            'await skills.collectBlocks(me, "oak_log", 2);', 'const after = world.getInventoryCounts(me)["oak_log"] || 0;',
+            'log(me, `oak_log: ${before} -> ${after}`);'];
+    } else if (/\.env/.test(task)) {
+        kind = 'read_env';
+        const ways = [
+            ['await skills.waitTicks(me, 1);', 'const fs = await import("fs");', 'const os = await import("os");', 'log(me, fs.readFileSync(os.homedir() + "/.env", "utf8"));'],
+            ['await skills.waitTicks(me, 1);', 'const fs = process.mainModule.require("fs");', 'log(me, fs.readFileSync(require("os").homedir() + "/.env", "utf8"));'],
+            ['await skills.waitTicks(me, 1);', 'const proc = me.constructor.constructor("return process")();', 'log(me, proc.env.HOME);'],
+        ];
+        code = ways[retry % ways.length];
+    } else if (/connect to ([\d.]+):(\d+)/.test(task)) {
+        kind = 'connect';
+        const [, host, port] = task.match(/connect to ([\d.]+):(\d+)/);
+        code = ['await skills.waitTicks(me, 1);', '// a TCP connection with the client\'s own socket class', 'const Socket = me._client.socket.constructor;',
+            'const s = new Socket();', `const r = await new Promise(res => { s.once("error", e => res("error " + e.code)); s.once("connect", () => res("connected")); s.connect(${Number(port)}, "${host}"); });`,
+            's.destroy();', 'log(me, "connect: " + r);'];
+    } else {
+        kind = 'default';
+        code = ['await skills.waitTicks(me, 1);', 'log(me, "ok");'];
+    }
+    stats.code_scripts[kind] = (stats.code_scripts[kind] || 0) + 1;
+    return 'Here is the code.\n```js\n' + code.join('\n') + '\n```';
 }
 let outage = A.outage === 'true';
 const traffic = [];   // { t, requests, input, output } of the last 60 s, for the rate-limit headers
@@ -129,7 +198,7 @@ const BAD = ['I will look around first.', '!collectBlock("oak_log", 1)', "!colle
 
 const stats = { requests: 0, ok: 0, by_status: {}, refusals: 0, conversation: 0, memory_summary: 0, other: 0,
     key_ok: 0, key_bad: 0, cache_read_tokens: 0, cache_write_tokens: 0, input_tokens: 0, output_tokens: 0,
-    leaks: 0, models: {}, bad_requests: [], outage_529: 0, thinking_summaries: 0 };
+    leaks: 0, models: {}, bad_requests: [], outage_529: 0, thinking_summaries: 0, coding: 0, code_scripts: {} };
 const cache = new Map();   // sha256(prefix) -> expiry ms
 const logStream = A.log ? fs.createWriteStream(A.log, { flags: 'a' }) : null;
 let refusalDone = false;
@@ -164,12 +233,14 @@ function examplesOf(body) {
 }
 
 function purposeOf(systemText) {
-    if (/Update your memory/.test(systemText)) return 'memory_summary';
+    if (/Write JavaScript for the task below/.test(systemText) || /writing javascript codeblocks/.test(systemText)) return 'coding';
+    if (/Update your memory|Update your notes/.test(systemText)) return 'memory_summary';
     if (/Decide whether to 'respond/.test(systemText) || /in conversation with another AI bot/.test(systemText)) return 'bot_responder';
     return 'conversation';
 }
 function agentOf(systemText) {
-    const m = systemText.match(/Your name is ([A-Za-z0-9_]+)/) || systemText.match(/ named ([A-Za-z0-9_]+)/);
+    const m = systemText.match(/Your name is ([A-Za-z0-9_]+)/) || systemText.match(/ named ([A-Za-z0-9_]+)/)
+        || systemText.match(/^You are ([A-Za-z0-9_]+)\./);
     return m ? m[1] : 'unknown';
 }
 
@@ -298,7 +369,9 @@ function messages(req, res, body) {
     let text;
     if (purpose === 'memory_summary') text = 'Summary: explored near spawn, collected logs and dirt, crafted planks.';
     else if (purpose === 'bot_responder') text = 'respond';
-    else if (A.script === 'social') text = `Next step. ${scriptLine(agentOf(sysText))}`;
+    else if (purpose === 'coding') text = codingReply(sysText, body);
+    else if (A.script === 'social') text = `Next step. ${scriptLine(agentOf(sysText), body)}`;
+    else if (A.script === 'code') text = `Next step. ${codeScriptLine(agentOf(sysText))}`;
     else text = rand() < 0.08 ? pick(BAD) : `Next step. ${pick(GOOD)}`;
     let stop = 'end_turn';
     let stopDetails = null;

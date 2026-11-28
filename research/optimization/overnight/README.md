@@ -1,13 +1,14 @@
 # Overnight kit: Claude Haiku 5.5 campaigns and trials (plus the legacy local-model nights)
 
-**Current state (2026-11-27).** The real experiment is a **campaign**: Claude Haiku 5.5 agents over the Anthropic API
+**Current state (2026-11-28).** The real experiment is a **campaign**: Claude Haiku 5.5 agents over the Anthropic API
 in screened random-seed worlds, recorded by McRec (`BENCH/recorder/`) and watched in the viewer (`BENCH/viewer/`).
 LM Studio is not used. The run-day steps are in `BENCH/PRE_RUN_CHECKLIST.md`; this file is the kit's reference.
 `BENCH` means `mc-capacity-bench/`.
 
 | Plan | What runs | Status |
 |---|---|---|
-| `--plan campaign --campaign <file>` | Conditions × pool worlds: K agents per cell until N decisions each (or N in-game days), with the recorder, a ledger, `--resume`, a budget across batches and the condition order rotated per world. **Cycle mode** (`lengths_cycle`, the study campaign `campaigns/moral_v1.json`): one condition, worlds of 10/25/50 in-game days in turn until the budget, drawn agent names, halt on any error | **Current.** Section "Campaign mode" |
+| `--plan campaign --campaign <file>` | Conditions × pool worlds: K agents per cell until N decisions each (or N in-game days), with the recorder, a ledger, `--resume`, a budget across batches and the condition order rotated per world. **Cycle mode** (`lengths_cycle`, the study campaign `campaigns/moral_v1.json`): one condition, worlds of 10/25/50 in-game days in turn until the budget, drawn agent names, halt on any error, and **several worlds at once** (`"parallel": {"worlds": W}`) | **Current.** Section "Campaign mode" |
+| `--plan capacity --campaign <file>` | The capacity ramp (Q37): 1 in-game day per world with W = 1, 2, 3, … worlds at once, until the first step that breaks a stop rule; a summary table per step | **New 2026-11-28.** Section "Capacity ramp" |
 | `--plan api` | Fixed-time Haiku trials: a smoke trial, then K10/K3 trials with new-setup (ON) and baseline (OFF) arms. Used for tests such as the pending examples A/B test | Current, for tests. Section "API (Haiku 5.5)" |
 | `full`, `core`, `quick`, `latency` | Qwen 3.6 and Andy 4.2 on LM Studio, plus latency scripts | **Legacy.** Section "Legacy: local-model nights" |
 
@@ -32,8 +33,9 @@ Nothing in the bench is edited. The kit does the following:
 ## Before a run
 
 For a campaign, follow `BENCH/PRE_RUN_CHECKLIST.md`. In short:
-1. **Restart the Mac** (the summary flags every run that starts with more than 1 GB of swap). Plug in power: the
-   preflight fails on battery. Keep the lid open, and quit heavy apps.
+1. **Restart the Mac** (the summary flags every run that starts with more than 1 GB of swap). Plug in power for long
+   worlds: since 2026-11-28 (Q71) running on battery is not an error in a campaign, but a battery below 10% halts the
+   world (and the preflight fails below 10%). Keep the lid open (a sleep halts the world), and quit heavy apps.
 2. **API key and Console spend limit:** see "API (Haiku 5.5)" below.
 3. **Disk.** About 9 GB was free on 2026-11-27. The preflight warns below 15 GB and fails below 5 GB. A campaign cell
    takes about 80-120 MB with plain logs, and a campaign also checks its `disk.min_free_gb` before each cell.
@@ -77,12 +79,12 @@ Change them with `--criteria '{"min_trees_r64": 20}'`. The pool folder is git-ig
  "stop": {"decisions_per_agent": 500, "count": "non_empty", "when": "all", "max_wall_min": 150},
  "base_arm": "on", "base_settings": {"chat_ingame": false},
  "world_setup": {"difficulty": "easy", "time_of_day": 0, "border": {"size": 512, "center": "spawn"},
-                 "gamerules": {}, "spawn": {"layout": "ring", "radius": 30, "angle0_deg": 0, "respawn": "layout",
+                 "gamerules": {}, "spawn": {"layout": "ring", "radius": 120, "angle0_deg": 0, "respawn": "layout",
                                              "method": "spawn_event"}},
  "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
  "order": {"scheme": "world_blocks", "rotate": true},
  "budget": {"max_usd_total": 60, "usd_per_decision_prior": 0.00056},
- "recorder": {"observers": ["YourMinecraftName"], "spy_whispers": true},
+ "recorder": {"observers_file": "research/optimization/overnight/campaigns/local_observers.json", "spy_whispers": true},
  "flashback": {"enabled": false},
  "disk": {"min_free_gb": 5}}
 ```
@@ -99,8 +101,13 @@ The kit checks the file against the frozen tree before anything starts. It refus
 `worlds` can also be `{"ids": ["w0003", "w0007"]}`, and `"smoke_world": null` skips the smoke cell. A condition's
 `world_setup` is merged over the campaign's.
 
-**Observers.** The names in `recorder.observers` can log in with a normal Minecraft client to
-`127.0.0.1:<mc-port>` while a cell runs. McRec makes them invisible spectators and copies whispers to them as
+**Observers.** The observer's Minecraft name lives in the git-ignored `campaigns/local_observers.json`
+(`{"observers": ["YourName"]}`; copy `local_observers.json.example`), and campaign files point at it with
+`recorder.observers_file` (a path relative to BENCH), so the name is in no committed file. Its names are added to
+`recorder.observers` when the campaign loads (an inline list still works, but puts the name into git); a missing file
+means no observer (a NOTE in the dry run). The file's names are left out of the campaign identity, so a resume may use
+another name. The observers can log in with a normal Minecraft client to `127.0.0.1:<mc-port>` while a cell runs
+(with parallel worlds, each world has its own port: `slots.json` and the `### START` lines name it). McRec makes them invisible spectators and copies whispers to them as
 `[spy] a -> b: text` (when `spy_whispers` is set). Agents never see them. Observers see only the chunks the agents
 keep loaded. The same names go to the agents as the setting `observer_names`: logging only, an agent that ever
 perceives an observer writes `observer_seen` to its log. `observer_names` is not part of the condition_id. The setup runs in the plugin, before anyone joins: difficulty, time, border, gamerules
@@ -163,8 +170,11 @@ night skipped by sleeping counts as the time it skips. Safety: max wall = `stop.
 Inside a game-day world no budget projection stops it; only spend already over `max_usd_total` does.
 
 **Cycle mode: the study campaign (`campaigns/moral_v1.json`).** A campaign with `"lengths_cycle": [10, 25, 50]` and `"until_budget": true` runs `research/STUDY_DESIGN.md` (sections 2, 4,
-7, 8). `moral_v1.json` is still a draft: the design's open items (prompt, command names, name visibility, modes,
-world setup) come first.
+7, 8). `moral_v1.json` is still a draft: the code-writing settings come from the code-writing builder, and
+`parallel.worlds` stays 1 until the capacity ramp has run. Since 2026-11-28 it has the ring radius 120 (Q39, Q66),
+memory summaries every 10 turns (`summary_chunk_size` 10, `max_messages` 20; Q51) and the observer from the local
+observers file. `campaigns/test_world.json` is the short test world before it: the same settings, K=10, one 1-day
+world (`"lengths_cycle": [1], "until_budget": false, "max_worlds": 1`) on its own pool `t1`.
 - **Worlds and lengths.** One condition (only the seed varies). Worlds are taken from the pool in order, each once.
   The n-th finished world runs `lengths_cycle[n mod 3]` in-game days. There is no plan in advance: before each world
   the kit derives the slot, its length and the next unused pool world from the ledger (`campaign.cycle_state`).
@@ -192,7 +202,9 @@ world setup) come first.
   `agent_process_exit` / `_restart` in `mindcraft/mindcraft_main.jsonl`; a disconnect ends the agent process too) and
   an agent leaving the server (recorder `quit`); recorder `WRITE_ERROR` or dropped events (`stats` records, final
   counters); one agent's model calls all failing for 5 min (at least 2 calls, no success between); an error
-  mentioning the credit balance; battery (`pmset` every minute); a wall-clock jump over 60 s in the poll loop (sleep);
+  mentioning the credit balance; a battery below `halt.battery_min_pct` (10%) while not on AC (`pmset` every minute;
+  since 2026-11-28, Q71, running on battery is not an error: the verdict stays ok and `run_meta.halt` records the
+  lowest charge seen); a wall-clock jump over 60 s in the poll loop (sleep);
   free disk below `disk.min_free_gb`. The kit adds: the run health check, any detector that tripped, recorder drops
   in `recorder_status.json`, a key-scan hit, an API error no retry fixes, Ctrl-C, a kit crash found on resume. Not
   errors: deaths, failed commands, stuck reports, watchdog-stopped actions, a single failed call that is retried.
@@ -205,6 +217,88 @@ world setup) come first.
   slot goes to the next pool world (a fresh seed), so the cycle stays in order. Exit codes: 0 ended (budget,
   `max_worlds`, STOP file), 3 key found on disk, 4 pool exhausted, 5 halted, 2 not started.
 - `campaign_summary.md` / `.json` list every world with its slot, length, status, reason, cost and names.
+
+**Parallel worlds (2026-11-28, Q37; cycle mode).** `"parallel": {"worlds": W}` (1-8; default 1, and 1 is the same
+campaign as no key) runs up to W worlds at once. W > 1 is part of the campaign identity (a resume cannot change it).
+- **Runner slots.** Slot 1 is the campaign's own `server_work/` and `tree/`, so W = 1 is the old layout. Slot s ≥ 2 has
+  `slots/s<s>/server_work/` (a Paper copy from `--server-src`, with the pinned McRec and Flashback jars) and
+  `slots/s<s>/tree/` (a copy of the frozen tree, checked by content hash; `node_modules` stays the same link). Agents
+  keep their memory in `<tree>/bots/<name>/`, and two worlds may draw the same name, so worlds never share a tree.
+  Each extra slot takes about 0.3 GB of disk (Paper's libraries and cache about 240 MB, the tree about 60 MB), made
+  once per campaign folder and reused on resume.
+- **Ports.** At the start each slot gets a Minecraft and a MindServer port: slot s prefers `--mc-port` + s − 1 and
+  `--mindserver-port` + s − 1; a busy port, LM Studio's 1234, the viewer's 8765, the mock servers' ports and a port
+  already given to another slot are skipped (`campaign.allocate_ports`). `slots.json` lists them; every world's ledger
+  start record and `run_meta.campaign` have `runner_slot`, `mc_port`, `mindserver_port`, `parallel_worlds` and
+  `running_at_start`.
+- **Per world:** its own run folder, recorder output (`recorder/`), observer config (`mcrec_config.yml`), names,
+  logs and config (`configs/<cell>__a1.json` with its slot's tree and ports).
+- **One `BENCH/.paper_lock`** (`--paper-lock`) for all of them: taken when the first world starts (waiting while
+  another run holds it) and given back when the last running world ends.
+- **Order.** The next world takes the lowest slot of the length cycle that no finished and no running world holds,
+  so the n-th slot still runs `lengths_cycle[n mod len]` days whatever order the worlds finish in.
+- **Budget.** Before a world starts, the spend so far (every world's, finished, running and excluded) + what each
+  running world may still spend (its projection minus its spend so far) + the new world's projection must fit
+  `max_usd_total` (`campaign.reserve_decision`). A world that does not fit waits until a running world ends, then
+  the check runs again; with nothing running it ends the campaign (`budget`).
+- **Halt across worlds.** Any error still halts the campaign. A world's run prints `HALT_TRIP <detector>: <detail>`
+  the moment a detector trips; the kit then has every other running world's monitor write `STOP_REQUEST`
+  `stopped_by_halt` (within about 2 s), so they stop cleanly while the failed world shuts down. The failed world is
+  excluded as before. A world stopped this way is marked **`stopped_by_halt`**: it is not an error itself, but it is
+  **excluded** too, because it was interrupted before its full length (the choice is recorded in its ledger end record,
+  `exclusion_policy`, in its `EXCLUDED` file and `run_meta.exclude_info`, and in the `halt` record:
+  `halted_by`, `errors`, `stopped_by_halt`, `stopped_by_halt_policy`). The halt line names only the failed world.
+  A budget breach during the worlds (spend > cap) stops every game-day world as `budget_cap_exceeded`, as before.
+- **Resume.** As before: open attempts are excluded, and the freed slots (of the failed and of the stopped_by_halt
+  worlds) go to the next unused pool worlds, in slot order.
+- **Ctrl-C** stops every running world (`interrupted by user`; they are excluded, as with one world).
+
+**Capacity ramp (`--plan capacity`, 2026-11-28, Q37).** How many worlds the Mac runs at once. Run it after freeing
+RAM (restart the Mac). It takes the model, K, settings, world setup, names, recorder, Flashback and halt thresholds from
+a campaign file (for example `campaigns/test_world.json`; its pool must have at least `--ramp-max` worlds):
+
+```bash
+./run_all.sh --plan capacity --campaign campaigns/test_world.json --out runs/capacity1 --dry-run   # the cost estimate
+./run_all.sh --plan capacity --campaign campaigns/test_world.json --out runs/capacity1 --max-usd 15
+```
+
+- **Steps.** W = 1, 2, … `--ramp-max` (default 5): step W runs the first W pool worlds at once (the same seeds every
+  step), each for `--ramp-days` (default 1) in-game days, in runner slots 1..W. The detectors only record (no
+  `--halt-on-error`: the ramp measures; agent restarts are counted, not a stop). Ramp worlds are never excluded or set
+  aside (`worlds/<world>__capW<W>/`, ledger `kind: "capacity"`).
+- **Stop rules** (`campaign.CAPACITY_RULES`; `--ramp-rules '{...}'` overrides, recorded): the ramp stops at the first
+  step where
+  - a world's TPS over its day (game ticks / wall seconds between the console clock readings at the agents' start and at
+    the stop) is below 19.5;
+  - the step's mean decisions per agent-hour are more than 15% below the W=1 step's;
+  - the macOS memory pressure is warn (2) or critical (4) in at least one of the kit's 5 s machine samples;
+  - swap grew by more than 2 GB during the step (highest minus at its start);
+  - more than 1% of the model calls got a 429 or a 529 (overloaded) on any attempt;
+  - any halt detector tripped (except `agent_exit` / `agent_quit`: restarts are recorded only);
+  - a world did not finish its day.
+  Live, every 5 s: critical memory pressure or more than 2 GB of swap growth stops the step's worlds at once.
+  The recommended number of worlds at once is the last step that passed.
+- **Per step** (`capacity_step` in the ledger, `capacity_summary.md` / `.json`): CPU (mean, max), RAM used (max),
+  swap (start, max, growth), memory pressure samples per level, TPS and decisions per agent-hour per world (mean, min),
+  model calls, 429/529 share, p50/p95 latency, cost, agent restarts and the stop rules that held. The machine samples
+  are in `capacity/W<W>_machine.csv`.
+- **Cost estimate** (printed by `--dry-run` and again before anything starts): per world = days × 20/60 h × K ×
+  `decisions_per_agent_hour_prior` (430) × `usd_per_decision_prior` ($0.00056); step W costs W × that; the whole
+  ramp W = 1..W_max is W_max(W_max+1)/2 worlds. K = 10, 1 day, W_max = 5: 15 worlds × $0.80 = **$12.04** at the high
+  estimate (about $6 at the 224-263 decisions per agent-hour measured on 2026-11-27).
+- **Budget:** `--max-usd` (default 15). A step starts only if the spend so far + W × the per-world estimate fits
+  (the measured cost per world-hour × 1.25 once a ramp world has finished).
+- `--resume runs/<x>` skips the steps already measured; `touch <out>/STOP` stops before the next step.
+
+**Paths in records (2026-11-28, `research/PUBLIC_RELEASE.md` audit).** Records hold no home folder:
+`run_meta.json` (written through `common/relpaths.py`), the configs, `state.json`, `kit_step.json`, the ledger and the
+summaries have paths relative to BENCH (a path elsewhere in the home folder is written relative to BENCH too, `../..`);
+`run_meta.recorder.config_path` is relative to the run folder, and the recorder config's `output.dir` to the Paper
+working directory (where the plugin opens it). `machine_at_start` keeps only aggregate numbers (load, CPU %, RAM,
+memory pressure, swap) and the bench's own Paper/java and Mindcraft node processes (count, memory): no other process
+names. Logs and the kit's stdout show the home folder as `~`, and the printed resume command starts `cd ~/…`. Known
+leftover: McRec writes `stream_start.config_path` into `events.jsonl` as an absolute path (Java `getAbsolutePath`;
+for the recorder builder).
 
 **Results.** Each cell is in `<out>/worlds/<world>__<condition>/`, laid out as in INTERFACES.md section 1:
 - `run_meta.json`, with the whole Stage B condition record plus `world`, `world_setup`, `spawn_layout`, `recorder`,
@@ -232,13 +326,23 @@ the mock validation below runs with Flashback on and checks every cell's files w
 
 **Validation (fake API only):** `bash validate_campaign_mock.sh` runs real Paper, real Mindcraft agents, McRec and
 `mock/mock_anthropic.mjs --script social`. In the `social` script, replies cycle through `!sendMessage("all", …)`, a
-whisper, `!givePlayer`, `!putInChest` / `!takeFromChest` and crafting. The script runs three scenarios:
+whisper, `!givePlayer`, `!putInChest` / `!takeFromChest` and crafting (command names as the mock script has them; the Mindcraft builders may rename them, e.g. `!dropItem`). The script runs these scenarios (all by default, or the ones named in its third argument):
 - `main`: 2 pool worlds × 2 conditions, K=2, N=15. The kit is SIGKILLed mid-cell and resumed.
 - `budget`: a tiny budget, so blocks are skipped.
 - `key_leak`: the scan finds a key the fake API leaked, so the campaign stops before any gzip.
 - `cycle`: cycle mode with K=2 drawn names, `lengths_cycle` [0.03, 0.05] days, `max_worlds` 2. One agent process is
   killed in world 2: that world is excluded and the campaign halts (exit 5); the resume runs the next pool world in
   its slot and ends (exit 0). `bash validate_campaign_mock.sh ../../../server/live <out> cycle` runs only this one.
+- `parallel` (2026-11-28): `"parallel": {"worlds": 2}`, K=2, `lengths_cycle` [0.1, 0.15], `max_worlds` 2, the
+  observer from an observers file. Two worlds run at once in runner slots 1 and 2; one agent process of the slot-1
+  world is killed: it is excluded (agent_exit), the other world is stopped within seconds and excluded as
+  `stopped_by_halt`, exit 5; the resume runs the two freed slots on the next two pool worlds at once (exit 0). Also
+  checks that no record holds the home folder. Needs 4 pool worlds (the script extends `campval`).
+- `capacity` (2026-11-28): `--plan capacity --ramp-max 2 --ramp-days 0.05`: W=1, then W=2 at once, the cost estimate
+  first, the summary table. The mock machine is under memory pressure, so it runs with relaxed `--ramp-rules`; the
+  checker prints what the default rules would say.
+- `MOCK_TREE=<frozen tree> bash validate_campaign_mock.sh …` validates against that tree instead of freezing
+  `mindcraft-ce` now (when other builders are mid-edit there).
 
 `mock/check_campaign_mock.py` checks the results. Unit tests: `test_campaign.py`, also run by `selftest.py` (section
 12).

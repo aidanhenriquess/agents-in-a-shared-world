@@ -24,7 +24,10 @@ What is recorded (draft: research/optimization/question_evidence/experiment-desi
 - embedding_cache_at_start / _at_end: sha256 and entry count of each file of Mindcraft's shared embedding cache.
 - lmstudio_load: the load flags (the kit's exact `lms load` / REST body, or the PRE_RUN_CHECKLIST command for a
   manual load), the `lms ps --json` rows of the model and the embedding model, `lms version` and `lms runtime ls`.
-- machine_at_start: load average, top processes, swap, number of other Paper servers.
+- machine_at_start: aggregate numbers only (load average, CPU %, RAM, memory pressure, swap) and the bench's own
+  processes (Paper/java and Mindcraft node: count and memory); no other process names (2026-11-28, public-release
+  audit: the old top_cpu_processes listed the user's open apps with their paths).
+- Paths are recorded relative to BENCH (common/relpaths.py); the embedding cache dir likewise.
 """
 from __future__ import annotations
 
@@ -37,6 +40,11 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+
+try:
+    from relpaths import rec_path, relativize  # BENCH/common/relpaths.py
+except ImportError:  # noqa: SIM105  (imported as a package elsewhere)
+    from .relpaths import rec_path, relativize  # type: ignore
 
 # --------------------------------------------------------------------------------------------- what to hash
 CODE_PATHS = ["src", "settings.js", "main.js", "package.json", "package-lock.json", "patches", "profiles",
@@ -602,15 +610,57 @@ def embedding_cache_state(repo: Path, env: dict | None = None) -> dict:
             except Exception:  # noqa: BLE001
                 entries = None
             files[f.name] = {"sha256": hashlib.sha256(data).hexdigest(), "entries": entries}
-    return {"dir": str(d), "files": files}
+    return {"dir": rec_path(d), "files": files}
+
+
+def _pressure_level():
+    return int(_run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], timeout=5).strip())
+
+
+def bench_processes() -> dict:
+    """The bench's own processes only: Paper (java with a paper-*.jar) and Mindcraft (node main.js / init_agent.js),
+    each as a count and resident memory in GB. Other processes are not named or counted one by one."""
+    import psutil
+    out = {"paper_java": {"n": 0, "rss_gb": 0.0}, "mindcraft_node": {"n": 0, "rss_gb": 0.0}}
+    for p in psutil.process_iter(["name", "cmdline", "memory_info"]):
+        try:
+            name = (p.info["name"] or "").lower()
+            cmd = " ".join(p.info["cmdline"] or [])
+            rss = p.info["memory_info"].rss if p.info["memory_info"] else 0
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            continue
+        if name.startswith("java") and "paper-" in cmd and ".jar" in cmd:
+            g = out["paper_java"]
+        elif name == "node" and ("main.js" in cmd or "init_agent.js" in cmd):
+            g = out["mindcraft_node"]
+        else:
+            continue
+        g["n"] += 1
+        g["rss_gb"] += rss / 1024 ** 3
+    for g in out.values():
+        g["rss_gb"] = round(g["rss_gb"], 3)
+    return out
 
 
 def machine_state() -> dict:
-    top = _safe(lambda: _run(["ps", "-Ao", "pcpu,rss,comm", "-r"]).splitlines()[1:9])
-    return {"os": platform.platform(), "loadavg": _safe(lambda: list(os.getloadavg())), "top_cpu_processes": top,
-            "swap": _safe(lambda: _run(["sysctl", "-n", "vm.swapusage"]).strip()),
-            "other_paper_servers": _safe(lambda: len([x for x in _run(["ps", "-Ao", "command"]).splitlines()
-                                                     if "paper-" in x and ".jar" in x]))}
+    """Aggregate machine numbers at the start of a run: no process names except the bench's own Paper/java and node."""
+    def mem() -> dict:
+        import psutil
+        vm, sw = psutil.virtual_memory(), psutil.swap_memory()
+        gb = 1024 ** 3
+        return {"ram_total_gb": round(vm.total / gb, 2), "ram_used_gb": round(vm.used / gb, 2),
+                "ram_available_gb": round(vm.available / gb, 2), "swap_used_gb": round(sw.used / gb, 2),
+                "swap_total_gb": round(sw.total / gb, 2)}
+
+    def cpu() -> dict:
+        import psutil
+        return {"cpu_pct": psutil.cpu_percent(interval=0.5), "cpu_count": os.cpu_count()}
+    bp = _safe(bench_processes)
+    return {"os": platform.platform(), "loadavg": _safe(lambda: [round(x, 2) for x in os.getloadavg()]),
+            "cpu": _safe(cpu), "memory": _safe(mem), "memory_pressure_level": _safe(_pressure_level),
+            "bench_processes": bp,
+            "other_paper_servers": (bp.get("paper_java") or {}).get("n") if isinstance(bp, dict) and "error" not in bp
+            else None}
 
 
 def keep_profile_copies(profiles: list[str], dest: Path) -> dict:
@@ -657,9 +707,14 @@ def collect_conditions(cfg: dict, model_key: str, repo: Path, settings_json: dic
     code = code_state(repo, bench_root, model_key,
                       (bench_root / mc["patch"]) if bench_root and mc.get("patch") else None)
     kit = (cfg.get("_kit") or {})
-    if kit.get("kit"):
-        code["kit_files"] = _safe(tree_hash, Path(kit["kit"]), ["overnight.py", "bench_wrappers.py", "analyze.py"])
-    return {
+    if kit.get("kit"):   # the kit folder: absolute, or relative to BENCH (relpaths)
+        kd = Path(kit["kit"])
+        if not kd.is_absolute():
+            kd = (bench_root or Path(__file__).resolve().parent.parent) / kd
+        code["kit_files"] = _safe(tree_hash, kd, ["overnight.py", "bench_wrappers.py", "analyze.py", "campaign.py"])
+    # paths relative to BENCH (common/relpaths.py): env PROFILES, the cache dir, error texts. condition_id is taken
+    # before and holds no path (profiles and ports are infrastructure settings)
+    return relativize({
         "condition_label": label,
         "condition_id": _jsha(conditions, 12),
         "code_id": code_id(code),
@@ -670,7 +725,7 @@ def collect_conditions(cfg: dict, model_key: str, repo: Path, settings_json: dic
         "embedding_cache_at_start": _safe(embedding_cache_state, repo, env),
         "lmstudio_load": lmstudio_load(cfg, model_key, lms_ps_json, lms_run),
         "machine_at_start": machine_state(),
-    }
+    })
 
 
 # --------------------------------------------------------------------------------------------- Stage A

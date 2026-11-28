@@ -1,0 +1,18 @@
+You are Emily. Update your notes from your old notes and the recent events below. Keep facts, what you learned, and things to remember; leave out stats, inventory and command docs. At most 500 characters.
+Old notes: 'Wood near spawn. Kenji is east.'
+Recent events:
+Game: Your turn. Reply with one command.
+You: !collectBlocks("oak_log", 3)
+Game: Result: Action output:
+Collected 3 oak_log blocks. Inventory change: oak_log x3.
+
+Recent behaviors log: 
+auto_hit_monsters: zombie
+
+Messages since your last turn:
+[chat] Kenji: hi, I am Kenji
+[whisper] Sofia: meet at the tree?
+You: !sendMessage("all", "hi Kenji, I am Emily")
+Game: Result: Sent message to public chat.
+Game: Your turn. Reply with one command.
+Reply with only the new notes.

@@ -1,0 +1,2 @@
+{"_comment": "Copy to local_observers.json (git-ignored) and put the Minecraft name your client logs in with. Campaign files point here with recorder.observers_file, so the name is in no committed file. The recorder makes these players invisible spectators that agents never see (README.md 'Observers').",
+ "observers": ["YourMinecraftName"]}

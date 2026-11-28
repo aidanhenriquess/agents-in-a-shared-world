@@ -26,9 +26,10 @@ in the kit's `api_models.json`. LM Studio is not needed.
 
 1. **Restart the Mac first**, right before the campaign. macOS rarely gives swap back (23.5 GB on 2026-11-27). Check
    `sysctl vm.swapusage`; the kit warns above 1 GB.
-2. **Mac on mains power.** Real cells require AC power: the kit's preflight fails on battery, and in the study
-   campaign (`moral_v1`, cycle mode) a world halts as an error if the Mac switches to battery (`pmset` is checked
-   every minute).
+2. **Mac on mains power** for long worlds. Since 2026-11-28 (QUESTIONS.md Q71) running on battery is **not** an error
+   in a campaign (the preflight shows `[WARN] power`), but a battery below 10% is: the preflight fails, and in the
+   study campaign (`moral_v1`, cycle mode) a world halts as an error once the charge drops below 10% (`pmset` is
+   checked every minute; `halt.battery_min_pct`). A sleep still halts the world (step 3).
 3. **Keep the lid open.** `caffeinate` can't stop lid-close sleep, and in the study campaign a sleep (a wall-clock jump
    of more than 60 s) halts the world as an error. Alternatively run `sudo pmset -a disablesleep 1` before, and
    `sudo pmset -a disablesleep 0` after.
@@ -45,8 +46,10 @@ in the kit's `api_models.json`. LM Studio is not needed.
 
 ## 1b. The study campaign (`campaigns/moral_v1.json`, cycle mode)
 
-`moral_v1` is the campaign of `research/STUDY_DESIGN.md`. It is still a draft: the open items there (prompt, command
-names, name visibility, modes, world setup) come first. It differs from the block campaigns in steps 2-8:
+`moral_v1` is the campaign of `research/STUDY_DESIGN.md`. It is still a draft: the code-writing settings come from the
+code-writing builder, and `"parallel": {"worlds": 1}` stays at 1 until the capacity ramp below has run. Since
+2026-11-28 it has the ring radius 120, memory summaries every 10 turns (`summary_chunk_size` 10, `max_messages` 20),
+and the observer from the local observers file (step 4). It differs from the block campaigns in steps 2-8:
 - **Pool `m1`**: `setup/make_world_pool.py --pool-id m1 --n 40`. Worlds are used in pool order, each once. At the
   high estimate $250 buys about 11 worlds; excluded worlds use up pool worlds too, so make more than you expect to run.
   When the pool runs out the campaign pauses (exit 4); add worlds and resume.
@@ -60,15 +63,34 @@ names, name visibility, modes, world setup) come first. It differs from the bloc
 - **Names.** Each world draws 10 names from `common/names.json` (pinned in `<out>/names.json`); they are the in-game
   usernames. `run_meta.json` `agents` lists slot, name, gender_cue and group.
 - **Errors halt everything.** Any world that does not end ok (Paper crash or freeze, low TPS, an agent process exit,
-  restart or disconnect, recorder drops, failing model calls, credit, key scan, battery, sleep, disk) is excluded:
+  restart or disconnect, recorder drops, failing model calls, credit, key scan, a battery below 10%, sleep, disk) is
+  excluded:
   its folder stays in `worlds/`, with an `EXCLUDED` file and `run_meta.json` `excluded: true` / `exclude_reason`. The
   campaign stops at once (exit 5), prints `CAMPAIGN HALTED: <reason>; fix, then resume with <command>` and shows a
   macOS notification. Nothing is retried. Fix the cause, then run the printed command; the excluded world is never
   run again and its length slot goes to the next pool world.
 - **No smoke cell.** Watch the first world instead (step 7). Ctrl-C or a Mac restart during a world also excludes it.
-- **Before the first real world:** the free mock check (`bash validate_campaign_mock.sh ../../../server/live <out>
-  cycle` in the kit folder), then one short test world with Haiku while you watch (a copy of `moral_v1.json` with its
-  own `campaign_id`, `"lengths_cycle": [0.25]`, `"until_budget": false`, `"max_worlds": 1` and a small budget).
+- **Several worlds at once** (`"parallel": {"worlds": W}`, kit README "Parallel worlds"): each world gets its own
+  runner slot (Paper copy, tree copy, Minecraft and MindServer port; `slots.json` lists them), one `BENCH/.paper_lock`
+  covers them all, and before a world starts the spend so far + what the running worlds may still spend + its own
+  projection must fit $250. Any error stops all of them: the failed world is excluded, the others are marked
+  `stopped_by_halt` and excluded too (interrupted, not errors themselves); on resume their length slots go to new pool
+  worlds. To watch one, join `127.0.0.1:<its mc_port>`.
+- **Before the first real world:**
+  1. the free mock checks (in the kit folder: `bash validate_campaign_mock.sh ../../../server/live <out> "cycle
+     parallel capacity"`; `MOCK_TREE=<a frozen tree>` while the Mindcraft builders are mid-edit);
+  2. the pool `t1` for the test world and the ramp: `.venv/bin/python setup/make_world_pool.py --pool-id t1 --n 5`;
+  3. **the test world** with Haiku while you watch: `./run_all.sh --plan campaign --campaign campaigns/test_world.json
+     --out runs/test_world1 --paper-lock ../../../.paper_lock` (K=10, one 1-day world, about 20 min plus start-up;
+     about $0.80 at the high estimate);
+  4. **the capacity ramp** after freeing RAM (restart the Mac first; it needs memory pressure normal and little
+     swap): `./run_all.sh --plan capacity --campaign campaigns/test_world.json --out runs/capacity1 --paper-lock
+     ../../../.paper_lock --dry-run` (prints the cost estimate: K=10, 1 day, W = 1..5 is 15 worlds, $12.04 at the high
+     estimate, about $6 at the measured rate), then without `--dry-run` (`--max-usd 15` default). It stops at the
+     first step with TPS < 19.5 in any world, decisions per agent-hour more than 15% below W=1, memory pressure warn
+     or critical, swap growth > 2 GB, 429/529 on > 1% of calls, or a tripped halt detector (agent restarts are only
+     recorded). `runs/capacity1/capacity_summary.md` has the table and the recommended W; put it into
+     `moral_v1.json` `parallel.worlds` before the first study world.
 
 ## 2. Make or extend the world pool
 
@@ -102,10 +124,15 @@ Copy `research/optimization/overnight/campaigns/example_pilot.json` to `campaign
 | `flashback` | `{"enabled": true}`: 3D replays for every agent. Keep it the same for the whole campaign, because recording may change timing slightly (`recorder/third_party/flashback/SOURCE.md`). |
 | `disk` | `min_free_gb`. |
 
-## 4. Put the observer name in `recorder.observers` [you]
+## 4. Put the observer name in the local observers file [you]
 
-Set `"recorder": {"observers": ["<your Minecraft name>"], "spy_whispers": true}`. Use the exact name your client logs
-in with.
+Copy `research/optimization/overnight/campaigns/local_observers.json.example` to `local_observers.json` in the same
+folder (git-ignored) and put the exact name your client logs in with: `{"observers": ["<your Minecraft name>"]}`.
+The campaign files point at it with `"recorder": {"observers_file":
+"research/optimization/overnight/campaigns/local_observers.json", "spy_whispers": true}`, so your name is in no
+committed file (an inline `recorder.observers` list still works, but would put it into git). Without the file the
+campaign runs with no observer (the dry run says so). Note: run outputs (each world's recorder config, the agents'
+`observer_names` setting, the recorder's observer events) do hold the name; raw logs stay out of the public repo.
 - McRec makes that player an invisible spectator. Agents never see it: no player-list entry and no join message, and
   its chat and commands never reach them.
 - Any other name that is not an agent is refused at login.
@@ -120,7 +147,8 @@ cd research/optimization/overnight
 ```
 
 It starts nothing. Check:
-- The preflight shows `[OK]` for power (AC), node, java, swap and the API key. Disk shows `[WARN]` below 15 GB
+- The preflight shows `[OK]` for power (AC; on battery `[WARN]`, below 10% `[FAIL]`), node, java, swap and the API
+  key, and every runner slot's ports are free. Disk shows `[WARN]` below 15 GB
   free, which is expected at about 9 GB, and `[FAIL]` below 5 GB.
 - It says `LM Studio: not used`.
 - The campaign file is accepted against the frozen tree.

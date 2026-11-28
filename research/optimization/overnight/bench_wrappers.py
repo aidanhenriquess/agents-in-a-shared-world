@@ -38,6 +38,11 @@ Anthropic API models (the config's _kit.api is set; see api_models.json and over
   from the corrected record. run_meta.json gets an api_model block (provider, model, params, base URL, the embedding
   server state, where the key came from; never the key).
 - When LM Studio is not reachable (no embedding model; Mindcraft falls back to word overlap) no `lms` command runs.
+
+Paths (2026-11-28, research/PUBLIC_RELEASE.md audit): the innermost write_json of both runners is wrapped with
+common/relpaths.relativizing, so every record they write (run_meta.json with the kit's api_model block included) has
+its paths relative to BENCH and no home folder. --allow-battery (validation only) also swaps battery_state, so the
+battery rule (Q71: a battery below 10% is an error, battery itself is not) is not checked.
 - A model with no embedding model configured (api_models.json "embedding": null; _kit.api.embedding.configured false):
   LM Studio is not used at all. run_stage_b's LM Studio listing is not fetched (no request to its URL), no `lms`
   command runs, and the records say N/A; conditions.model gets embedding_available false and embedding_configured false.
@@ -62,6 +67,7 @@ sys.path.insert(0, str(BENCH / "stage_b"))
 sys.path.insert(0, str(BENCH / "stage_w"))
 sys.path.insert(0, str(HERE))
 import api_kit  # noqa: E402  (this kit)
+import relpaths  # noqa: E402  (BENCH/common/relpaths.py)
 
 
 def lms_ps_with(lms_bin: str):
@@ -371,6 +377,8 @@ def main() -> int:
         if a.clean_world:
             m.CLEAN_WORLD_DIR = Path(a.clean_world)
         m.lms_ps = lms_ps_with(a.lms_bin)
+        # innermost: every record the runner writes has BENCH-relative paths (the wrappers below add fields outside it)
+        m.write_json = relpaths.relativizing(m.write_json)
         if getattr(m, "RECORDS_CONDITIONS", False):
             m.lms_ps_json = lms_ps_json_with(a.lms_bin)
             m.lms_run = lms_run_with(a.lms_bin)
@@ -379,6 +387,7 @@ def main() -> int:
                                                      cfg["mindcraft"].get("settings_overrides", {}))
         if a.allow_battery:
             m.on_ac_power = lambda: None  # validation only; the real night keeps the bench's AC-power check
+            m.battery_state = lambda: {"ac": None, "pct": None}   # run_world: the battery rule is not checked
         if api:
             setup_api(m, cfg, a.lms_bin, api_key)
             del api_key

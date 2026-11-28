@@ -19,6 +19,17 @@
 #             killed (kill -9): the world must halt as an error, be excluded (kept, marked) and the campaign must stop
 #             (exit 5, "CAMPAIGN HALTED"). The resume gives world 2's 0.05-day slot to the next pool world, which
 #             finishes; the campaign then ends (max_worlds, exit 0)
+#   parallel  (2026-11-28) cycle mode with "parallel": {"worlds": 2}: K=2, lengths_cycle [0.1, 0.15] days, max_worlds
+#             2, the observer from an observers file. Two worlds run at once (runner slots 1 and 2: Paper 25633/25634,
+#             MindServer 8633/8634, each its own Paper copy and tree copy); once both have decisions one agent
+#             process of the slot-1 world is killed: that world is excluded (agent_exit), the other is stopped at once
+#             and excluded as stopped_by_halt, the campaign halts (exit 5). The resume runs the two freed cycle slots
+#             on the next two pool worlds at once and ends with max_worlds (exit 0). Records without the home folder.
+#   capacity  (2026-11-28) --plan capacity --ramp-max 2 --ramp-days 0.05 on a K=2 campaign: W=1 (one world), then
+#             W=2 (two at once); the cost estimate first, the per-step metrics, capacity_summary.md. This machine is
+#             under memory pressure, so the ramp runs with --ramp-rules '{"pressure_levels": [4], "tps_min": 15,
+#             "dpah_drop": 0.9}' (the mock's short days and fake latency are no capacity measurement); the checker
+#             prints what the default rules would say.
 # Each scenario writes <out_root>/<scenario>/ and is checked by mock/check_campaign_mock.py.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -26,7 +37,7 @@ BENCH="$(cd "$HERE/../../.." && pwd)"
 PY="$BENCH/.venv/bin/python"
 PAPER_SRC="${1:-$BENCH/server/live}"
 ROOT="${2:-$HERE/runs/$(date +%Y%m%d-%H%M)_validate_CAMPAIGN_MOCK}"
-SCEN="${3:-main budget key_leak cycle}"
+SCEN="${3:-main budget key_leak cycle parallel capacity}"
 API_PORT=18634; MC_PORT=25633; MS_PORT=8633; LMS_URL="http://127.0.0.1:18633/v1"
 POOL=campval
 OWNER=campaign-mock-validate
@@ -38,9 +49,9 @@ cleanup() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; do
 trap cleanup EXIT
 
 if [ ! -f "$BENCH/server/world_pool/$POOL/index.json" ] || \
-   [ "$("$PY" -c "import json,sys; print(json.load(open(sys.argv[1])).get('passed',0))" "$BENCH/server/world_pool/$POOL/index.json")" -lt 3 ]; then
-  echo "=== making world pool $POOL (3 worlds, recorder tools mode) ($(date +%T))"
-  "$PY" "$BENCH/setup/make_world_pool.py" --pool-id $POOL --n 3 --max-tries 12 --port $MC_PORT \
+   [ "$("$PY" -c "import json,sys; print(json.load(open(sys.argv[1])).get('passed',0))" "$BENCH/server/world_pool/$POOL/index.json")" -lt 4 ]; then
+  echo "=== making world pool $POOL (4 worlds, recorder tools mode) ($(date +%T))"
+  "$PY" "$BENCH/setup/make_world_pool.py" --pool-id $POOL --n 4 --max-tries 14 --port $MC_PORT \
     --lock-owner $OWNER | tee "$ROOT/make_world_pool.txt" || { echo "pool generation failed"; exit 1; }
 fi
 
@@ -85,6 +96,27 @@ cycle_campaign_file() {  # $1 = out file
 EOF
 }
 
+parallel_campaign_file() {  # $1 = out file, $2 = observers file (relative to BENCH)
+  cat > "$1" <<EOF
+{"schema": "mcrec-campaign/1", "campaign_id": "parmock", "model": "haiku55_high_cache_noex", "k": 2,
+ "pool": "$POOL", "smoke_world": null,
+ "lengths_cycle": [0.1, 0.15], "until_budget": false, "max_worlds": 2,
+ "parallel": {"worlds": 2},
+ "stop": {"count": "non_empty", "when": "all", "max_wall_factor": 4},
+ "base_arm": "on", "base_settings": {"chat_ingame": false, "summary_chunk_size": 10, "max_messages": 20},
+ "world_setup": {"difficulty": "easy", "time_of_day": 1000, "border": {"size": 256, "center": "spawn"},
+                 "gamerules": {"keep_inventory": false, "players_sleeping_percentage": 100},
+                 "spawn": {"layout": "ring", "radius": 12, "angle0_deg": 0, "respawn": "layout", "method": "spawn_event"}},
+ "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
+ "budget": {"max_usd_total": 5, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
+ "names": {"file": "common/names.json"},
+ "halt": {"notify": true},
+ "recorder": {"observers_file": "$2", "spy_whispers": true},
+ "flashback": {"enabled": true, "segment_min": 15},
+ "disk": {"min_free_gb": 2}}
+EOF
+}
+
 start_api() {  # $1 = out dir, rest = extra mock args
   local out="$1"; shift
   MOCK_ANTHROPIC_EXPECT_KEY="$FAKE_KEY" node "$HERE/mock/mock_anthropic.mjs" --port $API_PORT --script social \
@@ -96,6 +128,9 @@ start_api() {  # $1 = out dir, rest = extra mock args
 KIT_ARGS=(--plan campaign --mock "$LMS_URL" --mock-anthropic "http://127.0.0.1:$API_PORT" --mc-port $MC_PORT
           --mindserver-port $MS_PORT --server-src "$PAPER_SRC" --allow-battery --paper-lock "$BENCH/.paper_lock"
           --lock-owner $OWNER --guard-every-s 20)
+# MOCK_TREE=<a frozen Mindcraft tree>: validate the kit against that tree instead of freezing mindcraft-ce now (for
+# when other builders are mid-edit in mindcraft-ce)
+if [ -n "${MOCK_TREE:-}" ]; then KIT_ARGS+=(--tree "$MOCK_TREE"); fi
 kit() {  # $1 = out dir (unused here), rest = kit args; runs in the foreground
   shift
   ANTHROPIC_API_KEY="$FAKE_KEY" "$PY" "$HERE/overnight.py" "${KIT_ARGS[@]}" "$@"
@@ -199,12 +234,72 @@ scenario_cycle() {
   finish cycle "$out" $rc
 }
 
+scenario_parallel() {
+  local out="$ROOT/parallel"; mkdir -p "$out"
+  echo '{"observers": ["CampWatcher"]}' > "$out/observers.json"
+  local rel; rel=$("$PY" -c "import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))" "$out/observers.json" "$BENCH")
+  parallel_campaign_file "$out/campaign.json" "$rel"
+  start_api "$out"
+  echo "=== scenario parallel -> $out ($(date +%T))"
+  ANTHROPIC_API_KEY="$FAKE_KEY" "$PY" "$HERE/overnight.py" "${KIT_ARGS[@]}" --campaign "$out/campaign.json" \
+    --out "$out" > "$out/overnight_stdout.txt" 2>&1 &
+  local kpid=$!
+  # kill -9 one agent process of the slot-1 world (node <out>/tree/src/process/init_agent.js; slot 2 runs from
+  # <out>/slots/s2/tree) once both worlds have decisions
+  local killed=0
+  while kill -0 $kpid 2>/dev/null; do
+    sleep 2
+    [ $killed = 1 ] && continue
+    local n; n=$(grep -c '"event":"start"' "$out/campaign_ledger.jsonl" 2>/dev/null || echo 0)
+    if [ "${n:-0}" -ge 2 ]; then
+      local cells; cells=$("$PY" -c "import json,sys; L=[json.loads(l) for l in open(sys.argv[1]) if l.endswith('\n')]; print(' '.join(r['cell'] for r in L if r.get('event')=='start'))" "$out/campaign_ledger.jsonl")
+      local ok=1 c1=""
+      for c in $cells; do
+        local nd; nd=$(cat "$out/worlds/$c/mindcraft/"*.jsonl 2>/dev/null | grep -c '"event":"decision"' || true)
+        [ "${nd:-0}" -ge 2 ] || ok=0
+      done
+      c1=$("$PY" -c "import json,sys; L=[json.loads(l) for l in open(sys.argv[1]) if l.endswith('\n')]; print([r['cell'] for r in L if r.get('event')=='start' and r.get('runner_slot')==1][0])" "$out/campaign_ledger.jsonl")
+      if [ $ok = 1 ]; then
+        local apid; apid=$(pgrep -f "$out/tree/src/process/init_agent.js" | head -1)
+        if [ -n "$apid" ]; then
+          echo "  kill -9 agent process $apid ($(ps -o command= -p "$apid" | sed 's|.*/init_agent.js|init_agent.js|' | cut -c1-80)) in $c1 (runner slot 1; worlds running: $cells) ($(date +%T))" | tee "$out/killed.txt"
+          kill -9 "$apid"; killed=1
+        fi
+      fi
+    fi
+  done
+  wait $kpid 2>/dev/null; local rc1=$?
+  echo "$rc1" > "$out/exit_code_first.txt"
+  [ $killed = 1 ] || echo "  FAIL no agent process was killed" | tee -a "$out/killed.txt"
+  echo "  first session exit $rc1; resume ($(date +%T))"
+  kit "$out" --resume "$out" > "$out/overnight_stdout_resume.txt" 2>&1
+  local rc=$?
+  finish parallel "$out" $rc
+}
+
+scenario_capacity() {
+  local out="$ROOT/capacity"; mkdir -p "$out"
+  echo '{"observers": ["CampWatcher"]}' > "$out/observers.json"
+  local rel; rel=$("$PY" -c "import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))" "$out/observers.json" "$BENCH")
+  parallel_campaign_file "$out/campaign.json" "$rel"
+  start_api "$out" --p429 0
+  echo "=== scenario capacity -> $out ($(date +%T))"
+  ANTHROPIC_API_KEY="$FAKE_KEY" "$PY" "$HERE/overnight.py" --plan capacity --mock "$LMS_URL" \
+    --mock-anthropic "http://127.0.0.1:$API_PORT" --mc-port $MC_PORT --mindserver-port $MS_PORT --server-src "$PAPER_SRC" \
+    --allow-battery --paper-lock "$BENCH/.paper_lock" --lock-owner $OWNER --guard-every-s 20 \
+    --campaign "$out/campaign.json" --out "$out" --ramp-max 2 --ramp-days 0.05 ${MOCK_TREE:+--tree "$MOCK_TREE"} \
+    --ramp-rules '{"pressure_levels": [4], "tps_min": 15, "dpah_drop": 0.9}' > "$out/overnight_stdout.txt" 2>&1
+  finish capacity "$out" $?
+}
+
 for s in $SCEN; do
   case "$s" in
     main) scenario_main ;;
     budget) scenario_budget ;;
     key_leak) scenario_key_leak ;;
     cycle) scenario_cycle ;;
+    parallel) scenario_parallel ;;
+    capacity) scenario_capacity ;;
     *) echo "unknown scenario $s"; OVERALL=1 ;;
   esac
 done

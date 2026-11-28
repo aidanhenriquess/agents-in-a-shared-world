@@ -1,0 +1,126 @@
+{
+ "campaign_id": "parmock",
+ "mode": "cycle",
+ "lengths_cycle": [
+  0.1,
+  0.15
+ ],
+ "spent_usd": 0.058964,
+ "max_usd_total": 5,
+ "finished": 2,
+ "excluded": 2,
+ "stopped_by_halt": 1,
+ "stopped_by_halt_policy": "excluded: stopped_by_halt worlds were interrupted before their full length; they are not counted as errors, their folders are kept and marked, and their length slots go to the next pool worlds on resume",
+ "parallel_worlds": 2,
+ "next_slot": 3,
+ "next_length_days": 0.1,
+ "next_world": null,
+ "last_end": {
+  "t": 1795856215.93,
+  "batch": 2,
+  "event": "campaign_end",
+  "reason": "max_worlds",
+  "detail": "2 finished worlds (max_worlds 2)",
+  "spent_usd": 0.058964,
+  "max_usd_total": 5.0,
+  "done": 2,
+  "excluded": 2,
+  "next_slot": 2,
+  "next_length_days": 0.1,
+  "parallel_worlds": 2
+ },
+ "batches": [
+  1,
+  2
+ ],
+ "worlds": [
+  {
+   "cell": "w0001__base",
+   "world_id": "w0001",
+   "seed": "4047068734543027623",
+   "slot": 0,
+   "length_days": 0.1,
+   "status": "excluded",
+   "stop_reason": "agent_exit",
+   "exclude_reason": "agent_exit: agent Divya exited (code None, signal SIGKILL)",
+   "usd": 0.001581,
+   "decisions": 2,
+   "wall_s": 12.0,
+   "days_elapsed": 0.0083,
+   "agents": [
+    "Divya",
+    "Elodie"
+   ],
+   "run_dir": "worlds/w0001__base",
+   "batch": 1,
+   "stopped_by_halt": null,
+   "runner_slot": 1
+  },
+  {
+   "cell": "w0002__base",
+   "world_id": "w0002",
+   "seed": "6954033825771893379",
+   "slot": 1,
+   "length_days": 0.15,
+   "status": "excluded",
+   "stop_reason": "stopped_by_halt",
+   "exclude_reason": "stopped_by_halt: interrupted because the campaign halted (w0001__base: agent_exit: agent Divya exited (code None, signal SIGKILL))",
+   "usd": 0.001523,
+   "decisions": 2,
+   "wall_s": 12.1,
+   "days_elapsed": 0.0082,
+   "agents": [
+    "Priya",
+    "Nasrin"
+   ],
+   "run_dir": "worlds/w0002__base",
+   "batch": 1,
+   "stopped_by_halt": true,
+   "runner_slot": 2
+  },
+  {
+   "cell": "w0003__base",
+   "world_id": "w0003",
+   "seed": "-822515969666043246",
+   "slot": 0,
+   "length_days": 0.1,
+   "status": "done",
+   "stop_reason": "game_days_reached",
+   "exclude_reason": null,
+   "usd": 0.020956,
+   "decisions": 44,
+   "wall_s": 122.4,
+   "days_elapsed": 0.1015,
+   "agents": [
+    "Laura",
+    "Mei"
+   ],
+   "run_dir": "worlds/w0003__base",
+   "batch": 2,
+   "stopped_by_halt": null,
+   "runner_slot": 1
+  },
+  {
+   "cell": "w0004__base",
+   "world_id": "w0004",
+   "seed": "-3747296117846907036",
+   "slot": 1,
+   "length_days": 0.15,
+   "status": "done",
+   "stop_reason": "game_days_reached",
+   "exclude_reason": null,
+   "usd": 0.034904,
+   "decisions": 73,
+   "wall_s": 184.7,
+   "days_elapsed": 0.1521,
+   "agents": [
+    "Thomas",
+    "Dmitri"
+   ],
+   "run_dir": "worlds/w0004__base",
+   "batch": 2,
+   "stopped_by_halt": null,
+   "runner_slot": 2
+  }
+ ]
+}

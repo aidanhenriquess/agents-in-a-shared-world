@@ -18,7 +18,16 @@ every detector's verdict is in run_meta.halt.verdicts. With --halt-on-error the 
 at once: status "error: <detector>: <detail>", stop.reason = the detector name (paper_exit, paper_freeze, low_tps,
 mindcraft_exit, agent_exit, agent_quit, recorder_write_error, recorder_dropped, llm_failing, api_credit, power, slept,
 disk). Without it the detectors only record (the old behaviour: a Mindcraft or Paper exit and a recorder WRITE_ERROR
-still end the run).
+still end the run). The moment a detector trips, the runner prints one line `HALT_TRIP <detector>: <detail>` (the kit
+uses it to stop the other worlds of a parallel campaign at once). Power (QUESTIONS.md Q71, 2026-11-28): running on
+battery is not an error; a battery below halt.battery_min_pct (10%) is, and the preflight refuses to start below it.
+
+Paths in run_meta.json are relative to BENCH (common/relpaths.py; the audit in research/PUBLIC_RELEASE.md found the
+user's home folder in run records): plan.world/profiles, world.source, names_file, flashback.jar, the config snapshot,
+the embedding cache dir. recorder.config_path is relative to the run folder ("recorder/mcrec_config.yml"), and the
+recorder config's output.dir is relative to the Paper working directory (the plugin resolves it there, with Java's
+`new File(dir)`); the -Dmcrec.config argument stays absolute (it is not recorded). Known leftover: the plugin itself
+writes stream_start.config_path as an absolute path into events.jsonl (Java getAbsolutePath; recorder builder).
 
 Agent names (--names-file common/names.json): k names drawn with secrets.SystemRandom().sample (a draw with an
 observer name is rejected; common/agent_names.py), or given with --agent-names. The profiles are copied to
@@ -68,10 +77,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
-from benchlib import (CLEAN_WORLD_DIR, LIVE_DIR, PROFILES_DIR, RAW, ROOT, WORLD_DIRS, git_commit,  # noqa: E402,F401
-                      git_short_patch_hash, java_major, lms_ps, lms_ps_json, lms_run, lmstudio_models, load_config,
-                      node_version, now_stamp, on_ac_power, resolve_java, sha256_file, start_caffeinate, unique_dir,
-                      write_json)
+from benchlib import (CLEAN_WORLD_DIR, LIVE_DIR, PROFILES_DIR, RAW, ROOT, WORLD_DIRS, battery_state,  # noqa: E402,F401
+                      git_commit, git_short_patch_hash, java_major, lms_ps, lms_ps_json, lms_run, lmstudio_models,
+                      load_config, node_version, now_stamp, on_ac_power, resolve_java, sha256_file, start_caffeinate,
+                      unique_dir, write_json)
 import agent_names as names_mod  # noqa: E402  (common/agent_names.py: the names draw, named profile copies)
 import conditions  # noqa: E402  (common/conditions.py: run_meta condition record)
 import halt_watch  # noqa: E402  (common/halt_watch.py: the console clock, error detectors)
@@ -79,6 +88,11 @@ import worldpool  # noqa: E402  (common/worldpool.py: seeds, world hashes, McRec
 from decisions import RULES, DecisionTailer  # noqa: E402
 from paper import PaperServer, TpsSampler  # noqa: E402
 from sysmon import SysMon  # noqa: E402
+import relpaths  # noqa: E402  (common/relpaths.py: paths in records relative to BENCH)
+
+# every record this runner writes goes through relativize (the kit's bench_wrappers adds its own fields outside it,
+# and wraps the writer once more: relativizing() is idempotent)
+write_json = relpaths.relativizing(write_json)
 
 RECORDS_CONDITIONS = True  # the overnight kit checks this before adding its own run_meta fields
 STALL_S = 600   # an agent with no counted decision for this long (while the run goes on) is flagged in run_meta
@@ -166,15 +180,19 @@ DEFAULT_SETUP = {"difficulty": "easy", "time_of_day": 0, "border": {"size": 512,
 
 
 def recorder_config(run_id: str, seed: int, out_dir: Path, agents: list[str], setup: dict,
-                    overrides: dict | None = None, observers: list[str] | None = None) -> dict:
-    """The mcrec_config.yml of a run (INTERFACES.md section 2; JSON, which is valid YAML). expect_seed is a string."""
+                    overrides: dict | None = None, observers: list[str] | None = None,
+                    base_dir: Path | None = None) -> dict:
+    """The mcrec_config.yml of a run (INTERFACES.md section 2; JSON, which is valid YAML). expect_seed is a string.
+    base_dir (the Paper working directory): output.dir is written relative to it (the plugin opens it with Java's
+    new File(dir), relative to the server's working directory), so the file holds no home path; else absolute."""
     # agent_NN names keep the old pattern; any other names are admitted by exact name only (the plugin also admits
     # every name in players.agents, ignoring case)
     allow = DEFAULT_AGENT_REGEX if all(re.match(DEFAULT_AGENT_REGEX, a) for a in agents) else \
         "^(?:" + "|".join(re.escape(a) for a in agents) + ")$"
     cfg = {
         "enabled": True, "mode": "record", "run_id": run_id, "expect_seed": worldpool.seed_str(seed),
-        "output": {"dir": str(Path(out_dir).resolve()), "flush_ms": 250, "queue_capacity": 200000},
+        "output": {"dir": (os.path.relpath(Path(out_dir).resolve(), Path(base_dir).resolve()) if base_dir is not None
+                           else str(Path(out_dir).resolve())), "flush_ms": 250, "queue_capacity": 200000},
         "players": {"agents": list(agents), "allow_regex": allow},
         "observers": {"names": [], "spy_whispers": True, "allowed_commands": ["tp", "gamemode", "spectate"]},
         "sampling": {"pos_ticks": 5, "vitals_ticks": 20, "mobs_ticks": 20, "mob_radius": 32,
@@ -443,16 +461,17 @@ def main() -> int:
     other = [k for k, m in cfg["models"].items() if k != a.model and m.get("identifier") in ids]
     if other:
         problems.append(f"another bench model is also loaded ({other}); unload it so only one model is resident")
-    if on_ac_power() is False:
-        problems.append("running on battery - plug in power")
+    bs = battery_state()   # Q71: battery is fine, a battery below battery_min_pct is not
+    if bs.get("ac") is False and isinstance(bs.get("pct"), (int, float)) and bs["pct"] < float(halt_cfg["battery_min_pct"]):
+        problems.append(f"battery at {bs['pct']}% (< {halt_cfg['battery_min_pct']:g}%) - plug in power")
     if all(Path(p).exists() for p in profiles) and (mc_dir / "profiles" / "defaults" / "_default.json").exists():
         problems += conditions.profile_problems(cfg, a.model, mc_dir, profiles)
 
     settings = dict(mc["settings_overrides"])
     settings["port"] = int(srv_cfg["properties"]["server-port"])
     settings["mindserver_port"] = int(mc["mindserver_port"])
-    record_env = {**os.environ, "PROFILES": json.dumps(profiles)}
-    print(json.dumps({**plan, "setup": setup, "observers": observers}, indent=2))
+    record_env = {**os.environ, "PROFILES": json.dumps([relpaths.rec_path(p) for p in profiles])}
+    print(relpaths.scrub_text(json.dumps({**plan, "setup": setup, "observers": observers}, indent=2)))
     if problems:
         print("\nPREFLIGHT PROBLEMS:\n  - " + "\n  - ".join(problems))
         if not a.dry_run:
@@ -467,12 +486,12 @@ def main() -> int:
     mc_log_dir.mkdir()
     rec_dir = run_dir / "recorder"
     rec_dir.mkdir()
-    print(f"run folder: {run_dir}")
+    print(f"run folder: {relpaths.rec_path(run_dir)}")
     if names_meta is not None:   # per-world profile copies with the drawn names (file names stay agent_NN.json)
         profiles = names_mod.named_profiles(base_profiles, agent_names, run_dir / "profiles_named")
         plan["profiles"] = profiles
         plan["base_profiles"] = base_profiles
-        record_env = {**os.environ, "PROFILES": json.dumps(profiles)}
+        record_env = {**os.environ, "PROFILES": json.dumps([relpaths.rec_path(p) for p in profiles])}
         print(f"agents: {', '.join(f'{r['slot']}={r['name']}' for r in agents_rec)}")
 
     for nm in agent_names:   # leftover bot memory from an earlier crash -> archive, never reuse
@@ -481,7 +500,7 @@ def main() -> int:
             dest = RAW / "_orphaned_bots" / now_stamp() / nm
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(bd), str(dest))
-            print(f"  moved leftover {bd} -> {dest}")
+            print(f"  moved leftover {relpaths.rec_path(bd)} -> {relpaths.rec_path(dest)}")
 
     # fresh copy of the pool world (the pool itself is never written to)
     for d in WORLD_DIRS:
@@ -519,7 +538,7 @@ def main() -> int:
     rcfg = None
     rcfg_path = rec_dir / "mcrec_config.yml"
     if use_rec:
-        rcfg = recorder_config(cell, pool_seed, rec_dir, agent_names, setup, rec_over, observers)
+        rcfg = recorder_config(cell, pool_seed, rec_dir, agent_names, setup, rec_over, observers, base_dir=LIVE_DIR)
         rcfg_path.write_text(json.dumps(rcfg, indent=1) + "\n")
 
     meta = {
@@ -535,7 +554,8 @@ def main() -> int:
         "world_setup": {"requested": setup, "applied": None},
         "spawn_layout": None,
         "recorder": {"enabled": use_rec, "jar_sha256": rec_sha, "config": rcfg,
-                     "config_path": str(rcfg_path) if use_rec else None, "counters": None},
+                     "config_path": str(rcfg_path.relative_to(run_dir)) if use_rec else None,
+                  "config_path_base": "run folder", "output_dir_base": "Paper working directory", "counters": None},
         "stop": ({"rule": "game_days", "n": game_days, "count": a.count, "max_wall_s": a.max_wall_s,
                   "day_poll_s": a.day_poll_s, "reason": None, "day_time_at_start": None, "day_time_at_stop": None,
                   "game_time_at_start": None, "game_time_at_stop": None, "wall_s": None, "decisions_at_stop": None}
@@ -665,8 +685,19 @@ def main() -> int:
                 {"k": a.k, "agents": agent_names, "cell": cell, "day_time": clock0["abs"], "game_time": clock0["gametime"]},
                 separators=(",", ":")))
         mc_console = open(run_dir / "mindcraft_console.log", "a")
-        mind = subprocess.Popen(["node", "main.js"], cwd=mc_dir, env=env, stdout=mc_console, stderr=subprocess.STDOUT,
-                                start_new_session=True)
+        # Mindcraft's output goes through a pump that shows the home folder as ~ (Node stack traces carry the tree's
+        # absolute paths); the pump keeps draining the pipe even if a write fails, so Mindcraft never blocks on it
+        mind = subprocess.Popen(["node", "main.js"], cwd=mc_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                start_new_session=True, text=True, errors="replace", bufsize=1)
+
+        def _mc_pump(stream=mind.stdout, out=mc_console) -> None:
+            for line in iter(stream.readline, ""):
+                try:
+                    out.write(relpaths.scrub_text(line))
+                    out.flush()
+                except Exception:  # noqa: BLE001
+                    pass
+        threading.Thread(target=_mc_pump, daemon=True, name="mindcraft-console").start()
         t0 = time.time()
         probe.start()
         meta.update({"t_mindcraft_start": t0, "t_measure_start": t0})
@@ -678,6 +709,7 @@ def main() -> int:
               f"{'end the run (--halt-on-error)' if a.halt_on_error else 'are recorded only'}")
 
         last_print = 0.0
+        announced_trip = False
         stalled: dict[str, float] = {}
         free_gb = lambda: shutil.disk_usage(run_dir).free / 1e9  # noqa: E731
         while True:
@@ -693,9 +725,12 @@ def main() -> int:
             hw.main_records([r for f, r in recs if f.name == "mindcraft_main.jsonl"])
             hw.recorder_records([r for _, r in rec_tail.poll()])
             hw.clock_probe(probe, now)
-            hw.power(now, on_ac_power)
+            hw.power(now, battery_state)
             hw.disk(now, free_gb)
             trip = hw.check(now)
+            if trip and not announced_trip:   # one machine-readable line, the moment the first detector trips
+                announced_trip = True
+                print(f"HALT_TRIP {trip[0]}: {trip[1][:300]}", flush=True)
             if a.halt_on_error and trip:
                 status, stop_reason = f"error: {trip[0]}: {trip[1]}", trip[0]
                 print(f"  !! {trip[0]}: {trip[1]}")
@@ -850,7 +885,7 @@ def main() -> int:
         hw.recorder_counters(counters)
         meta["halt"].update({"verdicts": hw.verdicts(), "first_trip": list(hw.first) if hw.first else None,
                              "counts": dict(hw.counts), "tps_min_seen": hw.tps_min_seen,
-                             "clock_queries": probe.queries})
+                             "battery_min_seen_pct": hw.battery_min_seen_pct, "clock_queries": probe.queries})
         meta["stop"]["last_decision_t"] = {nm: (tailer.times.get(nm) or [None])[-1] for nm in agent_names}
         meta["stop"].update({"reason": stop_reason, "decisions_at_stop": at_stop, "t_decision_n": t_n,
                              "agents_reached": sorted(t_n), "decisions_final": {nm: tailer.count(nm) for nm in agent_names},
@@ -864,7 +899,8 @@ def main() -> int:
         write_json(run_dir / "run_meta.json", meta)
         if caff:
             caff.terminate()
-    print(f"done: {status} (stop reason {stop_reason}; decisions at stop {at_stop}). results in {run_dir}")
+    print(f"done: {status} (stop reason {stop_reason}; decisions at stop {at_stop}). results in "
+          f"{relpaths.rec_path(run_dir)}")
     return 0 if status == "ok" else (3 if status.startswith("stopped:") else 1)
 
 

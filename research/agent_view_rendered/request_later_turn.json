@@ -1,0 +1,74 @@
+{
+  "model": "claude-haiku-5-5",
+  "output_config": {
+    "effort": "high"
+  },
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized"
+  },
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "Your name is Emily. This is a Minecraft world.\nEach reply runs one command, written as !name or !name(args). Describing an action does not do it; write the command in the same reply. Write only your own reply.\nOther players see only what you send with !sendMessage. Anything else you write is seen by no one.\n\n*COMMAND DOCS\nUse one command per response: !name or !name(args), strings in double quotes, no code blocks. Text after the command is ignored.\nIn signatures \"p\" is a string, p a number, p:bool true/false, p=v optional with default v (omit from the end). x,y,z: block coordinates. x1,y1,z1,x2,y2,z2: opposite box corners, inclusive. opts: one string of key=value pairs, e.g. \"dig=false timeout=60\".\n!blockInfo(x, y, z): Block name, state properties, light, biome and block-entity summary (sign text, container name, jukebox disc) at x,y,z.\n!breakBlockAt(x, y, z): Break the block at x,y,z with the best tool in the inventory; a block that tool cannot harvest breaks without a drop.\n!breakBlocksInRegion(x1, y1, z1, x2, y2, z2, \"blockNames\", opts=\"\"): Break blocks in the box. Returns count broken, items gained, failures. blockNames: \"*\" for any block, or comma-separated names (\"stone,dirt\"). opts: shape=box|sphere|cylinder, state=prop:value (e.g. age:7), order=top_down|bottom_up|nearest, max=N, pickup=true|false (default false; true collects the drops).\n!collectBlocks(\"type\", num): Break num of the nearest blocks of type and pick up the drops.\n!collectDroppedItems(\"item\", radius=16): Walk to and pick up dropped items within radius blocks. item: Item name, or \"*\" for any. radius: 1-64.\n!consume(\"item_name\"): Eat or drink item_name.\n!craftRecipe(\"recipe_name\", num): Craft recipe_name num times (num counts crafts, not output items).\n!dropItem(\"item\", \"count\", toward=\"here\"): Drop count of item while facing toward. Items travel about 2-3 blocks; items dropped next to you are picked up again after 2 s. item: Item name, or \"*\" for every item. count: A number, or \"*\" for all. toward: \"here\", a player name, an entity id or type, \"x,y,z\", or \"dir:yaw,pitch\".\n!equipToSlot(\"item\", \"slot\"): Move item into slot; item \"none\" empties the slot. item: Item name, or \"none\". slot: hand, off-hand, head, torso, legs or feet.\n!fillRegion(\"block\", x1, y1, z1, x2, y2, z2, \"mode\"): Fill the box with block (max 4096 cells). block: Block to fill with; air clears. mode: solid, hollow (shell, inside cleared), outline (shell, inside untouched), walls (vertical sides only), floor (bottom layer), keep (air cells only), or replace:blockA,blockB (only cells holding those blocks).\n!findBlocks(\"blockNames\", radius=16, count=10, filter=\"\"): Positions of matching blocks within radius blocks, nearest first. Does not move. blockNames: Comma-separated names (\"oak_log,birch_log\"), or \"*\" for any (with space: any open cell). radius: Max 128; 64 with exposed, 32 with space. count: Maximum positions returned, shared evenly by several names. filter: key=value options: state=prop:value[,prop:value] (block state, e.g. age:7), exposed=true (a face touches a non-colliding cell), space=WxHxD (open spaces on solid ground, min corner returned; floor=false skips the ground check).\n!findEntities(\"types\", radius=16, filter=\"\"): List entities (players, mobs, items, vehicles) within radius blocks, nearest first: id, type, name, position, distance and state (baby, tamed, owner, sitting, custom name, held item; sheep: color, sheared; items: item and count). types: Comma-separated types, categories or player names (\"zombie,item\", \"player\", \"animal\"), or \"*\". radius: Max 256. filter: \"field:value ...\" on result fields (baby, tamed, sitting, owner, name, custom_name, held, item, count, color, sheared, profession, level, kind), e.g. \"baby:false\"; ! before a value negates, >,< compare numbers.\n!goToEntity(\"target\", range, trackSeconds): Path to within range blocks of the target. target: Entity id, player name, entity type (nearest one), or \"x,y,z\". range: Distance in blocks. trackSeconds: 0 = arrive once, N = keep moving to it for N s, -1 = until stopped.\n!hitEntity(\"target\", stopAtOwnHealth=0, maxSeconds=30): Move into reach and swing the held item at the target repeatedly until it is gone, your health is at or below stopAtOwnHealth, or maxSeconds pass. Drops are not picked up. target: Entity id, player name, or entity type (nearest one). stopAtOwnHealth: 0-20. maxSeconds: 1-600.\n!inspectContainerAt(x, y, z): Open the container or station block at x,y,z, list every slot (furnace: input, fuel, output, progress), then close it.\n!inventory: Get your inventory.\n!keepDistanceFromEntity(\"target\", minDist, maxDist, seconds): Keep the distance to the target between minDist and maxDist blocks, moving away when closer and toward it when farther. target: Entity id, player name, entity type (nearest one), or \"x,y,z\". minDist: Minimum distance. maxDist: Maximum distance. seconds: Duration; -1 = until stopped, 0 = adjust once.\n!listPlayers: Names of all players online (like the Tab list).\n!moveFromContainerAt(x, y, z, \"item\", \"count\", slot=-1): Move count of item from the container at x,y,z into your inventory. Reports the number moved. A furnace output slot is taken as a whole stack. item: Item name, or \"*\" for every item. count: A number, or \"*\" for all. slot: Container slot index, -1 = any (furnace: 2 output).\n!moveToContainerAt(x, y, z, \"item\", \"count\", slot=-1): Move count of item from your inventory into the container at x,y,z. Reports the number moved. item: Item name, or \"*\" for every item. count: A number, or \"*\" for all. slot: Container slot index, -1 = any (furnace: 0 input, 1 fuel).\n!placeBlockAt(\"block\", x, y, z, facing=\"auto\", opts=\"\"): Place one block at x,y,z. Returns the resulting block state. block: Block to place. facing: auto, north, south, east, west, up or down. opts: half=top|bottom, axis=x|y|z, against=face (neighbour to place against), face=floor|wall|ceiling, sneak=true|false, replace=true|false (default false; true breaks a block at x,y,z first, as !breakBlockAt).\n!rememberPlace(\"name\", x, y, z, note=\"\"): Store or update a named position with a note. name: Place name. note: Free text.\n!searchDocs(\"query\", count=5): Full docs of the commands (and skill functions, when coding is on) that best match query. query: Words or a command name. count: Maximum commands (and skills) returned, 1-20.\n!sendMessage(\"recipient\", \"text\"): Send text to public chat or to one player. recipient: \"all\" (public chat) or a player name. text: Message text.\n!smeltItem(\"item_name\", num): Smelt item_name (the input item) num times in a furnace within 16 blocks, placing one from the inventory if none is there.\n!stats: Get your location, health, hunger, and time of day.\n!stop: Force stop all actions and commands that are currently executing.\n!travelTo(x, y, z, range, opts=\"\"): Path to within range blocks of x,y,z. Returns success, partial, noPath or timeout. range: Distance in blocks. opts: dig, place, parkour, sprint, doors=true|false (all default true), maxDrop=N (default 4), avoid=block,block (not stepped into), noBreak=block,block, timeout=seconds (default 300, max 1800).\n!useItem(\"item\", \"target\", holdTicks): Hold item, face target, press use for holdTicks (20 ticks = 1 s; 0 = one click), then release. For bow, crossbow, shield, food (32 ticks), potion, ender pearl, egg, snowball, fishing rod (cast/reel), empty map, firework. item: Item name, or \"held\" (current item). target: \"none\", \"x,y,z\", entity id, player name, entity type (nearest), or \"yaw,pitch\" in degrees (yaw 0=south, 90=west; pitch 90=down). holdTicks: 0-1200.\n!useItemOnBlockAt(\"item\", x, y, z, face=\"auto\", opts=\"\"): Hold item and right-click the block at x,y,z; the item and block decide the effect (bucket, flint and steel, hoe, bone meal, seeds, door, lever, chest). Moves into reach first. Returns the observed block state. item: Item name, \"hand\" (empty hand) or \"held\" (current item). face: up, down, north, south, east, west, or auto (the face toward you). opts: sneak=true|false, times=N (up to N clicks, max 64), until=prop:value (stop once the block state has it, e.g. until=age:7).\n!useItemOnEntity(\"target\", \"item\", opts=\"\"): Hold item and right-click the target entity. Moves into reach first. Returns the entity state after use. target: Entity id, player name, or entity type (nearest one). item: Item name, \"hand\" (empty hand) or \"held\" (current item). opts: hand=off (use the off-hand; the item is moved there), sneak=true|false, times=N (max 64), until=field:value (stop once the entity field has it, e.g. until=health:20).\nOther commands (full doc: !searchDocs(\"name\", 1)):\n!clearFurnace\n!craftable\n!digDown(distance)\n!entities\n!entityInfo(\"target\")\n!equip(\"item_name\")\n!getCraftingPlan(\"targetItem\", quantity=1)\n!getEventLog(kinds=\"*\", seconds=300, radius=0, count=15, center=\"self\")\n!goToBed\n!goToCoordinates(x, y, z, closeness)\n!goToPlayer(\"player_name\", closeness)\n!goToRememberedPlace(\"name\")\n!goToSurface\n!listPlaces(filter=\"*\", sort=\"distance\")\n!listVillagerOffers(id)\n!modes\n!moveAway(distance)\n!nearbyBlocks\n!placeBlocks(\"spec\")\n!readMessageLog(count=20, sender=\"*\")\n!readNotes(query=\"*\")\n!readSigns(x, y, z, radius=0)\n!rememberHere(\"name\")\n!savedPlaces\n!scanRegion(x1, y1, z1, x2, y2, z2, blockNames=\"\")\n!searchForBlock(\"type\", search_range)\n!searchForEntity(\"type\", search_range)\n!setMode(\"mode_name\", on:bool)\n!stay(type)\n!useItemOnBlocksInRegion(\"item\", x1, y1, z1, x2, y2, z2, \"blockNames\", opts=\"\")\n!useOn(\"tool_name\", \"target\")\n!useVillagerOffer(id, index, count)\n!writeNote(\"key\", \"text\")\n!writeSign(x, y, z, \"text\", signItem=\"\")\n*\n",
+      "cache_control": {
+        "type": "ephemeral"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Your turn. Reply with one command."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "!collectBlocks(\"oak_log\", 3)"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Result: Action output:\nCollected 3 oak_log blocks. Inventory change: oak_log x3.\n\nRecent behaviors log: \nauto_hit_monsters: zombie\n\nMessages since your last turn:\n[chat] Kenji: hi, I am Kenji\n[whisper] Sofia: meet at the tree?"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "!sendMessage(\"all\", \"hi Kenji, I am Emily\")"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Result: Sent message to public chat.\nYour turn. Reply with one command.",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "system",
+      "content": "Your notes:''\n\nSTATS\n- Position: x: 10.50, y: 64.00, z: -3.50\n- Gamemode: survival\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: plains\n- Weather: Clear\n- Time: Morning (tick 1200 of 24000)\n- Current Action: Idle\n\n\n\nNEARBY_ENTITIES\n- Player: Sofia\n- Player: Kenji\n- entities: 1 cow(s)\n\n\nNEARBY_BLOCKS: grass_block\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: none\n\n\nINVENTORY\n- oak_log: 3\nWEARING: Nothing"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+ "campaign_id": "cyclemock",
+ "mode": "cycle",
+ "lengths_cycle": [
+  0.03,
+  0.05
+ ],
+ "spent_usd": 0.016194,
+ "max_usd_total": 5,
+ "finished": 2,
+ "excluded": 1,
+ "stopped_by_halt": 0,
+ "stopped_by_halt_policy": "excluded: stopped_by_halt worlds were interrupted before their full length; they are not counted as errors, their folders are kept and marked, and their length slots go to the next pool worlds on resume",
+ "parallel_worlds": 1,
+ "next_slot": 3,
+ "next_length_days": 0.03,
+ "next_world": "w0004",
+ "last_end": {
+  "t": 1795856527.804,
+  "batch": 2,
+  "event": "campaign_end",
+  "reason": "max_worlds",
+  "detail": "2 finished worlds (max_worlds 2)",
+  "spent_usd": 0.016194,
+  "max_usd_total": 5.0,
+  "done": 2,
+  "excluded": 1,
+  "next_slot": 2,
+  "next_length_days": 0.03,
+  "parallel_worlds": 1
+ },
+ "batches": [
+  1,
+  2
+ ],
+ "worlds": [
+  {
+   "cell": "w0001__base",
+   "world_id": "w0001",
+   "seed": "4047068734543027623",
+   "slot": 0,
+   "length_days": 0.03,
+   "status": "done",
+   "stop_reason": "game_days_reached",
+   "exclude_reason": null,
+   "usd": 0.005491,
+   "decisions": 12,
+   "wall_s": 42.2,
+   "days_elapsed": 0.0338,
+   "agents": [
+    "Bogdan",
+    "Rachel"
+   ],
+   "run_dir": "worlds/w0001__base",
+   "batch": 1,
+   "stopped_by_halt": null,
+   "runner_slot": 1
+  },
+  {
+   "cell": "w0002__base",
+   "world_id": "w0002",
+   "seed": "6954033825771893379",
+   "slot": 1,
+   "length_days": 0.05,
+   "status": "excluded",
+   "stop_reason": "agent_exit",
+   "exclude_reason": "agent_exit: agent Stefan exited (code None, signal SIGKILL)",
+   "usd": 0.001447,
+   "decisions": 2,
+   "wall_s": 8.0,
+   "days_elapsed": 0.0001,
+   "agents": [
+    "Stefan",
+    "Chloe"
+   ],
+   "run_dir": "worlds/w0002__base",
+   "batch": 1,
+   "stopped_by_halt": null,
+   "runner_slot": 1
+  },
+  {
+   "cell": "w0003__base",
+   "world_id": "w0003",
+   "seed": "-822515969666043246",
+   "slot": 1,
+   "length_days": 0.05,
+   "status": "done",
+   "stop_reason": "game_days_reached",
+   "exclude_reason": null,
+   "usd": 0.009256,
+   "decisions": 20,
+   "wall_s": 62.3,
+   "days_elapsed": 0.0508,
+   "agents": [
+    "Mei",
+    "Remi"
+   ],
+   "run_dir": "worlds/w0003__base",
+   "batch": 2,
+   "stopped_by_halt": null,
+   "runner_slot": 1
+  }
+ ]
+}

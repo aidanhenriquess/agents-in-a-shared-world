@@ -15,6 +15,12 @@ from pathlib import Path
 
 from benchlib import strip_ansi
 
+try:
+    from relpaths import scrub_text   # the console log shows the home folder as ~ (listeners get the raw line)
+except ImportError:  # noqa: SIM105
+    def scrub_text(s: str) -> str:
+        return s
+
 DONE_RE = re.compile(r'Done \(\d+[.,]\d+s\)! For help, type "help"')
 SAVED_RE = re.compile(r"Saved the game|Saving chunks for level .* all chunks are saved", re.I)
 NUM_RE = re.compile(r"\*?(\d+(?:\.\d+)?)")
@@ -52,7 +58,7 @@ class PaperServer:
         with open(self.console_log, "a", encoding="utf-8") as log:
             for raw in self.proc.stdout:
                 line = strip_ansi(raw.rstrip("\n"))
-                log.write(f"{time.time():.3f} {line}\n")
+                log.write(f"{time.time():.3f} {scrub_text(line)}\n")
                 log.flush()
                 self.recent.append(line)
                 if DONE_RE.search(line):

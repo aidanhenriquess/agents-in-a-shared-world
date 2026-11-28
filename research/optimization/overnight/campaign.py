@@ -32,6 +32,19 @@ decisions_per_agent_hour_prior x usd_per_decision_prior until a world has finish
 world-hour of the finished worlds x measured_margin) and the world starts only if the spend so far (excluded worlds
 included) plus that projection fits max_usd_total; otherwise the campaign ends normally ("budget"). Inside a world
 only a hard breach of max_usd_total stops it (and that is an error like any other).
+
+Parallel worlds (2026-11-28, QUESTIONS.md Q37; cycle mode only): `"parallel": {"worlds": W}` runs up to W worlds at
+once. Each runner slot has its own Paper working copy, Mindcraft tree copy, Minecraft and MindServer ports
+(allocate_ports: distinct, free, never a reserved port), recorder output and observer config; one BENCH/.paper_lock
+covers them all. The next world takes the lowest slot of the length cycle that no finished or running world holds
+(cycle_state(in_flight=...)), so the cycle stays in order. Before a world starts, the spend so far plus what every
+running world may still spend (its projection minus its spend so far: reserve_decision) plus its own projection must
+fit. Any error halts the campaign: the failed world is excluded, every other running world is stopped cleanly and
+marked stopped_by_halt; such a world is excluded too (STOPPED_BY_HALT_POLICY: it was interrupted before its full
+length) but is not an error itself, and its slot goes to the next pool world on resume like any excluded world's.
+
+Capacity ramp (`--plan capacity`; capacity_plan / capacity_cost / capacity_verdict): W = 1, 2, ... worlds at a time,
+one in-game day each, until the first step where a stop rule (CAPACITY_RULES) holds; see the README.
 """
 from __future__ import annotations
 
@@ -42,6 +55,7 @@ import json
 import os
 import re
 import shutil
+import threading
 import time
 from pathlib import Path
 
@@ -52,20 +66,28 @@ AGENT_RE = re.compile(r"^agent_\d{2}$")
 COUNT_RULES = ("non_empty", "all", "command")
 SETUP_KEYS = {"difficulty", "time_of_day", "border", "gamerules", "spawn"}
 SPAWN_KEYS = {"layout", "radius", "angle0_deg", "respawn", "method"}
-RECORDER_KEYS = {"observers", "spy_whispers", "allowed_commands", "sampling", "record", "map"}
+RECORDER_KEYS = {"observers", "observers_file", "spy_whispers", "allowed_commands", "sampling", "record", "map"}
 FORCED_SETTINGS = {"chat_ingame": False}
 # settings the campaign derives itself (observer_names = recorder.observers, the agents' logging-only canary)
 DERIVED_SETTINGS = {"observer_names"}
 TOP_KEYS = {"schema", "campaign_id", "model", "k", "pool", "worlds", "smoke_world", "smoke", "stop", "base_arm",
             "base_settings", "world_setup", "conditions", "order", "budget", "recorder", "flashback", "disk", "_comment",
-            "description", "lengths_cycle", "until_budget", "max_worlds", "halt", "names"}
+            "description", "lengths_cycle", "until_budget", "max_worlds", "halt", "names", "parallel"}
 MIN_PER_GAME_DAY = 20
 # cycle mode: the high cost priors of STUDY_DESIGN.md section 10 (10-agent tests: 430 decisions per agent-hour at
 # $0.00056 per decision = $2.41 per world-hour) and the margin on the measured cost
 CYCLE_BUDGET_DEFAULTS = {"usd_per_decision_prior": 0.00056, "decisions_per_agent_hour_prior": 430, "measured_margin": 1.25}
 CYCLE_STOP_KEYS = {"count", "when", "max_wall_factor"}
 HALT_KEYS = {"freeze_s", "tps_min", "tps_low_s", "llm_fail_s", "llm_fail_min_calls", "wall_jump_s", "power_every_s",
-             "disk_every_s", "quit_grace_s", "agent_exit_exempt", "notify"}
+             "disk_every_s", "quit_grace_s", "agent_exit_exempt", "notify", "battery_min_pct"}
+MAX_PARALLEL = 8
+# A world stopped because another world of the campaign failed (the halt): the choice recorded in its ledger end
+# record and in the halt record (QUESTIONS.md Q37, 2026-11-28; the lead's recommendation).
+STOPPED_BY_HALT_POLICY = ("excluded: stopped_by_halt worlds were interrupted before their full length; they are not "
+                          "counted as errors, their folders are kept and marked, and their length slots go to the next "
+                          "pool worlds on resume")
+# Ports a runner slot never gets: LM Studio, the viewer, the mock servers of the validations
+RESERVED_PORTS = {1234, 8765, 18624, 18633, 18634, 18644, 18645}
 DEFAULTS = {
     "smoke": {"k": 1, "decisions_per_agent": 10, "max_wall_min": 20},
     "stop": {"count": "non_empty", "when": "all", "max_wall_min": 150},
@@ -283,6 +305,13 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
     if cyc and (not _num(b.get("measured_margin")) or b["measured_margin"] < 1):
         errors.append("budget.measured_margin: a number >= 1")
     _check_halt(c.get("halt"), errors)
+    par = c.get("parallel")
+    if par is not None:
+        if not isinstance(par, dict) or set(par) - {"worlds"} or not isinstance(par.get("worlds"), int) \
+                or isinstance(par.get("worlds"), bool) or not 1 <= par["worlds"] <= MAX_PARALLEL:
+            errors.append(f'parallel: {{"worlds": 1..{MAX_PARALLEL}}} (worlds run at once)')
+        elif par["worlds"] > 1 and not cyc:
+            errors.append("parallel.worlds > 1: only in cycle mode (lengths_cycle); a block campaign runs one cell at a time")
     nm = c.get("names")
     if nm is not None and (not isinstance(nm, dict) or set(nm) - {"file"} or not isinstance(nm.get("file"), str)
                            or not nm["file"]):
@@ -295,6 +324,10 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
         if not isinstance(obs, list) or any(not isinstance(x, str) or not PLAYER_RE.match(x) or AGENT_RE.match(x)
                                             for x in obs):
             errors.append("recorder.observers: Minecraft names (3-16 letters, digits, _), not agent_NN")
+        of = r.get("observers_file")
+        if of is not None and (not isinstance(of, str) or not of or of.startswith("/")):
+            errors.append("recorder.observers_file: a path relative to BENCH (a git-ignored local file, e.g. "
+                          "research/optimization/overnight/campaigns/local_observers.json)")
     fb = n["flashback"]
     if not isinstance(fb, dict) or not isinstance(fb.get("enabled"), bool):
         errors.append("flashback: {enabled: true|false}")
@@ -311,6 +344,53 @@ def _num(v) -> bool:
 def is_cycle(c: dict) -> bool:
     """A campaign in cycle mode (lengths_cycle: worlds in order until the budget; STUDY_DESIGN.md section 2)."""
     return isinstance(c, dict) and "lengths_cycle" in c
+
+
+def parallel_worlds(c: dict) -> int:
+    """W, the number of worlds a campaign runs at once (parallel.worlds, default 1)."""
+    par = (c or {}).get("parallel") if isinstance(c, dict) else None
+    w = par.get("worlds") if isinstance(par, dict) else None
+    return w if isinstance(w, int) and not isinstance(w, bool) and w >= 1 else 1
+
+
+def load_observers_file(path: Path) -> tuple[list[str], list[str]]:
+    """(observer names, problems) from a local observers file: {"observers": ["Name", ...]} (or a bare list). A
+    missing file is not an error here (the kit warns: the campaign then runs without an observer)."""
+    p = Path(path)
+    if not p.exists():
+        return [], []
+    try:
+        doc = json.loads(p.read_text())
+    except (OSError, ValueError) as e:
+        return [], [f"{p.name}: {type(e).__name__}: {e}"]
+    names = doc.get("observers") if isinstance(doc, dict) else doc
+    if not isinstance(names, list) or any(not isinstance(x, str) or not PLAYER_RE.match(x) or AGENT_RE.match(x)
+                                          for x in names):
+        return [], [f"{p.name}: observers must be a list of Minecraft names (3-16 letters, digits, _), not agent_NN"]
+    return list(dict.fromkeys(names)), []
+
+
+def allocate_ports(w: int, base_mc: int, base_ms: int, is_free, reserved=(), max_scan: int = 400) -> list[dict]:
+    """Ports for runner slots 1..w: [{slot, mc_port, mindserver_port}]. Slot s prefers base + (s - 1); a port that is
+    busy (is_free(port) false), reserved, or already given to another slot (Minecraft and MindServer ports never
+    share a number) is skipped for the next one up. Raises RuntimeError when max_scan ports were tried."""
+    taken = set(reserved) | RESERVED_PORTS
+    out: list[dict] = []
+
+    def pick(start: int) -> int:
+        p = start
+        for _ in range(max_scan):
+            if 1024 < p < 65536 and p not in taken and is_free(p):
+                taken.add(p)
+                return p
+            p += 1
+        raise RuntimeError(f"no free port in {start}..{start + max_scan - 1}")
+    # the bases themselves are claimed first, so slot 1 keeps --mc-port / --mindserver-port when they are free
+    for s in range(1, w + 1):
+        out.append({"slot": s, "mc_port": pick(base_mc + s - 1), "mindserver_port": None})
+    for o in out:
+        o["mindserver_port"] = pick(base_ms + o["slot"] - 1)
+    return out
 
 
 def _check_cycle(c: dict, n: dict, pool_worlds: list[str] | None, errors: list) -> None:
@@ -461,16 +541,21 @@ def blocks(cells: list[dict]) -> list[list[dict]]:
 
 
 # --------------------------------------------------------------------------------------------- ledger
+_LEDGER_LOCK = threading.Lock()
+
+
 def ledger_append(path: Path, rec: dict) -> dict:
-    """Append one record (fsynced). Adds t if missing. Never rewrites earlier lines."""
+    """Append one record (fsynced). Adds t if missing. Never rewrites earlier lines. Safe from several threads (the
+    parallel worlds of a campaign): one lock, one write per record."""
     rec = {"t": round(time.time(), 3), **rec}
     line = json.dumps(rec, separators=(",", ":"), default=str) + "\n"
-    fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
-    try:
-        os.write(fd, line.encode())
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    with _LEDGER_LOCK:
+        fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        try:
+            os.write(fd, line.encode())
+            os.fsync(fd)
+        finally:
+            os.close(fd)
     return rec
 
 
@@ -603,24 +688,36 @@ def _cycle_ends(records: list[dict]) -> list[dict]:
     return [r for r in records if r.get("event") == "end" and r.get("kind") == "cell" and r.get("cell")]
 
 
-def cycle_state(n: dict, records: list[dict], pool_worlds: list[str] | None = None) -> dict:
+def cycle_state(n: dict, records: list[dict], pool_worlds: list[str] | None = None,
+                in_flight: list[dict] | None = None) -> dict:
     """Where a cycle campaign stands, from its ledger: the finished (done) and excluded worlds in ledger order, the
-    open attempts (a start without an end: the kit was killed), the pool worlds used so far (a world with any start
-    record is never run again), the next slot (= number of done worlds), its length and the next unused pool world."""
+    open attempts (a start without an end: the kit was killed, or, in a live session, a running world), the pool
+    worlds used so far (a world with any start record is never run again), the next slot, its length and the next
+    unused pool world.
+    The next slot is the lowest slot that no finished world and no world in flight holds (in_flight: [{world, slot}]
+    of the worlds this session runs now, whose start record may not be written yet). With one world at a time that is
+    the number of finished worlds, as before; an excluded world (error or stopped_by_halt) frees its slot."""
     cyc = list(n["lengths_cycle"])
     worlds = list(pool_worlds if pool_worlds is not None else (n.get("_worlds") or []))
     used: list[str] = []
     for r in records:
         if r.get("kind") == "cell" and r.get("event") == "start" and r.get("world_id") not in used:
             used.append(r.get("world_id"))
+    fl = list(in_flight or [])
+    for f in fl:
+        if f.get("world") and f["world"] not in used:
+            used.append(f["world"])
     done = [r for r in _cycle_ends(records) if r.get("status") == "done"]
     excluded = [r for r in _cycle_ends(records) if r.get("status") != "done"]
     st = replay([r for r in records if r.get("kind") == "cell"])
     open_ = [c for c, s in st.items() if s.get("open")]
-    slot = len(done)
+    claimed = {r["slot"] if isinstance(r.get("slot"), int) else i for i, r in enumerate(done)}
+    claimed |= {f["slot"] for f in fl if isinstance(f.get("slot"), int)}
+    slot = next(i for i in range(len(claimed) + 1) if i not in claimed)
     nxt = next((w for w in worlds if w not in used), None)
     return {"slot": slot, "length_days": cyc[slot % len(cyc)], "world": nxt, "used": used, "done": done,
-            "excluded": excluded, "open": open_, "pool_left": [w for w in worlds if w not in used]}
+            "excluded": excluded, "open": open_, "pool_left": [w for w in worlds if w not in used],
+            "in_flight": len(fl)}
 
 
 def cycle_cell(n: dict, world: str, slot: int, days: float, est_usd: float | None = None) -> dict:
@@ -632,9 +729,11 @@ def cycle_cell(n: dict, world: str, slot: int, days: float, est_usd: float | Non
             "settings": cell_settings(n, cond), "world_setup": cell_setup(n, cond), "est_usd": est_usd}
 
 
-def measured_world_hour_usd(records: list[dict]) -> tuple[float | None, str]:
-    """USD per world-hour (one in-game day = 20 min) over the finished worlds of a cycle campaign, or None."""
-    done = [r for r in _cycle_ends(records) if r.get("status") == "done" and _num(r.get("usd"))
+def measured_world_hour_usd(records: list[dict], kind: str = "cell") -> tuple[float | None, str]:
+    """USD per world-hour (one in-game day = 20 min) over the finished worlds of a cycle campaign (kind "cell") or of a
+    capacity ramp (kind "capacity"), or None."""
+    ends = [r for r in records if r.get("event") == "end" and r.get("kind") == kind and r.get("cell")]
+    done = [r for r in ends if r.get("status") == "done" and _num(r.get("usd"))
             and _num(r.get("length_days")) and r["length_days"] > 0]
     hours = sum(world_hours(r["length_days"]) for r in done)
     usd = sum(float(r["usd"]) for r in done)
@@ -657,6 +756,21 @@ def project_world_usd(n: dict, days: float, records: list[dict]) -> tuple[float,
     upd = float(b.get("usd_per_decision_prior", CYCLE_BUDGET_DEFAULTS["usd_per_decision_prior"]))
     return h * n["k"] * dph * upd, (f"prior {h:.2f} h x {n['k']} agents x {dph:g} decisions/agent-hour x "
                                     f"${upd:g}/decision")
+
+
+def reserve_decision(spent: float, reservations: list[float], projected: float, cap: float) -> tuple[bool, float, str]:
+    """Before a world starts while others run: (start it?, the USD reserved for the running worlds, message). Each
+    running world reserves what it may still spend at its projection (its est_usd minus its spend so far, at least 0);
+    the spend so far (every world's, finished, running and excluded) + the reservations + the new world's projection
+    must fit the cap."""
+    res = sum(max(0.0, float(r)) for r in reservations)
+    rem = cap - spent - res
+    if projected > rem:
+        return False, res, (f"budget: ${spent:.4f} spent + ${res:.4f} reserved for {len(reservations)} running world(s), "
+                            f"${max(rem, 0):.4f} left of ${cap:.2f}; the next world needs ${projected:.4f} at the high "
+                            "estimate")
+    return True, res, (f"budget: ${spent:.4f} spent + ${res:.4f} reserved for {len(reservations)} running world(s) + "
+                       f"${projected:.4f} projected <= ${cap:.2f}")
 
 
 def world_budget_decision(spent: float, projected: float, cap: float) -> tuple[bool, str]:
@@ -790,3 +904,251 @@ def scan_paths(paths: list[Path], secret: str, scan_dir) -> list[str]:
             if any(f in data for f in forms):
                 hits.append(str(p))
     return hits
+
+
+# --------------------------------------------------------------------------------------------- capacity ramp
+# --plan capacity (QUESTIONS.md Q37, 2026-11-28): W = 1, 2, 3, ... worlds at a time, each running `days` (1) in-game
+# days; the ramp stops at the first step where a rule below holds. Agent restarts are recorded, not a stop (the ramp
+# measures). Rules can be changed with --ramp-rules '{...}' (recorded in the ledger and the summary).
+CAPACITY_RULES = {
+    "tps_min": 19.5,             # a world's ticks per second over its day below this (game time / wall time between
+                                 # the console clock readings at the agents' start and at the stop)
+    "dpah_drop": 0.15,           # the step's mean decisions per agent-hour more than this share below the W=1 step's
+    "pressure_levels": [2, 4],   # macOS memory pressure levels that count (2 warn, 4 critical) ...
+    "pressure_min_samples": 1,   # ... in at least this many of the kit's 5 s machine samples during the step
+    "swap_growth_gb": 2.0,       # swap at its highest during the step minus swap at the step's start
+    "api_error_share": 0.01,     # share of model calls with a 429 or a 529 (overloaded) on any attempt
+    "detectors_ignored": ["agent_exit", "agent_quit"],   # any other tripped halt detector stops the ramp
+    "live_pressure_levels": [4],  # during a step, checked every 5 s: stop the step's worlds at once (machine safety)
+    "live_swap_growth_gb": 2.0,
+}
+CAPACITY_DEFAULTS = {"ramp_max": 5, "days": 1.0}
+CAPACITY_RULE_NAMES = ("world_failed", "tps", "dpah", "memory_pressure", "swap", "api_errors", "detector")
+
+
+def capacity_rules(over: dict | None = None) -> tuple[dict, list[str]]:
+    """CAPACITY_RULES with the known keys of `over`; (rules, errors for unknown keys or bad values)."""
+    r = copy.deepcopy(CAPACITY_RULES)
+    errs = []
+    for k, v in (over or {}).items():
+        if k not in r:
+            errs.append(f"ramp rules: unknown key {k!r} (allowed {sorted(r)})")
+        elif isinstance(r[k], list):
+            if not isinstance(v, list):
+                errs.append(f"ramp rules: {k} must be a list")
+            else:
+                r[k] = list(v)
+        elif not _num(v) or v < 0:
+            errs.append(f"ramp rules: {k} must be a number >= 0")
+        else:
+            r[k] = v
+    return r, errs
+
+
+def capacity_world_usd(n: dict, days: float) -> float:
+    """The high estimate for one ramp world, at the campaign's priors: days x 20/60 h x k x decisions per agent-hour
+    x USD per decision."""
+    b = n.get("budget") or {}
+    dph = float(b.get("decisions_per_agent_hour_prior", CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"]))
+    upd = float(b.get("usd_per_decision_prior", CYCLE_BUDGET_DEFAULTS["usd_per_decision_prior"]))
+    return world_hours(days) * int(n["k"]) * dph * upd
+
+
+def capacity_cost(n: dict, ramp_max: int, days: float) -> dict:
+    """The dry-run cost estimate of a whole ramp W = 1..ramp_max: step W runs W worlds, so W_max (W_max + 1) / 2
+    worlds in all, each at capacity_world_usd()."""
+    b = n.get("budget") or {}
+    dph = float(b.get("decisions_per_agent_hour_prior", CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"]))
+    upd = float(b.get("usd_per_decision_prior", CYCLE_BUDGET_DEFAULTS["usd_per_decision_prior"]))
+    per = capacity_world_usd(n, days)
+    steps = [{"w": w, "worlds": w, "est_usd": w * per, "cum_usd": per * w * (w + 1) / 2} for w in range(1, ramp_max + 1)]
+    worlds = ramp_max * (ramp_max + 1) // 2
+    return {"per_world_usd": per, "hours_per_world": world_hours(days), "worlds": worlds, "total_usd": worlds * per,
+            "steps": steps, "k": int(n["k"]), "days": float(days), "dpah_prior": dph, "usd_per_decision_prior": upd,
+            "formula": (f"total = W_max(W_max+1)/2 worlds x days x 20/60 h x K x decisions/agent-hour x $/decision = "
+                        f"{worlds} x {float(days):g} x 20/60 x {int(n['k'])} x {dph:g} x ${upd:g} = ${worlds * per:.2f}")}
+
+
+def capacity_cell(n: dict, world: str, w: int, idx: int, days: float, est_usd: float | None = None) -> dict:
+    """One ramp world: step w, its idx-th world (0-based; runner slot idx + 1). Named <world>__capW<w>."""
+    cond = (n.get("conditions") or [{"name": "base"}])[0]
+    st = n.get("stop") or {}
+    return {"cell": f"{world}__capW{w}", "kind": "capacity", "block": w, "slot": idx, "pos": idx, "world": world,
+            "condition": f"capW{w}", "k": n["k"], "n": None, "game_days": float(days),
+            "count": st.get("count", "non_empty"), "max_wall_s": max_wall_s_for(days, st.get("max_wall_factor", 1.5)),
+            "settings": cell_settings(n, cond), "world_setup": cell_setup(n, cond), "est_usd": est_usd}
+
+
+def capacity_plan(n: dict, ramp_max: int, days: float) -> list[dict]:
+    """Steps W = 1..ramp_max; step W uses the first W pool worlds (the same seeds in every step, so the steps differ
+    only in how many worlds run at once)."""
+    worlds = list(n.get("_worlds") or [])
+    per = capacity_world_usd(n, days)
+    out = []
+    for w in range(1, ramp_max + 1):
+        out.append({"w": w, "cells": [capacity_cell(n, worlds[i], w, i, days, per) for i in range(min(w, len(worlds)))],
+                    "est_usd": w * per})
+    return out
+
+
+def _calls_429_529(calls: list[dict]) -> int:
+    n = 0
+    for c in calls:
+        st = [s for s in (c.get("http_errors") or []) if isinstance(s, int)]
+        if isinstance(c.get("status"), int):
+            st.append(c["status"])
+        if 429 in st or 529 in st:
+            n += 1
+    return n
+
+
+def world_capacity_metrics(meta: dict | None, calls: list[dict], usd: float | None = None) -> dict:
+    """One ramp world from its run_meta.json and llm_call records: TPS over the day, decisions per agent-hour,
+    restarts, tripped detectors, model calls with 429/529, latency, cost."""
+    m = meta or {}
+    st = m.get("stop") or {}
+    c0, c1 = m.get("clock_at_agents_start") or {}, m.get("clock_at_stop") or {}
+    tps = None
+    if _num(c0.get("gametime")) and _num(c1.get("gametime")) and _num(c0.get("wall")) and _num(c1.get("wall")) \
+            and c1["wall"] > c0["wall"]:
+        tps = (c1["gametime"] - c0["gametime"]) / (c1["wall"] - c0["wall"])
+    wall = st.get("wall_s")
+    if not _num(wall) and _num(m.get("t_stop_begin")) and _num(m.get("t_mindcraft_start")):
+        wall = m["t_stop_begin"] - m["t_mindcraft_start"]
+    dec = st.get("decisions_at_stop") if isinstance(st.get("decisions_at_stop"), dict) else {}
+    k = int(m.get("k") or (m.get("plan") or {}).get("k") or len(dec) or 0)
+    ndec = sum(int(v or 0) for v in dec.values())
+    dpah = ndec / (k * wall / 3600.0) if k and _num(wall) and wall > 0 else None
+    cnt = (m.get("halt") or {}).get("counts") or {}
+    ok = [x for x in calls if x.get("ok")]
+    lat = sorted(float(x["latency_s"]) for x in ok if _num(x.get("latency_s")))
+
+    def q(p):
+        return lat[min(len(lat) - 1, int(p * (len(lat) - 1) + 0.5))] if lat else None
+    status, reason = cell_status(meta)
+    return {"status": status, "stop_reason": reason, "tps": tps, "tps_min_seen": (m.get("halt") or {}).get("tps_min_seen"),
+            "wall_s": wall, "k": k, "decisions": ndec, "dpah": dpah,
+            "restarts": int(cnt.get("agent_exits") or 0) + int(cnt.get("agent_restarts") or 0),
+            "trips": tripped(meta), "calls": len(calls), "calls_ok": len(ok),
+            "calls_failed": sum(1 for x in calls if not x.get("ok") and not x.get("aborted")),
+            "calls_429_529": _calls_429_529(calls), "latencies": lat, "p50_latency_s": q(.5), "p95_latency_s": q(.95),
+            "usd": usd}
+
+
+def machine_metrics(rows: list[dict], swap0: float | None = None) -> dict:
+    """The kit's machine samples of one step (common/sysmon.py rows): CPU, RAM, swap, memory pressure."""
+    def col(name):
+        out = []
+        for r in rows:
+            try:
+                v = r.get(name)
+                out.append(float(v)) if v not in (None, "") else None
+            except (TypeError, ValueError):
+                pass
+        return out
+    cpu, used, avail, swap = col("cpu_pct"), col("mem_used_gb"), col("mem_available_gb"), col("swap_used_gb")
+    java, node = col("rss_java_gb"), col("rss_node_gb")
+    levels: dict[str, int] = {}
+    for r in rows:
+        lv = str(r.get("pressure_level") or "")
+        if lv:
+            lv = str(int(float(lv)))
+            levels[lv] = levels.get(lv, 0) + 1
+    s0 = swap0 if swap0 is not None else (swap[0] if swap else None)
+    return {"samples": len(rows), "cpu_mean": sum(cpu) / len(cpu) if cpu else None, "cpu_max": max(cpu) if cpu else None,
+            "ram_used_max_gb": max(used) if used else None, "ram_available_min_gb": min(avail) if avail else None,
+            "swap_start_gb": s0, "swap_max_gb": max(swap) if swap else None, "swap_end_gb": swap[-1] if swap else None,
+            "swap_growth_gb": (max(swap) - s0) if swap and s0 is not None else None, "pressure_counts": levels,
+            "rss_java_max_gb": max(java) if java else None, "rss_node_max_gb": max(node) if node else None}
+
+
+def capacity_step(w: int, worlds: list[dict], machine: dict) -> dict:
+    """A ramp step's record from its worlds' metrics (world_capacity_metrics, plus cell/world names) and the
+    machine's (machine_metrics)."""
+    dp = [x["dpah"] for x in worlds if _num(x.get("dpah"))]
+    tps = [x["tps"] for x in worlds if _num(x.get("tps"))]
+    calls = sum(int(x.get("calls") or 0) for x in worlds)
+    bad = sum(int(x.get("calls_429_529") or 0) for x in worlds)
+    lat = sorted(v for x in worlds for v in (x.get("latencies") or []))
+
+    def q(p):
+        return lat[min(len(lat) - 1, int(p * (len(lat) - 1) + 0.5))] if lat else None
+    usd = [x["usd"] for x in worlds if _num(x.get("usd"))]
+    return {"w": w, "worlds": [{k: v for k, v in x.items() if k != "latencies"} for x in worlds], "machine": machine,
+            "dpah_mean": sum(dp) / len(dp) if dp else None, "dpah_min": min(dp) if dp else None,
+            "tps_min": min(tps) if tps else None, "calls": calls, "calls_429_529": bad,
+            "api_error_share": bad / calls if calls else 0.0, "p50_latency_s": q(.5), "p95_latency_s": q(.95),
+            "usd": sum(usd) if usd else 0.0, "restarts": sum(int(x.get("restarts") or 0) for x in worlds)}
+
+
+def capacity_verdict(step: dict, base: dict | None, rules: dict) -> list[str]:
+    """The stop rules that hold for a step ([] = the step passed). base: the W=1 step (None while it is the W=1
+    step itself; the decision-rate rule then has nothing to compare)."""
+    out: list[str] = []
+    ign = set(rules.get("detectors_ignored") or [])
+    for x in step.get("worlds") or []:
+        name = x.get("cell") or x.get("world")
+        if x.get("status") != "done":
+            out.append(f"world_failed: {name} did not finish its day ({x.get('status')}: {x.get('stop_reason')})")
+        if not _num(x.get("tps")) or x["tps"] < float(rules["tps_min"]):
+            out.append(f"tps: {name} ran at {x['tps']:.2f} ticks/s < {float(rules['tps_min']):g}" if _num(x.get("tps"))
+                       else f"tps: {name} has no TPS measurement")
+        bad = [t for t in x.get("trips") or [] if t not in ign]
+        if bad:
+            out.append(f"detector: {name} tripped {bad}")
+    if base is not None and step.get("w") != base.get("w") and _num(base.get("dpah_mean")) and base["dpah_mean"] > 0:
+        lim = (1 - float(rules["dpah_drop"])) * base["dpah_mean"]
+        dm = step.get("dpah_mean")
+        if not _num(dm) or dm < lim:
+            out.append(f"dpah: {dm if dm is None else round(dm, 1)} decisions per agent-hour < {lim:.1f} "
+                       f"({float(rules['dpah_drop']) * 100:g}% below W={base.get('w')}'s {base['dpah_mean']:.1f})")
+    m = step.get("machine") or {}
+    pc = m.get("pressure_counts") or {}
+    hits = sum(int(pc.get(str(int(lv)), 0)) for lv in rules.get("pressure_levels") or [])
+    if hits >= max(1, int(rules.get("pressure_min_samples", 1))):
+        out.append(f"memory_pressure: {hits} sample(s) at level {sorted(rules.get('pressure_levels'))} "
+                   f"(2 warn, 4 critical; counts {pc})")
+    if _num(m.get("swap_growth_gb")) and m["swap_growth_gb"] > float(rules["swap_growth_gb"]):
+        out.append(f"swap: grew {m['swap_growth_gb']:.2f} GB during the step (> {float(rules['swap_growth_gb']):g} GB)")
+    if step.get("calls") and step.get("api_error_share", 0) > float(rules["api_error_share"]):
+        out.append(f"api_errors: {step['calls_429_529']} of {step['calls']} calls ({step['api_error_share'] * 100:.2f}%) "
+                   f"got a 429 or 529 (> {float(rules['api_error_share']) * 100:g}%)")
+    if step.get("live_stop"):
+        out.append(f"live: {step['live_stop']}")
+    return out
+
+
+def capacity_live_stop(sample: dict, swap0: float | None, rules: dict) -> str | None:
+    """During a step, one machine sample: a reason to stop the step's worlds at once, or None."""
+    lv = sample.get("pressure_level")
+    try:
+        lv = int(float(lv)) if lv not in (None, "") else None
+    except (TypeError, ValueError):
+        lv = None
+    if lv is not None and lv in set(int(x) for x in rules.get("live_pressure_levels") or []):
+        return f"memory pressure level {lv} (critical)"
+    sw = sample.get("swap_used_gb")
+    if swap0 is not None and _num(sw) and sw - swap0 > float(rules.get("live_swap_growth_gb", 1e9)):
+        return f"swap grew {sw - swap0:.2f} GB during the step"
+    return None
+
+
+def capacity_table(steps: list[dict]) -> list[str]:
+    """The summary table (markdown), one row per step."""
+    def f(v, fmt):
+        return "" if v is None else format(v, fmt)
+    L = ["| W | worlds done | TPS min | dec/agent-h (mean, min) | CPU % (mean/max) | RAM used max GB | swap start→max GB "
+         "(growth) | pressure samples | API calls | 429/529 | p50/p95 latency s | $ | restarts | stop rules |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for s in steps:
+        m = s.get("machine") or {}
+        done = sum(1 for x in s.get("worlds") or [] if x.get("status") == "done")
+        L.append(f"| {s['w']} | {done}/{len(s.get('worlds') or [])} | {f(s.get('tps_min'), '.2f')} | "
+                 f"{f(s.get('dpah_mean'), '.0f')}, {f(s.get('dpah_min'), '.0f')} | "
+                 f"{f(m.get('cpu_mean'), '.0f')}/{f(m.get('cpu_max'), '.0f')} | {f(m.get('ram_used_max_gb'), '.1f')} | "
+                 f"{f(m.get('swap_start_gb'), '.1f')}→{f(m.get('swap_max_gb'), '.1f')} ({f(m.get('swap_growth_gb'), '+.2f')}) | "
+                 f"{json.dumps(m.get('pressure_counts') or {}, sort_keys=True)} | {s.get('calls', 0)} | "
+                 f"{s.get('calls_429_529', 0)} ({(s.get('api_error_share') or 0) * 100:.2f}%) | "
+                 f"{f(s.get('p50_latency_s'), '.2f')}/{f(s.get('p95_latency_s'), '.2f')} | {f(s.get('usd'), '.4f')} | "
+                 f"{s.get('restarts', 0)} | {'; '.join(s.get('stop_reasons') or []) or 'pass'} |")
+    return L

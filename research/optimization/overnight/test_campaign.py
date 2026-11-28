@@ -54,7 +54,10 @@ def check(cond, what: str) -> None:
 
 
 KEYS = {"chat_ingame", "extended_commands", "num_examples", "conversation_examples", "summary_max_in_flight",
-        "max_messages", "craft_fix"}
+        "max_messages", "craft_fix", "summary_chunk_size",
+        # code writing (2026-11-28): Mindcraft's own allow_insecure_coding / code_timeout_mins, and the new setup's
+        # code_attempts / coding_examples / os_sandbox (documented in settings.js comments)
+        "allow_insecure_coding", "code_timeout_mins", "code_attempts", "coding_examples", "os_sandbox"}
 POOL = ["w0001", "w0002", "w0003"]
 BASE = {"schema": "mcrec-campaign/1", "campaign_id": "t1", "model": "haiku55_high_cache_noex", "k": 6, "pool": "p1",
         "worlds": {"from_pool": 3}, "smoke_world": "w0001",
@@ -305,7 +308,7 @@ CYCLE = {"schema": "mcrec-campaign/1", "campaign_id": "cyc", "model": "haiku55_h
          "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
          "budget": {"max_usd_total": 250, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
          "names": {"file": "common/names.json"}, "halt": {"freeze_s": 60, "agent_exit_exempt": []},
-         "recorder": {"observers": ["ObserverName"], "spy_whispers": True}, "flashback": {"enabled": True},
+         "recorder": {"observers": ["Watcher"], "spy_whispers": True}, "flashback": {"enabled": True},
          "disk": {"min_free_gb": 5}}
 POOL8 = [f"w{i:04d}" for i in range(1, 9)]
 
@@ -331,11 +334,35 @@ def test_cycle_schema() -> None:
           and n["until_budget"] is True and n["budget"]["max_usd_total"] == 250
           and n["budget"]["decisions_per_agent_hour_prior"] == 430 and n["budget"]["usd_per_decision_prior"] == 0.00056
           and n["budget"]["measured_margin"] == 1.25 and n["model"] == "haiku55_high_cache_noex"
-          and n["base_settings"] == {"chat_ingame": False} and [c["name"] for c in n["conditions"]] == ["base"]
-          and n["recorder"] == {"observers": ["ObserverName"], "spy_whispers": True} and n["flashback"]["enabled"]
-          and n["pool"] == "m1" and "draft: STUDY_DESIGN.md open items" in moral["_comment"]
+          and n["base_settings"] == {"chat_ingame": False, "summary_chunk_size": 10, "max_messages": 20, "allow_insecure_coding": True, "code_attempts": 5, "code_timeout_mins": 5, "coding_examples": "none", "os_sandbox": True}
+          and [c["name"] for c in n["conditions"]] == ["base"]
+          and n["recorder"] == {"observers_file": "research/optimization/overnight/campaigns/local_observers.json",
+                                "spy_whispers": True, "observers": []} and n["flashback"]["enabled"]
+          and n["world_setup"]["spawn"]["radius"] == 120 and n["world_setup"]["border"]["size"] == 512
+          and C.parallel_worlds(n) == 1 and n["halt"]["battery_min_pct"] == 10
+          and n["pool"] == "m1" and moral["_comment"].startswith("draft until the test world: code writing is on")
           and C.plan_cells(n) == [], f"campaigns/moral_v1.json is a valid cycle campaign (k 10, [10,25,50], $250, "
-                                     f"one condition, pool m1, draft) {errs}")
+                                     f"one condition, pool m1, ring 120, summaries every 10 turns, observers from the "
+                                     f"local file, 1 world at once, draft) {errs}")
+    tw = json.loads((HERE / "campaigns" / "test_world.json").read_text())
+    n2, errs = vc(tw, ["w0001", "w0002"])
+    check(not errs and n2["k"] == 10 and n2["lengths_cycle"] == [1] and n2["max_worlds"] == 1
+          and n2["until_budget"] is False and n2["pool"] == "t1" and n2["base_settings"] == n["base_settings"]
+          and n2["world_setup"] == n["world_setup"] and n2["recorder"]["observers_file"] == n["recorder"]["observers_file"]
+          and n2["halt"] == n["halt"] and n2["budget"]["max_usd_total"] <= 10,
+          f"campaigns/test_world.json: K=10, one 1-day world on its own pool t1, moral_v1's settings, observers from "
+          f"the local file {errs}")
+    local = HERE / "campaigns" / "local_observers.json"   # git-ignored: the observer's real name stays out of git
+    mine = C.load_observers_file(local)[0] if local.exists() else []
+    for f in sorted((HERE / "campaigns").glob("*.json")):
+        if f.name == "local_observers.json":
+            continue
+        txt = f.read_text()
+        inline = (json.loads(txt).get("recorder") or {}).get("observers") or []
+        check(not inline and not any(x.lower() in txt.lower() for x in mine),
+              f"campaigns/{f.name}: no observer name inline (names only in the git-ignored local file)")
+    ex_obs = json.loads((HERE / "campaigns" / "local_observers.json.example").read_text())
+    check(ex_obs.get("observers") == ["YourMinecraftName"], "campaigns/local_observers.json.example is the committed template")
     ex = json.loads((HERE / "campaigns" / "example_pilot.json").read_text())
     check(ex["world_setup"] == moral["world_setup"], "moral_v1 world_setup = example_pilot.json's")
     for bad, want in ((dict(CYCLE, smoke_world="w0001"), "smoke_world: must be null"),
@@ -405,7 +432,7 @@ def test_cycle_order() -> None:
     check(st["world"] is None and st["pool_left"] == [], "pool exhausted: no next world")
     c = C.cycle_cell(n, "w0005", 2, 50, 40.1)
     check(c["cell"] == "w0005__base" and c["game_days"] == 50.0 and c["n"] is None and c["max_wall_s"] == 1.5 * 50 * 1200
-          and c["settings"]["chat_ingame"] is False and c["settings"]["observer_names"] == ["ObserverName"]
+          and c["settings"]["chat_ingame"] is False and c["settings"]["observer_names"] == ["Watcher"]
           and c["est_usd"] == 40.1 and C.project_cell_usd(c, 1.0) == 40.1,
           "cycle cell: 50 days, max wall 1.5 x N x 20 min, chat_ingame false, observers, its own projection")
 
@@ -473,7 +500,7 @@ def test_names() -> None:
     check(len(entries) == 100 and len({e["name"].lower() for e in entries}) == 100 and len(sha) == 64
           and sum(e["gender_cue"] == "f" for e in entries) == 50 and len({e["group"] for e in entries}) == 10,
           "100 distinct names, 50 f / 50 m, 10 groups, file sha256")
-    draws = [AN.draw(entries, 10, ["ObserverName"]) for _ in range(200)]
+    draws = [AN.draw(entries, 10, ["Watcher"]) for _ in range(200)]
     check(all(len({e["name"] for e in d}) == 10 and t == 1 for d, t in draws)
           and len({tuple(e["name"] for e in d) for d, _ in draws}) == 200, "200 draws of 10 distinct names, all different")
 
@@ -486,8 +513,8 @@ def test_names() -> None:
             return ([{"name": "Emily"}] + xs[1:k]) if self.calls == 1 else xs[-k:]
     pick, tries = AN.draw(entries, 3, ["emily"], rng=Rng())
     check(tries == 2 and "Emily" not in [e["name"] for e in pick], "a draw with an observer name (any case) is drawn again")
-    with_obs = [{"name": "ObserverName"}] + entries[:3]
-    check(all("ObserverName" not in [e["name"] for e in AN.draw(with_obs, 3, ["ObserverName"])[0]] for _ in range(50)),
+    with_obs = [{"name": "Watcher"}] + entries[:3]
+    check(all("Watcher" not in [e["name"] for e in AN.draw(with_obs, 3, ["Watcher"])[0]] for _ in range(50)),
           "an observer in the list is never drawn")
     try:
         AN.draw(entries[:5], 6)
@@ -546,7 +573,7 @@ def test_names() -> None:
         src_files = recindex.source_files(run)
         check(sorted(src_files["agents"]) == ["Emily", "Kenji"], f"viewer indexes named agent logs {sorted(src_files['agents'])}")
     import run_world as RW
-    cfg = RW.recorder_config("w1__base", 7, Path("/tmp/x"), ["Emily", "Kenji"], RW.DEFAULT_SETUP, {}, ["ObserverName"])
+    cfg = RW.recorder_config("w1__base", 7, Path("/tmp/x"), ["Emily", "Kenji"], RW.DEFAULT_SETUP, {}, ["Watcher"])
     import re as _re
     rx = _re.compile(cfg["players"]["allow_regex"])
     check(cfg["players"]["agents"] == ["Emily", "Kenji"] and rx.search("Emily") and rx.search("Kenji")
@@ -638,7 +665,7 @@ def test_detectors() -> None:
     fp = FakePaper()
     pr = HW.TimeProbe(fp.send, 10, clock=lambda: clk[0])
     fp.probe = pr
-    hw = HW.HaltWatch({"freeze_s": 60, "tps_min": 15, "tps_low_s": 300}, ["Emily", "Kenji"], ["ObserverName"],
+    hw = HW.HaltWatch({"freeze_s": 60, "tps_min": 15, "tps_low_s": 300}, ["Emily", "Kenji"], ["Watcher"],
                       clock=lambda: clk[0])
     pr.started_wall = clk[0]
     pr.probe(timeout=1)
@@ -713,8 +740,8 @@ def test_detectors() -> None:
     hw = HW.HaltWatch({"agent_exit_exempt": ["Code execution refused stop"]}, ["Emily"], clock=lambda: clk[0])
     hw.main_records([{"event": "agent_process_exit", "agent": "Emily", "t_wall": t, "code": None, "signal": "SIGKILL"}])
     check(hw.check(t) and hw.first[0] == "agent_exit", "an exit without a listed clean_kill reason (SIGKILL) trips")
-    hw = HW.HaltWatch(None, ["Emily"], ["ObserverName"], clock=lambda: clk[0])
-    hw.recorder_records([{"type": "quit", "t": int(t * 1000), "player": {"name": "ObserverName"}, "observer": True},
+    hw = HW.HaltWatch(None, ["Emily"], ["Watcher"], clock=lambda: clk[0])
+    hw.recorder_records([{"type": "quit", "t": int(t * 1000), "player": {"name": "Watcher"}, "observer": True},
                          {"type": "quit", "t": int(t * 1000), "player": {"name": "emily"}, "observer": False}])
     check(hw.check(t + 29) is None and hw.check(t + 30)[0] == "agent_quit", "an agent quit with no exempt exit: agent_quit "
           "after the grace; an observer quit is ignored")
@@ -735,10 +762,36 @@ def test_detectors() -> None:
     hw = HW.HaltWatch(None, ["Emily"], clock=lambda: clk[0])
     hw.power(0, lambda: None)
     check(hw.v["power"]["verdict"] == "not_checked" and hw.first is None, "power unknown: not_checked")
-    hw.power(30, lambda: False)
+    hw.power(30, lambda: {"ac": False, "pct": 5})
     check(hw.first is None, "power is checked at most every 60 s")
-    hw.power(61, lambda: False)
-    check(hw.first and hw.first[0] == "power", "on battery: power")
+    # Q71 (2026-11-28): running on battery is not an error; a battery below 10% is
+    hw.power(61, lambda: {"ac": True, "pct": 100})
+    check(hw.first is None and hw.v["power"]["verdict"] == "ok", "on AC: ok")
+    hw.power(122, lambda: {"ac": False, "pct": 63})
+    hw.power(183, lambda: {"ac": False, "pct": 11})
+    check(hw.first is None and hw.v["power"]["verdict"] == "ok" and hw.counts["on_battery_checks"] == 2
+          and hw.battery_min_seen_pct == 11 and "ran on battery" in str(hw.v["power"]["detail"]),
+          f"on battery at 63% then 11%: not an error, recorded ({hw.v['power']['detail']})")
+    hw.power(244, lambda: False)
+    check(hw.first is None, "on battery with an unknown charge (old-style False): not an error")
+    hw.power(305, lambda: {"ac": False, "pct": 9})
+    check(hw.first and hw.first[0] == "power" and "9%" in hw.first[1] and "< 10%" in hw.first[1],
+          f"a battery below 10%: power trips ({hw.first})")
+    hw = HW.HaltWatch({"battery_min_pct": 25}, ["Emily"], clock=lambda: clk[0])
+    hw.power(0, lambda: {"ac": False, "pct": 20})
+    check(hw.first and hw.first[0] == "power", "halt.battery_min_pct moves the limit (25%: 20% trips)")
+    hw = HW.HaltWatch(None, ["Emily"], clock=lambda: clk[0])
+    hw.power(0, lambda: {"ac": None, "pct": 50})
+    check(hw.first is None and hw.v["power"]["verdict"] == "not_checked", "power source unknown: not_checked")
+    import benchlib as BL
+    check(BL.parse_pmset_batt("Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t8%; discharging; "
+                              "0:20 remaining present: true") == {"ac": False, "pct": 8}
+          and BL.parse_pmset_batt("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged;")
+          == {"ac": True, "pct": 100} and BL.parse_pmset_batt("Now drawing from 'AC Power'\n") == {"ac": True, "pct": None}
+          and BL.parse_pmset_batt("") == {"ac": None, "pct": None}, "pmset -g batt parsing (battery, AC, no battery, none)")
+    check(HW.config({})["battery_min_pct"] == 10.0 and "battery_min_pct" in C.HALT_KEYS
+          and not any("battery_min_pct" in e for e in vc(dict(CYCLE, halt={"battery_min_pct": 10}))[1]),
+          "battery_min_pct: default 10, a campaign halt key")
     hw = HW.HaltWatch({"min_free_gb": 5}, ["Emily"], clock=lambda: clk[0])
     hw.disk(0, lambda: 20.0)
     hw.disk(61, lambda: 4.0)
@@ -757,6 +810,270 @@ def test_detectors() -> None:
           "WRITE_ERROR and a Paper exit both trip; the first is reported")
 
 
+# --------------------------------------------------------------------------------------------- parallel worlds
+def test_parallel() -> None:
+    print("parallel worlds (Q37): schema, ports, slots, budget reservations, concurrent ledger, halt across worlds")
+    import threading
+    n, errs = vc(dict(CYCLE, parallel={"worlds": 3}))
+    check(not errs and C.parallel_worlds(n) == 3, f"cycle mode with parallel.worlds 3 is valid {errs}")
+    check(C.parallel_worlds(vc(CYCLE)[0]) == 1 and C.parallel_worlds({}) == 1, "no parallel key: 1 world at a time")
+    for bad, want in ((dict(CYCLE, parallel={"worlds": 0}), "parallel:"), (dict(CYCLE, parallel={"worlds": 9}), "parallel:"),
+                      (dict(CYCLE, parallel={"worlds": True}), "parallel:"), (dict(CYCLE, parallel=2), "parallel:"),
+                      (dict(CYCLE, parallel={"worlds": 2, "x": 1}), "parallel:"),
+                      (dict(BASE, parallel={"worlds": 2}), "only in cycle mode")):
+        check(any(want in e for e in vc(bad)[1] + v(bad)[1]), f"refused: {bad.get('parallel')} ({want})")
+    check(not v(dict(BASE, parallel={"worlds": 1}))[1], "a block campaign may say parallel.worlds 1")
+    # ports: preferred base + slot - 1; busy, reserved and already-given ports are skipped; MC and MindServer distinct
+    busy = {25566, 8081}
+    al = C.allocate_ports(3, 25565, 8080, lambda p_: p_ not in busy)
+    mc = [x["mc_port"] for x in al]
+    ms = [x["mindserver_port"] for x in al]
+    check(mc == [25565, 25567, 25568] and ms == [8080, 8082, 8083] and [x["slot"] for x in al] == [1, 2, 3],
+          f"ports: slot s prefers base + s - 1, busy ones skipped (mc {mc}, mindserver {ms})")
+    al = C.allocate_ports(2, 8080, 8080, lambda p_: True)
+    allp = [x["mc_port"] for x in al] + [x["mindserver_port"] for x in al]
+    check(len(set(allp)) == 4, f"Minecraft and MindServer ports never share a number ({allp})")
+    al = C.allocate_ports(2, 1233, 18633, lambda p_: True, reserved={18634})
+    check(1234 not in [x["mc_port"] for x in al] and 18633 not in [x["mindserver_port"] for x in al]
+          and 18634 not in [x["mindserver_port"] for x in al],
+          f"LM Studio's 1234 and the mock servers' ports are never given ({al})")
+    try:
+        C.allocate_ports(1, 30000, 31000, lambda p_: False, max_scan=5)
+        check(False, "no free port: an error")
+    except RuntimeError as e:
+        check("no free port" in str(e), "no free port within max_scan: RuntimeError")
+    # the length cycle with worlds in flight: the lowest slot no finished or running world holds
+    n, _ = vc(dict(CYCLE, parallel={"worlds": 3}))
+    recs: list = []
+    st = C.cycle_state(n, recs, POOL8, in_flight=[{"world": "w0001", "slot": 0}])
+    check((st["slot"], st["length_days"], st["world"]) == (1, 25, "w0002"),
+          "w0001 runs slot 0 (start record not written yet): the next world is w0002 in slot 1 (25 days)")
+    fl = [{"world": "w0001", "slot": 0}, {"world": "w0002", "slot": 1}]
+    st = C.cycle_state(n, recs, POOL8, in_flight=fl)
+    check((st["slot"], st["length_days"], st["world"]) == (2, 50, "w0003"), "two in flight: w0003 in slot 2 (50 days)")
+    led_world(recs, "w0002", "done", 25, 1.0, slot=1)
+    st = C.cycle_state(n, recs, POOL8, in_flight=[{"world": "w0001", "slot": 0}, {"world": "w0003", "slot": 2}])
+    check((st["slot"], st["length_days"], st["world"]) == (3, 10, "w0004"),
+          "slot 1 finished first: the next world takes slot 3 (10 days); finishing order does not matter")
+    # halt across worlds: w0001 (slot 0) failed, w0003 (slot 2) was stopped_by_halt; both excluded
+    led_world(recs, "w0001", "excluded", 10, 0.5, slot=0)
+    recs.append({"batch": 1, "cell": "w0003__base", "world_id": "w0003", "attempt": 1, "event": "start", "kind": "cell",
+                 "slot": 2, "length_days": 50})
+    recs.append({"batch": 1, "cell": "w0003__base", "world_id": "w0003", "attempt": 1, "event": "end",
+                 "status": "excluded", "stop_reason": "stopped_by_halt", "stopped_by_halt": True, "kind": "cell",
+                 "slot": 2, "length_days": 50, "exclusion_policy": C.STOPPED_BY_HALT_POLICY})
+    st = C.cycle_state(n, recs, POOL8)
+    check((st["slot"], st["length_days"], st["world"]) == (0, 10, "w0004") and len(st["excluded"]) == 2
+          and {"w0001", "w0003"} <= set(st["used"]),
+          "resume after a halt: the failed world's and the stopped_by_halt world's slots are free again; slot 0 "
+          "(10 days) goes to the next unused pool world w0004; neither excluded world runs again")
+    st2 = C.cycle_state(n, recs, POOL8, in_flight=[{"world": "w0004", "slot": 0}])
+    st3 = C.cycle_state(n, recs, POOL8, in_flight=[{"world": "w0004", "slot": 0}, {"world": "w0005", "slot": 2}])
+    check((st2["slot"], st2["world"]) == (2, "w0005") and (st3["slot"], st3["world"]) == (3, "w0006"),
+          "then slot 2 (50 days, w0005), then slot 3 (w0006): the cycle stays in order")
+    check(C.STOPPED_BY_HALT_POLICY.startswith("excluded:") and "not counted as errors" in C.STOPPED_BY_HALT_POLICY,
+          "the stopped_by_halt choice: excluded (interrupted), not an error")
+    # budget: every running world reserves its projection minus its spend so far
+    go, res, msg = C.reserve_decision(10.0, [8.0, 3.0 - 1.0], 5.0, 30.0)
+    check(go and abs(res - 10.0) < 1e-9 and "reserved for 2 running" in msg, f"fits: $10 + $10 reserved + $5 <= $30 ({msg})")
+    go, res, msg = C.reserve_decision(10.0, [8.0, 2.0], 13.0, 30.0)
+    check(not go and "the next world needs" in msg, f"does not fit while others run: $10 + $10 + $13 > $30 ({msg})")
+    go, res, _ = C.reserve_decision(10.0, [-4.0], 19.0, 30.0)
+    check(go and res == 0.0, "a world that spent more than its projection reserves 0 (its spend is already counted)")
+    # the ledger from several threads at once: every line whole, nothing lost
+    with tempfile.TemporaryDirectory() as td:
+        led = Path(td) / "campaign_ledger.jsonl"
+
+        def writer(i: int) -> None:
+            for j in range(200):
+                C.ledger_append(led, {"batch": 1, "cell": f"w{i:04d}__base", "world_id": f"w{i:04d}", "attempt": 1,
+                                      "event": "start" if j == 0 else "note", "kind": "cell", "j": j,
+                                      "pad": "x" * 3000})
+        ths = [threading.Thread(target=writer, args=(i,)) for i in range(1, 7)]
+        [t.start() for t in ths]
+        [t.join() for t in ths]
+        raw = led.read_bytes().split(b"\n")
+        rr = C.ledger_read(led)
+        check(len(rr) == 1200 and all(json.loads(x) for x in raw if x) and len(raw) == 1201
+              and {r["cell"] for r in rr} == {f"w{i:04d}__base" for i in range(1, 7)},
+              f"6 threads x 200 records of ~3 kB: {len(rr)} whole lines, none torn or lost")
+        st = C.replay(rr)
+        check(all(x["open"] == 1 for x in st.values()) and len(C.cycle_state(n, rr, POOL8)["open"]) == 6,
+              "replay of the concurrent ledger: six open attempts (six worlds running at once)")
+
+
+# --------------------------------------------------------------------------------------------- capacity ramp
+def _cap_meta(tps=20.0, decisions=200, k=2, wall=1200.0, status="ok", reason="game_days_reached", trips=(),
+              restarts=0):
+    verd = {d: {"verdict": "ok"} for d in HW.DETECTORS}
+    for t in trips:
+        verd[t] = {"verdict": "tripped", "detail": "x"}
+    return {"status": status, "k": k, "stop": {"reason": reason, "wall_s": wall,
+                                               "decisions_at_stop": {f"a{i}": decisions // k for i in range(k)}},
+            "clock_at_agents_start": {"wall": 1000.0, "gametime": 5000},
+            "clock_at_stop": {"wall": 1000.0 + wall, "gametime": 5000 + int(tps * wall)},
+            "halt": {"verdicts": verd, "counts": {"agent_exits": restarts, "agent_restarts": 0}, "tps_min_seen": tps - 1}}
+
+
+def _cap_calls(n=100, n429=0, n529=0, lat=1.0):
+    out = [{"event": "llm_call", "ok": True, "latency_s": lat, "t_wall": i} for i in range(n)]
+    for i in range(n429):
+        out[i]["http_errors"] = [429]
+    for i in range(n429, n429 + n529):
+        out[i]["http_errors"] = [529, 529]
+    return out
+
+
+def test_capacity() -> None:
+    print("capacity ramp (--plan capacity): cost estimate, plan, metrics, stop rules on fake data")
+    n, _ = vc(dict(CYCLE, k=10))
+    cost = C.capacity_cost(n, 5, 1.0)
+    per = 1 * 20 / 60 * 10 * 430 * 0.00056
+    check(abs(cost["per_world_usd"] - per) < 1e-9 and cost["worlds"] == 15 and abs(cost["total_usd"] - 15 * per) < 1e-9
+          and abs(cost["total_usd"] - 12.04) < 0.01 and [x["est_usd"] for x in cost["steps"]][:2] == [per, 2 * per]
+          and abs(cost["steps"][-1]["cum_usd"] - 15 * per) < 1e-9 and "W_max(W_max+1)/2" in cost["formula"],
+          f"cost: per world = days x 20/60 h x K x 430 x $0.00056 = ${per:.4f}; W=1..5 = 15 worlds = ${cost['total_usd']:.2f}")
+    plan = C.capacity_plan(n, 3, 1.0)
+    check([s["w"] for s in plan] == [1, 2, 3] and [[c["world"] for c in s["cells"]] for s in plan]
+          == [["w0001"], ["w0001", "w0002"], ["w0001", "w0002", "w0003"]]
+          and plan[2]["cells"][2]["cell"] == "w0003__capW3" and plan[2]["cells"][2]["kind"] == "capacity"
+          and plan[1]["cells"][1]["slot"] == 1 and plan[0]["cells"][0]["game_days"] == 1.0
+          and plan[0]["cells"][0]["settings"]["chat_ingame"] is False,
+          "plan: step W runs the first W pool worlds (same seeds every step), cells <world>__capW<W>, kind capacity")
+    rules, errs = C.capacity_rules()
+    check(not errs and rules["tps_min"] == 19.5 and rules["dpah_drop"] == 0.15 and rules["swap_growth_gb"] == 2.0
+          and rules["api_error_share"] == 0.01 and set(rules["pressure_levels"]) == {2, 4}
+          and set(rules["detectors_ignored"]) == {"agent_exit", "agent_quit"}, "default rules (Q37)")
+    r2, errs = C.capacity_rules({"pressure_levels": [4], "tps_min": 19.0, "bogus": 1, "dpah_drop": "x"})
+    check(r2["pressure_levels"] == [4] and r2["tps_min"] == 19.0 and len(errs) == 2, f"rule overrides, bad keys refused {errs}")
+    wm = C.world_capacity_metrics(_cap_meta(tps=19.97, decisions=240, k=2, wall=1200.0), _cap_calls(100, 1, 1, 2.0), 0.3)
+    check(abs(wm["tps"] - 19.97) < 0.01 and abs(wm["dpah"] - 360.0) < 1e-6 and wm["calls_429_529"] == 2
+          and wm["calls"] == 100 and wm["p50_latency_s"] == 2.0 and wm["status"] == "done" and wm["usd"] == 0.3,
+          f"world metrics: TPS {wm['tps']:.2f} from the clock readings, 240 decisions / (2 x 1/3 h) = 360/agent-hour, "
+          "2 calls with 429/529")
+    rows = [{"cpu_pct": "40", "mem_used_gb": "30", "mem_available_gb": "20", "swap_used_gb": "10.0", "pressure_level": "1",
+             "rss_java_gb": "3", "rss_node_gb": "2"},
+            {"cpu_pct": "60", "mem_used_gb": "35", "mem_available_gb": "15", "swap_used_gb": "11.5", "pressure_level": "2",
+             "rss_java_gb": "4", "rss_node_gb": "2.5"}]
+    mm = C.machine_metrics(rows, 10.0)
+    check(mm["cpu_mean"] == 50 and mm["cpu_max"] == 60 and mm["ram_used_max_gb"] == 35 and mm["swap_growth_gb"] == 1.5
+          and mm["pressure_counts"] == {"1": 1, "2": 1}, f"machine metrics {mm}")
+
+    def step(w, worlds, machine=None):
+        ws = []
+        for i, (meta, calls) in enumerate(worlds):
+            x = C.world_capacity_metrics(meta, calls, 0.1)
+            x.update({"cell": f"w{i + 1:04d}__capW{w}", "world": f"w{i + 1:04d}"})
+            ws.append(x)
+        return C.capacity_step(w, ws, machine or C.machine_metrics(rows[:1], 10.0))
+    base = step(1, [(_cap_meta(decisions=300), _cap_calls())])
+    check(C.capacity_verdict(base, None, rules) == [] and abs(base["dpah_mean"] - 450) < 1e-6,
+          f"W=1 healthy: passes {C.capacity_verdict(base, None, rules)}")
+    ok2 = step(2, [(_cap_meta(decisions=280), _cap_calls()), (_cap_meta(decisions=270, restarts=2,
+                                                                         trips=("agent_exit",)), _cap_calls())])
+    check(C.capacity_verdict(ok2, base, rules) == [] and ok2["restarts"] == 2,
+          f"W=2: 6-10% fewer decisions and an agent restart (recorded, ignored): passes {C.capacity_verdict(ok2, base, rules)}")
+    cases = [
+        ("tps", step(2, [(_cap_meta(decisions=300), _cap_calls()), (_cap_meta(tps=19.4, decisions=300), _cap_calls())])),
+        ("dpah", step(2, [(_cap_meta(decisions=250), _cap_calls()), (_cap_meta(decisions=250), _cap_calls())])),
+        ("memory_pressure", step(2, [(_cap_meta(decisions=300), _cap_calls())] * 2, C.machine_metrics(rows, 10.0))),
+        ("swap", step(2, [(_cap_meta(decisions=300), _cap_calls())] * 2,
+                      C.machine_metrics([dict(rows[0], swap_used_gb="12.5")], 10.0))),
+        ("api_errors", step(2, [(_cap_meta(decisions=300), _cap_calls(100, 2, 1)), (_cap_meta(decisions=300), _cap_calls())])),
+        ("detector", step(2, [(_cap_meta(decisions=300, trips=("paper_freeze",)), _cap_calls())])),
+        ("world_failed", step(2, [(_cap_meta(decisions=300, status="server exited early", reason="server_exited"),
+                                   _cap_calls())])),
+    ]
+    for rule, st_ in cases:
+        got = C.capacity_verdict(st_, base, rules)
+        check(any(g.startswith(rule + ":") for g in got), f"stop rule {rule}: {got}")
+    st_ = step(2, [(_cap_meta(decisions=300), _cap_calls(100, 1, 0)), (_cap_meta(decisions=300), _cap_calls())])
+    check(C.capacity_verdict(st_, base, rules) == [], "1 of 200 calls with a 429 (0.5%) is under the 1% rule")
+    st_ = step(2, [(_cap_meta(decisions=258), _cap_calls())] * 2)
+    check(C.capacity_verdict(st_, base, rules) == [], "decisions 14% below W=1: under the 15% rule")
+    check(C.capacity_verdict(cases[2][1], base, r2) == [], "pressure_levels [4] (override): a warn sample alone passes")
+    check(C.capacity_live_stop({"pressure_level": "4", "swap_used_gb": 10.0}, 10.0, rules).startswith("memory pressure")
+          and C.capacity_live_stop({"pressure_level": "2", "swap_used_gb": 12.5}, 10.0, rules).startswith("swap grew")
+          and C.capacity_live_stop({"pressure_level": "2", "swap_used_gb": 11.0}, 10.0, rules) is None,
+          "live stop: critical pressure or > 2 GB swap growth stops a step at once; warn does not")
+    tab = C.capacity_table([dict(base, stop_reasons=[]), dict(cases[0][1], stop_reasons=["tps: x"])])
+    check(len(tab) == 4 and tab[2].startswith("| 1 | 1/1 |") and tab[2].endswith("| pass |") and "tps: x" in tab[3],
+          "summary table: one row per step with the stop rules")
+    m, _ = C.measured_world_hour_usd([{"event": "end", "kind": "capacity", "cell": "w1__capW1", "status": "done",
+                                       "usd": 0.5, "length_days": 1}], kind="capacity")
+    check(abs(m - 1.5) < 1e-9 and C.measured_world_hour_usd([], kind="capacity")[0] is None,
+          "measured cost per world-hour of the ramp's finished worlds ($0.50 per 1/3 h = $1.50)")
+
+
+# --------------------------------------------------------------------------------------------- paths, observers file
+def test_paths() -> None:
+    print("paths in records relative to BENCH (public-release audit), the observers file")
+    import relpaths as RP
+    import conditions as CO
+    home = str(Path.home())
+    b = str(BENCH)
+    check(RP.rec_path(f"{b}/research/x.json") == "research/x.json" and RP.rec_path(b) == "."
+          and RP.rec_path("/opt/homebrew/bin/java") == "/opt/homebrew/bin/java" and RP.rec_path("rel/x") == "rel/x"
+          and RP.rec_path(None) is None, "rec_path: BENCH-relative; system paths and relative paths unchanged")
+    if b.startswith(home + "/"):
+        out = RP.rec_path(f"{home}/Documents/runs/x")
+        check(not out.startswith("/") and home not in out and (BENCH / out).resolve() == Path(f"{home}/Documents/runs/x"),
+              f"a home path outside BENCH: relative to BENCH ({out}), no user name")
+    obj = {"a": f"{b}/server/world_pool/m1/w0001", "b": [f"{b}/x", 3, None], f"{b}/key": "v",
+           "msg": f"could not read {b}/tree/settings.js", "uri": Path(f"{b}/tree/settings.js").as_uri(),
+           "sys": "/usr/bin/env", "n": 1.5}
+    r = RP.relativize(obj)
+    check(r["a"] == "server/world_pool/m1/w0001" and r["b"] == ["x", 3, None] and "key" in r
+          and home not in json.dumps(r) and r["sys"] == "/usr/bin/env" and r["n"] == 1.5 and not RP.home_paths(r),
+          f"relativize: paths, keys, texts and file:// URIs lose the home folder ({RP.home_paths(r)[:2]})")
+    check(RP.scrub_text(f"cd {home}/x && ls") == "cd ~/x && ls" and RP.home_in_text(f"{home}/a")
+          and not RP.home_in_text("~/a"), "scrub_text: the home folder as ~ in log lines")
+    got = []
+    w = RP.relativizing(lambda path, o: got.append(o))
+    check(RP.relativizing(w) is w, "relativizing() is idempotent")
+    src = {"p": f"{b}/research/optimization/overnight/runs/x/worlds/w1__base/profiles_named/agent_01.json"}
+    w(Path("/nowhere/m.json"), src)
+    check(got[0]["p"] == "research/optimization/overnight/runs/x/worlds/w1__base/profiles_named/agent_01.json"
+          and src["p"].startswith(b), f"the writer writes BENCH-relative paths, the object passed in is unchanged {got}")
+    e = CO.embedding_cache_state(BENCH / "mindcraft-ce")
+    check(e["dir"] == "mindcraft-ce/bots/_embedding_cache", f"embedding_cache_state: the dir relative to BENCH ({e['dir']})")
+    with tempfile.TemporaryDirectory() as td:
+        import run_world as RW
+        srv = Path(td) / "server_work"
+        rec = Path(td) / "worlds" / "w1__base" / "recorder"
+        srv.mkdir()
+        rec.mkdir(parents=True)
+        cfg = RW.recorder_config("w1__base", 7, rec, ["Emily"], RW.DEFAULT_SETUP, {}, [], base_dir=srv)
+        od = cfg["output"]["dir"]
+        check(od == "../worlds/w1__base/recorder" and (srv / od).resolve() == rec.resolve(),
+              f"recorder output.dir relative to the Paper working directory, where the plugin opens it ({od})")
+        slot2 = Path(td) / "slots" / "s2" / "server_work"
+        slot2.mkdir(parents=True)
+        od2 = RW.recorder_config("w1__base", 7, rec, ["Emily"], RW.DEFAULT_SETUP, {}, [], base_dir=slot2)["output"]["dir"]
+        check((slot2 / od2).resolve() == rec.resolve() and not od2.startswith("/"), f"... also from a slot's Paper copy ({od2})")
+    ms = CO.machine_state()
+    txt = json.dumps(ms)
+    check("top_cpu_processes" not in ms and set(ms) == {"os", "loadavg", "cpu", "memory", "memory_pressure_level",
+                                                         "bench_processes", "other_paper_servers"}
+          and set(ms["bench_processes"]) == {"paper_java", "mindcraft_node"} and home not in txt and "/Applications" not in txt,
+          f"machine_state: aggregate numbers only, no process names but the bench's own ({sorted(ms)})")
+    # the observers file
+    with tempfile.TemporaryDirectory() as td:
+        f = Path(td) / "local_observers.json"
+        check(C.load_observers_file(f) == ([], []), "a missing observers file: no observer, no error")
+        f.write_text(json.dumps({"_comment": "x", "observers": ["Watcher", "Watcher", "Spy_2"]}))
+        check(C.load_observers_file(f) == (["Watcher", "Spy_2"], []), "observers file: names, duplicates dropped")
+        f.write_text(json.dumps({"observers": ["agent_01"]}))
+        check(C.load_observers_file(f)[1], "observers file: agent_NN refused")
+        f.write_text("{")
+        check(C.load_observers_file(f)[1], "observers file: bad JSON is a problem")
+    for bad in ("/abs/local_observers.json", "", 5):
+        errs = vc(dict(CYCLE, recorder={"observers_file": bad}))[1]
+        check(any("observers_file" in e for e in errs), f"recorder.observers_file {bad!r} refused (must be relative to BENCH)")
+    check(not vc(dict(CYCLE, recorder={"observers_file": "research/optimization/overnight/campaigns/local_observers.json"}))[1],
+          "recorder.observers_file relative to BENCH is valid")
+
+
 if __name__ == "__main__":
     test_schema()
     test_order()
@@ -772,5 +1089,8 @@ if __name__ == "__main__":
     test_names()
     test_clock()
     test_detectors()
+    test_parallel()
+    test_capacity()
+    test_paths()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     sys.exit(1 if FAILS else 0)

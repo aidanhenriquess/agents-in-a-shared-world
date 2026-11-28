@@ -73,7 +73,7 @@ Unchanged from the template unless you say otherwise:
 - start at sunrise;
 - vanilla rules: keepInventory off, PvP on, the night passes only when every player sleeps.
 
-No humans in the world. Your hidden spectator account (<observer>) is the only exception.
+No humans in the world. Your hidden spectator account (its name is in the git-ignored `campaigns/local_observers.json`) is the only exception.
 
 **Open:** confirm these, or change any before the first real world. They are the remaining parts of Q39 and Q66.
 
@@ -153,7 +153,7 @@ Status is as of 2026-11-27.
    - stop by game day;
    - halt on error;
    - 10 agents.
-2. A free mock check, then one short test world with Haiku while you watch as <observer>.
+2. A free mock check, then one short test world with Haiku (`campaigns/test_world.json`) while you watch as the hidden spectator.
 3. Restart the Mac (swap is at 23.5 GB).
 4. Measure the disk use and the cost of the first 10-day world. Then confirm the projection.
 5. Freeze `MORAL_FRAMEWORK.md` v1 before looking at main-run data.

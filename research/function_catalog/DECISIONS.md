@@ -213,3 +213,27 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
 - **Humans:** none in the worlds, apart from the hidden observer <observer>. A human player is possible future work.
 - **Q65 (a):** the memory-summary prompt's "You are a minecraft bot" wording must go (agents aren't told they are bots). **Q65 (b)** is moot: there are no examples.
 - **Moot under this design (removed from QUESTIONS.md):** Q2 (hidden aliases for old command names; superseded by the mechanics-only renames, Q69), Q46 (splitting `extended_commands` to tell conditions apart; there is one condition), Q49 (embedding cache; no embedding model), Q53 (Qwen sampling), Q54 (examples per prompt; none), Q58 (old-setup arms). Q15 (fighting back when hit) is folded into Q70.
+
+## Decided 2026-11-28: answers to Q67-Q72 and the release questions
+- **Q67 names:** agents may know every player.
+  - Nearby players show with their names ("Player: Name"; no "Bot" label).
+  - A command lists everyone online, like Minecraft's Tab list.
+  - Join and leave messages behave as in vanilla.
+  - The spawn ring widens to radius 120.
+- **Q68 prompt:** the draft in `research/AGENT_VIEW_DRAFT.md` §2, including "This is a Minecraft world." No extra sentence about writing code; the code command is in the command list.
+- **Q69 commands:** the renames and removals in AGENT_VIEW_DRAFT §3 are accepted. `!searchWiki` is removed: `!getCraftingPlan` gives exact offline recipes for this version, the live wiki would bring outside knowledge and changing content, and a wiki in the cached prompt would add about 20-60% to the cost per decision and steer behaviour.
+- **Q70 modes:** as in §4, with mechanics names. Nothing automatic hits a player or touches others' things.
+- **Q71 errors:** as in STUDY_DESIGN §7, except running on battery is not an error (sleep still is, and so is a battery below 10%). Agent restarts stay errors; their causes are to be found and fixed before the main run.
+- **World setup (Q39, Q66):** ring radius 120, border 512, easy, sunrise, keepInventory off, PvP on, sleeping 100%.
+- **Q72 (f):** offline model coders checked against a human-coded gold set, with names replaced by codes. (a)-(e) still open.
+- **Code-writing (Q19, Q24, Q18 reversed):** agents may write their own code (Mindcraft's code action, renamed neutrally). It needs neutral coding instructions and function names, logging of every piece of code, and an OS sandbox (rec `sandbox-exec`, tested earlier).
+- **Q51:** memory summaries every 10 turns (`summary_chunk_size` 10, `max_messages` 20), measured in the test world.
+- **Q37:** build running several worlds at once, then a ramp test (1 in-game day per world, more worlds at a time until a limit) after the user frees RAM.
+- **Accepted as recommended:** Q55 (report only), Q14, Q3, Q48, Q57, Q60 (lazy loading stays on), Q42 (old Stage B results kept as a labelled "v1" baseline). Q61 (stuck in own hole): to be measured in the Haiku logs and fixed if common. Q50 closed (no humans play).
+- **Public release:**
+  - **(9)** Keep the commit history: a scrubbed rewrite of the history (noreply email; paths, IDs and personal items removed in every past version; raw logs and vendored Mindcraft copies dropped) goes into a new public repo. Every commit is re-scanned before publishing. The private repo stays untouched.
+  - **(10)** Mindcraft as a patch file.
+  - **(11)** Raw logs stay out of the public repo for now.
+  - **(12)** `<observer>` is not shown.
+  - **(13)** The repo gets a new name.
+  - **(8)** Licences: explained, awaiting the answer.

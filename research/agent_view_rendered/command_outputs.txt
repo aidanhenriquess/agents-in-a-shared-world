@@ -1,0 +1,33 @@
+===== !stats =====
+
+STATS
+- Position: x: 10.50, y: 64.00, z: -3.50
+- Gamemode: survival
+- Health: 20 / 20
+- Hunger: 20 / 20
+- Biome: plains
+- Weather: Clear
+- Time: Morning (tick 1200 of 24000)
+- Current Action: Idle
+
+
+===== !entities =====
+
+NEARBY_ENTITIES
+- Player: Sofia
+- Player: Kenji
+- entities: 1 cow(s)
+
+===== !modes =====
+Modes:
+- auto_escape_hazards(ON): With the head in water, hold jump. With sand or gravel above the head, move 2 blocks away. In fire or lava, place a water bucket from the inventory, else go to water within 20 blocks, else move 5 blocks away. After damage that leaves health below 5, move 20 blocks away. Interrupts any command.
+- unstuck(ON): When a running command reaches no new block and digs nothing for 20 s, move 3 blocks away (at most 15 s). Interrupts any command.
+- auto_move_from_monsters(OFF): Move away from hostile monsters within 16 blocks (to 24 blocks); hit one that comes within 3 blocks. Interrupts any command.
+- auto_hit_monsters(ON): Hit the nearest hostile monster within 8 blocks with the best weapon in the inventory, until none is within 8 blocks. Interrupts any command.
+- auto_hit_animals(OFF): When idle, hit an adult chicken, cow, mooshroom, pig, rabbit or sheep within 8 blocks until it dies, then pick up dropped items nearby.
+- auto_pickup_items(OFF): When idle, walk to dropped items within 8 blocks (seen for 2 s) and pick them up.
+- torch_placing(ON): When idle, with a torch in the inventory and no torch within 6 blocks, place a torch where you stand.
+- auto_step_from_players(OFF): When idle and a player is within 0.5 blocks, step away from them.
+- idle_staring(ON): When idle, look at the nearest entity within 10 blocks, or in a random direction.
+===== !listPlayers =====
+Players online (4): Emily, Kenji, Mateo, Sofia

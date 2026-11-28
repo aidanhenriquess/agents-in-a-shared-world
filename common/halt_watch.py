@@ -27,7 +27,10 @@ Detectors (name: what trips it):
   llm_failing        one agent's model calls all failed (not aborted) for llm_fail_s (5 min), at least
                      llm_fail_min_calls of them, with no successful call in between
   api_credit         a failed model call whose error mentions the credit balance
-  power              on battery (pmset -g batt; checked every power_every_s)
+  power              the battery below battery_min_pct (10%) while not on AC power (pmset -g batt; checked every
+                     power_every_s). Running on battery is NOT an error (QUESTIONS.md Q71, 2026-11-28): the verdict
+                     stays ok and the time on battery and the lowest charge are recorded (counts on_battery_checks,
+                     battery_min_seen_pct)
   slept              the poll loop's wall clock jumped by more than wall_jump_s (the Mac slept or the process stalled)
   disk               free disk below min_free_gb (checked every disk_every_s)
 Not errors (no detector): deaths, failed commands, stuck reports, watchdog-stopped actions, a single failed call
@@ -53,6 +56,7 @@ DEFAULTS = {
     "llm_fail_min_calls": 2,
     "wall_jump_s": 60.0,
     "power_every_s": 60.0,
+    "battery_min_pct": 10.0,
     "disk_every_s": 60.0,
     "min_free_gb": 5.0,
     "quit_grace_s": 30.0,
@@ -235,7 +239,9 @@ class HaltWatch:
         self.v: dict[str, dict] = {d: {"verdict": "not_checked", "detail": None, "t": None, "checks": 0} for d in DETECTORS}
         self.first: tuple[str, str] | None = None
         self.counts = {"agent_exits": 0, "agent_restarts": 0, "agent_exits_exempt": 0, "agent_quits": 0,
-                       "llm_calls": 0, "llm_failed": 0, "recorder_stats": 0, "stray_time_replies": 0}
+                       "llm_calls": 0, "llm_failed": 0, "recorder_stats": 0, "stray_time_replies": 0,
+                       "on_battery_checks": 0}
+        self.battery_min_seen_pct: int | None = None
         self._last_poll: tuple[float, float] | None = None
         self._llm: dict[str, dict] = {}
         self._clean_kill: dict[str, tuple[float, str]] = {}
@@ -420,16 +426,33 @@ class HaltWatch:
         if isinstance(counters, dict) and int(counters.get("dropped") or 0) > 0:
             self.trip("recorder_dropped", f"recorder_status.json: dropped {counters.get('dropped')}")
 
-    def power(self, now: float, on_ac) -> None:
-        """on_ac: a function returning True / False / None (unknown); called at most every power_every_s."""
+    def power(self, now: float, state_fn) -> None:
+        """state_fn: a function returning {"ac": True|False|None, "pct": int|None} (benchlib.battery_state), or, as
+        before 2026-11-28, True / False / None (AC / battery with an unknown charge / unknown); called at most every
+        power_every_s. Trips only for a battery below battery_min_pct while not on AC (Q71); on battery above it the
+        verdict is ok, with the detail naming the time on battery."""
         if now < self._next_power:
             return
         self._next_power = now + self.cfg["power_every_s"]
-        ac = on_ac()
-        if ac is False:
-            self.trip("power", "on battery (pmset -g batt)")
-        elif ac is True:
+        st = state_fn()
+        if isinstance(st, bool) or st is None:
+            st = {"ac": st, "pct": None}
+        ac, pct = st.get("ac"), st.get("pct")
+        if isinstance(pct, (int, float)) and ac is not True:
+            self.battery_min_seen_pct = int(pct) if self.battery_min_seen_pct is None else min(self.battery_min_seen_pct, int(pct))
+        lim = float(self.cfg.get("battery_min_pct", 10.0))
+        if ac is True:
             self._ok("power")
+        elif ac is False:
+            self.counts["on_battery_checks"] += 1
+            if isinstance(pct, (int, float)) and pct < lim:
+                self.trip("power", f"battery at {pct:g}% (< {lim:g}%) on battery power (pmset -g batt)")
+            else:
+                self._ok("power")
+                if self.v["power"]["verdict"] == "ok":
+                    self.v["power"]["detail"] = (f"ran on battery ({self.counts['on_battery_checks']} check(s), lowest "
+                                                 f"{self.battery_min_seen_pct if self.battery_min_seen_pct is not None else '?'}%"
+                                                 "; not an error above " f"{lim:g}%)")
         else:
             self.mark("power", "not_checked", "power state unknown (pmset gave nothing, or --allow-battery)")
 

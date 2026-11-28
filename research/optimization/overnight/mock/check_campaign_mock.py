@@ -22,6 +22,17 @@ advanced N x 24000 ticks since the agents started; every detector has a verdict 
 from common/names.json (run_meta agents with gender_cue and group, names_file_sha256 of the pinned copy, the observer
 never drawn) are the in-game usernames (recorder joins, mindcraft/<name>.jsonl, bots/<name>, the recorder's name
 gate); the viewer indexes the named logs; the fake API saw only the fake key.
+scenario parallel (2026-11-28, parallel.worlds 2): two worlds run at once in runner slots 1 and 2 (own ports, Paper
+copy, tree copy, recorder output); one agent of the slot-1 world is killed: that world is excluded (agent_exit), the
+other is stopped within seconds and excluded as stopped_by_halt (not an error; the policy in the ledger and the halt
+record); exit 5 with the halt line naming only the failed world; the resume runs the two freed cycle slots on the next
+pool worlds at once and ends with max_worlds (exit 0). Every record (run_meta, configs, kit_step, state, ledger, logs,
+stdout) is free of the home folder; the recorder's output.dir is relative and the events landed in the run folder;
+the observer came from the observers file; the Paper lock was released.
+scenario capacity (--plan capacity, ramp W=1,2): the cost estimate is printed before anything starts; step W=1 runs one
+world, W=2 two at once; every world has TPS, decisions per agent-hour, latency and cost; the machine samples, the
+capacity_step records, capacity_end and capacity_summary.md; nothing excluded; what the default rules would say about
+the mock's numbers (information only: the mock machine is under memory pressure).
 """
 from __future__ import annotations
 
@@ -265,7 +276,7 @@ def main_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
     check(len(ids) == 2 and all(len(v) == 2 for v in ids.values()) and len(set().union(*ids.values())) == 4,
           f"condition_ids: one per condition and world seed (the seed is part of conditions.world) {ids}")
     check(pub_chat > 0 and whispers > 0 and all(cmds.get(x, 0) > 0 for x in
-          ("!sendMessage", "!givePlayer", "!putInChest", "!takeFromChest", "!craftRecipe")),
+          ("!sendMessage", "!dropItem", "!moveToContainerAt", "!moveFromContainerAt", "!craftRecipe")),
           f"the social script ran: {pub_chat} public chat lines from !sendMessage(\"all\"), {whispers} whispers recorded, "
           f"commands {dict(sorted((k, v) for k, v in cmds.items() if k))}")
     for cell, (c, d, m, e) in metas.items():
@@ -466,6 +477,194 @@ def cycle_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
     check(not owner.exists() or "campaign-mock-validate" not in owner.read_text(), "the Paper lock was released")
 
 
+def home_audit(out: Path, label: str) -> None:
+    """No home folder in the kit's records and logs of a run (relpaths; research/PUBLIC_RELEASE.md audit). The
+    recorder plugin's own stream_start.config_path (Java getAbsolutePath) is reported, not failed (recorder builder)."""
+    sys.path.insert(0, str(BENCH / "common"))
+    import relpaths as RP
+    home = str(Path.home())
+    bad: list[str] = []
+    plugin_only: list[str] = []
+    skip_dirs = {"tree", "server_work", "world_final", "bots", "slots", "jars", "_set_aside", "profiles_used",
+                 "profiles_named", "flashback", "tree_info", "checks", "node_modules"}
+    for f in sorted(out.rglob("*")):
+        if not f.is_file() or set(f.relative_to(out).parts[:-1]) & skip_dirs or f.suffix in (".gz", ".jar", ".flashback") \
+                or f.name == "checks.txt":   # this checker's own output (being written now)
+            continue
+        if f.stat().st_size > 50 << 20:
+            continue
+        try:
+            txt = f.read_text(errors="replace")
+        except OSError:
+            continue
+        if home not in txt:
+            continue
+        if f.name == "events.jsonl":
+            lines = [ln for ln in txt.splitlines() if home in ln]
+            if all('"stream_start"' in ln for ln in lines):
+                plugin_only.append(str(f.relative_to(out)))
+                continue
+        if f.name in ("server_console.log", "mindcraft_console.log", "mock_api_console.log"):
+            plugin_only.append(str(f.relative_to(out)) + " (third-party output)")
+            continue
+        bad.append(str(f.relative_to(out)))
+    check(not bad, f"{label}: no home folder in the kit's records and logs ({len(bad)} file(s): {bad[:6]})")
+    if plugin_only:
+        print(f"  info {label}: the home folder is still in {len(plugin_only)} file(s) written by others: "
+              f"{plugin_only[:4]} (McRec stream_start.config_path / third-party console output)")
+    for m in sorted(out.glob("worlds/*/run_meta.json")):
+        try:
+            hp = RP.home_paths(json.loads(m.read_text()))
+        except ValueError:
+            hp = [("parse", "error")]
+        if hp:
+            check(False, f"{m.parent.name}: run_meta.json fields with the home folder {hp[:3]}")
+
+
+def _world_meta(out: Path, run_dir: str | None) -> dict:
+    try:
+        return json.loads((out / str(run_dir) / "run_meta.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _overlap(recs: list[dict], a: str, b: str, batch: int) -> bool:
+    """Both cells started before either ended (in ledger order)."""
+    idx = {(r.get("cell"), r.get("event")): i for i, r in enumerate(recs) if r.get("batch") == batch}
+    try:
+        return max(idx[(a, "start")], idx[(b, "start")]) < min(idx[(a, "end")], idx[(b, "end")])
+    except KeyError:
+        return False
+
+
+def parallel_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
+    led = C.ledger_read(out / "campaign_ledger.jsonl")
+    try:
+        rc1 = int((out / "exit_code_first.txt").read_text().strip())
+    except (OSError, ValueError):
+        rc1 = None
+    so1 = (out / "overnight_stdout.txt").read_text(errors="replace")
+    killed = (out / "killed.txt").read_text() if (out / "killed.txt").exists() else ""
+    check(rc1 == 5 and rc == 0, f"first session exit 5 (halted), the resume exit 0 (rc {rc1}, {rc})")
+    starts1 = [r for r in led if r.get("event") == "start" and r.get("batch") == 1]
+    ends1 = [r for r in led if r.get("event") == "end" and r.get("batch") == 1]
+    check(len(starts1) == 2 and sorted(r.get("runner_slot") for r in starts1) == [1, 2]
+          and len({r.get("mc_port") for r in starts1}) == 2 and len({r.get("mindserver_port") for r in starts1}) == 2
+          and [r.get("slot") for r in starts1] == [0, 1] and all(r.get("parallel_worlds") == 2 for r in starts1)
+          and _overlap(led, starts1[0]["cell"], starts1[1]["cell"], 1),
+          f"batch 1: two worlds at once in runner slots 1 and 2 with their own ports "
+          f"{[(r.get('cell'), r.get('runner_slot'), r.get('mc_port'), r.get('mindserver_port')) for r in starts1]}")
+    by = {r["cell"]: r for r in ends1}
+    err = [r for r in ends1 if r.get("status") == "excluded" and not r.get("stopped_by_halt")]
+    sbh = [r for r in ends1 if r.get("stopped_by_halt")]
+    check(len(err) == 1 and len(sbh) == 1 and err[0].get("runner_slot") == 1 and "agent_exit" in str(err[0].get("exclude_reason"))
+          and err[0]["cell"] in killed,
+          f"the killed world (runner slot 1) is excluded for agent_exit: {[(r['cell'], r.get('exclude_reason', '')[:80]) for r in err]}")
+    if sbh:
+        s0 = sbh[0]
+        m = _world_meta(out, s0.get("run_dir"))
+        check(s0.get("status") == "excluded" and s0.get("stop_reason") == "stopped_by_halt"
+              and s0.get("exclusion_policy") == C.STOPPED_BY_HALT_POLICY and err and err[0]["cell"] in str(s0.get("halted_by"))
+              and m.get("status") == "stopped: stopped_by_halt" and m.get("excluded") is True
+              and str(m.get("exclude_reason", "")).startswith("stopped_by_halt") and not C.tripped(m)
+              and (out / str(s0.get("run_dir")) / "EXCLUDED").exists(),
+              f"{s0['cell']}: stopped because the other world failed: excluded as stopped_by_halt (no detector of its own "
+              f"tripped; the policy recorded) {s0.get('halted_by', '')[:100]}")
+        me = _world_meta(out, err[0].get("run_dir")) if err else {}
+        t_err = ((me.get("halt") or {}).get("verdicts") or {}).get("agent_exit", {}).get("t")
+        t_sbh = m.get("t_stop_begin")
+        check(isinstance(t_err, (int, float)) and isinstance(t_sbh, (int, float)) and 0 <= t_sbh - t_err < 30,
+              f"the other world stopped {None if not (t_err and t_sbh) else round(t_sbh - t_err, 1)} s after the trip "
+              "(the HALT_TRIP line, not the failed world's whole shutdown)")
+    hl = [r for r in led if r.get("event") == "halt"]
+    check(len(hl) == 1 and hl[0].get("halted_by") == (err[0]["cell"] if err else None)
+          and hl[0].get("stopped_by_halt") == [r["cell"] for r in sbh]
+          and hl[0].get("stopped_by_halt_policy") == C.STOPPED_BY_HALT_POLICY and hl[0].get("parallel_worlds") == 2,
+          f"the halt record: halted_by, stopped_by_halt, the policy {[(r.get('halted_by'), r.get('stopped_by_halt')) for r in hl]}")
+    halt_lines = [ln for ln in so1.splitlines() if ln.startswith("CAMPAIGN HALTED: ")]
+    check(len(halt_lines) == 1 and err and err[0]["cell"] in halt_lines[0] and (sbh and sbh[0]["cell"] not in halt_lines[0])
+          and "agent_exit" in halt_lines[0] and str(Path.home()) not in halt_lines[0] and "--resume" in halt_lines[0],
+          f"the halt line names only the failed world, no home folder: {halt_lines[0][:200] if halt_lines else None}")
+    starts2 = [r for r in led if r.get("event") == "start" and r.get("batch") == 2]
+    ends2 = [r for r in led if r.get("event") == "end" and r.get("batch") == 2]
+    pw = WP.pool_worlds(BENCH / "server" / "world_pool" / camp["pool"])
+    check([(r.get("world_id"), r.get("slot")) for r in starts2] == [(pw[2], 0), (pw[3], 1)]
+          and [r.get("length_days") for r in starts2] == camp["lengths_cycle"][:2]
+          and all(r.get("status") == "done" for r in ends2) and len(ends2) == 2
+          and _overlap(led, starts2[0]["cell"], starts2[1]["cell"], 2),
+          f"resume: the freed cycle slots 0 and 1 go to {pw[2:4]} at once, both done "
+          f"{[(r.get('world_id'), r.get('slot'), r.get('status')) for r in starts2 + ends2]}")
+    ce = [r for r in led if r.get("event") == "campaign_end"]
+    check(len(ce) == 1 and ce[0].get("reason") == "max_worlds" and ce[0].get("done") == 2 and ce[0].get("excluded") == 2,
+          f"campaign_end max_worlds: 2 done, 2 excluded {[(r.get('reason'), r.get('done'), r.get('excluded')) for r in ce]}")
+    obs = json.loads((out / "observers.json").read_text()).get("observers")
+    for r in ends1 + ends2:
+        m = _world_meta(out, r.get("run_dir"))
+        d = out / str(r.get("run_dir"))
+        rc_ = (m.get("recorder") or {})
+        od = ((rc_.get("config") or {}).get("output") or {}).get("dir") or ""
+        sd = ((m.get("config_snapshot") or {}).get("server") or {}).get("properties", {}).get("server-port")
+        check(not od.startswith("/") and rc_.get("config_path") == "recorder/mcrec_config.yml"
+              and (d / "recorder" / "events.jsonl").exists() and not str(m.get("plan", {}).get("world", "/")).startswith("/")
+              and str(sd) == str(next(x.get("mc_port") for x in starts1 + starts2 if x["cell"] == r["cell"]))
+              and (m.get("settings_json") or {}).get("observer_names") == obs
+              and obs[0] in (((rc_.get("config") or {}).get("observers") or {}).get("names") or [])
+              and (m.get("world") or {}).get("seeds_agree") is True,
+              f"{r['cell']}: recorder output.dir relative ({od}), events in the run folder, plan.world relative, "
+              f"Paper on its slot's port {sd}, the observer {obs} from the observers file, seeds agree")
+    sj = json.loads((out / "slots.json").read_text()) if (out / "slots.json").exists() else {}
+    check(sj.get("worlds_at_once") == 2 and len(sj.get("slots") or []) == 2 and (out / "slots" / "s2" / "tree" / "main.js").exists(),
+          "slots.json and slot 2's own tree copy")
+    home_audit(out, "parallel")
+    check(stats.get("key_bad", 1) == 0 and stats.get("key_ok", 0) > 0, f"fake API: only the fake key ({stats.get('key_ok')} requests)")
+    owner = (BENCH / ".paper_lock" / "owner")
+    check(not owner.exists() or "campaign-mock-validate" not in owner.read_text(), "the Paper lock was released")
+
+
+def capacity_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
+    led = C.ledger_read(out / "campaign_ledger.jsonl")
+    so = (out / "overnight_stdout.txt").read_text(errors="replace")
+    check(rc == 0, f"capacity ramp exit 0 (rc {rc})")
+    i_cost, i_start = so.find("COST ESTIMATE"), so.find("### START")
+    check(0 <= i_cost < i_start and "W_max(W_max+1)/2" in so[:i_start],
+          "the cost estimate (with its formula) was printed before the first world started")
+    steps = [r for r in led if r.get("event") == "capacity_step"]
+    check([s.get("w") for s in steps] == [1, 2], f"steps W=1 and W=2 were measured {[s.get('w') for s in steps]}")
+    st = [r for r in led if r.get("event") == "start" and r.get("kind") == "capacity"]
+    w2 = [r for r in st if r.get("w") == 2]
+    check(len(st) == 3 and len(w2) == 2 and sorted(r.get("runner_slot") for r in w2) == [1, 2]
+          and len({r.get("mc_port") for r in w2}) == 2 and _overlap(led, w2[0]["cell"], w2[1]["cell"], w2[0]["batch"]),
+          f"W=2 ran two worlds at once in runner slots 1 and 2 {[(r.get('cell'), r.get('runner_slot'), r.get('mc_port')) for r in st]}")
+    for s in steps:
+        ws = s.get("worlds") or []
+        check(len(ws) == s["w"] and all(x.get("status") == "done" and isinstance(x.get("tps"), (int, float))
+                                        and 15 < x["tps"] < 21 and (x.get("decisions") or 0) > 0 and (x.get("dpah") or 0) > 0
+                                        and (x.get("calls") or 0) > 0 and x.get("p50_latency_s") is not None for x in ws)
+              and (s.get("machine") or {}).get("samples", 0) > 0 and (s.get("machine") or {}).get("cpu_mean") is not None
+              and (s.get("machine") or {}).get("swap_start_gb") is not None and (out / s.get("machine_csv", "x")).exists(),
+              f"W={s['w']}: per world TPS {[round(x.get('tps') or 0, 2) for x in ws]}, decisions/agent-hour "
+              f"{[round(x.get('dpah') or 0) for x in ws]}, calls {[x.get('calls') for x in ws]}; machine "
+              f"cpu {round((s.get('machine') or {}).get('cpu_mean') or 0)}% swap {(s.get('machine') or {}).get('swap_start_gb')} GB "
+              f"pressure {(s.get('machine') or {}).get('pressure_counts')}; ${s.get('usd', 0):.4f}; stop rules {s.get('stop_reasons')}")
+    ce = [r for r in led if r.get("event") == "capacity_end"]
+    check(len(ce) == 1 and ce[0].get("reason") in ("ramp_max", "limit") and ce[0].get("recommended_w") in (1, 2)
+          and ce[0].get("rules", {}).get("pressure_levels") == [4],
+          f"capacity_end {[(r.get('reason'), r.get('recommended_w')) for r in ce]} with the rules used")
+    md = (out / "capacity_summary.md").read_text() if (out / "capacity_summary.md").exists() else ""
+    check("| 1 | 1/1 |" in md and "| 2 | 2/2 |" in md and "MOCK" in md, "capacity_summary.md has a row per step")
+    check(not list(out.glob("worlds/*/EXCLUDED")) and all(
+        (_world_meta(out, r.get("run_dir")).get("halt") or {}).get("enforced") is False
+        for r in led if r.get("event") == "end" and r.get("kind") == "capacity"),
+        "nothing excluded; the detectors only recorded (no --halt-on-error)")
+    rules, _ = C.capacity_rules()
+    base = steps[0] if steps else None
+    for s in steps:
+        print(f"  info W={s['w']}: with the default rules the verdict would be: "
+              f"{C.capacity_verdict(s, base if s is not base else None, rules) or 'pass'}")
+    home_audit(out, "capacity")
+    check(stats.get("key_bad", 1) == 0 and stats.get("key_ok", 0) > 0, f"fake API: only the fake key ({stats.get('key_ok')} requests)")
+
+
 def main() -> int:
     scenario, out, cfile, sfile, rc = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), int(sys.argv[5])
     camp = json.loads(cfile.read_text())
@@ -474,7 +673,9 @@ def main() -> int:
     except (OSError, ValueError):
         stats = {}
     key = os.environ.get("CHECK_FAKE_KEY", "")
-    print(f"== checks: {scenario} ({out})")
+    sys.path.insert(0, str(BENCH / "common"))
+    import relpaths as _RP
+    print(f"== checks: {scenario} ({_RP.scrub_text(str(out))})")
     if scenario == "main":
         main_checks(out, camp, stats, rc)
     elif scenario == "budget":
@@ -483,6 +684,10 @@ def main() -> int:
         key_leak_checks(out, camp, rc, key)
     elif scenario == "cycle":
         cycle_checks(out, camp, stats, rc)
+    elif scenario == "parallel":
+        parallel_checks(out, camp, stats, rc)
+    elif scenario == "capacity":
+        capacity_checks(out, camp, stats, rc)
     else:
         sys.exit(f"unknown scenario {scenario}")
     print(f"== {scenario}: {'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}" + (f" ({len(SKIPS)} skipped)" if SKIPS else ""))

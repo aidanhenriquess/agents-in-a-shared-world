@@ -31,6 +31,12 @@ An API model with "embedding": null in api_models.json (haiku55_high_cache_noex 
 embedding block; its steps use no LM Studio at all, and a plan made only of such models runs no lms command, sends no
 request to LM Studio and does not need it running. "on_settings" in a model entry adds Mindcraft settings to that
 model's ON-arm steps (conversation_examples "none" / "fixed" for those two).
+
+Campaigns (README.md "Campaign mode"): --plan campaign --campaign <file>; a cycle campaign with "parallel": {"worlds": W}
+runs up to W worlds at once (runner slots with their own Paper copy, tree copy and ports, one BENCH/.paper_lock, budget
+reservations, any error stops every running world: the others are excluded as stopped_by_halt). --plan capacity
+--campaign <file> is the ramp test (W = 1, 2, ... worlds at once, 1 in-game day each, until a stop rule; README.md
+"Capacity ramp"). Records and logs hold no home folder (common/relpaths.py).
 """
 from __future__ import annotations
 
@@ -41,6 +47,7 @@ import datetime as dt
 import json
 import math
 import os
+import queue
 import re
 import shlex
 import shutil
@@ -59,7 +66,7 @@ REPO = BENCH / "mindcraft-ce"
 PRE_TIER1_TREE = HERE.parent / "baseline_pre_tier1" / "tree"  # durable pre-Tier-1 copy (its settings.js keys)
 LAT = HERE.parent / "latency_scripts"
 sys.path.insert(0, str(BENCH / "common"))
-from benchlib import WORLD_DIRS, lms_bin as bench_lms_bin, load_config, node_version, on_ac_power, resolve_java  # noqa: E402
+from benchlib import WORLD_DIRS, battery_state, lms_bin as bench_lms_bin, load_config, node_version, on_ac_power, resolve_java  # noqa: E402,E501
 import run_health  # noqa: E402  (BENCH/common/run_health.py, read-only use)
 import conditions  # noqa: E402  (BENCH/common/conditions.py: sub-setting rules, OFF-arm baseline, gate check)
 import worldpool  # noqa: E402  (BENCH/common/worldpool.py: pool worlds, seeds)
@@ -67,6 +74,7 @@ import agent_names  # noqa: E402  (BENCH/common/agent_names.py: the agents' name
 import halt_watch  # noqa: E402  (BENCH/common/halt_watch.py: detector thresholds)
 from decisions import DecisionTailer  # noqa: E402  (BENCH/common/decisions.py: decision counts of a running cell)
 from paperlock import PaperLock  # noqa: E402  (BENCH/common/paperlock.py: the shared BENCH/.paper_lock)
+import relpaths  # noqa: E402  (BENCH/common/relpaths.py: no home folder in records and logs)
 sys.path.insert(0, str(HERE))
 import api_kit  # noqa: E402  (this kit: API prices, cost from llm_call records, key handling and scan)
 import campaign  # noqa: E402  (this kit: campaign file, cell order, ledger, budget; pure functions)
@@ -179,8 +187,8 @@ class Log:
 
     def __call__(self, msg: str = "") -> None:
         with self.lock:
-            for line in str(msg).splitlines() or [""]:
-                stamped = f"[{time.strftime('%H:%M:%S')}] {line}"
+            for line in str(msg).splitlines() or [""]:   # the home folder shows as ~ (relpaths.scrub_text)
+                stamped = f"[{time.strftime('%H:%M:%S')}] {relpaths.scrub_text(line)}"
                 print(stamped, flush=True)
                 self.f.write(stamped + "\n")
 
@@ -263,6 +271,20 @@ class Kit:
         self.rate_checked: set = set()        # API models whose smoke trial the rate-limit check has read
         mu = getattr(a, "max_usd", None)
         self.max_usd = 15.0 if mu is None else float(mu)
+        # parallel worlds (campaign parallel.worlds, --plan capacity): runner slots, the shared Paper lock, the halt
+        self._state_lock = threading.RLock()
+        self._halt_lock = threading.Lock()
+        self._prep_lock = threading.Lock()
+        self._lock_mutex = threading.Lock()
+        self._lock_refs = 0
+        self._lock_obj: PaperLock | None = None
+        self.slots: list[dict] = []           # runner slots: {slot, mc_port, mindserver_port, server_dir, tree}
+        self.halt_origin: str | None = None   # the cell whose error (or "campaign") halted the campaign
+        self.halt_pending: dict | None = None  # {"cell", "why"}: a world's detector tripped; its run_cell is still running
+        self.camp_errors: list[str] = []      # further errors after the first (parallel worlds)
+        self.stopped_by_halt: dict[str, str] = {}   # cell -> what halted the campaign while it ran
+        self.cap_stop: str | None = None      # capacity ramp: a live machine limit stops the step's worlds
+        self._api_ready: dict[str, str] = {}  # model -> ident, prepared once for parallel worlds
         self.mock_anthropic = (getattr(a, "mock_anthropic", None) or "").rstrip("/") or None
         if self.mock_anthropic:
             if not self.mock:
@@ -506,9 +528,11 @@ class Kit:
 
     # ---------------------------------------------------------------- state
     def save_state(self) -> None:
-        tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.state, indent=2, default=str))
-        tmp.replace(self.state_path)
+        """state.json, with every path relative to BENCH (relpaths; a resume resolves them again: campaign_file)."""
+        with self._state_lock:
+            tmp = self.state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(relpaths.relativize(self.state), indent=2, default=str))
+            tmp.replace(self.state_path)
 
     def mark(self, step: Step, **kw) -> None:
         rec = self.state["steps"].setdefault(step.name, {})
@@ -517,13 +541,14 @@ class Kit:
 
     # ---------------------------------------------------------------- processes
     def run_proc(self, cmd: list[str], log_path: Path, timeout: float, cwd: Path, env: dict | None = None,
-                 monitor=None, stdin_data: str | None = None) -> int:
+                 monitor=None, stdin_data: str | None = None, line_hook=None) -> int:
         """Run a child in its own session, mirror its output, enforce a timeout. Ctrl-C is forwarded once (SIGINT),
         so bench scripts shut down cleanly; a second Ctrl-C or the timeout escalates to SIGTERM / SIGKILL.
         monitor(): called about every 2 s while the child runs (API trials: errors and cost guard); a returned
         reason stops the child the same clean way as Ctrl-C, and so do 3 monitor exceptions in a row (a guard that
         cannot run must not let the trial go on unguarded). stdin_data: written to the child's stdin, which is then
-        closed (the API key for bench_wrappers.py --key-stdin; never logged)."""
+        closed (the API key for bench_wrappers.py --key-stdin; never logged). line_hook(line): called with every output
+        line (parallel worlds: a HALT_TRIP line stops the other worlds at once). The step log shows the home folder as ~."""
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log(f"$ {' '.join(str(c) for c in cmd)}")
         env = dict(env or os.environ)
@@ -543,8 +568,13 @@ class Kit:
 
             def pump():
                 for line in p.stdout:
-                    lf.write(line)
+                    lf.write(relpaths.scrub_text(line))
                     lf.flush()
+                    if line_hook is not None:
+                        try:
+                            line_hook(line)
+                        except Exception:  # noqa: BLE001
+                            pass
                     if self.a.verbose or line.startswith(("###", "  [", "run folder", "done:", "mindcraft started",
                                                           "server ready", "✗", "PREFLIGHT", "  - ", "health", "[1]", "[2]",
                                                           "[3]", "[4]", "    ✗", "sim:", "model ")):
@@ -600,12 +630,24 @@ class Kit:
                 return 124
             return rc
 
-    def cleanup_processes(self, why: str) -> None:
+    def cleanup_processes(self, why: str, slots: list[dict] | None = None) -> None:
         """Stop only processes that belong to this night's folder (Paper in server_work, Mindcraft in tree, sims in
-        latency/variants). Paper gets SIGTERM, which runs its shutdown hook (saves and stops)."""
+        latency/variants). Paper gets SIGTERM, which runs its shutdown hook (saves and stops). slots: only those runner
+        slots' Paper and Mindcraft (after one of several parallel worlds; the others keep running)."""
         import psutil
         mine = []
-        roots = [str(self.server_dir), str(self.tree), str(self.out / "latency"), str(self.out / "variants")]
+        if slots is not None:
+            roots = [str(s["server_dir"]) for s in slots] + [str(s["tree"]) for s in slots]
+            cmd_roots = [str(s["tree"]) for s in slots]
+        else:   # every slot, also the slot folders of an earlier session (a resume before prepare_slots)
+            sl = list(self.slots or [{"server_dir": self.server_dir, "tree": self.tree}])
+            have = {str(s["server_dir"]) for s in sl}
+            for d in sorted((self.out / "slots").glob("s*")) if (self.out / "slots").is_dir() else []:
+                if str(d / "server_work") not in have:
+                    sl.append({"server_dir": d / "server_work", "tree": d / "tree"})
+            roots = [str(s["server_dir"]) for s in sl] + [str(s["tree"]) for s in sl] + \
+                [str(self.out / "latency"), str(self.out / "variants")]
+            cmd_roots = [r for r in roots if r not in {str(s["server_dir"]) for s in sl}]
         for p in psutil.process_iter(["pid", "name", "cmdline", "username"]):
             if p.pid == os.getpid():
                 continue
@@ -614,7 +656,7 @@ class Kit:
                 cmd = " ".join(p.info["cmdline"] or [])
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 continue
-            if any(cwd == r or cwd.startswith(r + os.sep) for r in roots) or any(r in cmd for r in roots[1:]):
+            if any(cwd == r or cwd.startswith(r + os.sep) for r in roots) or any(r in cmd for r in cmd_roots):
                 if "overnight.py" in cmd or "analyze.py" in cmd:
                     continue
                 mine.append(p)
@@ -736,18 +778,22 @@ class Kit:
 
     # ---------------------------------------------------------------- setup
     def write_cfg(self, name: str, model: str, arm: str, variant: str | None, ident: str,
-                  extra_settings: dict | None = None, server_seed=None, extra_kit: dict | None = None) -> Path:
+                  extra_settings: dict | None = None, server_seed=None, extra_kit: dict | None = None,
+                  slot: dict | None = None) -> Path:
         """The config of one step. Campaign cells add extra_settings (the campaign's base and condition settings,
-        after the arm's), server_seed (the pool world's seed, recorded as conditions.world.seed) and extra_kit."""
+        after the arm's), server_seed (the pool world's seed, recorded as conditions.world.seed) and extra_kit; a
+        parallel world its runner slot (tree copy, Minecraft and MindServer ports). Paths are relative to BENCH (the
+        runners use BENCH / mindcraft.dir; relpaths)."""
         c = copy.deepcopy(self.cfg)
-        c["mindcraft"]["dir"] = str(self.tree)
+        tree = Path(slot["tree"]) if slot else self.tree
+        c["mindcraft"]["dir"] = relpaths.rec_path(tree)
         c["mindcraft"]["settings_overrides"] = self.arm_overrides(arm, variant, model)
         if extra_settings:
             c["mindcraft"]["settings_overrides"].update(copy.deepcopy(extra_settings))
         if server_seed is not None:
             c["server"]["seed"] = worldpool.seed_str(server_seed)
-        c["mindcraft"]["mindserver_port"] = self.a.mindserver_port
-        c["server"]["properties"]["server-port"] = str(self.a.mc_port)
+        c["mindcraft"]["mindserver_port"] = int(slot["mindserver_port"]) if slot else self.a.mindserver_port
+        c["server"]["properties"]["server-port"] = str(slot["mc_port"] if slot else self.a.mc_port)
         c["lmstudio"]["base_url"] = self.base_url
         if self.is_api(model):  # kit-side model entry (api_models.json); bench.config.json has only LM Studio models
             c["models"][model] = copy.deepcopy(self.api["models"][model])
@@ -759,8 +805,9 @@ class Kit:
                 f"embedding model {c['lmstudio']['embedding_model']})" if self.api_embedding(model) else
                 f"N/A: {ident} is an Anthropic API model with no embedding model; LM Studio is not used")
         c["models"][model]["identifier"] = ident
-        c["_kit"] = {"mock": self.mock, "arm": arm, "variant": variant, "tree": str(self.tree), "out": str(self.out),
-                     "tree_source": str(self.state.get("tree_source")), "kit": str(HERE),
+        c["_kit"] = {"mock": self.mock, "arm": arm, "variant": variant, "tree": relpaths.rec_path(tree),
+                     "out": relpaths.rec_path(self.out), "tree_source": relpaths.rec_path(self.state.get("tree_source")),
+                     "kit": relpaths.rec_path(HERE), "runner_slot": slot["slot"] if slot else None,
                      "fix_switches": self.fix_switches() if arm == "off_fixes" else None}
         if self.last_load:
             c["_kit"]["load"] = dict(self.last_load)  # common/conditions.py records it as the LM Studio load flags
@@ -773,7 +820,7 @@ class Kit:
                                 "max_usd": self.max_usd, "pricing": api_kit.pricing_for(ident, self.api)}
         p = self.out / "configs" / f"{name}.json"
         p.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(c, indent=2)
+        text = json.dumps(relpaths.relativize(c), indent=2)
         if self.api_key and self.api_key in text:  # cannot happen (the key is never put in c); checked before writing
             raise RuntimeError(f"config {p.name} would contain the API key; refusing")
         if self.mock and "anthropic.com" in text:
@@ -1252,7 +1299,7 @@ class Kit:
                "api_health_rc": arc, "api_health": amsg, "embedding": dict(self.emb_state), "t_start": t0,
                "t_end": now(), "mock": self.mock}
         if run_dir.exists():
-            (run_dir / "kit_step.json").write_text(json.dumps(rec, indent=2))
+            (run_dir / "kit_step.json").write_text(json.dumps(relpaths.relativize(rec), indent=2))
         if rc == 0 and hrc == 0 and arc == 0:
             return True, f"{hmsg}; {amsg}"
         if smoke and not self.api_halt:
@@ -1320,39 +1367,42 @@ class Kit:
         (info / "manifest_sha256.txt").write_text(man.stdout)
         self.save_state()
 
-    def prepare_server(self) -> None:
+    def prepare_server(self, server_dir: Path | None = None, mc_port: int | None = None) -> None:
+        """A Paper working copy (default server_work; a parallel world's slot has its own) with this kit's port."""
+        sd = Path(server_dir) if server_dir is not None else self.server_dir
+        port = int(mc_port if mc_port is not None else self.a.mc_port)
         src = Path(self.a.server_src).resolve() if self.a.server_src else BENCH / "server" / "live"
         jar = self.cfg["server"]["paper_jar"]
-        if (self.server_dir / jar).exists() and (self.server_dir / "server.properties").exists():
-            self.log(f"server: reusing {self.server_dir}")
+        if (sd / jar).exists() and (sd / "server.properties").exists():
+            self.log(f"server: reusing {sd}")
         else:
-            self.log(f"server: copying Paper files from {src} -> {self.server_dir} (no worlds, no logs)")
-            self.server_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src / jar, self.server_dir / jar)
+            self.log(f"server: copying Paper files from {src} -> {sd} (no worlds, no logs)")
+            sd.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / jar, sd / jar)
             for f in SERVER_FILES:
                 s = src / f
                 if s.is_dir():
-                    shutil.copytree(s, self.server_dir / f, symlinks=True)
+                    shutil.copytree(s, sd / f, symlinks=True)
                 elif s.exists():
-                    shutil.copy2(s, self.server_dir / f)
+                    shutil.copy2(s, sd / f)
         # same server.properties as setup/prepare_server.py writes, with this kit's port
         s = self.cfg["server"]
         props = dict(s["properties"])
-        props.update({"level-seed": str(s["seed"]), "level-name": "world", "server-port": str(self.a.mc_port),
+        props.update({"level-seed": str(s["seed"]), "level-name": "world", "server-port": str(port),
                       "server-ip": "127.0.0.1", "online-mode": "false"})
-        (self.server_dir / "server.properties").write_text(
+        (sd / "server.properties").write_text(
             "# written by research/optimization/overnight (same keys as setup/prepare_server.py) - LOCAL ONLY\n"
             + "".join(f"{k}={v}\n" for k, v in props.items()))
-        bk = self.server_dir / "bukkit.yml"
+        bk = sd / "bukkit.yml"
         if bk.exists():   # setup/prepare_server.py tune_bukkit(): bots log in back-to-back from 127.0.0.1
             bk.write_text(re.sub(r"(connection-throttle:\s*)-?\d+", r"\g<1>-1", bk.read_text()))
-        if not (self.server_dir / "eula.txt").exists() or "eula=true" not in (self.server_dir / "eula.txt").read_text():
-            raise RuntimeError(f"{self.server_dir}/eula.txt missing or not accepted (copy it from {src})")
+        if not (sd / "eula.txt").exists() or "eula=true" not in (sd / "eula.txt").read_text():
+            raise RuntimeError(f"{sd}/eula.txt missing or not accepted (copy it from {src})")
         for d in WORLD_DIRS:
-            if (self.server_dir / d).exists():
-                dest = self.out / "_set_aside" / f"leftover_{d}_{time.strftime('%Y%m%d-%H%M%S')}"
+            if (sd / d).exists():
+                dest = self.out / "_set_aside" / f"leftover_{sd.parent.name}_{d}_{time.strftime('%Y%m%d-%H%M%S')}"
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(self.server_dir / d), str(dest))
+                shutil.move(str(sd / d), str(dest))
                 self.log(f"server: moved leftover world {d} -> {dest}")
 
     def preflight(self) -> bool:
@@ -1409,8 +1459,18 @@ class Kit:
                  " - restart the Mac first (PRE_RUN_CHECKLIST step 1); the summary flags runs that start with swap"))
         except ImportError:
             item("FAIL", "psutil", "missing (use BENCH/.venv/bin/python, as run_all.sh does)")
-        ac = on_ac_power()
-        item("OK" if ac else ("WARN" if self.a.allow_battery else "FAIL"), "power", "AC" if ac else "battery/unknown")
+        bs = battery_state()
+        if self.a.plan in ("campaign", "capacity"):   # Q71 (2026-11-28): battery is not an error; below 10% it is
+            lim = float(halt_watch.DEFAULTS["battery_min_pct"])
+            low = bs.get("ac") is False and isinstance(bs.get("pct"), (int, float)) and bs["pct"] < lim
+            item("OK" if bs.get("ac") is True else ("FAIL" if low and not self.a.allow_battery else "WARN"), "power",
+                 "AC" if bs.get("ac") is True else (f"battery {bs.get('pct')}%" + (
+                     f" - below {lim:g}%, a world would halt at once; plug in" if low else
+                     " (not an error, QUESTIONS.md Q71; a world halts only if the battery drops below "
+                     f"{lim:g}%; plug in for long worlds)") if bs.get("ac") is False else "unknown"))
+        else:
+            ac = on_ac_power()
+            item("OK" if ac else ("WARN" if self.a.allow_battery else "FAIL"), "power", "AC" if ac else "battery/unknown")
         # run_all.sh and run() hold caffeinate (-i -m -s) for the whole night, which stops idle sleep. Closing the lid
         # still sleeps a MacBook without an external display (pmset log 2026-11-24 01:30 'Clamshell Sleep', then
         # maintenance sleeps); every sleep disconnects and restarts the agents. Only SleepDisabled stops that.
@@ -1422,8 +1482,13 @@ class Kit:
                  + (" (the lid is closed now)" if ss["lid_closed"] else "")
                  + ". Keep the lid open, or run `sudo pmset -a disablesleep 1` before and `sudo pmset -a disablesleep 0`"
                  " after the night. Steps hit by a sleep are marked in kit_log.txt")
-        for p in (self.a.mc_port, self.a.mindserver_port):
-            item("OK" if port_free(p) else "FAIL", f"port {p}", "free" if port_free(p) else "busy")
+        if self.slots:   # parallel worlds: every runner slot's ports (allocated free, distinct)
+            for sl in self.slots:
+                for p in (sl["mc_port"], sl["mindserver_port"]):
+                    item("OK" if port_free(p) else "FAIL", f"port {p} (slot {sl['slot']})", "free" if port_free(p) else "busy")
+        else:
+            for p in (self.a.mc_port, self.a.mindserver_port):
+                item("OK" if port_free(p) else "FAIL", f"port {p}", "free" if port_free(p) else "busy")
         cw = Path(self.a.clean_world) if self.a.clean_world else BENCH / "server" / "clean_world"
         item("OK" if (cw / "world").exists() else "FAIL", "clean world", str(cw))
         item("OK" if (self.tree / "src" / "bench" / "bench_log.js").exists() else "FAIL", "bench hooks in tree", str(self.tree))
@@ -1597,7 +1662,7 @@ class Kit:
                "profiles": str(prof), "rc": rc, "health_rc": hrc, "health": hmsg, "t_start": t0, "t_end": now(),
                "mock": self.mock}
         if run_dir.exists():
-            (run_dir / "kit_step.json").write_text(json.dumps(rec, indent=2))
+            (run_dir / "kit_step.json").write_text(json.dumps(relpaths.relativize(rec), indent=2))
         if rc == 0 and hrc == 0:
             return True, hmsg
         if run_dir.exists():
@@ -1681,9 +1746,11 @@ class Kit:
     def run(self) -> int:
         if self.a.plan == "campaign":
             return self.run_campaign()
+        if self.a.plan == "capacity":
+            return self.run_capacity()
         has_api = any(self.api_step(s) for s in self.build_plan())
         if self.a.dry_run:
-            self.log = lambda msg="": print(msg, flush=True)
+            self.log = lambda msg="": print(relpaths.scrub_text(str(msg)), flush=True)
             self.plan = self.build_plan()
             self.log(f"### OVERNIGHT KIT dry run {'(MOCK)' if self.mock else ''}")
             self.print_plan(self.plan)
@@ -1849,7 +1916,10 @@ class Kit:
         if getattr(self.a, "campaign", None):
             return Path(self.a.campaign).resolve()
         f = (self.state.get("campaign") or {}).get("file")
-        return Path(f) if f else None
+        if not f:
+            return None
+        p = Path(f).expanduser()
+        return p if p.is_absolute() else (BENCH / p).resolve()   # state.json keeps it relative to BENCH
 
     def campaign_load(self, tree: Path) -> tuple[dict, list[str]]:
         """The campaign file, validated against `tree`'s settings.js and the pool. (normalized, errors)."""
@@ -1875,6 +1945,19 @@ class Kit:
                                      max_agents=int(self.cfg["mindcraft"].get("max_agents", 10)))
         n["_file"] = str(f)
         n["_pool_dir"] = str(pool)
+        # observers from a git-ignored local file (recorder.observers_file, relative to BENCH): the observer's
+        # Minecraft name stays out of every committed file. Merged after the inline list; a missing file = none.
+        of = (n.get("recorder") or {}).get("observers_file") if isinstance(n.get("recorder"), dict) else None
+        if isinstance(of, str) and of and not of.startswith("/"):
+            ofp = (BENCH / of).resolve()
+            names, oerr = campaign.load_observers_file(ofp)
+            errs += [f"recorder.observers_file: {e}" for e in oerr]
+            n["_observers_file"] = {"path": of, "exists": ofp.exists(), "n": len(names)}
+            if not ofp.exists():
+                (self.log or print)(f"NOTE: recorder.observers_file {of} does not exist: no hidden observer in this "
+                                    f"campaign (copy {Path(of).name}.example to {Path(of).name} and put your Minecraft "
+                                    "name in it)")
+            n["recorder"]["observers"] = list(dict.fromkeys([*(n["recorder"].get("observers") or []), *names]))
         nm = raw.get("names") if isinstance(raw.get("names"), dict) else None
         if nm and isinstance(nm.get("file"), str):
             nf = (BENCH / nm["file"]).resolve()
@@ -1897,11 +1980,18 @@ class Kit:
     def campaign_identity(n: dict) -> str:
         """sha256 of the campaign without its budget (a --resume may raise or lower the budget, nothing else), its
         halt thresholds and the names source path. Cycle mode also leaves out the pool's world list (the pool may grow
-        between batches), max_worlds and disk."""
-        skip = {"budget", "_file", "_pool_dir", "_comment", "description", "halt", "_names_src"}
+        between batches), max_worlds and disk. Observers from recorder.observers_file are left out (only the file's
+        path counts), and parallel {"worlds": 1} is the same as no parallel key; W > 1 is part of the identity."""
+        skip = {"budget", "_file", "_pool_dir", "_comment", "description", "halt", "_names_src", "_observers_file"}
         if campaign.is_cycle(n):
             skip |= {"_worlds", "max_worlds", "disk"}
         core = {k: v for k, v in n.items() if k not in skip}
+        # who watches is not part of the campaign when it comes from the local observers file (the name may change)
+        rec = core.get("recorder")
+        if isinstance(rec, dict) and rec.get("observers_file"):
+            core["recorder"] = {k: v for k, v in rec.items() if k != "observers"}
+        if campaign.parallel_worlds(n) == 1:   # parallel {"worlds": 1} is the same campaign as no parallel key
+            core.pop("parallel", None)
         return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()[:16]
 
     def campaign_steps(self, n: dict) -> list[Step]:
@@ -1934,6 +2024,15 @@ class Kit:
                  f"{b.get('measured_margin')}",
                  f"  stop: day time advanced N x 24000 ticks since the agents started; max wall "
                  f"{(n.get('stop') or {}).get('max_wall_factor')} x N x 20 min",
+                 f"  worlds at once: {campaign.parallel_worlds(n)}"
+                 + ("" if campaign.parallel_worlds(n) == 1 else
+                    " (each in its own runner slot: Paper copy, tree copy, Minecraft and MindServer port; one "
+                    "BENCH/.paper_lock for all; before a world starts, spend + what every running world may still spend "
+                    "at its projection + the new world's projection must fit; any error stops all running worlds, the "
+                    "others are marked stopped_by_halt and excluded as interrupted)"),
+                 f"  observers: {(n.get('recorder') or {}).get('observers') or 'none'}"
+                 + (f" (from {n['_observers_file']['path']}" + ("" if n['_observers_file']['exists'] else ", MISSING")
+                    + ")" if n.get("_observers_file") else ""),
                  f"  halt thresholds: {json.dumps(halt_watch.config((n.get('halt') or {})))}",
                  f"  agent names: {n.get('_names_src') or 'agent_NN (no names file)'}",
                  f"  Mindcraft settings: arm on (+ the model's on_settings) + "
@@ -2012,8 +2111,9 @@ class Kit:
             if "overnight.py" in cmd:
                 return (f"another kit session (pid {prev['pid']}, started {prev.get('started_iso')}) is still running on "
                         f"{self.out}; stop it first (Ctrl-C, or kill -INT {prev['pid']})")
-        p.write_text(json.dumps({"pid": os.getpid(), "started": now(), "started_iso": time.strftime("%F %T"),
-                                 "argv": sys.argv[1:]}, indent=1))
+        p.write_text(json.dumps(relpaths.relativize({"pid": os.getpid(), "started": now(),
+                                                      "started_iso": time.strftime("%F %T"), "argv": sys.argv[1:]}),
+                                indent=1))
         return None
 
     def kill_orphans(self) -> None:
@@ -2062,15 +2162,18 @@ class Kit:
         jars = self.out / "jars"
         jars.mkdir(exist_ok=True)
         st = self.state.setdefault("campaign", {}).setdefault("jars", {})
-        plugins = self.server_dir / "plugins"
-        plugins.mkdir(parents=True, exist_ok=True)
+        plugin_dirs = [Path(sl["server_dir"]) / "plugins" for sl in (self.slots or [self.default_slot()])]
+        for pd in plugin_dirs:
+            pd.mkdir(parents=True, exist_ok=True)
 
-        def install(pinned: Path, name: str) -> None:
-            dst = plugins / name
-            if not dst.exists() or sha(dst) != sha(pinned):
-                if dst.exists():
-                    shutil.move(str(dst), str(self.out / "_set_aside" / f"{name}.replaced_{time.strftime('%Y%m%d-%H%M%S')}"))
-                shutil.copy2(pinned, dst)
+        def install(pinned: Path, name: str) -> None:   # into every runner slot's Paper copy
+            for pd in plugin_dirs:
+                dst = pd / name
+                if not dst.exists() or sha(dst) != sha(pinned):
+                    if dst.exists():
+                        shutil.move(str(dst), str(self.out / "_set_aside" /
+                                                  f"{pd.parent.parent.name}_{name}.replaced_{time.strftime('%Y%m%d-%H%M%S')}"))
+                    shutil.copy2(pinned, dst)
 
         (self.out / "_set_aside").mkdir(exist_ok=True)
         rec = fb = None
@@ -2122,6 +2225,154 @@ class Kit:
         self.save_state()
         return rec, fb
 
+    # ---------------------------------------------------------------- parallel worlds: runner slots, lock, halt
+    # A campaign with parallel.worlds W (cycle mode) and the capacity ramp run up to W worlds at once. Runner slot 1 is
+    # the campaign's own server_work/ and tree/ (so W = 1 is exactly the old layout); slot s >= 2 has
+    # slots/s<s>/server_work/ (a Paper copy from --server-src) and slots/s<s>/tree/ (a copy of the frozen tree, checked
+    # by content hash; node_modules stays the same link). Each slot gets its own Minecraft and MindServer port
+    # (campaign.allocate_ports: free, distinct, never LM Studio's or a mock server's). Every world has its own run
+    # folder (recorder output, observer config, names, logs). One BENCH/.paper_lock covers all running worlds: it is
+    # taken when the first world starts and given back when the last one ends (lock_enter / lock_exit).
+    def default_slot(self) -> dict:
+        return {"slot": 1, "mc_port": int(self.a.mc_port), "mindserver_port": int(self.a.mindserver_port),
+                "server_dir": self.server_dir, "tree": self.tree}
+
+    def reserved_ports(self) -> set[int]:
+        out = set()
+        for u in (self.base_url, self.mock_anthropic):
+            m = re.search(r":(\d+)(?:/|$)", u or "")
+            if m:
+                out.add(int(m.group(1)))
+        return out
+
+    def copy_tree(self, dst: Path) -> None:
+        """A parallel slot's copy of the frozen tree (bots/ only its templates; node_modules the same link), equal to
+        the frozen tree by content hash (conditions.tree_hash over CODE_PATHS). Agents keep their memory in
+        <tree>/bots/<name>/, so worlds that run at once never share a tree (two worlds may draw the same name)."""
+        want = conditions.tree_hash(self.tree, conditions.CODE_PATHS).get("sha256_16")
+        if (dst / "main.js").exists():
+            have = conditions.tree_hash(dst, conditions.CODE_PATHS).get("sha256_16")
+            if have == want:
+                self.log(f"tree: reusing {dst} (same content as tree/, {want})")
+                return
+            aside = self.out / "_set_aside" / f"{dst.parent.name}_tree_{time.strftime('%Y%m%d-%H%M%S')}"
+            aside.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(dst), str(aside))
+            self.warn(f"{dst} differed from the frozen tree ({have} vs {want}); moved to {aside.name}, copied again")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["rsync", "-a", "--include=/bots/", "--include=/bots/*Template.js", "--exclude=/bots/*",
+                        f"{self.tree}/", f"{dst}/"], check=True)
+        have = conditions.tree_hash(dst, conditions.CODE_PATHS).get("sha256_16")
+        if have != want:
+            raise RuntimeError(f"the tree copy {dst} differs from the frozen tree ({have} vs {want})")
+        self.log(f"tree: copied tree/ -> {dst} ({want})")
+
+    def prepare_slots(self, w: int) -> list[dict]:
+        """Runner slots 1..w: ports (allocated now, free and distinct), a Paper working copy and a tree each."""
+        alloc = campaign.allocate_ports(w, int(self.a.mc_port), int(self.a.mindserver_port), port_free,
+                                        self.reserved_ports())
+        slots = []
+        for al in alloc:
+            if al["slot"] == 1:
+                sd, tr = self.server_dir, self.tree
+            else:
+                base = self.out / "slots" / f"s{al['slot']}"
+                sd, tr = base / "server_work", base / "tree"
+            slots.append({**al, "server_dir": sd, "tree": tr})
+        if (slots[0]["mc_port"], slots[0]["mindserver_port"]) != (int(self.a.mc_port), int(self.a.mindserver_port)):
+            self.warn(f"port {self.a.mc_port} or {self.a.mindserver_port} is busy: slot 1 uses Minecraft "
+                      f"{slots[0]['mc_port']} and MindServer {slots[0]['mindserver_port']}")
+        for sl in slots:
+            if sl["slot"] > 1:
+                self.copy_tree(sl["tree"])
+            self.prepare_server(sl["server_dir"], sl["mc_port"])
+        self.slots = slots
+        rows = [{"slot": sl["slot"], "mc_port": sl["mc_port"], "mindserver_port": sl["mindserver_port"],
+                 "server_dir": relpaths.rec_path(sl["server_dir"]), "tree": relpaths.rec_path(sl["tree"])} for sl in slots]
+        self.state["slots"] = rows
+        (self.out / "slots.json").write_text(json.dumps({"worlds_at_once": w, "slots": rows,
+                                                         "observer": "join 127.0.0.1:<mc_port> of the world you want "
+                                                                     "to watch (each world's recorder config lists "
+                                                                     "the observers)"}, indent=1))
+        self.save_state()
+        if w > 1 or len(slots) > 1:
+            self.log("runner slots: " + "; ".join(f"slot {sl['slot']}: Minecraft 127.0.0.1:{sl['mc_port']}, MindServer "
+                                                  f"{sl['mindserver_port']}" for sl in slots))
+        return slots
+
+    def lock_enter(self) -> bool:
+        """Take BENCH/.paper_lock for a world that starts (only the first of the running worlds really takes it; the
+        others share it). False if the kit was stopped or the campaign halted while waiting."""
+        if not getattr(self.a, "paper_lock", None):
+            return True
+        with self._lock_mutex:
+            if self._lock_refs == 0:
+                lk = PaperLock(Path(self.a.paper_lock), self.a.lock_owner, log=self.log)
+                if not lk.acquire(should_stop=lambda: self.stop_requested or bool(self.halt_active()) or
+                                  bool(self.cap_stop)):
+                    return False
+                self._lock_obj = lk
+            self._lock_refs += 1
+            return True
+
+    def lock_exit(self) -> None:
+        if not getattr(self.a, "paper_lock", None):
+            return
+        with self._lock_mutex:
+            self._lock_refs = max(0, self._lock_refs - 1)
+            if self._lock_refs == 0 and self._lock_obj is not None:
+                self._lock_obj.release()
+                self._lock_obj = None
+
+    def halt_active(self, cell_name: str | None = None) -> str | None:
+        """Why the campaign is halting, unless that came from cell_name itself (its own error): the key scan, a
+        world's error (final, or announced by its HALT_TRIP line while it shuts down), an API error no retry fixes."""
+        if self.halt_all:
+            return f"key scan: {self.halt_all}"
+        for r in (getattr(self, "camp_halt", None), self.api_halt):
+            if r and (cell_name is None or self.halt_origin != cell_name):
+                return r
+        hp = self.halt_pending
+        if hp and (cell_name is None or hp.get("cell") != cell_name):
+            return f"{hp['cell']}: {hp['why']}"
+        return None
+
+    def set_halt(self, why: str, cell_name: str | None) -> bool:
+        """The first error of the campaign (camp_halt; its world is halt_origin). Later errors of other worlds go to
+        camp_errors. True when this call set it."""
+        with self._halt_lock:
+            if getattr(self, "camp_halt", None):
+                if why and why != self.camp_halt:
+                    self.camp_errors.append(why)
+                return False
+            self.camp_halt = why
+            if self.halt_origin is None:
+                self.halt_origin = cell_name
+            return True
+
+    def trip_hook(self, cell: dict):
+        """The step-log hook of a cycle-mode world: its HALT_TRIP line (run_world prints it the moment a detector
+        trips) announces the halt at once, so the monitors of the other running worlds stop them within seconds
+        instead of after this world's whole shutdown."""
+        def hook(line: str) -> None:
+            if not line.startswith("HALT_TRIP "):
+                return
+            with self._halt_lock:
+                if self.halt_pending is None and not getattr(self, "camp_halt", None):
+                    self.halt_pending = {"cell": cell["cell"], "why": line[len("HALT_TRIP "):].strip()[:300]}
+                    self.halt_origin = cell["cell"]
+        return hook
+
+    def spend_by_dir(self) -> dict[str, float]:
+        """USD so far per run folder name (the API ledger)."""
+        return {r["dir"]: float(r["usd"]) for r in self.api_ledger()}
+
+    def campaign_cap(self, n: dict) -> float:
+        """The hard cap a running world is checked against: the campaign budget; the ramp's --max-usd."""
+        if self.a.plan == "capacity":
+            return float(self.max_usd)
+        return float(n["budget"]["max_usd_total"])
+
     def campaign_spend(self) -> float:
         return sum(r["usd"] for r in self.api_ledger())
 
@@ -2171,7 +2422,7 @@ class Kit:
         st = {"err": 0.0, "cost": now(), "stop_t": None}
         every = float(getattr(self.a, "guard_every_s", 60))
         tail = DecisionTailer(run_dir / "mindcraft", cell["count"])
-        cap = float(n["budget"]["max_usd_total"])
+        cap = self.campaign_cap(n)
 
         def request_stop(why: str) -> None:
             if st["stop_t"] is None:
@@ -2185,13 +2436,31 @@ class Kit:
                 return "STOP_REQUEST not honoured within 180 s" if t - st["stop_t"] > 180 else None
             if self.stop_requested:
                 return None   # run_proc sends SIGINT itself
+            # parallel worlds: campaign-wide stops reach every running world at once (2 s poll)
+            if cell.get("game_days") and self.camp_budget_stop:
+                request_stop("budget_cap_exceeded")
+                return None
+            if cell.get("kind") == "capacity" and self.cap_stop:
+                request_stop("capacity_limit")
+                return None
+            other = self.halt_active(cell["cell"])
+            if other and run_dir.is_dir():
+                with self._halt_lock:
+                    self.stopped_by_halt.setdefault(cell["cell"], other)
+                self.log(f"  -> {cell['cell']} is stopped because the campaign halts: {other[:200]}")
+                request_stop("stopped_by_halt")
+                return None
             if t - st["err"] < 15 or not run_dir.is_dir():
                 return None
             st["err"] = t
             fatal = api_kit.fatal_api_error(api_kit.read_llm_calls(run_dir), cell["kind"] == "smoke")
             if fatal:
-                self.api_halt = f"{cell['cell']}: {fatal}"
-                self.log(f"  !! {self.api_halt}")
+                with self._halt_lock:
+                    if not self.api_halt:
+                        self.api_halt = f"{cell['cell']}: {fatal}"
+                        if self.halt_origin is None:
+                            self.halt_origin = cell["cell"]
+                self.log(f"  !! {cell['cell']}: {fatal}")
                 request_stop("api_error")
                 return None
             if t - st["cost"] < every:
@@ -2199,13 +2468,18 @@ class Kit:
             st["cost"] = t
             spent = self.campaign_spend()
             tail.poll()
-            done = sum(min(cell["n"], v) for v in tail.counts.values())
+            # a game-day world has no N (cell n is None): count every decision (before 2026-11-28 min(None, v) raised
+            # here on every guard pass, so the hard-cap check never ran inside a game-day world)
+            done = sum(v if cell.get("n") is None else min(cell["n"], v) for v in tail.counts.values())
             over, rest = campaign.in_cell_over(spent, cell, done, self.camp_rate, cap)
             if cell.get("game_days"):   # a game-day world is never cut short by a projection; only spend > cap stops it
                 self.log(f"  budget guard: ${spent:.4f} spent by the campaign (hard cap ${cap:.2f}); {done} decisions "
                          f"so far in {cell['cell']}")
                 if over:
-                    self.camp_budget_stop = f"budget: ${spent:.4f} spent > max_usd_total ${cap:.2f} during {cell['cell']}"
+                    with self._halt_lock:
+                        if not self.camp_budget_stop:
+                            self.camp_budget_stop = (f"budget: ${spent:.4f} spent > max_usd_total ${cap:.2f} during "
+                                                     f"{cell['cell']}")
                     self.log(f"  !! {self.camp_budget_stop}")
                     request_stop("budget_cap_exceeded")
                 return None
@@ -2220,28 +2494,42 @@ class Kit:
 
     def run_cell(self, n: dict, cell: dict, attempt: int, batch: int, ledger: Path, rec_jar: Path | None,
                  fb_jar: Path | None) -> str:
-        """One cell (one world x one condition). Returns its ledger status (cycle mode: done | excluded | halt)."""
+        """One cell (one world x one condition). Returns its ledger status (cycle mode: done | excluded |
+        stopped_by_halt | halt; the ledger status of a stopped_by_halt world is excluded). cell["_slot"] is the runner
+        slot of a parallel world (default: slot 1 = server_work/ and tree/); cell kind "capacity" is a ramp world
+        (detectors record only, nothing excluded or set aside)."""
         a = self.a
-        cyc = campaign.is_cycle(n)
+        cap_mode = cell.get("kind") == "capacity"
+        cyc = campaign.is_cycle(n) and not cap_mode
+        slot = cell.get("_slot") or (self.slots[0] if self.slots else self.default_slot())
+        par = cell.get("_parallel") or {}
         run_dir = self.out / "worlds" / cell["cell"]
         if run_dir.exists():
             self.set_aside(run_dir, f"before_attempt{attempt}")
         free = shutil.disk_usage(self.out).free / 1e9
         if free < float(n["disk"]["min_free_gb"]):
-            self.camp_halt = f"disk: {free:.1f} GB free < disk.min_free_gb {n['disk']['min_free_gb']}"
+            self.set_halt(f"disk: {free:.1f} GB free < disk.min_free_gb {n['disk']['min_free_gb']}", cell["cell"])
             return "halt"
         pool = Path(n["_pool_dir"])
         wdir = pool / cell["world"]
         wmeta = worldpool.read_world_meta(wdir)
         model = n["model"]
-        ident = self.prepare_api(model)
+        with self._prep_lock:   # parallel worlds: LM Studio (if any) and the shared API profiles once, not per world
+            if self.slots and len(self.slots) > 1 and model in self._api_ready:
+                ident = self._api_ready[model]
+            else:
+                ident = self.prepare_api(model)
+                self._api_ready[model] = ident
+            prof = self.api_profiles_dir(model, ident)
         name = f"{cell['cell']}__a{attempt}"
         cmeta = {"campaign_id": n["campaign_id"], "condition": cell["condition"], "batch": batch, "attempt": attempt,
                  "cell": cell["cell"], "kind": cell["kind"], "block": cell["block"], "world_id": cell["world"],
-                 "pool_id": n["pool"], "campaign_file_sha16": self.campaign_identity(n)}
+                 "pool_id": n["pool"], "campaign_file_sha16": self.campaign_identity(n),
+                 "runner_slot": slot["slot"], "mc_port": slot["mc_port"], "mindserver_port": slot["mindserver_port"],
+                 "parallel_worlds": par.get("worlds", campaign.parallel_worlds(n)),
+                 "running_at_start": par.get("running_at_start", 0)}
         cfgp = self.write_cfg(name, model, "on", None, ident, extra_settings=cell["settings"], server_seed=wmeta.get("seed"),
-                              extra_kit={"campaign": cmeta})
-        prof = self.api_profiles_dir(model, ident)
+                              extra_kit={"campaign": cmeta}, slot=slot)
         cdir = self.out / "configs"
         (cdir / f"{name}.setup.json").write_text(json.dumps(cell["world_setup"], indent=1))
         (cdir / f"{name}.recorder.json").write_text(json.dumps(campaign.recorder_overrides(n), indent=1))
@@ -2251,7 +2539,7 @@ class Kit:
         halt_cfg["min_free_gb"] = float(n["disk"]["min_free_gb"])
         (cdir / f"{name}.halt.json").write_text(json.dumps(halt_watch.config(halt_cfg), indent=1))
         cmd = [sys.executable, HERE / "bench_wrappers.py", "world", "--cfg", cfgp, "--out-root", self.out,
-               "--server-dir", self.server_dir, "--profiles-dir", prof, "--lms-bin", self.lms, "--key-stdin"]
+               "--server-dir", slot["server_dir"], "--profiles-dir", prof, "--lms-bin", self.lms, "--key-stdin"]
         if a.allow_battery:
             cmd += ["--allow-battery"]
         stop_args = (["--stop-game-days", repr(float(cell["game_days"]))] if cell.get("game_days")
@@ -2268,27 +2556,37 @@ class Kit:
         cmd += ["--recorder-jar", rec_jar] if rec_jar else ["--no-recorder"]
         if fb_jar:
             cmd += ["--flashback-jar", fb_jar, "--flashback-segment-min", str(n["flashback"].get("segment_min", 15))]
-        extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "est_usd": cell.get("est_usd")} \
-            if cyc else ({"game_days": cell.get("game_days")} if cell.get("game_days") else {})
+        if cyc:
+            extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "est_usd": cell.get("est_usd")}
+        elif cap_mode:
+            extra = {"w": cell.get("block"), "slot": cell.get("slot"), "length_days": cell.get("game_days"),
+                     "est_usd": cell.get("est_usd")}
+        else:
+            extra = {"game_days": cell.get("game_days")} if cell.get("game_days") else {}
+        extra.update({"runner_slot": slot["slot"], "mc_port": slot["mc_port"], "mindserver_port": slot["mindserver_port"]})
+        if par:
+            extra.update({"parallel_worlds": par.get("worlds"), "running_at_start": par.get("running_at_start")})
         start = campaign.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"],
                                                 "seed": worldpool.seed_str(wmeta.get("seed")), "condition": cell["condition"],
                                                 "attempt": attempt, "event": "start", "status": None, "stop_reason": None,
                                                 "run_dir": str(run_dir.relative_to(self.out)), "kind": cell["kind"],
                                                 "k": cell["k"], "n": cell["n"], **extra})
-        lock = PaperLock(Path(a.paper_lock), a.lock_owner, log=self.log) if getattr(a, "paper_lock", None) else None
         t0 = now()
         usd0 = self.campaign_spend()
         rc = None
+        locked = False
         try:
-            if lock and not lock.acquire(should_stop=lambda: self.stop_requested):
+            locked = self.lock_enter()
+            if not locked:
                 rc = "no lock"
             else:
                 rc = self.run_proc(cmd, self.out / "logs" / f"{name}.log", cell["max_wall_s"] + 1500, HERE, self.api_env(),
-                                   monitor=self.campaign_monitor(n, cell, run_dir), stdin_data=(self.api_key or "") + "\n")
+                                   monitor=self.campaign_monitor(n, cell, run_dir), stdin_data=(self.api_key or "") + "\n",
+                                   line_hook=self.trip_hook(cell) if cyc else None)
         finally:
-            if lock:
-                lock.release()
-            self.cleanup_processes(f"after {cell['cell']}")
+            if locked:
+                self.lock_exit()
+            self.cleanup_processes(f"after {cell['cell']}", slots=[slot])
         try:
             meta = json.loads((run_dir / "run_meta.json").read_text())
         except (OSError, ValueError):
@@ -2298,7 +2596,11 @@ class Kit:
         if status != "done":
             ms = str((meta or {}).get("status") or "no run_meta.json")
             why = ms[len("error: "):] if ms.startswith("error: ") else ms
-        if rc == "no lock":
+        # parallel worlds: stopped because another world (or the campaign) halted, not by an error of its own
+        halted_by = None
+        if status != "done" and (reason == "stopped_by_halt" or (rc == "no lock" and self.halt_active(cell["cell"]))):
+            halted_by = self.stopped_by_halt.get(cell["cell"]) or self.halt_active(cell["cell"]) or "the campaign halted"
+        if rc == "no lock" and not halted_by:
             status, reason = "failed", "stopped while waiting for the Paper lock"
             why = "stopped while waiting for the Paper lock (the world never started)"
         hrc, hmsg = run_health.check(run_dir) if run_dir.exists() else (2, "missing")
@@ -2326,36 +2628,58 @@ class Kit:
         decisions = sum(((meta or {}).get("stop") or {}).get("decisions_at_stop", {}).values()) if meta and \
             isinstance((meta.get("stop") or {}).get("decisions_at_stop"), dict) else 0
         wall = ((meta or {}).get("t_stop_begin") or now()) - ((meta or {}).get("t_mindcraft_start") or t0) if meta else now() - t0
-        step = {"cell": cell, "attempt": attempt, "batch": batch, "rc": rc, "status": status, "stop_reason": reason,
-                "health": hmsg, "usd": usd_cell, "decisions": decisions, "t_start": t0, "t_end": now(), "config": str(cfgp),
+        step = {"cell": {k: v for k, v in cell.items() if k != "_slot"}, "runner_slot": slot["slot"], "attempt": attempt,
+                "batch": batch, "rc": rc, "status": status, "stop_reason": reason, "health": hmsg, "usd": usd_cell,
+                "decisions": decisions, "t_start": t0, "t_end": now(), "config": relpaths.rec_path(cfgp),
                 "campaign_spend_before": usd0, "mock": self.mock}
         scan_ok = self.campaign_scan(run_dir, f"after {cell['cell']} attempt {attempt}") if run_dir.exists() else True
         if cyc and not scan_ok:
             status, reason = "failed", "key_scan"
             why = f"key_scan: {self.halt_all}"
+            halted_by = None
         if scan_ok and run_dir.exists() and a.gzip_logs != "off":
             step["gzip"] = [campaign.gzip_file(p, a.gzip_logs) for p in campaign.gzip_targets(run_dir)]
             self.log(f"  gzip ({a.gzip_logs}): {len(step['gzip'])} file(s) of {cell['cell']} after the key scan")
         final_dir = run_dir
-        extra: dict = {}
+        extra = {}
+        ret = status
         if cyc:   # never set aside, never run again: a world that is not ok stays in worlds/, marked excluded
             agents = [x.get("name") for x in ((meta or {}).get("agents") or [])]
             extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "agents": agents,
-                     "days_elapsed": ((meta or {}).get("stop") or {}).get("days_elapsed")}
+                     "days_elapsed": ((meta or {}).get("stop") or {}).get("days_elapsed"),
+                     "runner_slot": slot["slot"]}
             if status != "done":
                 status = "excluded"
+                if halted_by:   # interrupted, not an error of its own (STOPPED_BY_HALT_POLICY)
+                    why = f"stopped_by_halt: interrupted because the campaign halted ({halted_by[:240]})"
+                    reason = "stopped_by_halt"
+                    extra.update({"stopped_by_halt": True, "halted_by": halted_by[:300],
+                                  "exclusion_policy": campaign.STOPPED_BY_HALT_POLICY})
+                    ret = "stopped_by_halt"
                 extra["exclude_reason"] = why
-                step.update({"status": status, "exclude_reason": why})
+                step.update({"status": status, "exclude_reason": why, "stopped_by_halt": bool(halted_by)})
                 mk = campaign.mark_excluded(run_dir, why, {"batch": batch, "slot": cell.get("slot"),
-                                                           "length_days": cell.get("game_days"), "kit_rc": rc})
-                self.camp_halt = (f"{cell['cell']} (slot {cell.get('slot', 0) + 1}, a {cell.get('game_days'):g}-day "
-                                  f"world) did not end ok and is excluded: {why}")
+                                                           "length_days": cell.get("game_days"), "kit_rc": rc,
+                                                           "stopped_by_halt": bool(halted_by),
+                                                           **({"halted_by": halted_by[:300],
+                                                               "exclusion_policy": campaign.STOPPED_BY_HALT_POLICY}
+                                                              if halted_by else {})})
+                if not halted_by:
+                    self.set_halt(f"{cell['cell']} (slot {cell.get('slot', 0) + 1}, a {cell.get('game_days'):g}-day "
+                                  f"world) did not end ok and is excluded: {why}", cell["cell"])
+                    ret = "excluded"
                 self.log(f"  marked excluded: {mk.get('marker') or '(no folder)'}"
-                         + ("; run_meta.json excluded true" if mk.get("run_meta") else ""))
+                         + ("; run_meta.json excluded true" if mk.get("run_meta") else "")
+                         + (" (stopped_by_halt: not an error of its own)" if halted_by else ""))
+        elif cap_mode:
+            agents = [x.get("name") for x in ((meta or {}).get("agents") or [])]
+            extra = {"w": cell.get("block"), "slot": cell.get("slot"), "length_days": cell.get("game_days"),
+                     "agents": agents, "days_elapsed": ((meta or {}).get("stop") or {}).get("days_elapsed"),
+                     "trips": campaign.tripped(meta), "runner_slot": slot["slot"]}
         if run_dir.exists():
-            (run_dir / "kit_step.json").write_text(json.dumps(step, indent=1, default=str))
+            (run_dir / "kit_step.json").write_text(json.dumps(relpaths.relativize(step), indent=1, default=str))
             keep = status == "done" or (status == "partial" and reason in campaign.KEEP_PARTIAL)
-            if not cyc and not keep:
+            if not cyc and not cap_mode and not keep:
                 dest = self.out / "_set_aside" / f"{cell['cell']}__a{attempt}_{status}_{time.strftime('%Y%m%d-%H%M%S')}"
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(run_dir), str(dest))
@@ -2368,7 +2692,7 @@ class Kit:
                                         "decisions": decisions, "wall_s": round(wall, 1), "kind": cell["kind"], **extra})
         self.log(f"### {'DONE' if status == 'done' else status.upper()} {cell['cell']} (attempt {attempt}) - "
                  f"{why if status == 'excluded' else reason}; {decisions} decisions, ${usd_cell:.4f}, {dur(wall)}; {hmsg}")
-        return status
+        return ret
 
     # ---------------------------------------------------------------- cycle mode (lengths_cycle)
     def campaign_names(self, n: dict) -> Path | None:
@@ -2411,7 +2735,23 @@ class Kit:
             if x == "--dry-run" or any(x.startswith(d + "=") for d in drop):
                 continue
             out.append(x)
-        return f"cd {shlex.quote(str(HERE))} && ./run_all.sh {shlex.join([*out, '--resume', str(self.out)])}"
+        res = str(self.out)
+        try:
+            res = str(self.out.relative_to(HERE))   # runs/<x>, relative to the kit folder the command cd's into
+        except ValueError:
+            pass
+        args = " ".join(self.shell_path(x) for x in [*out, "--resume", res])
+        return f"cd {self.shell_path(HERE)} && ./run_all.sh {args}"
+
+    @staticmethod
+    def shell_path(p) -> str:
+        """A path for a printed command: the home folder as ~ (unquoted, so the shell expands it), the rest quoted."""
+        s = str(p)
+        h = str(Path.home())
+        if s == h or s.startswith(h + "/"):
+            rest = s[len(h):].lstrip("/")
+            return "~/" + shlex.quote(rest) if rest else "~"
+        return shlex.quote(s)
 
     def notify(self, title: str, msg: str) -> bool:
         """A macOS notification (osascript); never raises."""
@@ -2429,12 +2769,25 @@ class Kit:
 
     def run_cycle(self, n: dict, ledger: Path, batch: int, rec_jar: Path | None, fb_jar: Path | None,
                   counts: dict) -> dict:
-        """Cycle mode: the next world of the cycle until the budget, max_worlds, the pool's end, or a halt. Returns
-        {reason, code, detail}: code 0 = ended normally (budget, max_worlds, STOP file), 4 = no pool world left,
-        5 = halted (a world was excluded or the campaign could not go on)."""
-        a = self.a
+        """Cycle mode: the next worlds of the cycle, up to parallel.worlds (W) at once, until the budget, max_worlds,
+        the pool's end, or a halt. Returns {reason, code, detail}: code 0 = ended normally (budget, max_worlds, STOP
+        file), 4 = no pool world left, 5 = halted (a world was excluded or the campaign could not go on).
+        With W > 1: each world runs in its own thread and runner slot; the next world takes the lowest free slot of
+        the length cycle (cycle_state in_flight) and starts only if the spend so far + the reservations of the
+        running worlds + its projection fit (reserve_decision); a world that does not fit waits for running worlds to
+        end. A halt (any error) stops every other running world (its monitor writes STOP_REQUEST stopped_by_halt);
+        the campaign ends once they have all stopped."""
         cap = float(n["budget"]["max_usd_total"])
+        W = campaign.parallel_worlds(n)
+        if not self.slots:
+            self.slots = [self.default_slot()]
+        if len(self.slots) < W:
+            self.warn(f"parallel.worlds {W} but only {len(self.slots)} runner slot(s) were prepared; running "
+                      f"{len(self.slots)} at once")
+            W = len(self.slots)
         self.camp_rate, self.camp_rate_src = float(n["budget"]["usd_per_decision_prior"]), "prior"
+        if not getattr(self, "camp_halt", None):   # a new session (or a test that cleared the last halt)
+            self.halt_pending, self.halt_origin, self.camp_errors = None, None, []
         recs = campaign.ledger_read(ledger)
         # a world whose attempt has a start and no end (the kit was killed): excluded, kept in place, marked; its
         # length slot goes to the next pool world
@@ -2457,65 +2810,151 @@ class Kit:
             self.log(f"resume: {cell_name} has no end record; excluded and marked ({mk.get('marker') or 'no folder'}); "
                      f"its slot ({start.get('length_days')} days) goes to the next pool world")
 
+        running: dict[int, dict] = {}   # runner slot -> {"cell", "thread"}
+        done_q: queue.Queue = queue.Queue()
+        note = {"msg": None}
+
         def end(reason: str, code: int, detail: str, record: bool = True) -> dict:
             if record:
                 r = campaign.ledger_read(ledger)
                 cs = campaign.cycle_state(n, r, n.get("_worlds"))
-                campaign.ledger_append(ledger, {"batch": batch, "event": "campaign_end" if code in (0, 4) else "halt",
-                                                "reason": reason, "detail": detail,
-                                                "spent_usd": round(self.campaign_spend(), 6), "max_usd_total": cap,
-                                                "done": len(cs["done"]), "excluded": len(cs["excluded"]),
-                                                "next_slot": cs["slot"], "next_length_days": cs["length_days"]})
+                rec = {"batch": batch, "event": "campaign_end" if code in (0, 4) else "halt", "reason": reason,
+                       "detail": detail, "spent_usd": round(self.campaign_spend(), 6), "max_usd_total": cap,
+                       "done": len(cs["done"]), "excluded": len(cs["excluded"]), "next_slot": cs["slot"],
+                       "next_length_days": cs["length_days"], "parallel_worlds": W}
+                sbh = [x.get("cell") for x in r if x.get("event") == "end" and x.get("batch") == batch
+                       and x.get("stopped_by_halt")]
+                if sbh or code == 5:
+                    rec.update({"halted_by": self.halt_origin, "errors": [x for x in [getattr(self, "camp_halt", None)]
+                                                                         + self.camp_errors if x],
+                                "stopped_by_halt": sbh, "stopped_by_halt_policy": campaign.STOPPED_BY_HALT_POLICY})
+                campaign.ledger_append(ledger, rec)
             self.log(f"### CYCLE END: {reason} - {detail}")
             return {"reason": reason, "code": code, "detail": detail}
 
-        while True:
-            if (self.out / "STOP").exists():
-                return end("stop_file", 0, f"{self.out / 'STOP'} found; the campaign stops between worlds")
+        def worker(slot: dict, cell: dict) -> None:
+            status = None
+            try:
+                status = self.run_cell(n, cell, 1, batch, ledger, rec_jar, fb_jar)
+            except Exception as e:  # noqa: BLE001  (the world may have started: exclude it and halt)
+                status = self.cycle_kit_error(n, cell, e, batch, ledger)
+            finally:
+                done_q.put((slot["slot"], cell, status))
+
+        def reap(timeout: float) -> int:
+            """Collect worlds that ended (waits up to timeout for the first one)."""
+            got = 0
+            while running:
+                try:
+                    s_, cell_, status_ = done_q.get(timeout=timeout if not got else 0)
+                except queue.Empty:
+                    break
+                running.pop(s_, None)
+                counts[status_ or "halt"] = counts.get(status_ or "halt", 0) + 1
+                got += 1
+            return got
+
+        def halt_reason() -> tuple[str, int, str] | None:
             if self.halt_all:
-                return end("key_scan", 5, self.halt_all)
-            if self.camp_halt or self.api_halt:
-                return end("error", 5, self.camp_halt or self.api_halt)
-            if self.stop_requested:
-                return end("stop_requested", 1, "stop requested (Ctrl-C / signal) between worlds")
+                return ("key_scan", 5, self.halt_all)
+            if getattr(self, "camp_halt", None) or self.api_halt:
+                return ("error", 5, self.camp_halt or self.api_halt)
+            if self.halt_pending:
+                return ("error", 5, f"{self.halt_pending['cell']}: {self.halt_pending['why']}")
+            return None
+
+        while True:
+            reap(0)
+            stop = halt_reason()
+            if not stop and self.stop_requested:
+                stop = ("stop_requested", 1, "stop requested (Ctrl-C / signal) between worlds")
+            if not stop and (self.out / "STOP").exists():
+                stop = ("stop_file", 0, f"{self.out / 'STOP'} found; the campaign stops between worlds")
+            if stop:
+                if running:   # the monitors stop them (halt) or they finish (STOP file); wait for every one
+                    if note["msg"] != stop[2]:
+                        note["msg"] = stop[2]
+                        self.log(f"  waiting for {len(running)} running world(s) to stop: {stop[2][:200]}")
+                    reap(5)
+                    continue
+                final = halt_reason() or stop   # a halt announced by HALT_TRIP is final once its world has ended
+                return end(*final)
+            if len(running) >= W:
+                reap(5)
+                continue
             recs = campaign.ledger_read(ledger)
-            cs = campaign.cycle_state(n, recs, n.get("_worlds"))
-            if n.get("max_worlds") and len(cs["done"]) >= int(n["max_worlds"]):
+            in_flight = [{"world": r["cell"]["world"], "slot": r["cell"]["slot"]} for r in running.values()]
+            cs = campaign.cycle_state(n, recs, n.get("_worlds"), in_flight)
+            if n.get("max_worlds") and len(cs["done"]) + len(running) >= int(n["max_worlds"]):
+                if running:
+                    reap(5)
+                    continue
                 return end("max_worlds", 0, f"{len(cs['done'])} finished worlds (max_worlds {n['max_worlds']})")
             if not cs["world"]:
+                if running:
+                    reap(5)
+                    continue
                 return end("pool_exhausted", 4, f"every accepted world of pool {n['pool']} has been used "
                            f"({len(cs['used'])}); make more (setup/make_world_pool.py --pool-id {n['pool']} --n <more>) "
                            "and resume")
             days = cs["length_days"]
             proj, src = campaign.project_world_usd(n, days, recs)
             spent = self.campaign_spend()
-            go, msg = campaign.world_budget_decision(spent, proj, cap)
-            self.log(f"  slot {cs['slot'] + 1}: a {days:g}-day world on {cs['world']}; {msg} ({src})")
+            if running:
+                by_dir = self.spend_by_dir()
+                reservations = [float(r["cell"].get("est_usd") or 0) - by_dir.get(r["cell"]["cell"], 0.0)
+                                for r in running.values()]
+                go, _res, msg = campaign.reserve_decision(spent, reservations, proj, cap)
+            else:
+                go, msg = campaign.world_budget_decision(spent, proj, cap)
+            line = f"  slot {cs['slot'] + 1}: a {days:g}-day world on {cs['world']}; {msg} ({src})"
             if not go:
+                if running:   # what the running worlds really spend may leave room: check again when one ends
+                    key = ("budget", cs["world"], cs["slot"], len(running))
+                    if note.get("wait") != key:   # once per waiting world (a long world may hold it for hours)
+                        note["wait"] = key
+                        self.log(line + f"; waiting for {len(running)} running world(s)")
+                    reap(60)
+                    continue
+                self.log(line)
                 return end("budget", 0, msg)
+            note["msg"] = None
+            note["wait"] = None
+            self.log(line)
+            free_slots = [sl for sl in self.slots[:W] if sl["slot"] not in running]
+            slot = free_slots[0]
             cell = campaign.cycle_cell(n, cs["world"], cs["slot"], days, proj)
+            cell["_slot"] = slot
+            cell["_parallel"] = {"worlds": W, "running_at_start": len(running)}
+            where = f" in runner slot {slot['slot']} (Minecraft 127.0.0.1:{slot['mc_port']})" if W > 1 else ""
             self.log(f"### START {cell['cell']} (slot {cs['slot'] + 1}: {days:g} in-game days, ~{dur(campaign.world_hours(days) * 3600)}; "
-                     f"{len(cs['done'])} finished, {len(cs['excluded'])} excluded so far) {time.strftime('%F %T')}")
-            try:
-                status = self.run_cell(n, cell, 1, batch, ledger, rec_jar, fb_jar)
-            except Exception as e:  # noqa: BLE001  (the world may have started: exclude it and halt)
-                why = f"kit error: {type(e).__name__}: {e}"[:300]
-                self.log(f"### FAILED {cell['cell']} - {why}")
-                rd = self.out / "worlds" / cell["cell"]
-                started = any(r.get("cell") == cell["cell"] and r.get("event") == "start"
-                              for r in campaign.ledger_read(ledger))
-                if started:
-                    campaign.mark_excluded(rd, why, {"batch": batch, "slot": cell["slot"]})
-                    campaign.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"],
-                                                    "seed": None, "condition": cell["condition"], "attempt": 1,
-                                                    "event": "end", "status": "excluded", "stop_reason": "kit_error",
-                                                    "exclude_reason": why, "run_dir": f"worlds/{cell['cell']}"
-                                                    if rd.exists() else None, "usd": None, "decisions": None,
-                                                    "wall_s": None, "kind": "cell", "slot": cell["slot"],
-                                                    "length_days": days})
-                self.camp_halt = f"{cell['cell']}: {why}"
-                status = "excluded" if started else "halt"
-            counts[status] = counts.get(status, 0) + 1
+                     f"{len(cs['done'])} finished, {len(cs['excluded'])} excluded, {len(running)} running so far){where} "
+                     f"{time.strftime('%F %T')}")
+            th = threading.Thread(target=worker, args=(slot, cell), daemon=True, name=f"world-{cell['cell']}")
+            running[slot["slot"]] = {"cell": cell, "thread": th}
+            th.start()
+            if W > 1:   # the next world's pick reads the ledger: give this one's start record a moment (in_flight
+                time.sleep(1.0)   # covers it anyway); also spreads the Paper starts a little
+
+    def cycle_kit_error(self, n: dict, cell: dict, e: Exception, batch: int, ledger: Path) -> str:
+        """A kit exception while a cycle world ran: exclude it if it started, and halt."""
+        why = f"kit error: {type(e).__name__}: {e}"[:300]
+        self.log(f"### FAILED {cell['cell']} - {why}")
+        rd = self.out / "worlds" / cell["cell"]
+        recs = campaign.ledger_read(ledger)
+        started = any(r.get("cell") == cell["cell"] and r.get("event") == "start" for r in recs)
+        ended = any(r.get("cell") == cell["cell"] and r.get("event") == "end" and r.get("batch") == batch for r in recs)
+        if started and not ended:
+            campaign.mark_excluded(rd, why, {"batch": batch, "slot": cell["slot"]})
+            campaign.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"],
+                                            "seed": None, "condition": cell["condition"], "attempt": 1,
+                                            "event": "end", "status": "excluded", "stop_reason": "kit_error",
+                                            "exclude_reason": why, "run_dir": f"worlds/{cell['cell']}"
+                                            if rd.exists() else None, "usd": None, "decisions": None,
+                                            "wall_s": None, "kind": "cell", "slot": cell["slot"],
+                                            "length_days": cell.get("game_days")})
+        self.set_halt(f"{cell['cell']}: {why}", cell["cell"])
+        return "excluded" if started else "halt"
 
     def campaign_summary_cycle(self, n: dict) -> None:
         """campaign_summary.json / .md for a cycle campaign: one row per world in ledger order."""
@@ -2526,24 +2965,31 @@ class Kit:
             if r.get("event") == "end" and r.get("kind") == "cell":
                 rows.append({k: r.get(k) for k in ("cell", "world_id", "seed", "slot", "length_days", "status",
                                                     "stop_reason", "exclude_reason", "usd", "decisions", "wall_s",
-                                                    "days_elapsed", "agents", "run_dir", "batch")})
+                                                    "days_elapsed", "agents", "run_dir", "batch", "stopped_by_halt",
+                                                    "runner_slot")})
         ends = [r for r in recs if r.get("event") in ("campaign_end", "halt")]
         spent = self.campaign_spend()
         summ = {"campaign_id": n.get("campaign_id"), "mode": "cycle", "lengths_cycle": n.get("lengths_cycle"),
                 "spent_usd": round(spent, 6), "max_usd_total": n["budget"]["max_usd_total"],
-                "finished": len(cs["done"]), "excluded": len(cs["excluded"]), "next_slot": cs["slot"] + 1,
+                "finished": len(cs["done"]), "excluded": len(cs["excluded"]),
+                "stopped_by_halt": sum(1 for r in rows if r.get("stopped_by_halt")),
+                "stopped_by_halt_policy": campaign.STOPPED_BY_HALT_POLICY,
+                "parallel_worlds": campaign.parallel_worlds(n), "next_slot": cs["slot"] + 1,
                 "next_length_days": cs["length_days"], "next_world": cs["world"], "last_end": ends[-1] if ends else None,
                 "batches": sorted({r.get("batch") for r in recs if r.get("batch")}), "worlds": rows}
         (self.out / "campaign_summary.json").write_text(json.dumps(summ, indent=1, default=str))
         L = [f"# Campaign {n.get('campaign_id')} (cycle {n.get('lengths_cycle')} in-game days)", "",
              f"Spend ${spent:.4f} of ${n['budget']['max_usd_total']:.2f}; {len(cs['done'])} finished, "
-             f"{len(cs['excluded'])} excluded; next: slot {cs['slot'] + 1} ({cs['length_days']:g} days) on "
+             f"{len(cs['excluded'])} excluded ({summ['stopped_by_halt']} of them stopped_by_halt: interrupted when "
+             f"another world failed, not errors themselves); up to {summ['parallel_worlds']} world(s) at once; next: "
+             f"slot {cs['slot'] + 1} ({cs['length_days']:g} days) on "
              f"{cs['world'] or 'no pool world left'}; last end: {(ends[-1] or {}).get('reason') if ends else '-'}.", "",
              "| world | slot | days | status | reason | $ | wall | agents |", "|---|---|---|---|---|---|---|---|"]
         for r in rows:
             money = "" if r["usd"] is None else f"{r['usd']:.4f}"
             L.append(f"| {r['cell']} | {'' if r['slot'] is None else r['slot'] + 1} | {r['length_days'] or ''} | "
-                     f"{r['status']} | {(r['exclude_reason'] or r['stop_reason'] or '')[:120]} | {money} | "
+                     f"{r['status'] + (' (stopped_by_halt)' if r.get('stopped_by_halt') else '')} | "
+                     f"{(r['exclude_reason'] or r['stop_reason'] or '')[:120]} | {money} | "
                      f"{dur(r['wall_s']) if r['wall_s'] else ''} | {', '.join(r['agents'] or [])} |")
         (self.out / "campaign_summary.md").write_text("\n".join(L) + "\n")
 
@@ -2551,7 +2997,7 @@ class Kit:
         a = self.a
         n, errs = self.campaign_load(self.rules_root())
         if a.dry_run:
-            self.log = lambda msg="": print(msg, flush=True)
+            self.log = lambda msg="": print(relpaths.scrub_text(str(msg)), flush=True)
             self.log(f"### OVERNIGHT KIT campaign dry run {'(MOCK)' if self.mock else ''}")
             self.print_campaign_plan(n, errs)
             if not errs:
@@ -2616,7 +3062,7 @@ class Kit:
                 if errs2:
                     raise RuntimeError("campaign file vs the frozen tree: " + "; ".join(errs2))
                 n = n2
-                self.prepare_server()
+                self.prepare_slots(campaign.parallel_worlds(n))   # slot 1 = server_work/ + tree/; more for W > 1
                 rec_jar, fb_jar = self.campaign_jars(n)
                 self.state["campaign"]["jars_used"] = {"mcrec": str(rec_jar) if rec_jar else None,
                                                        "flashback": str(fb_jar) if fb_jar else None}
@@ -2804,6 +3250,340 @@ class Kit:
                      f"{money} | {wall} | {r['attempts']} |")
         (self.out / "campaign_summary.md").write_text("\n".join(L) + "\n")
 
+    # ================================================================ capacity ramp (--plan capacity)
+    # QUESTIONS.md Q37 (2026-11-28): how many worlds the Mac runs at once. Step W runs the first W pool worlds of the
+    # campaign file's pool at once, each for --ramp-days (1) in-game days, with the campaign's model, K, settings,
+    # world setup, names, recorder and Flashback; steps W = 1, 2, ... until the first step where a stop rule holds
+    # (campaign.CAPACITY_RULES, campaign.capacity_verdict). The detectors only record (no --halt-on-error: the ramp
+    # measures; agent restarts are counted, not a stop), worlds are never excluded or set aside. A kit thread samples
+    # the machine every 5 s (common/sysmon.py; <out>/capacity/W<W>_machine.csv) and stops a step's worlds at once on
+    # critical memory pressure or swap growth (live rules). Budget: --max-usd; before a step, spend so far + W x the
+    # per-world estimate (the prior, then the measured cost per world-hour x 1.25) must fit.
+    def capacity_setup(self) -> tuple[dict, list[str], dict, int, float]:
+        a = self.a
+        n, errs = self.campaign_load(self.rules_root())
+        try:
+            over = json.loads(a.ramp_rules) if getattr(a, "ramp_rules", None) else None
+        except ValueError as e:
+            over, errs = None, errs + [f"--ramp-rules: not JSON ({e})"]
+        rules, rerrs = campaign.capacity_rules(over)
+        errs = list(errs) + rerrs
+        ramp_max, days = int(a.ramp_max), float(a.ramp_days)
+        if not 1 <= ramp_max <= campaign.MAX_PARALLEL:
+            errs.append(f"--ramp-max must be 1..{campaign.MAX_PARALLEL}")
+        if not days > 0:
+            errs.append("--ramp-days must be > 0")
+        if n and not errs and len(n.get("_worlds") or []) < ramp_max:
+            errs.append(f"pool {n.get('pool')} has {len(n.get('_worlds') or [])} accepted world(s); --ramp-max "
+                        f"{ramp_max} needs {ramp_max} (step W uses the first W)")
+        return n, errs, rules, ramp_max, days
+
+    def print_capacity_plan(self, n: dict, errs: list[str], rules: dict, ramp_max: int, days: float) -> None:
+        log = self.log or print
+        lines = [f"capacity ramp from campaign '{n.get('campaign_id')}' ({n.get('_file')}){' (MOCK)' if self.mock else ''}"
+                 f" -> {self.out}"]
+        if n.get("k"):
+            cost = campaign.capacity_cost(n, ramp_max, days)
+            ws = (n.get("_worlds") or [])[:ramp_max]
+            lines += [f"  model {n.get('model')}, K={n.get('k')}, {days:g} in-game day(s) per world "
+                      f"(~{dur(campaign.world_hours(days) * 3600)} at 20 TPS); steps W = 1..{ramp_max}; step W runs "
+                      f"pool worlds {ws[:1]}..{ws[-1:] if ws else []} (the first W) at once",
+                      f"  settings: arm on + {json.dumps(campaign.cell_settings(n, (n.get('conditions') or [{}])[0])) if not errs else '?'}",
+                      "  COST ESTIMATE (dry run; high estimate at the campaign's priors):",
+                      f"    per world: {days:g} d x 20/60 h x {cost['k']} agents x {cost['dpah_prior']:g} decisions/agent-hour x "
+                      f"${cost['usd_per_decision_prior']:g}/decision = ${cost['per_world_usd']:.2f}",
+                      "    " + "; ".join(f"W={x['w']}: ${x['est_usd']:.2f} (cumulative ${x['cum_usd']:.2f})" for x in cost["steps"]),
+                      f"    {cost['formula']}",
+                      f"    (the 20-min tests of 2026-11-27 measured 224-263 decisions per agent-hour at about $0.0005 "
+                      f"per decision: about ${campaign.world_hours(days) * cost['k'] * 245 * 0.00049:.2f} per world, "
+                      f"${campaign.world_hours(days) * cost['k'] * 245 * 0.00049 * cost['worlds']:.2f} for the whole ramp)",
+                      f"  budget: --max-usd ${self.max_usd:.2f}; a step starts only if spend so far + W x the per-world "
+                      "estimate fits (the measured cost per world-hour x 1.25 once a world has finished)",
+                      "  stop the ramp at the first step where: "
+                      f"a world's TPS over its day < {rules['tps_min']:g}; the mean decisions per agent-hour more than "
+                      f"{rules['dpah_drop'] * 100:g}% below W=1's; memory pressure level in {rules['pressure_levels']} "
+                      f"(2 warn, 4 critical) in >= {rules['pressure_min_samples']} sample(s); swap growth > "
+                      f"{rules['swap_growth_gb']:g} GB; 429/529 on > {rules['api_error_share'] * 100:g}% of calls; any "
+                      f"halt detector except {rules['detectors_ignored']} (restarts are recorded, not a stop); a world "
+                      "that does not finish its day",
+                      f"  live (every 5 s): memory pressure level in {rules['live_pressure_levels']} or swap growth > "
+                      f"{rules['live_swap_growth_gb']:g} GB stops the step's worlds at once"]
+        if errs:
+            lines.append("  PROBLEMS:\n    - " + "\n    - ".join(errs))
+        log("\n".join(lines))
+
+    def run_capacity(self) -> int:
+        a = self.a
+        n, errs, rules, ramp_max, days = self.capacity_setup()
+        if a.dry_run:
+            self.log = lambda msg="": print(relpaths.scrub_text(str(msg)), flush=True)
+            self.log(f"### OVERNIGHT KIT capacity ramp dry run {'(MOCK)' if self.mock else ''}")
+            self.print_capacity_plan(n, errs, rules, ramp_max, days)
+            if not errs:
+                err = self.load_api_key()
+                self.log(f"  API key: {'found in ' + self.api_key_source if not err else 'MISSING - ' + err}")
+                self.api_key = None
+            self.log("(dry run: nothing started, nothing loaded, no request sent, no folder created)")
+            return 2 if errs else 0
+        print("### capacity ramp: the cost estimate before anything starts", flush=True)
+        self.print_capacity_plan(n, errs, rules, ramp_max, days)
+        if errs:
+            print("### NOT STARTED: problems:\n  - " + "\n  - ".join(errs), flush=True)
+            return 2
+        err = self.load_api_key()
+        if err:
+            print(f"### NOT STARTED: {err}. Nothing was created or started.", flush=True)
+            return 2
+        ident = {"campaign": self.campaign_identity(n), "ramp_days": days, "rules": rules}
+        prev = self.state.get("capacity") or {}
+        if prev.get("identity") and prev["identity"] != ident:
+            print(f"### NOT STARTED: {self.out} holds a capacity ramp with other settings; use a new --out", flush=True)
+            return 2
+        self.out.mkdir(parents=True, exist_ok=True)
+        busy = self.session_guard()
+        if busy:
+            print(f"### NOT STARTED: {busy}", flush=True)
+            return 2
+        self.log = Log(self.out / "kit_log.txt")
+        self.state.setdefault("started", self.t_start)
+        self.state["args"] = vars(a)
+        self.state["mock"] = self.mock
+        self.state["capacity"] = {"identity": ident, "ramp_max": ramp_max, "days": days, "rules": rules}
+        self.state.setdefault("campaign", {}).update({"file": n["_file"], "campaign_id": n["campaign_id"]})
+        shutil.copy2(n["_file"], self.out / f"campaign_{time.strftime('%Y%m%d-%H%M%S')}.json")
+        self.a.models = n["model"]
+        self.plan = [Step("cell", c["cell"], 60 + 90 + c["max_wall_s"], model=n["model"], k=c["k"], arm="on", cell=c, n=None)
+                     for c in campaign.capacity_plan(n, 1, days)[0]["cells"]]
+        self.camp_halt = None
+        self.camp_budget_stop = None
+        self.names_file = None
+        ledger = self.out / "campaign_ledger.jsonl"
+        records = campaign.ledger_read(ledger)
+        batch = campaign.next_batch(records)
+        self.log(f"### OVERNIGHT KIT capacity ramp batch {batch} {time.strftime('%F %T')} "
+                 f"{'(MOCK - not real measurements)' if self.mock else ''}")
+        self.print_capacity_plan(n, [], rules, ramp_max, days)
+        self.save_state()
+        caff = None
+        if sys.platform == "darwin" and shutil.which("caffeinate"):
+            caff = subprocess.Popen(["caffeinate", "-i", "-m", "-s", "-w", str(os.getpid())])
+        signal.signal(signal.SIGINT, self._on_signal)
+        signal.signal(signal.SIGTERM, self._on_signal)
+        signal.signal(signal.SIGHUP, self._on_signal)
+        setup_error = None
+        result: dict = {"reason": "not run", "recommended_w": None}
+        steps_out: list[dict] = []
+        try:
+            try:
+                self.kill_orphans()
+                self.cleanup_processes("capacity start")
+                self.freeze_tree()
+                n2, errs2 = self.campaign_load(self.tree)
+                if errs2:
+                    raise RuntimeError("campaign file vs the frozen tree: " + "; ".join(errs2))
+                n = n2
+                self.prepare_slots(ramp_max)
+                rec_jar, fb_jar = self.campaign_jars(n)
+                self.names_file = self.campaign_names(n)
+                if not self.preflight() and not a.force:
+                    setup_error = "preflight has [FAIL] items (see above; or pass --force)"
+            except Exception as e:  # noqa: BLE001
+                setup_error = f"{type(e).__name__}: {e}"
+            if not setup_error and not self.scan_key("after setup, before any world"):
+                setup_error = self.halt_all
+            if setup_error:
+                self.log(f"### SETUP FAILED - {setup_error}. Nothing was run.")
+                self.state["setup_error"] = setup_error
+                return 2
+            done_steps = {int(r["w"]): r for r in campaign.ledger_read(ledger) if r.get("event") == "capacity_step"}
+            base = done_steps.get(1)
+            for step in campaign.capacity_plan(n, ramp_max, days):
+                w = step["w"]
+                if w in done_steps:
+                    rec = done_steps[w]
+                    steps_out.append(rec)
+                    self.log(f"### step W={w} was measured in batch {rec.get('batch')}: "
+                             f"{'; '.join(rec.get('stop_reasons') or []) or 'pass'}")
+                    if rec.get("stop_reasons"):
+                        result = {"reason": "limit", "w": w, "recommended_w": w - 1 if w > 1 else 0}
+                        break
+                    continue
+                stop = ("STOP file" if (self.out / "STOP").exists() else "stop requested (Ctrl-C)" if self.stop_requested
+                        else self.halt_all or self.api_halt)
+                if stop:
+                    result = {"reason": "stopped", "detail": stop, "w": w,
+                              "recommended_w": max([s["w"] for s in steps_out if not s.get("stop_reasons")], default=None)}
+                    break
+                recs = campaign.ledger_read(ledger)
+                m, why = campaign.measured_world_hour_usd(recs, kind="capacity")
+                per = (m * campaign.world_hours(days) * float(n["budget"].get("measured_margin", 1.25)) if m is not None
+                       else campaign.capacity_world_usd(n, days))
+                spent = self.campaign_spend()
+                need = w * per
+                if spent + need > self.max_usd:
+                    result = {"reason": "budget", "w": w, "detail": f"${spent:.4f} spent + ${need:.4f} for step W={w} > "
+                              f"--max-usd ${self.max_usd:.2f}",
+                              "recommended_w": max([s["w"] for s in steps_out if not s.get("stop_reasons")], default=None)}
+                    self.log(f"### capacity: budget stop before W={w}: {result['detail']}")
+                    break
+                self.log(f"### STEP W={w}: {w} world(s) at once, {days:g} in-game day(s) each; budget ${spent:.4f} spent + "
+                         f"${need:.4f} (~${per:.4f}/world, {'measured ' + why if m is not None else 'prior'}) <= "
+                         f"${self.max_usd:.2f} {time.strftime('%F %T')}")
+                for c in step["cells"]:
+                    c["est_usd"] = per
+                rec = self.run_capacity_step(n, w, step["cells"], batch, ledger, rec_jar, fb_jar, rules, base)
+                steps_out.append(rec)
+                if w == 1:
+                    base = rec
+                self.capacity_summary(n, rules, ramp_max, days, steps_out, None)
+                if rec.get("stop_reasons"):
+                    result = {"reason": "limit", "w": w, "recommended_w": w - 1}
+                    self.log(f"### RAMP STOPS at W={w}: " + "; ".join(rec["stop_reasons"]))
+                    break
+                if self.api_halt or self.halt_all:
+                    result = {"reason": "stopped", "detail": self.api_halt or self.halt_all, "w": w,
+                              "recommended_w": None}
+                    break
+            else:
+                result = {"reason": "ramp_max", "w": ramp_max, "recommended_w": ramp_max}
+        finally:
+            self.log("### WRAP-UP: stopping leftovers, the capacity summary")
+            self.cleanup_processes("wrap-up")
+            if self.api_key and not self.halt_all and not setup_error:
+                self.scan_key("wrap-up (the whole output folder)")
+            if not setup_error:
+                campaign.ledger_append(ledger, {"batch": batch, "event": "capacity_end", **result,
+                                                "spent_usd": round(self.campaign_spend(), 6), "max_usd": self.max_usd,
+                                                "rules": rules, "ramp_max": ramp_max, "days": days})
+                try:
+                    self.capacity_summary(n, rules, ramp_max, days, steps_out, result)
+                except Exception as e:  # noqa: BLE001
+                    self.log(f"  summary failed: {type(e).__name__}: {e}")
+            if (self.out / "STOP").exists():
+                (self.out / "STOP").rename(self.out / f"STOP.used_{time.strftime('%Y%m%d-%H%M%S')}")
+            self.state["ended"] = now()
+            self.state["capacity"]["result"] = result
+            self.save_state()
+            line = (f"CAPACITY RAMP ENDED ({result.get('reason')}): recommended worlds at once: "
+                    f"{result.get('recommended_w')}" + (f"; {result.get('detail')}" if result.get("detail") else "")
+                    + f"; spend ${self.campaign_spend():.4f}; table: {relpaths.rec_path(self.out / 'capacity_summary.md')}")
+            self.log(line)
+            if caff:
+                caff.terminate()
+        if self.halt_all:
+            return 3
+        return 0 if result.get("reason") in ("limit", "ramp_max", "budget") else 1
+
+    def run_capacity_step(self, n: dict, w: int, cells: list[dict], batch: int, ledger: Path, rec_jar: Path | None,
+                          fb_jar: Path | None, rules: dict, base: dict | None) -> dict:
+        """One ramp step: its W worlds at once (threads, runner slots 1..W), the machine sampler with the live stop,
+        then the step's metrics and verdict (a capacity_step ledger record)."""
+        import csv
+        import psutil
+        import sysmon
+        capdir = self.out / "capacity"
+        capdir.mkdir(exist_ok=True)
+        csv_path = capdir / f"W{w}_machine.csv"
+        swap0 = psutil.swap_memory().used / sysmon.GB
+        rows: list[dict] = []
+        stop_ev = threading.Event()
+        self.cap_stop = None
+        campaign.ledger_append(ledger, {"batch": batch, "event": "capacity_step_start", "w": w,
+                                        "cells": [c["cell"] for c in cells], "swap_start_gb": round(swap0, 3),
+                                        "rules": rules})
+
+        def sampler() -> None:
+            psutil.cpu_percent(interval=None)
+            with open(csv_path, "a", newline="") as f:
+                wr = csv.DictWriter(f, fieldnames=sysmon.FIELDS)
+                if f.tell() == 0:
+                    wr.writeheader()
+                while not stop_ev.is_set():
+                    try:
+                        r = sysmon.sample()
+                        rows.append(r)
+                        wr.writerow(r)
+                        f.flush()
+                        why = campaign.capacity_live_stop(r, swap0, rules)
+                        if why and not self.cap_stop:
+                            self.cap_stop = why
+                            self.log(f"  !! capacity live stop at W={w}: {why}; stopping the step's worlds")
+                    except Exception as e:  # noqa: BLE001
+                        self.log(f"  machine sample failed: {type(e).__name__}: {e}")
+                    stop_ev.wait(5)
+        th_s = threading.Thread(target=sampler, daemon=True, name=f"capacity-sampler-W{w}")
+        th_s.start()
+        results: dict[str, str] = {}
+
+        def worker(c: dict) -> None:
+            try:
+                results[c["cell"]] = self.run_cell(n, c, 1, batch, ledger, rec_jar, fb_jar)
+            except Exception as e:  # noqa: BLE001
+                results[c["cell"]] = f"kit error: {type(e).__name__}: {e}"
+                self.log(f"### FAILED {c['cell']} - {results[c['cell']]}")
+        threads = []
+        for i, c in enumerate(cells):
+            c["_slot"] = self.slots[i]
+            c["_parallel"] = {"worlds": w, "running_at_start": i}
+            self.log(f"### START {c['cell']} (W={w}, world {i + 1}/{w}, runner slot {i + 1}: Minecraft "
+                     f"127.0.0.1:{self.slots[i]['mc_port']}) {time.strftime('%F %T')}")
+            th = threading.Thread(target=worker, args=(c,), daemon=True, name=f"cap-{c['cell']}")
+            threads.append(th)
+            th.start()
+            time.sleep(1.0)
+        for th in threads:
+            th.join()
+        stop_ev.set()
+        th_s.join(timeout=15)
+        worlds = []
+        for i, c in enumerate(cells):
+            rd = self.out / "worlds" / c["cell"]
+            try:
+                meta = json.loads((rd / "run_meta.json").read_text())
+            except (OSError, ValueError):
+                meta = None
+            calls = api_kit.read_llm_calls(rd) if rd.is_dir() else []
+            usd = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta))["usd_total"] if calls else 0.0
+            wm = campaign.world_capacity_metrics(meta, calls, usd)
+            wm.update({"cell": c["cell"], "world": c["world"], "runner_slot": i + 1, "run_dir": f"worlds/{c['cell']}",
+                       "kit_result": results.get(c["cell"])})
+            worlds.append(wm)
+        rec = campaign.capacity_step(w, worlds, campaign.machine_metrics(rows, swap0))
+        rec["live_stop"] = self.cap_stop
+        rec["stop_reasons"] = campaign.capacity_verdict(rec, base, rules)
+        rec["rules"] = rules
+        rec["machine_csv"] = str(csv_path.relative_to(self.out))
+        self.cap_stop = None
+        campaign.ledger_append(ledger, {"batch": batch, "event": "capacity_step", **rec})
+        def f2(v, fmt=".2f"):
+            return "?" if v is None else format(v, fmt)
+        mach = rec.get("machine") or {}
+        self.log(f"### STEP W={w} measured: TPS min {f2(rec['tps_min'])}, decisions/agent-hour mean {f2(rec['dpah_mean'], '.0f')}, "
+                 f"swap growth {f2(mach.get('swap_growth_gb'))} GB, pressure samples {mach.get('pressure_counts')}, "
+                 f"429/529 {rec['calls_429_529']}/{rec['calls']}, ${rec['usd']:.4f}, restarts {rec['restarts']}: "
+                 + ("; ".join(rec["stop_reasons"]) or "pass"))
+        return rec
+
+    def capacity_summary(self, n: dict, rules: dict, ramp_max: int, days: float, steps: list[dict],
+                         result: dict | None) -> None:
+        """capacity_summary.json / .md: one row per step (campaign.capacity_table), the rules and the result."""
+        summ = {"campaign_id": n.get("campaign_id"), "model": n.get("model"), "k": n.get("k"), "days_per_world": days,
+                "ramp_max": ramp_max, "rules": rules, "result": result, "spent_usd": round(self.campaign_spend(), 6),
+                "max_usd": self.max_usd, "cost_estimate": campaign.capacity_cost(n, ramp_max, days), "steps": steps,
+                "mock": self.mock}
+        (self.out / "capacity_summary.json").write_text(json.dumps(relpaths.relativize(summ), indent=1, default=str))
+        L = [f"# Capacity ramp ({n.get('campaign_id')}, {n.get('model')}, K={n.get('k')}, {days:g} in-game day(s) per world)"
+             + (" - MOCK, not real measurements" if self.mock else ""), "",
+             f"Result: {(result or {}).get('reason', 'running')}; recommended worlds at once: "
+             f"{(result or {}).get('recommended_w')}. Spend ${summ['spent_usd']:.4f} (cap ${self.max_usd:.2f}).", "",
+             *campaign.capacity_table(steps), "",
+             f"Stop rules: {json.dumps(rules)}", "",
+             "TPS = game ticks / wall seconds between the console clock readings at the agents' start and at the stop; "
+             "decisions per agent-hour = decisions (count rule) / (K x wall hours); 429/529 = calls with a 429 or a "
+             "529 (overloaded) on any attempt; swap growth = highest swap during the step - swap at its start; "
+             "pressure samples = the kit's 5 s samples per macOS memory pressure level (1 normal, 2 warn, 4 critical)."]
+        (self.out / "capacity_summary.md").write_text("\n".join(L) + "\n")
+
     def _on_signal(self, signum, frame) -> None:  # noqa: ANN001
         if not self.stop_requested:
             self.stop_requested = True
@@ -2813,14 +3593,36 @@ class Kit:
             self.log(f"signal {signum} again: stopping the current step now")
 
 
+class _ScrubbedStream:
+    """stdout / stderr with the home folder shown as ~ (relpaths.scrub_text): the kit's output is often captured into
+    files of the output folder (overnight_stdout.txt), which are records too."""
+
+    def __init__(self, stream):
+        self._s = stream
+
+    def write(self, x):
+        return self._s.write(relpaths.scrub_text(x) if isinstance(x, str) else x)
+
+    def flush(self):
+        return self._s.flush()
+
+    def __getattr__(self, k):
+        return getattr(self._s, k)
+
+
 def main() -> int:
+    sys.stdout = _ScrubbedStream(sys.stdout)
+    sys.stderr = _ScrubbedStream(sys.stderr)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--plan", choices=["full", "core", "latency", "quick", "variants", "api", "campaign"], default="full",
+    ap.add_argument("--plan", choices=["full", "core", "latency", "quick", "variants", "api", "campaign", "capacity"],
+                    default="full",
                     help="full = live trials + latency scripts; core = live trials only; latency = latency scripts only; "
                          "quick = full with shorter windows; variants = only the --variants steps; api = the Anthropic "
                          f"API plan: a 1-agent smoke trial, then the live trials of the API model (default "
                          f"{DEFAULT_API_MODEL}); campaign = conditions x pool worlds from --campaign <file.json> "
-                         "(stage_w/run_world.py per cell; see README.md 'Campaign mode')")
+                         "(stage_w/run_world.py per cell; see README.md 'Campaign mode'); capacity = the parallel-worlds "
+                         "ramp test: 1 in-game day per world with W = 1, 2, ... worlds at a time until a stop rule "
+                         "(--campaign gives model, K, settings, world setup and pool; README.md 'Capacity ramp')")
     ap.add_argument("--models", default=None, help=f"comma list; default qwen36,andy42 (plan api: {DEFAULT_API_MODEL}). "
                     "API models come from api_models.json")
     ap.add_argument("--campaign", default=None, help="campaign file (plan campaign; recorder/INTERFACES.md section 8)")
@@ -2837,6 +3639,12 @@ def main() -> int:
                     "only while a cell's Paper runs")
     ap.add_argument("--lock-owner", default="overnight-campaign", help="owner tag written into the lock folder")
     ap.add_argument("--cell-max-attempts", type=int, default=3, help="campaign: attempts per cell across batches")
+    ap.add_argument("--ramp-max", type=int, default=campaign.CAPACITY_DEFAULTS["ramp_max"], help="capacity: the "
+                    "largest number of worlds at once (step W runs the first W pool worlds)")
+    ap.add_argument("--ramp-days", type=float, default=campaign.CAPACITY_DEFAULTS["days"], help="capacity: in-game "
+                    "days per world (1 = 20 min at 20 TPS)")
+    ap.add_argument("--ramp-rules", default=None, help="capacity: JSON overriding stop rules "
+                    "(campaign.CAPACITY_RULES; recorded in the ledger and the summary)")
     ap.add_argument("--ks", default="3,10", help="agent counts for the live trials")
     ap.add_argument("--arms", default="on,off", help="on = new setup (extended_commands true); off = pure baseline "
                     "(extended_commands and every sub-setting off); off_fixes = old setup + the fix switches")
@@ -2906,8 +3714,8 @@ def main() -> int:
     a.mindserver_port = a.mindserver_port or int(cfg["mindcraft"]["mindserver_port"])
     if a.plan == "variants" and not a.variants:
         ap.error("--plan variants needs --variants")
-    if a.plan == "campaign" and not a.campaign and not a.resume:
-        ap.error("--plan campaign needs --campaign <file.json> (a --resume reuses the file the campaign started with)")
+    if a.plan in ("campaign", "capacity") and not a.campaign and not a.resume:
+        ap.error(f"--plan {a.plan} needs --campaign <file.json> (a --resume reuses the file the campaign started with)")
     return Kit(a).run()
 
 

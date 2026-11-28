@@ -61,6 +61,25 @@ def on_ac_power() -> bool | None:
         return None
 
 
+def parse_pmset_batt(out: str) -> dict:
+    """`pmset -g batt` -> {"ac": True|False|None, "pct": int|None}. A Mac without a battery reports AC and no %."""
+    if not out:
+        return {"ac": None, "pct": None}
+    m = re.search(r"(\d{1,3})%", out)
+    ac = True if "AC Power" in out else (False if "Battery Power" in out else None)
+    return {"ac": ac, "pct": int(m.group(1)) if m else None}
+
+
+def battery_state() -> dict:
+    """{"ac", "pct"} from pmset (QUESTIONS.md Q71, 2026-11-28: running on battery is not an error; a battery below
+    10% is). Never raises: {"ac": None, "pct": None} when pmset gives nothing."""
+    try:
+        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return {"ac": None, "pct": None}
+    return parse_pmset_batt(out)
+
+
 def resolve_java(cfg: dict) -> str | None:
     """Find a Java >= java_min. /usr/bin/java on this Mac is an old x86 Java 8, so never trust it blindly."""
     want = int(cfg["server"].get("java_min", 21))
