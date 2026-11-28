@@ -163,9 +163,19 @@ The campaign also writes `campaign_summary.md` / `.json` and `kit_log.txt`.
 To watch a campaign or a cell, live or afterwards: `BENCH/viewer/serve.py --root <out>` (127.0.0.1:8765; see
 `BENCH/viewer/`).
 
-For 3D replay, the Flashback Server plugin is not installed: no usable official build exists. See
-`BENCH/recorder/third_party/flashback/SOURCE.md` and `HOW_TO_WATCH.md`. The runner and kit support it once a jar is
-placed there, with telemetry turned off in its config before its first start.
+For 3D replay, set `"flashback": {"enabled": true}` (and optionally `"segment_min": 15`). The kit then pins the one
+jar in `BENCH/recorder/third_party/flashback/`: Flashback Server 1.2.4, built there from source at commit `2a15495`
+(`FlashbackServer-1.2.4-2a15495.jar`, sha256 `da141e87…`; `SOURCE.md` has the build, the code review and the
+tests). The runner writes its config with telemetry off before its first start, records every agent from the console
+(nothing is shown to players), restarts each recording every `segment_min` minutes, waits for the last files at the
+end, and moves them to `<cell>/flashback/replays/<agent>-<uuid>[-N].flashback` (one file per agent and segment).
+Cost (measured, `SOURCE.md`): no visible change for the agents; tick time unchanged within noise, plus one
+15–30 ms tick at each recording start; the heap holds each running segment at about its unzipped size, about
+20 MB per agent per 15 min when the agent stays in one area and up to about 150 MB when it keeps loading new
+chunks (lower `segment_min` if the heap is tight); about 1/5 of that on disk.
+To watch them, see `HOW_TO_WATCH.md` there (Fabric Loader 0.20.1, Fabric API 0.141.6, Flashback 0.39.10 for
+1.21.11; copy the files into the client's `flashback/replays/` as `.zip`). `check_replay.py` there checks the files;
+the mock validation below runs with Flashback on and checks every cell's files with it.
 
 **Validation (fake API only):** `bash validate_campaign_mock.sh` runs real Paper, real Mindcraft agents, McRec and
 `mock/mock_anthropic.mjs --script social`. In the `social` script, replies cycle through `!sendMessage("all", …)`, a

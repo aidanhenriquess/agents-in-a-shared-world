@@ -24,10 +24,10 @@ unchanged; read it with this list in mind.
 **Still open:**
 1. **Study design (Q63).** You are writing it. It also settles the run design (Q33, Q34, Q47), the rest of Q39
    (spawn layout, border, seed pairing across conditions) and the 2.1 item 3 questions about what agents see or can do.
-2. **Examples test.** No examples (`haiku55_high_cache_noex`) vs a fixed pair (`haiku55_high_cache_fixedex`). It waits
-   for AC power. If the fixed pair wins, change the campaign file's `"model"`.
-3. **Flashback 3D replay.** Not installed, because no usable official build exists
-   (`recorder/third_party/flashback/SOURCE.md`). A decision is pending.
+2. **Examples test:** done. No examples won; see DECISIONS.md, "no conversation examples; LM Studio dropped". It also
+   found an action hang in `!smeltItem`, which is now fixed, along with a 300 s action watchdog.
+3. **Flashback 3D replay:** done. Built from source and live-tested. Still to do: you open a replay in your own client
+   (`HOW_TO_WATCH.md`).
 4. **Public-release decisions** (`research/PUBLIC_RELEASE.md`): the licence, the git history and author email, and how
    to include the Mindcraft changes.
 5. **Pilot world** (2.6 step 2) at the final config, after items 1 and 2.

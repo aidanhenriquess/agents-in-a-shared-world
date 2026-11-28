@@ -37,7 +37,8 @@
 >   - `world.{pool_tree_sha256, sha_matches_pool, seed_check, seeds_agree, source, screen}`;
 >   - `recorder.{enabled, config_path, stream_start, ready}`;
 >   - `stop.{max_wall_s, agents_reached, decisions_final, last_decision_t, stalled_agents, bad_lines}` (`stalled_agents`: no counted decision for 10 min);
->   - `flashback.{jar, segment_min, files, log}`.
+>   - `flashback.{jar, segment_min, files, log, saved_lines, final_stop}` (`final_stop`: `{agents, wait_s, unanswered}`,
+>     the wait at the end until every agent's last recording is saved).
 >
 >   `stop.reason` is one of `decisions_reached`, `max_wall`, `budget`, `api_error`, `stop_request` (or another word written into `STOP_REQUEST`), `sigint`, `error`, `mindcraft_exited`, `server_exited`, `recorder_write_error`.
 > - §1 run folder may also hold `kit_step.json` (kit), `STOP_REQUEST` (the kit's budget guard), and `profiles_used/` (as in Stage B).
@@ -81,7 +82,7 @@ These formats are shared by four builders: the recorder plugin, the Mindcraft ag
     recorder_status.json   plugin, written on disable: {"written":n,"dropped":n,"errors":n,"listener_errors":{...}}
   mindcraft/agent_NN.jsonl agent bench log (section 6), one file per agent
   mindcraft_console.log, server_console.log, server_tps.csv, sys_stats.csv
-  flashback/               Flashback Server recordings, moved here by the runner at the end
+  flashback/replays/       Flashback Server recordings (<agent>-<uuid>[-N].flashback), moved here by the runner at the end
   world_final/, bots/      as in Stage B
   viewer_cache/            created by the viewer, never by the runner
 ```

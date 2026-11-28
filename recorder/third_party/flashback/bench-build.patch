@@ -1,0 +1,79 @@
+# mc-capacity-bench build patch for Zeffut/FlashbackServer @ 2a1549593b78b4bce3cb3f9d48f9869d4e39c513 (build files only;
+# no Java source is changed). Applied by build.sh to a copy of src/:  patch -p1 < bench-build.patch
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -1,14 +1,8 @@
+ rootProject.name = "FlashbackServer"
+ 
++// mc-capacity-bench build: only the adapter for our server (Paper 1.21.11). The other modules need eight more
++// Paper dev bundles, and v26_2/v26_3 need Java 25 and a floating 26.3 alpha dev bundle ("26.3.build.+").
+ include(
+     ":core",
+-    ":nms:v1_21_5",
+-    ":nms:v1_21_6",
+-    ":nms:v1_21_7",
+-    ":nms:v1_21_8",
+-    ":nms:v1_21_9",
+-    ":nms:v1_21_10",
+-    ":nms:v1_21_11",
+-    ":nms:v26_2",
+-    ":nms:v26_3"
++    ":nms:v1_21_11"
+ )
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -26,7 +26,7 @@
+ // The final deployable jar = :core classes + resources + the REOBF'd :nms:v1_21_5 adapter classes.
+ // Paper's PluginRemapper remaps the (mojang→spigot) nms references in the reobf classes at load.
+ // Ensure the nms subprojects are configured first so their paperweight `reobfJar` tasks exist.
+-val nmsVersions = listOf("5", "6", "7", "8", "9", "10", "11")
++val nmsVersions = listOf("11")   // mc-capacity-bench build: 1.21.11 only (see settings.gradle.kts)
+ nmsVersions.forEach { v -> evaluationDependsOn(":nms:v1_21_$v") }
+ val nmsReobfJars = nmsVersions.associateWith { v ->
+     project(":nms:v1_21_$v").tasks.named("reobfJar")
+@@ -42,7 +42,7 @@
+         }
+     }
+     // Paper 26.1+ runs Mojang-mapped plugins, so these adapters must not be reobfuscated.
+-    val mojangMappedNms = listOf("v26_2", "v26_3")
++    val mojangMappedNms = listOf<String>()   // mc-capacity-bench build: no 26.x adapters
+     mojangMappedNms.forEach { nms ->
+         val jarTask = project(":nms:$nms").tasks.named<Jar>("jar")
+         dependsOn(jarTask)
+@@ -109,3 +109,12 @@
+     // Run the bundled jar so manual testing matches the deployed artifact.
+     pluginJars(tasks.shadowJar.flatMap { it.archiveFile })
+ }
++
++// mc-capacity-bench build: byte-reproducible archives (no file timestamps, fixed entry order), so the same source,
++// JDK and dependencies always give the same jar sha256.
++allprojects {
++    tasks.withType<AbstractArchiveTask>().configureEach {
++        isPreserveFileTimestamps = false
++        isReproducibleFileOrder = true
++    }
++}
+--- a/core/build.gradle.kts
++++ b/core/build.gradle.kts
+@@ -14,7 +14,8 @@
+ 
+ dependencies {
+     // Core compiles against the Paper API only — NO NMS dev bundle here.
+-    compileOnly("io.papermc.paper:paper-api:1.21.5-R0.1-SNAPSHOT")
++    // mc-capacity-bench build: the SNAPSHOT pinned to the unique build it resolved to on 2026-11-27
++    compileOnly("io.papermc.paper:paper-api:1.21.5-R0.1-20250925.065803-26")
+     // Netty is provided by the Paper server at runtime (used for raw packet capture). The plain
+     // paper-api POM doesn't expose it transitively, so declare it compileOnly here.
+     compileOnly("io.netty:netty-all:4.1.115.Final")
+--- a/nms/v1_21_11/build.gradle.kts
++++ b/nms/v1_21_11/build.gradle.kts
+@@ -15,7 +15,8 @@
+ 
+ dependencies {
+     // Full NMS dev bundle — only this module sees net.minecraft / craftbukkit.
+-    paperweight.paperDevBundle("1.21.11-R0.1-SNAPSHOT")
++    // mc-capacity-bench build: the SNAPSHOT pinned to the unique build it resolved to on 2026-11-27
++    paperweight.paperDevBundle("1.21.11-R0.1-20260511.115010-91")
+     // The VersionAdapter interface + format.ReplayAction live in :core.
+     implementation(project(":core"))
+ }

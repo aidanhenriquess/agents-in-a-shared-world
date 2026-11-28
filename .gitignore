@@ -37,3 +37,12 @@ node_modules/
 
 # viewer indexes (rebuilt from the run files)
 viewer_cache/
+
+# Flashback Server plugin build (recorder/third_party/flashback/build.sh): work folders and its own Gradle home (the
+# downloads). src/ next to it is a `git archive` of the pinned upstream commit with no .git (the clone stays outside
+# the bench); the pinned plugin jar is ignored by *.jar above and is rebuilt byte-for-byte by build.sh.
+recorder/third_party/flashback/_build/
+recorder/third_party/flashback/src/.git/
+# Flashback replays in run folders (<cell>/flashback/replays/*.flashback, about 5-30 MB per agent and segment): heavy
+# like world_final/; each run's run_meta.json flashback.files lists them
+*.flashback

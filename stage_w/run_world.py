@@ -198,6 +198,7 @@ class ConsoleWatch:
         self.status: dict | None = None
         self.joins: list[str] = []
         self.fb_saved: list[str] = []
+        self.fb_other: list[str] = []
         self.ev_ready = threading.Event()
         self.ev_setup_error = threading.Event()
         self.ev_seed = threading.Event()
@@ -228,6 +229,9 @@ class ConsoleWatch:
                 self.joins.append(j.group(1))
             if "Saved replay" in line and FLASHBACK_PLUGIN_DIR in line or "Saved replay on disable" in line:
                 self.fb_saved.append(line)
+            # the plugin's replies to a `replay stop` that saves nothing, and its failed writes
+            if " was not being recorded" in line or "Unknown player: " in line or "Failed to write replay" in line:
+                self.fb_other.append(line)
 
     def take_joins(self) -> list[str]:
         with self.lock:
@@ -572,6 +576,8 @@ def main() -> int:
                     if time.time() - ts >= a.flashback_segment_min * 60:
                         fb_stop(nm)
                         fb_start(nm)
+                        break   # one restart per 2 s pass: each start encodes a snapshot on the server thread
+                                # (a tick spike of tens of ms), so the agents' restarts are spread out
             tailer.poll()
             if tailer.all_reached(agent_names, n_stop):
                 status, stop_reason = "ok", "decisions_reached"
@@ -621,9 +627,23 @@ def main() -> int:
             server.command("mcrec mark stop " + json.dumps({"reason": stop_reason, "status": status,
                                                             "decisions": at_stop}, separators=(",", ":")))
         if fb_jar and server.alive():
-            for nm in list(fb_recording):
+            # the plugin writes a stopped recording on an async thread: wait (up to 120 s) until every agent's stop
+            # has an answer (its "Saved replay" line, or "not being recorded" / "Unknown player" / "Failed to write")
+            # before Mindcraft and Paper stop, so no replay is cut off by the shutdown
+            stopping = list(fb_recording)
+            seen0 = (len(watch.fb_saved), len(watch.fb_other))
+            t_w = time.time()
+            for nm in stopping:
                 fb_stop(nm)
-            time.sleep(3)
+
+            def fb_answered() -> set[str]:
+                with watch.lock:
+                    new = watch.fb_saved[seen0[0]:] + watch.fb_other[seen0[1]:]
+                return {nm for nm in stopping if any(f"/{nm}-" in ln or f" {nm} " in f"{ln} " for ln in new)}
+            while set(stopping) - fb_answered() and time.time() - t_w < 120 and server.alive():
+                time.sleep(0.5)
+            meta["flashback"]["final_stop"] = {"agents": stopping, "wait_s": round(time.time() - t_w, 1),
+                                               "unanswered": sorted(set(stopping) - fb_answered())}
         if mind is not None:
             stop_mindcraft(mind)
         if tps is not None:

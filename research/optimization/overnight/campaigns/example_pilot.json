@@ -12,5 +12,5 @@
  "order": {"scheme": "world_blocks", "rotate": true},
  "budget": {"max_usd_total": 60, "usd_per_decision_prior": 0.00056},
  "recorder": {"observers": [], "spy_whispers": true},
- "flashback": {"enabled": false},
+ "flashback": {"enabled": true},
  "disk": {"min_free_gb": 5}}

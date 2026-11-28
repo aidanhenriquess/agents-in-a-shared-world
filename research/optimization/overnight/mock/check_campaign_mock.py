@@ -8,7 +8,9 @@ the pool, the ledger, run_meta (world and conditions), Paper and the recorder; s
 the agents' spawn slots and first positions are on the ring; the ledger order is the plan order (with the kill and
 resume: the killed attempt is closed as crashed and set aside, the cell runs again in batch 2); a key scan ran after
 every cell and the gzip only after it; no "!sendMessage(" text in public chat; the scripted social commands ran;
-recorder files and counters; Flashback files (or SKIP when no Flashback jar is installed).
+recorder files and counters; Flashback files, one or more per agent, each passing
+recorder/third_party/flashback/check_replay.py, and the final stop saved every agent (or SKIP when no Flashback jar
+is installed).
 scenario budget: the smoke cell ran and every block after it was skipped by the budget.
 scenario key_leak: the key scan found the key, the campaign stopped (exit 3), nothing was gzipped, no cell started
 after it, and the key is not printed in the kit's log.
@@ -249,9 +251,22 @@ def main_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
         skip("Flashback files: no Flashback Server jar is installed (BENCH/recorder/third_party/flashback/SOURCE.md); "
              "run_meta flashback.enabled is false in every cell")
     else:
+        sys.path.insert(0, str(BENCH / "recorder" / "third_party" / "flashback"))
+        import check_replay as CR  # noqa: E402  (the replay checker next to the pinned jar; stdlib only)
+        names = CR.packet_names()
         for cell, (c, d, m, e) in metas.items():
             files = sorted((d / "flashback").glob("**/*.flashback")) if (d / "flashback").is_dir() else []
             check(len(files) >= c["k"], f"{cell}: {len(files)} Flashback recording(s) in flashback/")
+            res = [CR.check_file(f, names) for f in files]
+            bad = [f"{Path(r['file']).name}: {'; '.join(r['problems'])[:200]}" for r in res if not r["ok"]]
+            who = sorted({(r.get("metadata") or {}).get("name") for r in res} - {None})
+            mf = m.get("flashback") or {}
+            fs = mf.get("final_stop") or {}
+            check(bool(files) and not bad and len(who) == c["k"] and mf.get("enabled") is True
+                  and len(mf.get("files") or []) == len(files) and fs.get("agents") and not fs.get("unanswered"),
+                  f"{cell}: every Flashback file opens as a 1.21.11 replay (check_replay.py: zip, metadata "
+                  f"1.21.11/774/4671, chunk stream, no refused packet) for {who}; run_meta lists the files; the final "
+                  f"stop saved every agent ({fs.get('wait_s')} s) {bad[:2]}")
     # ---- the fake API saw only the fake key
     check(stats.get("key_bad", 1) == 0 and stats.get("key_ok", 0) > 0 and stats.get("script_lines", 0) > 0,
           f"fake API: {stats.get('key_ok')} requests with the fake key, {stats.get('key_bad')} with another; "

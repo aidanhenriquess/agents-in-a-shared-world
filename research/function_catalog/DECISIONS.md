@@ -186,3 +186,11 @@ You accepted every Part 1 recommendation. Built already: the new unstuck mode (Q
   The decision rule (unreadable replies within 2 points, about 0 invented commands) is met.
 - **Bug found:** in the fixed-pair arm, `agent_05` froze for about 22 min inside `!smeltItem("raw_iron", 3)`. Mindcraft actions have no time limit. A fix for the smelt hang plus a generic action watchdog are being built.
 - Both arms started with 19-22 GB of swap and memory-pressure warnings. Restart the Mac before the pilot.
+- **Flashback 3D replay (2026-11-27):**
+  - Built from source: version 1.2.4, commit 2a15495, jar sha256 `da141e87…`, reproducible build, telemetry off.
+  - On for every world of a campaign. Recording may shift timing slightly, so it is never switched mid-campaign.
+  - The format check and the mock campaign pass. Opening a replay in the client is the user's first check.
+- **Action watchdog (2026-11-27):**
+  - With the new setup, an action stops after 300 s, or its own longer limit for long trips and collections. The agent is never killed.
+  - `!followPlayer` and `!stay(-1)` have no limit.
+  - The `!smeltItem` hang (picking the furnace back up) is fixed.

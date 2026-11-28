@@ -6,8 +6,8 @@ output folder name. LM Studio is not used. The old local-model setup is in the a
 
 **Model.** The campaign file's `"model"` is the one place that names it. The kit default is `haiku55_high_cache_noex`:
 Haiku 5.5 at effort high, `prompt_layout: state_after_history`, no conversation examples, no embedding model. The
-alternative is `haiku55_high_cache_fixedex` (a fixed pair of examples). The choice is **pending a real A/B test**,
-which waits for AC power. Both entries are in the kit's `api_models.json`.
+choice was made on 2026-11-27 by a real A/B test against a fixed pair (`haiku55_high_cache_fixedex`). Both entries are
+in the kit's `api_models.json`. LM Studio is not needed.
 
 ---
 
@@ -67,7 +67,7 @@ Copy `research/optimization/overnight/campaigns/example_pilot.json` to `campaign
 | `world_setup` | Difficulty, time, border (512 in the example) and ring spawn. A condition's `world_setup` is merged over it. |
 | `budget` | `max_usd_total` across all batches. A cell costs about K × N × $0.00056, so about $1.70 at K = 6 and N = 500. |
 | `recorder` | The observer name (step 4), and `spy_whispers: true`. |
-| `flashback` | `{"enabled": false}`. Flashback is not installed (`recorder/third_party/flashback/SOURCE.md`). |
+| `flashback` | `{"enabled": true}`: 3D replays for every agent. Keep it the same for the whole campaign, because recording may change timing slightly (`recorder/third_party/flashback/SOURCE.md`). |
 | `disk` | `min_free_gb`. |
 
 ## 4. Put the observer name in `recorder.observers` [you]
@@ -167,8 +167,8 @@ and one lane per agent with its latest decisions. Reload the page to see new cel
 - **Logs** stay plain JSONL. Compression is opt-in: pass `--gzip-logs keep` (adds a `.gz` next to each log) or
   `--gzip-logs replace` (removes the original once its `.gz` reads back identical) to a campaign run or resume. It
   compresses each cell after the cell's key scan. The viewer reads both forms.
-- **3D replay** (Flashback) needs a working server-plugin build first. The decision is pending
-  (`recorder/third_party/flashback/`).
+- **3D replay** (Flashback): copy a cell's `flashback/*.flashback` files into the client's replay folder under a `.zip`
+  name and open them with the Flashback mod (`recorder/third_party/flashback/HOW_TO_WATCH.md`).
 
 ---
 

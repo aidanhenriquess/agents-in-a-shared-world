@@ -15,9 +15,8 @@ made: `research/function_catalog/DECISIONS.md`. Build state and open items: `res
   and no machine-wide summary gate (`summary_max_in_flight: 0`). The settings live in the kit's
   `research/optimization/overnight/api_models.json`, not in `bench.config.json`.
 - **Which entry:** the campaign file's `"model"` names it. The kit default is `haiku55_high_cache_noex` (no
-  conversation examples, no embedding model). The alternative is `haiku55_high_cache_fixedex` (the same two examples
-  on every call). The choice is **pending a real A/B test**, which waits for AC power; if it switches, change the
-  campaign file's `"model"`.
+  conversation examples, no embedding model), chosen on 2026-11-27 by a real A/B test against a fixed pair of
+  examples (`runs/20261127-1755_examples`; DECISIONS.md). LM Studio is not used.
 - **Chat:** agents speak only through `!sendMessage` (`chat_ingame: false` plus one persona line). Whispers are
   private.
 - **Worlds:** every world gets a new screened seed from `setup/make_world_pool.py`.
@@ -25,8 +24,9 @@ made: `research/function_catalog/DECISIONS.md`. Build state and open items: `res
   server, plus positions, mobs and map tiles. Agents log their decisions, replies, messages and state. A hidden
   spectator observer, configured by name, can watch live and gets whispers as `[spy]` lines.
 - **Viewing:** the browser viewer (`viewer/`) replays a campaign or follows it live.
-- **Flashback 3D replay:** not installed. No usable official build exists, and a decision is pending
-  (`recorder/third_party/flashback/SOURCE.md`).
+- **Flashback 3D replay:** built from source (1.2.4, commit 2a15495, pinned by sha256) with telemetry off, and on in
+  campaigns. Each agent gets `.flashback` files under `<cell>/flashback/`. How to watch them:
+  `recorder/third_party/flashback/HOW_TO_WATCH.md`.
 - **Measured cost:** about $0.00056 per decision and about $0.19 per agent-hour (10 agents, 335 decisions per
   agent-hour).
 - **Code:** the Mindcraft-CE changes are committed on the local-only branch `experiment-haiku` in `mindcraft-ce/`
@@ -47,7 +47,7 @@ research/
   optimization/*.md          dated work reports (the newest ones say where they are superseded)
 recorder/                    McRec, the Paper plugin: event stream, map tiles, world setup, hidden observer, pool
                              tools. INTERFACES.md freezes the run-folder, log, campaign and ledger formats
-recorder/third_party/flashback/  Flashback 3D replay: why it is not installed, and how to watch once it is
+recorder/third_party/flashback/  Flashback 3D replay: source, reproducible build, format check, how to watch
 viewer/                      browser replay and live view (serve.py, standard library only, 127.0.0.1:8765)
 stage_w/run_world.py         one cell: K agents in a copy of one pool world until N decisions per agent
 setup/make_world_pool.py     screened random-seed world pool (server/world_pool/<pool>/wNNNN/)
