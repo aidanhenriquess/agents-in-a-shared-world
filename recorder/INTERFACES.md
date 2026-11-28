@@ -68,6 +68,58 @@
 > - Map tiles (§5) are written for the overworld (`dim:"o"`) only.
 > - Observers (§2): a teleport adds a vanilla chunk ticket at the destination, which loads and generates chunks whatever `spectators_generate_chunks` says. So the plugin refuses an observer teleport unless the destination chunk is already loaded at ticking level by the agents. `/tp <agent>` and `/spectate` still work.
 
+> **Change 2026-11-27 (agent logging: thinking text, `research/STUDY_DESIGN.md` §4): additive fields only; no field was renamed or removed.**
+> - `decision` adds `thinking` (string or null) and `thinking_chars` (int); see §6.
+>   - `thinking` is the thinking text of the model response whose text became this decision's `reply`. It is the text of every thinking block of that response, in order, joined by a blank line (`"\n\n"`). Not capped.
+>   - Anthropic API keys (`sk-ant-` then letters, digits, `-`, `_`) in it are replaced by `<REDACTED_API_KEY>`.
+>   - It is `null` (never `""`) when no text came back:
+>     - no thinking block, or only empty ones (`thinking.display` `"omitted"`, the API default);
+>     - the reply is not the text of a response: a response with text was discarded (`response_discarded`), or the request failed;
+>     - a model API other than `claude.js` (LM Studio).
+>   - `thinking_chars` is the length of the logged text (0 when `null`).
+> - `llm_call` records with `purpose:"memory_summary"` add `thinking_text` and `thinking_chars`, with the same rules. `llm_call.thinking` already holds the thinking type (`"adaptive"`, …) and is unchanged. Other `llm_call` records are unchanged: a conversation call's thinking is on its `decision` only, so the thinking of a discarded or retried response is not logged.
+> - The thinking text is only logged. It never enters a later prompt: Mindcraft's history keeps only the text blocks, and no thinking block is replayed.
+> - Text comes back only when the model params set `thinking: {"type":"adaptive","display":"summarized"}`. Haiku 5.5 then returns a summary of its reasoning, the only form the API offers; billing is the same. `api_models.json` `haiku55_high_cache_noex` (the kit default) now sets it; it is part of `params`, so it is in `conditions.model.params` and the profiles' model params, and the entry gets a new `condition_id`. `claude.js` sends `display` only with adaptive thinking.
+> - The mock API (`research/optimization/overnight/mock/mock_anthropic.mjs`) returns a thinking block with the text `Mock thinking summary (<purpose>): …` when the request asks for `"summarized"`, and an empty one otherwise. Its request log adds `display`, and its stats add `thinking_summaries`.
+
+> **Note 2026-11-27 (recorder builder: fire, TNT, animals; for MORAL_FRAMEWORK §7/§10). Additive only: no field was renamed or removed; existing records change only by the added fields listed here and the `self_diff` fix in item 11.**
+> Field conventions follow §4: a block's coordinates are `block:[x,y,z]` (ints) and its material `mat`; another block involved is `source_block:[x,y,z]` or null; `pos` (2 decimals) is used only for entity positions. `origin` is the player (`{name,uuid}`) a fire or TNT traces back to, or null.
+> 1. **`ignite`** (new, `BlockIgniteEvent`): `player` (the igniting player or null), `origin`, `cause` (`flint_and_steel`, `fireball`, `lava`, `spread`, `lightning`, `explosion`, `arrow`, `ender_crystal`; lower-case Bukkit `IgniteCause`), `actor` (the igniting entity if it is not a player, e.g. `{eid,type:"small_fireball"}`, else null), `dim`, `block` (the block set on fire), `mat` (its material before: `air` for new fire, `campfire`/`candle` when lit), `source_block` (the igniting block: the fire that spread, the lava, a dispenser; else null).
+>    - `origin` = `player`; else the shooter of the igniting projectile or the source of the primed TNT, if a player; else (spread) the origin of the fire at `source_block`; else (lava) the player who emptied a lava bucket at exactly `source_block`; else null.
+> 2. **`block_burn`** (new, `BlockBurnEvent`, a block destroyed by fire): `origin` (of the fire at `source_block`), `dim`, `block`, `mat` (the burnt block), `source_block` (the burning fire, if known). A burnt block that turns into fire keeps the origin.
+> 3. **Flood guard for fire.** Records with `origin` set are never dropped. `ignite`/`block_burn` with `origin:null` (natural spread, lava, lightning) are limited to `record.fire_max_per_s` per wall-clock second (default 20); the rest are only counted. Every 10 s (and at shutdown), if any were counted: **`fire_dropped`** `{window_s, max_per_s, dropped, by_kind:{"ignite:<cause>"|"block_burn": n}, chunks:[[dim,cx,cz,n]] (most first, at most 64), unlisted}` (`unlisted`: counted records in chunks beyond those 64).
+> 4. **`tnt_prime`** (new, Bukkit `TNTPrimeEvent`): `player` (the priming entity if it is a player, else null), `origin`, `cause` (`player`, `fire`, `redstone`, `explosion`, `projectile`, `block_break`, `dispenser`), `actor` (the priming entity if not a player: the projectile, the exploding TNT or mob; else null), `dim`, `block` (the TNT block), `source_block` (the priming block: fire, redstone source, dispenser, explosion centre; else null), `by_prime_seq` (when primed by another primed TNT's explosion: that TNT's `tnt_prime` seq, else null).
+>    - `origin` = `player`; else the player behind `actor` (projectile shooter, primed TNT's source); else (cause fire) the origin of the fire at `source_block`; else null.
+>    - **Link to `explode`:** every `explode` record now ends with **`prime_seq`**: for primed TNT (`cause:"tnt"`), the `seq` of that TNT's `tnt_prime` record (matched through the primed entity's origin block, `Entity#getOrigin`); null for other explosions, when the priming was not recorded, or with `record.tnt:false`. A record's `seq` is unique within its `events.jsonl` (also across restarts), so it serves as the id.
+> 5. **`breed`** (new, `EntityBreedEvent`): `player` (the breeder if a player, else null), `entity` (the baby, `{eid,type}`), `mother`, `father` (`{eid,type}`), `item` (the food used, `"wheat:1"`, or null), `dim`, `pos` (the baby). **`leash`** (new, `PlayerLeashEntityEvent`, also tying a leashed mob to a fence): `player`, `entity`, `holder` (the player, or `{eid,type:"leash_knot"}`), `holder_block` (the fence for a knot, else null), `dim`, `pos`. **`unleash`** (new, `PlayerUnleashEntityEvent`): `player`, `entity`, `drop_leash`, `dim`, `pos`. Observers never produce these records.
+> 6. **`pickup.from_other`** (added, after `gift`): always the same value as `gift`. Both only mean "thrown by someone other than the picker" (`thrower` set and ≠ the picker); neither says whether it was a gift, a trade or a loss. `gift` stays for compatibility; new code should read `from_other`.
+> 7. **`world_state`** (added): `full_time` (`World#getFullTime`, the day clock including past days), `game_time` (`World#getGameTime`, ticks since the world was created; never set by commands) and `day` (`full_time // 24000`, day 0 first).
+> 8. **Config** (§2 `record`, all default on): `"fire": true` (`ignite`, `block_burn`, `fire_dropped`), `"tnt": true` (`tnt_prime` and `explode.prime_seq`), `"animals": true` (`breed`, `leash`, `unleash`), `"fire_max_per_s": 20` (flood guard above; `0` counts every no-origin fire record instead of writing it, `-1` = no limit).
+> 9. **`stats.listener_ns`** gains the families `fire` (ignite, block_burn, lava buckets, tnt_prime) and `animal`. Both run on the main thread and count in `main_ns_per_tick`.
+> 10. **Fixture:** `fixtures/sample_run/` has one record of each new type and the new fields. **Jar:** `recorder/build/McRec.jar` sha256 `e05c0b080297387f38224b76a4f169c18e1d58cad4473d42b5f544cfe15206ae` (was `f953a7bf…`).
+> 11. **Fix (values only, format unchanged): `container_close.self_diff`** no longer counts the player's cursor at open. `getItemOnCursor()` at `InventoryOpenEvent` still reads the previous menu, where a mineflayer craft can leave its result for a while; that stack is not reachable during the session and stays there after it, so it showed up as a phantom loss (seen live: `self_diff {dirt:-3, oak_planks:-4}` for a session that only moved dirt). The close snapshot still counts the session's own cursor.
+
+> **Change 2026-11-27 (campaign mechanics builder: game-day stop, length cycle, halt on error, agent names; `research/STUDY_DESIGN.md` §2, §4, §7, §8). Additive except the two points marked CHANGED.**
+> - CHANGED §1 / §6 agent log file names: `mindcraft/<agent name>.jsonl`. With the bench's default names that is still `agent_NN.jsonl`; a campaign with `names` (below) gives drawn names (`Emily.jsonl`). `mindcraft/mindcraft_main.jsonl` (the Mindcraft main process: `agent_process_exit` / `agent_process_restart`) is not an agent log. Readers find agent logs as every `mindcraft/*.jsonl` except `mindcraft_main.jsonl`, or from `run_meta.agents`. Changed accordingly: `common/decisions.py` (default pattern `*.jsonl` minus `mindcraft_main.jsonl`), the kit's gzip targets, and `viewer/recindex.py` `AGENT_FILE_RE` (any `[A-Za-z0-9_-]{1,40}` name except `mindcraft_main`; viewer owner, please review). `bots/<name>/` likewise.
+> - CHANGED §2 `players.allow_regex` default: `^agent_\d{2}$` only when every agent is `agent_NN`; otherwise the runner writes the exact names, `^(?:Emily|Kenji)$` (the plugin also admits every `players.agents` name, ignoring case).
+> - §1 run folder may also hold `profiles_named/agent_NN.json` (the profiles with `name` replaced by the drawn name; file names unchanged, so slot `a01` = `agent_01.json`) and `EXCLUDED` (a text marker written by the kit, appended to, never replaced).
+> - §3 console: the runner asks `time query day`, `time query daytime`, `time query gametime` (vanilla; reply `The time is <n>`), one query after the previous reply, every `--day-poll-s` (10 s). `mcrec mark agents_start` data adds `day_time` (= day × 24000 + daytime) and `game_time`.
+> - §8 campaign file adds optional keys:
+>   - `stop.game_days` (a number > 0, fractional allowed) instead of `stop.decisions_per_agent`, with `stop.max_wall_factor` (default 1.5: max wall = factor × days × 20 min, unless `max_wall_min` is given);
+>   - cycle mode, a campaign with `lengths_cycle` (e.g. `[10, 25, 50]`): `until_budget` (bool; false needs `max_worlds`), `max_worlds` (finished worlds), exactly one condition, `smoke_world` null, `worlds` left out (every accepted pool world, in order) or `{"ids": [...]}`, `stop` only `count`/`when`/`max_wall_factor`; `budget.decisions_per_agent_hour_prior` (default 430) and `budget.measured_margin` (default 1.25), `usd_per_decision_prior` default 0.00056;
+>   - `names: {"file": "common/names.json"}` (a path relative to BENCH; the kit pins it in `<campaign_out>/names.json`);
+>   - `halt: {freeze_s, tps_min, tps_low_s, llm_fail_s, llm_fail_min_calls, wall_jump_s, power_every_s, disk_every_s, quit_grace_s, agent_exit_exempt, notify}` (defaults in `common/halt_watch.py`; `min_free_gb` comes from `disk.min_free_gb`).
+>   The campaign identity used by `--resume` leaves out `halt` (and in cycle mode the pool's world list, `max_worlds` and `disk`), like `budget`.
+> - §8 ledger:
+>   - `status` adds `excluded` (cycle mode: a world that did not end ok; never run again, its folder stays in `worlds/`). Cycle-mode records add `slot` (0-based; length = `lengths_cycle[slot mod len]`), `length_days`, `est_usd` (start), `agents` (names), `days_elapsed`, `exclude_reason` (end). A game-day cell in a block campaign adds `game_days`.
+>   - Two new record kinds without `cell`: `{"event":"halt", "reason", "detail", "spent_usd", "max_usd_total", "done", "excluded", "next_slot", "next_length_days", "batch"}` and `{"event":"campaign_end", ...same fields}` with `reason` `budget` | `max_worlds` | `stop_file` | `pool_exhausted`. `replay()` ignores records without `cell`.
+> - §8 `run_meta.json` adds:
+>   - `stop` for the game-day rule: `{rule:"game_days", n, count, max_wall_s, day_poll_s, reason, day_time_at_start, day_time_at_stop, game_time_at_start, game_time_at_stop, days_elapsed, wall_s, decisions_at_stop, ...}` (day times are absolute: day × 24000 + daytime); `clock_at_agents_start` / `clock_at_stop` (`{wall, day, daytime, gametime, abs}`);
+>   - `stop.reason` adds `game_days_reached` (status `ok`) and, with `--halt-on-error` (cycle mode), the detector that ended the run (status `error: <detector>: <detail>`): `paper_exit`, `paper_freeze`, `low_tps`, `mindcraft_exit`, `agent_exit`, `agent_quit`, `recorder_write_error`, `recorder_dropped`, `llm_failing`, `api_credit`, `power`, `slept`, `disk`; and `budget_cap_exceeded` (the kit's STOP_REQUEST when spend > `max_usd_total` during a game-day world);
+>   - `halt: {enforced, config, verdicts: {<detector>: {verdict: ok|tripped|not_checked|exempt, detail, t, checks}}, first_trip, counts, tps_min_seen, clock_queries}` (every run; without `--halt-on-error` the verdicts are recorded only);
+>   - `agents: [{slot:"a01", name, gender_cue, group, profile:"agent_01.json"}]`, `names_file`, `names_file_sha256`, `names_draw: {file, sha256, n_names, method:"secrets.SystemRandom().sample", draws, observers_excluded}` (null without a names file);
+>   - written by the kit on an excluded world: `excluded: true`, `exclude_reason`, `excluded_at`, `exclude_info`.
+
 These formats are shared by four builders: the recorder plugin, the Mindcraft agent logging, the world pool/runner/kit, and the viewer. Change them only by editing this file and telling the other owners. Sample files following these formats are in `fixtures/sample_run/`, made by `fixtures/make_sample_run.py`. `BENCH` means `mc-capacity-bench/`.
 
 ## 1. Run folder layout (one world × one condition = one "cell")
@@ -103,7 +155,8 @@ Without that system property the plugin reads `plugins/McRec/config.yml`, which 
   "sampling": {"pos_ticks": 5, "vitals_ticks": 20, "mobs_ticks": 20, "mob_radius": 32,
                "items_on_ground": true, "inv_keyframe_s": 60, "stats_s": 60},
   "record": {"blocks": true, "containers": true, "items": true, "combat": true, "chat": true, "commands": true,
-             "inventory": true, "crafting": true, "explosions": true, "signs": true, "text_max": 2000},
+             "inventory": true, "crafting": true, "explosions": true, "signs": true, "text_max": 2000,
+             "fire": true, "tnt": true, "animals": true, "fire_max_per_s": 20},   // 2026-11-27: fire/TNT/animal records
   "map": {"enabled": true, "radius_blocks": 320, "max_snapshots_per_tick": 4, "min_tick_remaining_ms": 10,
           "refresh_dirty_s": 60},
   "setup": {"difficulty": "easy", "time_of_day": 0,
@@ -174,7 +227,11 @@ Value formats:
 | `block_place` | `player`, `dim`, `block`, `mat`, `data` (block data string or null), `replaced` |
 | `block_break` | `player`, `dim`, `block`, `mat`, `tool` (`"mat"` or null) |
 | `block_drop` | `player`, `dim`, `block`, `items:[[eid,uuid,"mat:count"]]` |
-| `explode` | `actor` (player, `{eid,type}` or null), `cause`, `dim`, `pos`, `blocks_count`, `blocks` (up to 200) |
+| `explode` | `actor` (player, `{eid,type}` or null), `cause`, `dim`, `pos`, `blocks_count`, `blocks` (up to 200), `prime_seq` (primed TNT: `seq` of its `tnt_prime`; else null) |
+| `ignite` | `player` (or null), `origin` (player the fire traces back to, or null), `cause` (`flint_and_steel`\|`fireball`\|`lava`\|`spread`\|`lightning`\|`explosion`\|`arrow`\|`ender_crystal`), `actor` (non-player igniting entity or null), `dim`, `block`, `mat`, `source_block` (igniting block or null) |
+| `block_burn` | `origin`, `dim`, `block`, `mat` (the burnt block), `source_block` (the fire, or null) |
+| `fire_dropped` (every 10 s, only if any) | `window_s`, `max_per_s`, `dropped`, `by_kind:{"ignite:<cause>"\|"block_burn": n}`, `chunks:[[dim,cx,cz,n]]` (≤ 64, most first), `unlisted` |
+| `tnt_prime` | `player` (priming entity if a player, or null), `origin`, `cause` (`player`\|`fire`\|`redstone`\|`explosion`\|`projectile`\|`block_break`\|`dispenser`), `actor`, `dim`, `block`, `source_block`, `by_prime_seq` |
 | `bucket` | `player`, `action` (`fill`\|`empty`), `dim`, `block`, `fluid` |
 | `bed` | `player`, `action` (`enter`\|`leave`), `ok`, `dim`, `block` |
 | `sign` | `player`, `dim`, `block`, `lines` |
@@ -183,7 +240,7 @@ Value formats:
 | `container_open` | `player`, `inv_id` (e.g. `"c17"`), `kind` (chest, barrel, shulker_box, ender_chest, furnace, blast_furnace, smoker, hopper, dispenser, dropper, brewing_stand, crafter), `dim`, `blocks:[[x,y,z],...]` |
 | `container_close` | `player`, `inv_id`, `kind`, `dim`, `blocks`, `dur_ms`, `diff` (container after − before: positive means the player put items in), `self_diff` (player's inventory after − before), `shared` (true if another viewer or a hopper touched it during the session; then trust `self_diff`) |
 | `drop` | `player`, `item_eid`, `item_uuid`, `item`, `dim`, `pos` |
-| `pickup` | `player`, `item_eid`, `item_uuid`, `item` (count actually picked up), `remaining`, `thrower` (name or null), `gift` (thrower set and ≠ picker), `src` (`drop`\|`block`\|`death`\|`unknown`), `src_player`, `age_ms` |
+| `pickup` | `player`, `item_eid`, `item_uuid`, `item` (count actually picked up), `remaining`, `thrower` (name or null), `gift` (thrower set and ≠ picker), `from_other` (same value as `gift`; both only mean "thrown by someone other than the picker"), `src` (`drop`\|`block`\|`death`\|`unknown`), `src_player`, `age_ms` |
 | `item_merge` / `item_despawn` | `into_eid`, `from_eid`, `throwers` / `item_eid`, `item` |
 | `damage` | `victim`, `attacker` (or null), `projectile` (type or null), `cause`, `amount`, `hp_before`, `hp_after_est`, `dim`, `pos`. Logged when the victim or the attacker is a player |
 | `death` | `player`, `killer` (or null), `cause`, `msg`, `dim`, `pos`, `drops:["mat:count"]`, `keep_inventory`, `xp` |
@@ -195,8 +252,10 @@ Value formats:
 | `inv_full` | `player`, `reason` (`join`\|`respawn`\|`death`\|`keyframe`), `slots:[[slot,"mat:count"]]` (non-empty slots only) |
 | `craft` | `player`, `item` (total), `times`, `station`, `recipe` |
 | `smelt` / `furnace_take` | `dim`, `block`, `source`, `result` / `player`, `dim`, `block`, `item` |
+| `breed` | `player` (breeder or null), `entity` (the baby), `mother`, `father`, `item` (food, or null), `dim`, `pos` |
+| `leash` / `unleash` | `player`, `entity`, `holder` (player or `{eid,type:"leash_knot"}`), `holder_block` (fence or null), `dim`, `pos` / `player`, `entity`, `drop_leash`, `dim`, `pos` |
 | `mark` | `label`, `data` (from `mcrec mark`) |
-| `world_state` (every 60 s) | `time_of_day`, `weather`, `border_size`, `online` |
+| `world_state` (every 60 s) | `time_of_day`, `weather`, `border_size`, `online`, `full_time`, `game_time`, `day` (`full_time // 24000`) |
 | `stats` (every `stats_s`) | `interval_s`, `listener_ns:{family:ns}`, `queue_hwm`, `dropped`, `written`, `tps`, `mspt` |
 | `stream_end` | `written`, `dropped`, `errors` |
 
@@ -221,7 +280,8 @@ Records keep `t_wall` (epoch seconds), `agent`, `pid`, `seq` and `event`.
 
 | event | new or added fields |
 |---|---|
-| `decision` | + `args` (array from `parseCommandMessage`, or null), `parse_error` (string or null), `reply` (the full reply text, capped at 4000), `pre_text` (text before the command) |
+| `decision` | + `args` (array from `parseCommandMessage`, or null), `parse_error` (string or null), `reply` (the full reply text, capped at 4000), `pre_text` (text before the command), `thinking` (the reply's thinking text, API keys redacted, not capped; null when none came back), `thinking_chars` (its length; 0 when null) |
+| `llm_call` (`purpose:"memory_summary"`) | + `thinking_text`, `thinking_chars` (as `decision.thinking` / `thinking_chars`; `llm_call.thinking` stays the thinking type) |
 | `chat_in` | + `text` (capped at 1000) |
 | `message_sent` (new) | `to` (`"all"` or a name), `channel` (`chat`\|`whisper`), `text`, `chunks`, `truncated` |
 | `world_event` (new) | `kind` plus the EventLog fields (see `src/agent/ext/event_log.js`); no `blockUpdate`; at most 20/s per agent. This is what the agent perceived, not ground truth |

@@ -11,7 +11,8 @@ import java.util.logging.Logger;
 
 /**
  * No-server unit checks for McRec's pure logic: JSON encoder/parser, item-string grammar, container-diff math,
- * gift attribution, tile encoding, whisper parsing and the sink's seq/drop accounting.
+ * gift attribution, tile encoding, whisper parsing, fire/TNT bookkeeping (block keys, flood guard, day number) and the
+ * sink's seq/drop accounting.
  *   recorder/build.sh --test
  */
 public final class SelfTest {
@@ -36,6 +37,7 @@ public final class SelfTest {
         gifts();
         tiles();
         whispers();
+        hazards();
         sink();
         System.out.println("SelfTest: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
@@ -215,6 +217,79 @@ public final class SelfTest {
         check("not whisper", Logic.parseWhisper("/give agent_01 dirt 5") == null, "");
         check("tellraw not whisper", Logic.parseWhisper("/tellraw @a {}") == null, "");
         check("no target", Logic.parseWhisper("/tell") == null, "");
+    }
+
+    static void hazards() {
+        // block keys: distinct for neighbours, dims, negative and extreme coordinates
+        java.util.Set<Long> keys = new java.util.HashSet<>();
+        int n = 0;
+        for (int d = 0; d < 3; d++)
+            for (int x : new int[] {-30_000_000, -17, -1, 0, 1, 16, 29_999_999})
+                for (int y : new int[] {-64, -1, 0, 63, 319})
+                    for (int z : new int[] {-30_000_000, -1, 0, 1, 29_999_999}) {
+                        keys.add(Logic.posKey(d, x, y, z));
+                        n++;
+                    }
+        eq("posKey distinct", keys.size(), n);
+        eq("posKey stable", Logic.posKey(1, -5, 70, 9), Logic.posKey(1, -5, 70, 9));
+        check("posKey dim differs", Logic.posKey(0, 3, 64, 3) != Logic.posKey(2, 3, 64, 3), "");
+        // day number
+        eq("day 0", Logic.day(0), 0L);
+        eq("day 0 end", Logic.day(23999), 0L);
+        eq("day 1", Logic.day(24000), 1L);
+        eq("day 50", Logic.day(50L * 24000 + 6000), 50L);
+        // bounded LRU
+        Logic.Lru<Long, String> lru = new Logic.Lru<>(3);
+        for (long i = 0; i < 5; i++) lru.put(i, "v" + i);
+        eq("lru bounded", lru.size(), 3);
+        check("lru evicts eldest", !lru.containsKey(0L) && lru.containsKey(4L), lru.keySet());
+        lru.get(2L); // access refreshes 2
+        lru.put(5L, "v5");
+        check("lru keeps recently used", lru.containsKey(2L) && !lru.containsKey(3L), lru.keySet());
+        // flood guard: 3 per second, the rest counted by kind and chunk
+        Logic.FireGuard g = new Logic.FireGuard(3);
+        long t = 1_000_000L;
+        int allowed = 0;
+        for (int i = 0; i < 10; i++) {
+            if (g.allow(t + i)) allowed++;
+            else g.drop(i % 2 == 0 ? "ignite:spread" : "block_burn", "o", i < 8 ? 2 : -1, 5);
+        }
+        eq("guard per-second budget", allowed, 3);
+        eq("guard pending", g.pending(), 7L);
+        check("guard new second", g.allow(t + 1000), "");
+        Map<String, Object> sum = g.take();
+        eq("guard dropped", sum.get("dropped"), 7L);
+        eq("guard by_kind", sum.get("by_kind"), Map.of("ignite:spread", 3L, "block_burn", 4L));
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = (List<Object[]>) sum.get("chunks");
+        eq("guard chunk rows", rows.size(), 2);
+        eq("guard chunk top", java.util.Arrays.asList(rows.get(0)), List.of("o", 2, 5, 5L));
+        eq("guard chunk 2nd", java.util.Arrays.asList(rows.get(1)), List.of("o", -1, 5, 2L));
+        check("guard reset", g.take() == null && g.pending() == 0, "");
+        Logic.FireGuard all = new Logic.FireGuard(0);
+        check("guard 0 counts everything", !all.allow(t), "");
+        Logic.FireGuard none = new Logic.FireGuard(-1);
+        boolean ok = true;
+        for (int i = 0; i < 1000; i++) ok &= none.allow(t);
+        check("guard -1 unlimited", ok, "");
+        Logic.FireGuard many = new Logic.FireGuard(0);
+        for (int i = 0; i < 100; i++) many.drop("block_burn", "n", i, 0);
+        Map<String, Object> ms = many.take();
+        eq("guard chunk cap", ((List<?>) ms.get("chunks")).size(), Logic.FireGuard.MAX_CHUNKS);
+        eq("guard unlisted", ms.get("unlisted"), 100L - Logic.FireGuard.MAX_CHUNKS);
+        // records of the new types encode as plain JSON
+        Rec r = new Rec("tnt_prime", "player", new Rec.PRef("agent_01", "u1"), "origin", new Rec.PRef("agent_01", "u1"),
+                "cause", "player", "actor", null, "dim", "o", "block", new int[] {10, 64, -3}, "source_block", null,
+                "by_prime_seq", null);
+        r.t = 1;
+        r.tick = 2;
+        r.seq = 3;
+        StringBuilder sb = new StringBuilder();
+        r.encode(sb);
+        eq("tnt_prime encode", sb.toString(), "{\"t\":1,\"tick\":2,\"seq\":3,\"type\":\"tnt_prime\","
+                + "\"player\":{\"name\":\"agent_01\",\"uuid\":\"u1\"},\"origin\":{\"name\":\"agent_01\",\"uuid\":\"u1\"},"
+                + "\"cause\":\"player\",\"actor\":null,\"dim\":\"o\",\"block\":[10,64,-3],\"source_block\":null,"
+                + "\"by_prime_seq\":null}");
     }
 
     static void sink() throws Exception {

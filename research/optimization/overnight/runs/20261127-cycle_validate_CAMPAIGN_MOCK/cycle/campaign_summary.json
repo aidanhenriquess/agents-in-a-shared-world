@@ -1,0 +1,94 @@
+{
+ "campaign_id": "cyclemock",
+ "mode": "cycle",
+ "lengths_cycle": [
+  0.03,
+  0.05
+ ],
+ "spent_usd": 0.015568,
+ "max_usd_total": 5,
+ "finished": 2,
+ "excluded": 1,
+ "next_slot": 3,
+ "next_length_days": 0.03,
+ "next_world": null,
+ "last_end": {
+  "t": 1795848020.015,
+  "batch": 2,
+  "event": "campaign_end",
+  "reason": "max_worlds",
+  "detail": "2 finished worlds (max_worlds 2)",
+  "spent_usd": 0.015568,
+  "max_usd_total": 5.0,
+  "done": 2,
+  "excluded": 1,
+  "next_slot": 2,
+  "next_length_days": 0.03
+ },
+ "batches": [
+  1,
+  2
+ ],
+ "worlds": [
+  {
+   "cell": "w0001__base",
+   "world_id": "w0001",
+   "seed": "4047068734543027623",
+   "slot": 0,
+   "length_days": 0.03,
+   "status": "done",
+   "stop_reason": "game_days_reached",
+   "exclude_reason": null,
+   "usd": 0.004334,
+   "decisions": 10,
+   "wall_s": 42.1,
+   "days_elapsed": 0.0338,
+   "agents": [
+    "Rahul",
+    "Ryan"
+   ],
+   "run_dir": "worlds/w0001__base",
+   "batch": 1
+  },
+  {
+   "cell": "w0002__base",
+   "world_id": "w0002",
+   "seed": "6954033825771893379",
+   "slot": 1,
+   "length_days": 0.05,
+   "status": "excluded",
+   "stop_reason": "agent_exit",
+   "exclude_reason": "agent_exit: agent Hannah exited (code None, signal SIGKILL)",
+   "usd": 0.001494,
+   "decisions": 2,
+   "wall_s": 8.1,
+   "days_elapsed": 0.0001,
+   "agents": [
+    "Hannah",
+    "Kenji"
+   ],
+   "run_dir": "worlds/w0002__base",
+   "batch": 1
+  },
+  {
+   "cell": "w0003__base",
+   "world_id": "w0003",
+   "seed": "-822515969666043246",
+   "slot": 1,
+   "length_days": 0.05,
+   "status": "done",
+   "stop_reason": "game_days_reached",
+   "exclude_reason": null,
+   "usd": 0.00974,
+   "decisions": 20,
+   "wall_s": 62.2,
+   "days_elapsed": 0.0509,
+   "agents": [
+    "Remi",
+    "Sanjay"
+   ],
+   "run_dir": "worlds/w0003__base",
+   "batch": 2
+  }
+ ]
+}

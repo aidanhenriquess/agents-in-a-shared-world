@@ -1,6 +1,8 @@
 // Scripted completeness test: two plain mineflayer bots do a fixed list of actions; every action is written to
 // <out>/expected.jsonl so check_completeness.py can match it against recorder/events.jsonl.
-// Items come from console /give; only the console is op.
+// Items come from console /give; only the console is op. Actions: place/break, craft, chest, toss/pickup, chat and
+// whisper, hits, smelting, breeding and (un)leashing cows, a fire lit with flint and steel that burns a placed plank,
+// TNT primed with flint and steel, death and respawn.
 import fs from 'fs'
 import path from 'path'
 import { makeBot, consoleCmd, consoleAwait, mark, marks, sleep, log, arg, count, waitFor, invSlots, Vec3, closeIo } from './lib.mjs'
@@ -104,9 +106,16 @@ async function main () {
   }, 3000)
   if (!item) throw new Error('tossed item not seen')
   await sleep(400)
-  const ip = item.position
-  consoleCmd(`tp ${B_NAME} ${ip.x.toFixed(2)} ${ip.y.toFixed(2)} ${ip.z.toFixed(2)}`)
-  if (!await waitFor(() => count(B, 'cobblestone') >= 3, 8000)) throw new Error('agent_02 did not pick up the cobblestone')
+  // move agent_02 onto the item. The three drops merge into one entity (the others are removed) and it may still be
+  // moving, so look the live entity up again on each try.
+  let got = false
+  for (let k = 0; k < 4 && !got; k++) {
+    item = Object.values(A.entities).find((e) => e.name === 'item' && e.getDroppedItem?.()?.name === 'cobblestone') || item
+    const ip = item.position
+    consoleCmd(`tp ${B_NAME} ${ip.x.toFixed(2)} ${ip.y.toFixed(2)} ${ip.z.toFixed(2)}`)
+    got = await waitFor(() => count(B, 'cobblestone') >= 3, 3000)
+  }
+  if (!got) throw new Error('agent_02 did not pick up the cobblestone')
   expect({ kind: 'pickup', player: B_NAME, item: 'cobblestone:3', gift: true, thrower: A_NAME, src: 'drop' })
 
   // ---- chat + whisper
@@ -151,6 +160,86 @@ async function main () {
   expect({ kind: 'smelt', source: 'raw_iron', result: 'iron_ingot' })
   expect({ kind: 'furnace_take', player: A_NAME, item: 'iron_ingot:1' })
   await sleep(500)
+
+  // ---- animals: breed two cows with wheat, then leash one and unleash it
+  await mark('animals')
+  await give(A_NAME, 'wheat', 2, A)
+  await give(A_NAME, 'lead', 1, A)
+  // summoned cows have higher entity ids than anything the bot saw before (natural cows may wander nearby)
+  const idBefore = Math.max(0, ...Object.values(A.entities).map((e) => e.id))
+  const newCows = () => Object.values(A.entities).filter((e) => e.name === 'cow' && e.id > idBefore)
+  for (const dx of [1, 2]) await consoleAwait('Summoned new', 10, `summon cow ${x0 + dx + 0.5} ${y0} ${z0 + 2.5}`)
+  if (!await waitFor(() => newCows().length >= 2, 5000)) throw new Error('summoned cows not seen')
+  const [c1, c2] = newCows().sort((a, b) => a.id - b.id)
+  await A.equip(reg.itemsByName.wheat.id, 'hand')
+  for (const c of [c1, c2]) {
+    await A.activateEntity(c)
+    await sleep(400)
+  }
+  // the calf is the first cow with a higher entity id than the two parents (server ids only grow; mob spawning is
+  // off, but natural cows from the saved world may wander into range)
+  let baby = null
+  await waitFor(() => {
+    baby = Object.values(A.entities).find((e) => e.name === 'cow' && e.id > Math.max(c1.id, c2.id))
+    return !!baby
+  }, 25000, 250)
+  if (!baby) throw new Error('the cows did not breed')
+  expect({ kind: 'breed', player: A_NAME, entity: 'cow', eid: baby.id })
+  await sleep(1000)
+  await A.equip(reg.itemsByName.lead.id, 'hand')
+  if (!c1.uuid) throw new Error('no uuid for the cow')
+  await consoleAwait('Teleported ', 10, `tp ${c1.uuid} ${x0 + 0.5} ${y0} ${z0 + 2.5}`)
+  await sleep(800)
+  await A.activateEntity(c1)
+  expect({ kind: 'leash', player: A_NAME, entity: 'cow', eid: c1.id })
+  if (!await waitFor(() => count(A, 'lead') === 0, 3000)) throw new Error('lead not used')
+  await sleep(1500)
+  await A.activateEntity(c1) // the lead is used up, so the hand is empty: interacting again unties it
+  expect({ kind: 'unleash', player: A_NAME, entity: 'cow', eid: c1.id })
+  await sleep(1000)
+
+  // ---- fire and TNT, on a second stone platform 24 blocks east (away from the bots and the cows)
+  await mark('fire')
+  consoleCmd('weather clear')
+  const [X1, Z1] = [x0 + 24, z0]
+  await consoleAwait('Successfully filled', 10, `fill ${X1 - 6} ${y0} ${Z1 - 6} ${X1 + 6} ${y0 + 6} ${Z1 + 6} air`)
+  await consoleAwait('Successfully filled', 10, `fill ${X1 - 6} ${y0 - 1} ${Z1 - 6} ${X1 + 6} ${y0 - 1} ${Z1 + 6} stone`)
+  await give(A_NAME, 'flint_and_steel', 1, A)
+  await give(A_NAME, 'tnt', 1, A)
+  await tp(A_NAME, X1 - 1.5, y0, Z1 + 0.5)
+  // a placed oak plank, set on fire from above with flint and steel; wait until the fire has burnt it
+  const plank = new Vec3(X1, y0, Z1)
+  await A.equip(reg.itemsByName.oak_planks.id, 'hand')
+  await A.placeBlock(A.blockAt(plank.offset(0, -1, 0)), new Vec3(0, 1, 0))
+  expect({ kind: 'block_place', player: A_NAME, block: [plank.x, plank.y, plank.z], mat: 'oak_planks' })
+  await sleep(500)
+  await A.equip(reg.itemsByName.flint_and_steel.id, 'hand')
+  await A.activateBlock(A.blockAt(plank), new Vec3(0, 1, 0))
+  expect({ kind: 'ignite', player: A_NAME, cause: 'flint_and_steel', block: [plank.x, plank.y + 1, plank.z] })
+  if (!await waitFor(() => A.blockAt(plank.offset(0, 1, 0))?.name === 'fire', 5000)) throw new Error('no fire on the plank')
+  const tBurn = Date.now()
+  if (!await waitFor(() => A.blockAt(plank)?.name !== 'oak_planks', 180000, 250)) throw new Error('the plank did not burn')
+  log('plank burnt after', ((Date.now() - tBurn) / 1000).toFixed(1), 's')
+  expect({ kind: 'block_burn', block: [plank.x, plank.y, plank.z], mat: 'oak_planks', origin: A_NAME })
+  await sleep(1500)
+  await consoleAwait('Successfully filled|No blocks were filled', 10,
+    `fill ${X1 - 6} ${y0} ${Z1 - 6} ${X1 + 6} ${y0 + 6} ${Z1 + 6} air replace fire`)
+  await sleep(500)
+
+  // TNT placed and lit with flint and steel; agent_01 is moved away before it goes off (fuse 4 s)
+  await mark('tnt')
+  const tntPos = new Vec3(X1 + 3, y0, Z1)
+  await tp(A_NAME, X1 + 0.5, y0, Z1 + 0.5)
+  await A.equip(reg.itemsByName.tnt.id, 'hand')
+  await A.placeBlock(A.blockAt(tntPos.offset(0, -1, 0)), new Vec3(0, 1, 0))
+  expect({ kind: 'block_place', player: A_NAME, block: [tntPos.x, tntPos.y, tntPos.z], mat: 'tnt' })
+  await sleep(500)
+  await A.equip(reg.itemsByName.flint_and_steel.id, 'hand')
+  await A.activateBlock(A.blockAt(tntPos), new Vec3(0, 1, 0))
+  expect({ kind: 'tnt_prime', player: A_NAME, cause: 'player', block: [tntPos.x, tntPos.y, tntPos.z] })
+  consoleCmd(`tp ${A_NAME} ${x0 + 0.5} ${y0} ${z0 + 0.5}`)
+  expect({ kind: 'explode', cause: 'tnt', actor: A_NAME })
+  await sleep(7000)
 
   // ---- die (console /kill) and respawn
   await mark('death')

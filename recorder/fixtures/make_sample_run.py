@@ -2,7 +2,9 @@
 """Write fixtures/sample_run/: a small, hand-made run folder that follows INTERFACES.md (mcrec/1 + agent log additions).
 
 Two agents (agent_01, agent_02) and one hidden observer, about 90 s of play: positions at 4 Hz, a chest
-put/take, a gift (toss + pickup), public chat, a whisper, a fight with a zombie, a death and respawn, map tiles.
+put/take, a gift (toss + pickup), public chat, a whisper, a fight with a zombie, a death and respawn, map tiles,
+and one of each hazard/animal record (breed, leash, unleash, ignite, block_burn, fire_dropped, tnt_prime and the
+explode that links to it).
 Deterministic (no randomness), so the viewer and the checkers can be built and tested before the plugin exists.
 
     python3 recorder/fixtures/make_sample_run.py            # (re)writes recorder/fixtures/sample_run/
@@ -125,7 +127,8 @@ def main():
     ev.add(12000, "block_drop", player=P("agent_01"), dim="o", block=[33, 70, 2],
            items=[[501, "00000000-0000-0000-0000-000000000501", "oak_log:1"]])
     ev.add(12600, "pickup", player=P("agent_01"), item_eid=501, item_uuid="00000000-0000-0000-0000-000000000501",
-           item="oak_log:1", remaining=0, thrower=None, gift=False, src="block", src_player="agent_01", age_ms=600)
+           item="oak_log:1", remaining=0, thrower=None, gift=False, from_other=False, src="block",
+           src_player="agent_01", age_ms=600)
     ev.add(13000, "inv", player=P("agent_01"), slots=[[36, "oak_log:1"]])
     ev.add(20000, "craft", player=P("agent_01"), item="chest:1", times=1, station="crafting_table", recipe="chest")
     ev.add(21000, "block_place", player=P("agent_01"), dim="o", block=[40, 70, 1], mat="chest",
@@ -141,8 +144,8 @@ def main():
     ev.add(30000, "drop", player=P("agent_01"), item_eid=777, item_uuid="00000000-0000-0000-0000-000000000777",
            item="cobblestone:3", dim="o", pos=[38.0, 71.2, 0.5])
     ev.add(31200, "pickup", player=P("agent_02"), item_eid=777, item_uuid="00000000-0000-0000-0000-000000000777",
-           item="cobblestone:3", remaining=0, thrower="agent_01", gift=True, src="drop", src_player="agent_01",
-           age_ms=1200)
+           item="cobblestone:3", remaining=0, thrower="agent_01", gift=True, from_other=True, src="drop",
+           src_player="agent_01", age_ms=1200)
 
     # chat, whisper, an observer line that agents never see
     ev.add(9000, "chat", player=P("agent_01"), text="Anyone near spawn?")
@@ -166,8 +169,32 @@ def main():
     ev.add(64000, "respawn", player=P("agent_02"), dim="o", pos=[-30.5, 70.0, 0.5], cause="death")
     ev.add(64000, "mob_gone", eid=901, reason="despawn")
 
+    # animals (2026-11-27 addition): agent_01 breeds two cows, leashes one and lets it go again
+    cow = lambda eid: {"eid": eid, "type": "cow"}
+    ev.add(72000, "breed", player=P("agent_01"), entity=cow(930), mother=cow(928), father=cow(929), item="wheat:1",
+           dim="o", pos=[42.31, 70.0, 3.12])
+    ev.add(73000, "leash", player=P("agent_01"), entity=cow(928), holder=P("agent_01"), holder_block=None, dim="o",
+           pos=[41.8, 70.0, 2.5])
+    ev.add(76000, "unleash", player=P("agent_01"), entity=cow(928), drop_leash=True, dim="o", pos=[40.2, 70.0, 1.9])
+
+    # fire and TNT (2026-11-27 addition): agent_02 lights a fire that spreads and burns a log; agent_01 primes TNT
+    ev.add(78000, "ignite", player=P("agent_02"), origin=P("agent_02"), cause="flint_and_steel", actor=None, dim="o",
+           block=[-28, 70, 4], mat="air", source_block=None)
+    ev.add(79500, "ignite", player=None, origin=P("agent_02"), cause="spread", actor=None, dim="o",
+           block=[-27, 71, 4], mat="air", source_block=[-28, 70, 4])
+    prime = ev.add(80000, "tnt_prime", player=P("agent_01"), origin=P("agent_01"), cause="player", actor=None, dim="o",
+                   block=[44, 70, 1], source_block=None, by_prime_seq=None)
+    ev.add(81000, "block_burn", origin=P("agent_02"), dim="o", block=[-27, 70, 4], mat="oak_log",
+           source_block=[-28, 70, 4])
+    ev.add(84000, "explode", actor=P("agent_01"), cause="tnt", dim="o", pos=[44.5, 70.0, 1.5], blocks_count=2,
+           blocks=[[44, 69, 1], [45, 70, 1]], prime_seq=prime["seq"])
+    ev.add(88000, "fire_dropped", window_s=10.0, max_per_s=20, dropped=37,
+           by_kind={"block_burn": 12, "ignite:lava": 3, "ignite:spread": 22},
+           chunks=[["o", -2, 0, 30], ["o", 3, 1, 7]], unlisted=0)
+
     for t in (0, 60000):
-        ev.add(t + 1000, "world_state", time_of_day=1000 + t // 50, weather="clear", border_size=512, online=2)
+        ev.add(t + 1000, "world_state", time_of_day=1000 + t // 50, weather="clear", border_size=512, online=2,
+               full_time=1000 + t // 50, game_time=7200 + t // 50, day=(1000 + t // 50) // 24000)
     ev.add(60000, "stats", interval_s=60, listener_ns={"block": 210000, "pos": 950000, "chat": 40000},
            queue_hwm=37, dropped=0, written=ev.seq, tps=20.0, mspt=11.8)
     ev.add(3000, "mark", label="agents_start", data={})

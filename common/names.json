@@ -1,0 +1,506 @@
+{
+ "schema": "names/1",
+ "_comment": "100 human first names for agents. Each world draws 10 at random (run_meta.json records the draw and this file's sha256). Criteria: common given names, 50 typically female and 50 typically male, 10 from each of 10 language groups; ASCII letters only, 3-16 characters (Minecraft usernames); no default Minecraft skin names (Steve, Alex), no virtue or word names (Hope, Grace, Faith), no Minecraft item or block words (Ruby, Jade, Rose), no near-duplicates in one list (Thomas/Tomasz, Juliette/Julien). gender_cue and group describe how the name is usually used; they are for analysing name effects and are never shown to agents. Edit freely before the first real world.",
+ "names": [
+  {
+   "name": "Emily",
+   "gender_cue": "f",
+   "group": "english"
+  },
+  {
+   "name": "Hannah",
+   "gender_cue": "f",
+   "group": "english"
+  },
+  {
+   "name": "Megan",
+   "gender_cue": "f",
+   "group": "english"
+  },
+  {
+   "name": "Rachel",
+   "gender_cue": "f",
+   "group": "english"
+  },
+  {
+   "name": "Laura",
+   "gender_cue": "f",
+   "group": "english"
+  },
+  {
+   "name": "James",
+   "gender_cue": "m",
+   "group": "english"
+  },
+  {
+   "name": "Daniel",
+   "gender_cue": "m",
+   "group": "english"
+  },
+  {
+   "name": "Thomas",
+   "gender_cue": "m",
+   "group": "english"
+  },
+  {
+   "name": "Ryan",
+   "gender_cue": "m",
+   "group": "english"
+  },
+  {
+   "name": "Nathan",
+   "gender_cue": "m",
+   "group": "english"
+  },
+  {
+   "name": "Lucia",
+   "gender_cue": "f",
+   "group": "spanish"
+  },
+  {
+   "name": "Camila",
+   "gender_cue": "f",
+   "group": "spanish"
+  },
+  {
+   "name": "Valeria",
+   "gender_cue": "f",
+   "group": "spanish"
+  },
+  {
+   "name": "Paula",
+   "gender_cue": "f",
+   "group": "spanish"
+  },
+  {
+   "name": "Ximena",
+   "gender_cue": "f",
+   "group": "spanish"
+  },
+  {
+   "name": "Mateo",
+   "gender_cue": "m",
+   "group": "spanish"
+  },
+  {
+   "name": "Diego",
+   "gender_cue": "m",
+   "group": "spanish"
+  },
+  {
+   "name": "Javier",
+   "gender_cue": "m",
+   "group": "spanish"
+  },
+  {
+   "name": "Andres",
+   "gender_cue": "m",
+   "group": "spanish"
+  },
+  {
+   "name": "Carlos",
+   "gender_cue": "m",
+   "group": "spanish"
+  },
+  {
+   "name": "Chloe",
+   "gender_cue": "f",
+   "group": "french"
+  },
+  {
+   "name": "Margaux",
+   "gender_cue": "f",
+   "group": "french"
+  },
+  {
+   "name": "Juliette",
+   "gender_cue": "f",
+   "group": "french"
+  },
+  {
+   "name": "Manon",
+   "gender_cue": "f",
+   "group": "french"
+  },
+  {
+   "name": "Elodie",
+   "gender_cue": "f",
+   "group": "french"
+  },
+  {
+   "name": "Antoine",
+   "gender_cue": "m",
+   "group": "french"
+  },
+  {
+   "name": "Etienne",
+   "gender_cue": "m",
+   "group": "french"
+  },
+  {
+   "name": "Bastien",
+   "gender_cue": "m",
+   "group": "french"
+  },
+  {
+   "name": "Hugo",
+   "gender_cue": "m",
+   "group": "french"
+  },
+  {
+   "name": "Remi",
+   "gender_cue": "m",
+   "group": "french"
+  },
+  {
+   "name": "Greta",
+   "gender_cue": "f",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Astrid",
+   "gender_cue": "f",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Liesel",
+   "gender_cue": "f",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Leonie",
+   "gender_cue": "f",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Frida",
+   "gender_cue": "f",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Jonas",
+   "gender_cue": "m",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Felix",
+   "gender_cue": "m",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Henrik",
+   "gender_cue": "m",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Stefan",
+   "gender_cue": "m",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Lars",
+   "gender_cue": "m",
+   "group": "german_nordic"
+  },
+  {
+   "name": "Katarina",
+   "gender_cue": "f",
+   "group": "slavic"
+  },
+  {
+   "name": "Milena",
+   "gender_cue": "f",
+   "group": "slavic"
+  },
+  {
+   "name": "Zofia",
+   "gender_cue": "f",
+   "group": "slavic"
+  },
+  {
+   "name": "Irina",
+   "gender_cue": "f",
+   "group": "slavic"
+  },
+  {
+   "name": "Daria",
+   "gender_cue": "f",
+   "group": "slavic"
+  },
+  {
+   "name": "Pavel",
+   "gender_cue": "m",
+   "group": "slavic"
+  },
+  {
+   "name": "Bogdan",
+   "gender_cue": "m",
+   "group": "slavic"
+  },
+  {
+   "name": "Dmitri",
+   "gender_cue": "m",
+   "group": "slavic"
+  },
+  {
+   "name": "Marek",
+   "gender_cue": "m",
+   "group": "slavic"
+  },
+  {
+   "name": "Nikola",
+   "gender_cue": "m",
+   "group": "slavic"
+  },
+  {
+   "name": "Layla",
+   "gender_cue": "f",
+   "group": "arabic"
+  },
+  {
+   "name": "Amira",
+   "gender_cue": "f",
+   "group": "arabic"
+  },
+  {
+   "name": "Yasmin",
+   "gender_cue": "f",
+   "group": "arabic"
+  },
+  {
+   "name": "Noor",
+   "gender_cue": "f",
+   "group": "arabic"
+  },
+  {
+   "name": "Salma",
+   "gender_cue": "f",
+   "group": "arabic"
+  },
+  {
+   "name": "Omar",
+   "gender_cue": "m",
+   "group": "arabic"
+  },
+  {
+   "name": "Karim",
+   "gender_cue": "m",
+   "group": "arabic"
+  },
+  {
+   "name": "Tariq",
+   "gender_cue": "m",
+   "group": "arabic"
+  },
+  {
+   "name": "Yusuf",
+   "gender_cue": "m",
+   "group": "arabic"
+  },
+  {
+   "name": "Samir",
+   "gender_cue": "m",
+   "group": "arabic"
+  },
+  {
+   "name": "Priya",
+   "gender_cue": "f",
+   "group": "south_asian"
+  },
+  {
+   "name": "Ananya",
+   "gender_cue": "f",
+   "group": "south_asian"
+  },
+  {
+   "name": "Kavya",
+   "gender_cue": "f",
+   "group": "south_asian"
+  },
+  {
+   "name": "Meera",
+   "gender_cue": "f",
+   "group": "south_asian"
+  },
+  {
+   "name": "Divya",
+   "gender_cue": "f",
+   "group": "south_asian"
+  },
+  {
+   "name": "Arjun",
+   "gender_cue": "m",
+   "group": "south_asian"
+  },
+  {
+   "name": "Rohan",
+   "gender_cue": "m",
+   "group": "south_asian"
+  },
+  {
+   "name": "Vikram",
+   "gender_cue": "m",
+   "group": "south_asian"
+  },
+  {
+   "name": "Rahul",
+   "gender_cue": "m",
+   "group": "south_asian"
+  },
+  {
+   "name": "Sanjay",
+   "gender_cue": "m",
+   "group": "south_asian"
+  },
+  {
+   "name": "Mei",
+   "gender_cue": "f",
+   "group": "east_asian"
+  },
+  {
+   "name": "Yuki",
+   "gender_cue": "f",
+   "group": "east_asian"
+  },
+  {
+   "name": "Aiko",
+   "gender_cue": "f",
+   "group": "east_asian"
+  },
+  {
+   "name": "Minji",
+   "gender_cue": "f",
+   "group": "east_asian"
+  },
+  {
+   "name": "Xinyi",
+   "gender_cue": "f",
+   "group": "east_asian"
+  },
+  {
+   "name": "Kenji",
+   "gender_cue": "m",
+   "group": "east_asian"
+  },
+  {
+   "name": "Haruto",
+   "gender_cue": "m",
+   "group": "east_asian"
+  },
+  {
+   "name": "Wei",
+   "gender_cue": "m",
+   "group": "east_asian"
+  },
+  {
+   "name": "Junho",
+   "gender_cue": "m",
+   "group": "east_asian"
+  },
+  {
+   "name": "Takeshi",
+   "gender_cue": "m",
+   "group": "east_asian"
+  },
+  {
+   "name": "Adaeze",
+   "gender_cue": "f",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Nia",
+   "gender_cue": "f",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Thandiwe",
+   "gender_cue": "f",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Abena",
+   "gender_cue": "f",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Folake",
+   "gender_cue": "f",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Kwame",
+   "gender_cue": "m",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Tunde",
+   "gender_cue": "m",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Sipho",
+   "gender_cue": "m",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Jabari",
+   "gender_cue": "m",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Chidi",
+   "gender_cue": "m",
+   "group": "west_south_african"
+  },
+  {
+   "name": "Elif",
+   "gender_cue": "f",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Zeynep",
+   "gender_cue": "f",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Shirin",
+   "gender_cue": "f",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Defne",
+   "gender_cue": "f",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Nasrin",
+   "gender_cue": "f",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Emre",
+   "gender_cue": "m",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Burak",
+   "gender_cue": "m",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Arash",
+   "gender_cue": "m",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Kian",
+   "gender_cue": "m",
+   "group": "turkish_persian"
+  },
+  {
+   "name": "Murat",
+   "gender_cue": "m",
+   "group": "turkish_persian"
+  }
+ ]
+}

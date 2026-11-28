@@ -5,6 +5,7 @@
     test/run_live.sh observer     # hidden-observer probes
     test/run_live.sh tickcost     # 4 moving bots for 2 min -> stats (ms/tick, TPS)
     test/run_live.sh tools        # fresh world: mcrec pregen 64 / screen 64, no forced chunks, seed matches
+    test/run_live.sh fireguard    # fire_max_per_s=0: natural fire only counted (fire_dropped), the player's always written
     test/run_live.sh all
 
 Each run gets its own folder test/_server/runs/<scenario>_<stamp>/ (nothing is deleted): symlinks to a one-time copy of
@@ -364,6 +365,60 @@ def scenario_tickcost() -> int:
     return 0 if (rc == 0 and len(marks) == 2 and w["intervals"] and w["main_ms_per_tick"] < 0.5) else 1
 
 
+def scenario_fireguard() -> int:
+    run = make_run("fireguard")
+    cfg = default_config(run, record={"fire_max_per_s": 0})
+    paper = boot(run, cfg)
+    rc = 1
+    try:
+        rc = run_node(HERE / "fireguard.mjs", paper, ["--out", str(run)], 400)
+    finally:
+        paper.stop()
+    exp_p = run / "expected.json"
+    exp = json.loads(exp_p.read_text()) if exp_p.exists() else {}
+    ev = [json.loads(x) for x in (run / "recorder" / "events.jsonl").read_text().splitlines() if x.strip()]
+    status = json.loads((run / "recorder" / "recorder_status.json").read_text())
+    name = exp.get("player")
+    who = lambda v: v.get("name") if isinstance(v, dict) else v
+    fire = [e for e in ev if e["type"] in ("ignite", "block_burn")]
+    summaries = [e for e in ev if e["type"] == "fire_dropped"]
+    dropped = sum(e["dropped"] for e in summaries)
+    by_kind: dict[str, int] = {}
+    for e in summaries:
+        for k, v in e["by_kind"].items():
+            by_kind[k] = by_kind.get(k, 0) + v
+    consistent = all(e["dropped"] == sum(e["by_kind"].values()) == sum(c[3] for c in e["chunks"]) + e["unlisted"]
+                     and e["max_per_s"] == 0 and len(e["chunks"]) <= 64 for e in summaries)
+    player_ignite = [e for e in ev if e["type"] == "ignite" and who(e["player"]) == name]
+    plank_burn = [e for e in ev if e["type"] == "block_burn" and e["block"] == exp.get("plank")]
+    res = {
+        "written_fire_records": len(fire),
+        "written_by_kind": {k: sum(1 for e in fire if (e["type"] if e["type"] == "block_burn" else "ignite:" + e["cause"]) == k)
+                            for k in sorted({e["type"] if e["type"] == "block_burn" else "ignite:" + e["cause"] for e in fire})},
+        "fire_dropped_records": len(summaries), "dropped_total": dropped, "dropped_by_kind": by_kind,
+        "window_s": [e["window_s"] for e in summaries],
+        "player_ignite": [{k: e.get(k) for k in ("player", "origin", "cause", "block")} for e in player_ignite],
+        "plank_burn": [{k: e.get(k) for k in ("origin", "block", "mat", "source_block")} for e in plank_burn],
+        "status": status,
+    }
+    checks = {
+        "node_ok": rc == 0,
+        "no_natural_record_written": all(e.get("origin") is not None for e in fire),
+        "natural_fire_counted": dropped >= 10 and by_kind.get("block_burn", 0) >= 5 and by_kind.get("ignite:spread", 0) >= 5,
+        "summaries_consistent": bool(summaries) and consistent,
+        "player_ignite_written": len(player_ignite) == 1 and player_ignite[0]["block"] == exp.get("fire")
+                                 and who(player_ignite[0]["origin"]) == name and player_ignite[0]["cause"] == "flint_and_steel",
+        "player_plank_burn_written": len(plank_burn) == 1 and who(plank_burn[0]["origin"]) == name,
+        "no_drops_or_errors": status.get("dropped") == 0 and status.get("errors") == 0,
+    }
+    res["checks"] = checks
+    res["ok"] = all(checks.values())
+    (run / "fireguard_result.json").write_text(json.dumps(res, indent=1) + "\n")
+    print(json.dumps(res, indent=1))
+    fmt = subprocess.run([sys.executable, str(HERE / "check_format.py"), str(run / "recorder")])
+    return 0 if res["ok"] and fmt.returncode == 0 else 1
+
+
 def scenario_tools() -> int:
     seed = "-3141592653589793238"
     run = make_run("tools", fresh_world=True, seed=seed)
@@ -417,11 +472,11 @@ def main() -> int:
     if os.environ.get("MCREC_LOCK_HELD") != "1":
         raise SystemExit("run me via test/run_live.sh (it takes BENCH/.paper_lock)")
     ap = argparse.ArgumentParser()
-    ap.add_argument("scenario", choices=["scripted", "observer", "tickcost", "tools", "all"])
+    ap.add_argument("scenario", choices=["scripted", "observer", "tickcost", "tools", "fireguard", "all"])
     a = ap.parse_args()
     if not (REC / "build" / "McRec.jar").exists():
         raise SystemExit("build first: recorder/build.sh")
-    todo = ["scripted", "observer", "tickcost", "tools"] if a.scenario == "all" else [a.scenario]
+    todo = ["scripted", "observer", "tickcost", "tools", "fireguard"] if a.scenario == "all" else [a.scenario]
     rcs = {}
     for s in todo:
         print(f"===== {s}", flush=True)

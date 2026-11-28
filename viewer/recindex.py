@@ -47,7 +47,9 @@ PREVIEW_CAP = 300               # decision pre_text / reply previews in the cach
 STALE_TAIL_S = 30               # an unterminated last line is accepted only if the file is older than this
 VIEWER_DIR = Path(__file__).resolve().parent
 
-AGENT_FILE_RE = re.compile(r'^(agent_[A-Za-z0-9_-]+)\.jsonl(\.gz)?$')
+# mindcraft/<agent name>.jsonl: agent_01 ... or drawn names (Emily, ...; common/agent_names.py, 2026-11-27); not the
+# Mindcraft main process's mindcraft_main.jsonl
+AGENT_FILE_RE = re.compile(r'^(?!mindcraft_main\.)([A-Za-z0-9_-]{1,40})\.jsonl(\.gz)?$')
 WORLD_EVENT_RE = re.compile(rb'"event"\s*:\s*"world_event"')
 POS_COLS = ('t', 'd', 'x', 'y', 'z', 'yaw', 'f')
 # Fast path for the bulk of events.jsonl: a sampled record written with the plugin's key order is filed by its

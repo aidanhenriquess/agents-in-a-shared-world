@@ -39,8 +39,10 @@ import copy
 import hashlib
 import datetime as dt
 import json
+import math
 import os
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -61,6 +63,8 @@ from benchlib import WORLD_DIRS, lms_bin as bench_lms_bin, load_config, node_ver
 import run_health  # noqa: E402  (BENCH/common/run_health.py, read-only use)
 import conditions  # noqa: E402  (BENCH/common/conditions.py: sub-setting rules, OFF-arm baseline, gate check)
 import worldpool  # noqa: E402  (BENCH/common/worldpool.py: pool worlds, seeds)
+import agent_names  # noqa: E402  (BENCH/common/agent_names.py: the agents' names list)
+import halt_watch  # noqa: E402  (BENCH/common/halt_watch.py: detector thresholds)
 from decisions import DecisionTailer  # noqa: E402  (BENCH/common/decisions.py: decision counts of a running cell)
 from paperlock import PaperLock  # noqa: E402  (BENCH/common/paperlock.py: the shared BENCH/.paper_lock)
 sys.path.insert(0, str(HERE))
@@ -1871,27 +1875,104 @@ class Kit:
                                      max_agents=int(self.cfg["mindcraft"].get("max_agents", 10)))
         n["_file"] = str(f)
         n["_pool_dir"] = str(pool)
+        nm = raw.get("names") if isinstance(raw.get("names"), dict) else None
+        if nm and isinstance(nm.get("file"), str):
+            nf = (BENCH / nm["file"]).resolve()
+            n["_names_src"] = str(nf)
+            try:
+                entries, _ = agent_names.load(nf)
+                obs = list((n.get("recorder") or {}).get("observers") or [])
+                left = agent_names.usable(entries, obs)
+                if isinstance(n.get("k"), int) and len(left) < n["k"]:
+                    errs.append(f"names: {nf} has {len(left)} names besides the observers; k is {n['k']}")
+                clash = sorted({o for o in obs if o.lower() in {e["name"].lower() for e in entries}})
+                if clash:
+                    (self.log or print)(f"NOTE: names: observer(s) {clash} are in {nf}; a draw that contains one is "
+                                        "drawn again")
+            except (OSError, ValueError) as e:
+                errs.append(f"names: {nf}: {type(e).__name__}: {e}")
         return n, errs + verrs
 
     @staticmethod
     def campaign_identity(n: dict) -> str:
-        """sha256 of the campaign without its budget (a --resume may raise or lower the budget, nothing else)."""
-        core = {k: v for k, v in n.items() if k not in ("budget", "_file", "_pool_dir", "_comment", "description")}
+        """sha256 of the campaign without its budget (a --resume may raise or lower the budget, nothing else), its
+        halt thresholds and the names source path. Cycle mode also leaves out the pool's world list (the pool may grow
+        between batches), max_worlds and disk."""
+        skip = {"budget", "_file", "_pool_dir", "_comment", "description", "halt", "_names_src"}
+        if campaign.is_cycle(n):
+            skip |= {"_worlds", "max_worlds", "disk"}
+        core = {k: v for k, v in n.items() if k not in skip}
         return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()[:16]
 
     def campaign_steps(self, n: dict) -> list[Step]:
-        cells = campaign.plan_cells(n)
+        if campaign.is_cycle(n):   # only the next world is known (the ledger decides)
+            recs = campaign.ledger_read(self.out / "campaign_ledger.jsonl")
+            cs = campaign.cycle_state(n, recs, n.get("_worlds"))
+            if not cs["world"]:
+                return []
+            est, _ = campaign.project_world_usd(n, cs["length_days"], recs)
+            cells = [campaign.cycle_cell(n, cs["world"], cs["slot"], cs["length_days"], est)]
+        else:
+            cells = campaign.plan_cells(n)
         return [Step("cell", c["cell"], 60 + 90 + c["max_wall_s"], model=n["model"], k=c["k"], arm="on", cell=c, n=c["n"])
                 for c in cells]
 
+    def print_cycle_plan(self, n: dict, errs: list[str]) -> None:
+        log = self.log or print
+        b = n.get("budget") or {}
+        cap = float(b.get("max_usd_total") or 0)
+        recs = campaign.ledger_read(self.out / "campaign_ledger.jsonl") if self.out.exists() else []
+        lines = [f"campaign '{n.get('campaign_id')}' ({n.get('_file')}){' (MOCK)' if self.mock else ''} -> {self.out}",
+                 f"  CYCLE MODE: model {n.get('model')}, K={n.get('k')}, condition "
+                 f"{[c.get('name') for c in n.get('conditions') or []]}; world lengths {n.get('lengths_cycle')} in-game "
+                 f"days in turn, until the budget" + (f" or {n.get('max_worlds')} finished worlds" if n.get("max_worlds") else ""),
+                 f"  pool {n.get('pool')} ({n.get('_pool_dir')}): {len(n.get('_worlds') or [])} accepted worlds, taken in "
+                 f"order; a world that does not end ok is excluded (kept, marked) and the campaign halts",
+                 f"  budget ${cap:.2f} in all; before each world the spend so far + its projection at the high estimate "
+                 f"must fit; prior {b.get('decisions_per_agent_hour_prior')} decisions/agent-hour x "
+                 f"${b.get('usd_per_decision_prior')}/decision, then the measured USD per world-hour x "
+                 f"{b.get('measured_margin')}",
+                 f"  stop: day time advanced N x 24000 ticks since the agents started; max wall "
+                 f"{(n.get('stop') or {}).get('max_wall_factor')} x N x 20 min",
+                 f"  halt thresholds: {json.dumps(halt_watch.config((n.get('halt') or {})))}",
+                 f"  agent names: {n.get('_names_src') or 'agent_NN (no names file)'}",
+                 f"  Mindcraft settings: arm on (+ the model's on_settings) + "
+                 f"{json.dumps(campaign.cell_settings(n, (n.get('conditions') or [{}])[0])) if not errs else '?'}"]
+        if not errs:
+            for d in sorted(set(n["lengths_cycle"]), key=float):
+                u, src = campaign.project_world_usd(n, d, [])
+                lines.append(f"  a {d:g}-day world: {campaign.world_hours(d):.2f} h, ~${u:.2f} at the prior ({src})")
+            sim = campaign.simulate_cycle(n)
+            if sim:
+                hours = sum(campaign.world_hours(d) for d, _ in sim)
+                by = {}
+                for d, _ in sim:
+                    by[d] = by.get(d, 0) + 1
+                lines.append(f"  at the prior, ${cap:.2f} buys {len(sim)} world(s) ({', '.join(f'{v} x {k:g} d' for k, v in by.items())}), "
+                             f"{hours:.1f} h of machine time, ${sum(u for _, u in sim):.2f}")
+            cs = campaign.cycle_state(n, recs, n.get("_worlds"))
+            if recs:
+                lines.append(f"  so far: {len(cs['done'])} finished, {len(cs['excluded'])} excluded, worlds used "
+                             f"{cs['used']}")
+            u, src = campaign.project_world_usd(n, cs["length_days"], recs)
+            lines.append(f"  next: slot {cs['slot'] + 1} = {cs['length_days']:g} days on "
+                         f"{cs['world'] or 'NO POOL WORLD LEFT'} (~${u:.2f}, {src})")
+        if errs:
+            lines.append("  CAMPAIGN FILE PROBLEMS:\n    - " + "\n    - ".join(errs))
+        log("\n".join(lines))
+
     def print_campaign_plan(self, n: dict, errs: list[str]) -> None:
+        if campaign.is_cycle(n):
+            return self.print_cycle_plan(n, errs)
         log = self.log or print
         rate = float(n.get("budget", {}).get("usd_per_decision_prior") or 0.00056)
         cap = float(n.get("budget", {}).get("max_usd_total") or 0)
         lines = [f"campaign '{n.get('campaign_id')}' ({n.get('_file')}){' (MOCK)' if self.mock else ''} -> {self.out}",
-                 f"  model {n.get('model')}, K={n.get('k')}, stop at {n.get('stop', {}).get('decisions_per_agent')} "
-                 f"decisions per agent ({n.get('stop', {}).get('count')}, all agents) or {n.get('stop', {}).get('max_wall_min')} "
-                 f"min; pool {n.get('pool')} ({n.get('_pool_dir')}), worlds {n.get('_worlds')}",
+                 f"  model {n.get('model')}, K={n.get('k')}, "
+                 + (f"stop after {n['stop']['game_days']:g} in-game days " if (n.get('stop') or {}).get('game_days') else
+                    f"stop at {n.get('stop', {}).get('decisions_per_agent')} decisions per agent "
+                    f"({n.get('stop', {}).get('count')}, all agents) ")
+                 + f"or the max wall time; pool {n.get('pool')} ({n.get('_pool_dir')}), worlds {n.get('_worlds')}",
                  f"  budget ${cap:.2f} in all (all batches), prior ${rate:.5f} per decision; a block is skipped whole when "
                  "spend + K x N x USD/decision for its cells does not fit",
                  f"  Mindcraft settings: arm on (+ the model's on_settings) + base_settings {json.dumps(n.get('base_settings'))} "
@@ -1903,7 +1984,8 @@ class Kit:
             if go:
                 spent += need
             for c in blk:
-                lines.append(f"  {c['cell']:<34}{c['block']:>6}{c['k']:>5}{c['n']:>6}{dur(c['max_wall_s']):>11}"
+                nn = f"{c['game_days']:g}d" if c.get("game_days") else c["n"]
+                lines.append(f"  {c['cell']:<34}{c['block']:>6}{c['k']:>5}{nn:>6}{dur(c['max_wall_s']):>11}"
                              f"   ~${campaign.project_cell_usd(c, rate):7.3f}" + ("" if go else "  (budget at this estimate: skip)"))
             ok_blocks.append(go)
         for cd in n.get("conditions") or []:
@@ -2119,6 +2201,14 @@ class Kit:
             tail.poll()
             done = sum(min(cell["n"], v) for v in tail.counts.values())
             over, rest = campaign.in_cell_over(spent, cell, done, self.camp_rate, cap)
+            if cell.get("game_days"):   # a game-day world is never cut short by a projection; only spend > cap stops it
+                self.log(f"  budget guard: ${spent:.4f} spent by the campaign (hard cap ${cap:.2f}); {done} decisions "
+                         f"so far in {cell['cell']}")
+                if over:
+                    self.camp_budget_stop = f"budget: ${spent:.4f} spent > max_usd_total ${cap:.2f} during {cell['cell']}"
+                    self.log(f"  !! {self.camp_budget_stop}")
+                    request_stop("budget_cap_exceeded")
+                return None
             self.log(f"  budget guard: ${spent:.4f} spent by the campaign; {done}/{cell['k'] * cell['n']} decisions of "
                      f"{cell['cell']}, rest ~${rest:.4f}; cap ${cap:.2f} (${self.camp_rate:.6f}/decision, {self.camp_rate_src})")
             if over:
@@ -2130,8 +2220,9 @@ class Kit:
 
     def run_cell(self, n: dict, cell: dict, attempt: int, batch: int, ledger: Path, rec_jar: Path | None,
                  fb_jar: Path | None) -> str:
-        """One cell (one world x one condition). Returns its ledger status."""
+        """One cell (one world x one condition). Returns its ledger status (cycle mode: done | excluded | halt)."""
         a = self.a
+        cyc = campaign.is_cycle(n)
         run_dir = self.out / "worlds" / cell["cell"]
         if run_dir.exists():
             self.set_aside(run_dir, f"before_attempt{attempt}")
@@ -2155,23 +2246,35 @@ class Kit:
         (cdir / f"{name}.setup.json").write_text(json.dumps(cell["world_setup"], indent=1))
         (cdir / f"{name}.recorder.json").write_text(json.dumps(campaign.recorder_overrides(n), indent=1))
         (cdir / f"{name}.campaign.json").write_text(json.dumps(cmeta, indent=1))
+        halt_cfg = dict(n.get("halt") or {})
+        halt_cfg.pop("notify", None)
+        halt_cfg["min_free_gb"] = float(n["disk"]["min_free_gb"])
+        (cdir / f"{name}.halt.json").write_text(json.dumps(halt_watch.config(halt_cfg), indent=1))
         cmd = [sys.executable, HERE / "bench_wrappers.py", "world", "--cfg", cfgp, "--out-root", self.out,
                "--server-dir", self.server_dir, "--profiles-dir", prof, "--lms-bin", self.lms, "--key-stdin"]
         if a.allow_battery:
             cmd += ["--allow-battery"]
+        stop_args = (["--stop-game-days", repr(float(cell["game_days"]))] if cell.get("game_days")
+                     else ["--stop-decisions", str(cell["n"])])
         cmd += ["--", "--model", model, "--k", str(cell["k"]), "--world", wdir, "--label", cell["condition"],
                 "--cell", cell["cell"], "--setup", cdir / f"{name}.setup.json",
-                "--recorder-config", cdir / f"{name}.recorder.json", "--stop-decisions", str(cell["n"]),
-                "--count", cell["count"], "--max-wall-s", str(int(cell["max_wall_s"])),
-                "--campaign-meta", cdir / f"{name}.campaign.json"]
+                "--recorder-config", cdir / f"{name}.recorder.json", *stop_args,
+                "--count", cell["count"], "--max-wall-s", str(int(math.ceil(cell["max_wall_s"]))),
+                "--campaign-meta", cdir / f"{name}.campaign.json", "--halt", cdir / f"{name}.halt.json"]
+        if cyc:
+            cmd += ["--halt-on-error"]
+        if getattr(self, "names_file", None):
+            cmd += ["--names-file", self.names_file]
         cmd += ["--recorder-jar", rec_jar] if rec_jar else ["--no-recorder"]
         if fb_jar:
             cmd += ["--flashback-jar", fb_jar, "--flashback-segment-min", str(n["flashback"].get("segment_min", 15))]
+        extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "est_usd": cell.get("est_usd")} \
+            if cyc else ({"game_days": cell.get("game_days")} if cell.get("game_days") else {})
         start = campaign.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"],
                                                 "seed": worldpool.seed_str(wmeta.get("seed")), "condition": cell["condition"],
                                                 "attempt": attempt, "event": "start", "status": None, "stop_reason": None,
                                                 "run_dir": str(run_dir.relative_to(self.out)), "kind": cell["kind"],
-                                                "k": cell["k"], "n": cell["n"]})
+                                                "k": cell["k"], "n": cell["n"], **extra})
         lock = PaperLock(Path(a.paper_lock), a.lock_owner, log=self.log) if getattr(a, "paper_lock", None) else None
         t0 = now()
         usd0 = self.campaign_spend()
@@ -2191,11 +2294,27 @@ class Kit:
         except (OSError, ValueError):
             meta = None
         status, reason = campaign.cell_status(meta)
+        why = None   # cycle mode: why the world is excluded
+        if status != "done":
+            ms = str((meta or {}).get("status") or "no run_meta.json")
+            why = ms[len("error: "):] if ms.startswith("error: ") else ms
         if rc == "no lock":
             status, reason = "failed", "stopped while waiting for the Paper lock"
+            why = "stopped while waiting for the Paper lock (the world never started)"
         hrc, hmsg = run_health.check(run_dir) if run_dir.exists() else (2, "missing")
         if status == "done" and hrc != 0:
             status, reason = "failed", f"health: {hmsg}"
+            why = reason
+        if cyc and status == "done":   # every detector must have stayed quiet, and the recorder lost nothing
+            trips = campaign.tripped(meta)
+            ctr = ((meta or {}).get("recorder") or {}).get("counters") or {}
+            if trips:
+                v = ((meta.get("halt") or {}).get("verdicts") or {}).get(trips[0]) or {}
+                status, reason = "failed", f"detector {trips[0]}"
+                why = f"{trips[0]}: {v.get('detail')}" + (f" (also {trips[1:]})" if len(trips) > 1 else "")
+            elif int(ctr.get("dropped") or 0) > 0 or int(ctr.get("errors") or 0) > 0:
+                status, reason = "failed", "recorder_dropped"
+                why = f"recorder_dropped: recorder_status.json dropped {ctr.get('dropped')}, errors {ctr.get('errors')}"
         if cell["kind"] == "smoke" and run_dir.exists():
             arc, amsg = self.api_health(run_dir, True)
             if arc != 0 and not self.api_halt:
@@ -2211,14 +2330,32 @@ class Kit:
                 "health": hmsg, "usd": usd_cell, "decisions": decisions, "t_start": t0, "t_end": now(), "config": str(cfgp),
                 "campaign_spend_before": usd0, "mock": self.mock}
         scan_ok = self.campaign_scan(run_dir, f"after {cell['cell']} attempt {attempt}") if run_dir.exists() else True
+        if cyc and not scan_ok:
+            status, reason = "failed", "key_scan"
+            why = f"key_scan: {self.halt_all}"
         if scan_ok and run_dir.exists() and a.gzip_logs != "off":
             step["gzip"] = [campaign.gzip_file(p, a.gzip_logs) for p in campaign.gzip_targets(run_dir)]
             self.log(f"  gzip ({a.gzip_logs}): {len(step['gzip'])} file(s) of {cell['cell']} after the key scan")
         final_dir = run_dir
-        keep = status == "done" or (status == "partial" and reason in campaign.KEEP_PARTIAL)
+        extra: dict = {}
+        if cyc:   # never set aside, never run again: a world that is not ok stays in worlds/, marked excluded
+            agents = [x.get("name") for x in ((meta or {}).get("agents") or [])]
+            extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "agents": agents,
+                     "days_elapsed": ((meta or {}).get("stop") or {}).get("days_elapsed")}
+            if status != "done":
+                status = "excluded"
+                extra["exclude_reason"] = why
+                step.update({"status": status, "exclude_reason": why})
+                mk = campaign.mark_excluded(run_dir, why, {"batch": batch, "slot": cell.get("slot"),
+                                                           "length_days": cell.get("game_days"), "kit_rc": rc})
+                self.camp_halt = (f"{cell['cell']} (slot {cell.get('slot', 0) + 1}, a {cell.get('game_days'):g}-day "
+                                  f"world) did not end ok and is excluded: {why}")
+                self.log(f"  marked excluded: {mk.get('marker') or '(no folder)'}"
+                         + ("; run_meta.json excluded true" if mk.get("run_meta") else ""))
         if run_dir.exists():
             (run_dir / "kit_step.json").write_text(json.dumps(step, indent=1, default=str))
-            if not keep:
+            keep = status == "done" or (status == "partial" and reason in campaign.KEEP_PARTIAL)
+            if not cyc and not keep:
                 dest = self.out / "_set_aside" / f"{cell['cell']}__a{attempt}_{status}_{time.strftime('%Y%m%d-%H%M%S')}"
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(run_dir), str(dest))
@@ -2228,10 +2365,187 @@ class Kit:
                                         "seed": start["seed"], "condition": cell["condition"], "attempt": attempt,
                                         "event": "end", "status": status, "stop_reason": reason,
                                         "run_dir": str(final_dir.relative_to(self.out)), "usd": round(usd_cell, 6),
-                                        "decisions": decisions, "wall_s": round(wall, 1), "kind": cell["kind"]})
-        self.log(f"### {'DONE' if status == 'done' else status.upper()} {cell['cell']} (attempt {attempt}) - {reason}; "
-                 f"{decisions} decisions, ${usd_cell:.4f}, {dur(wall)}; {hmsg}")
+                                        "decisions": decisions, "wall_s": round(wall, 1), "kind": cell["kind"], **extra})
+        self.log(f"### {'DONE' if status == 'done' else status.upper()} {cell['cell']} (attempt {attempt}) - "
+                 f"{why if status == 'excluded' else reason}; {decisions} decisions, ${usd_cell:.4f}, {dur(wall)}; {hmsg}")
         return status
+
+    # ---------------------------------------------------------------- cycle mode (lengths_cycle)
+    def campaign_names(self, n: dict) -> Path | None:
+        """Pin the agents' names list (campaign `names.file`) in <out>/names.json when the campaign starts; every world
+        draws from the pinned copy. A resume keeps it and warns when the source has changed since."""
+        src = n.get("_names_src")
+        if not src:
+            return None
+
+        def sha(p: Path) -> str:
+            return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+        pinned = self.out / "names.json"
+        st = self.state.setdefault("campaign", {})
+        if pinned.exists():
+            have = sha(pinned)
+            if st.get("names_sha256") and st["names_sha256"] != have:
+                raise RuntimeError(f"{pinned} changed since the campaign pinned it ({st['names_sha256'][:12]} -> {have[:12]})")
+            if Path(src).exists() and sha(Path(src)) != have:
+                self.warn(f"{src} differs from the names list this campaign pinned ({have[:12]}); the campaign keeps "
+                          "its pinned copy")
+        else:
+            shutil.copy2(src, pinned)
+            self.log(f"campaign: pinned the names list {src} -> {pinned} ({sha(pinned)[:12]})")
+        st["names_sha256"] = sha(pinned)
+        st.setdefault("names_source", str(src))
+        self.save_state()
+        return pinned
+
+    def resume_command(self) -> str:
+        """The command that resumes this campaign folder (this session's options, --resume instead of --campaign/--out)."""
+        argv, out, skip = sys.argv[1:], [], False
+        drop = {"--campaign", "--out", "--resume"}
+        for x in argv:
+            if skip:
+                skip = False
+                continue
+            if x in drop:
+                skip = True
+                continue
+            if x == "--dry-run" or any(x.startswith(d + "=") for d in drop):
+                continue
+            out.append(x)
+        return f"cd {shlex.quote(str(HERE))} && ./run_all.sh {shlex.join([*out, '--resume', str(self.out)])}"
+
+    def notify(self, title: str, msg: str) -> bool:
+        """A macOS notification (osascript); never raises."""
+        if sys.platform != "darwin" or not shutil.which("osascript"):
+            return False
+
+        def esc(x: str) -> str:
+            return x.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+        try:
+            r = subprocess.run(["osascript", "-e", f'display notification "{esc(msg[:220])}" with title "{esc(title[:80])}"'],
+                               capture_output=True, text=True, timeout=15)
+            return r.returncode == 0
+        except Exception:  # noqa: BLE001
+            return False
+
+    def run_cycle(self, n: dict, ledger: Path, batch: int, rec_jar: Path | None, fb_jar: Path | None,
+                  counts: dict) -> dict:
+        """Cycle mode: the next world of the cycle until the budget, max_worlds, the pool's end, or a halt. Returns
+        {reason, code, detail}: code 0 = ended normally (budget, max_worlds, STOP file), 4 = no pool world left,
+        5 = halted (a world was excluded or the campaign could not go on)."""
+        a = self.a
+        cap = float(n["budget"]["max_usd_total"])
+        self.camp_rate, self.camp_rate_src = float(n["budget"]["usd_per_decision_prior"]), "prior"
+        recs = campaign.ledger_read(ledger)
+        # a world whose attempt has a start and no end (the kit was killed): excluded, kept in place, marked; its
+        # length slot goes to the next pool world
+        st = campaign.replay([r for r in recs if r.get("kind") == "cell"])
+        for cell_name, s in st.items():
+            if not s.get("open"):
+                continue
+            start = [r for r in recs if r.get("cell") == cell_name and r.get("event") == "start"][-1]
+            d = self.out / (start.get("run_dir") or f"worlds/{cell_name}")
+            why = "crashed (no end record; found on resume): the kit was killed or the Mac restarted during this world"
+            mk = campaign.mark_excluded(d, why, {"batch": batch, "attempt": s["open"], "found_on_resume": True})
+            campaign.ledger_append(ledger, {"batch": batch, "cell": cell_name, "world_id": start.get("world_id"),
+                                            "seed": start.get("seed"), "condition": start.get("condition"),
+                                            "attempt": s["open"], "event": "end", "status": "excluded",
+                                            "stop_reason": "crashed", "exclude_reason": why,
+                                            "run_dir": start.get("run_dir") if d.exists() else None, "usd": None,
+                                            "decisions": None, "wall_s": None, "kind": "cell", "slot": start.get("slot"),
+                                            "length_days": start.get("length_days")})
+            counts["excluded"] = counts.get("excluded", 0) + 1
+            self.log(f"resume: {cell_name} has no end record; excluded and marked ({mk.get('marker') or 'no folder'}); "
+                     f"its slot ({start.get('length_days')} days) goes to the next pool world")
+
+        def end(reason: str, code: int, detail: str, record: bool = True) -> dict:
+            if record:
+                r = campaign.ledger_read(ledger)
+                cs = campaign.cycle_state(n, r, n.get("_worlds"))
+                campaign.ledger_append(ledger, {"batch": batch, "event": "campaign_end" if code in (0, 4) else "halt",
+                                                "reason": reason, "detail": detail,
+                                                "spent_usd": round(self.campaign_spend(), 6), "max_usd_total": cap,
+                                                "done": len(cs["done"]), "excluded": len(cs["excluded"]),
+                                                "next_slot": cs["slot"], "next_length_days": cs["length_days"]})
+            self.log(f"### CYCLE END: {reason} - {detail}")
+            return {"reason": reason, "code": code, "detail": detail}
+
+        while True:
+            if (self.out / "STOP").exists():
+                return end("stop_file", 0, f"{self.out / 'STOP'} found; the campaign stops between worlds")
+            if self.halt_all:
+                return end("key_scan", 5, self.halt_all)
+            if self.camp_halt or self.api_halt:
+                return end("error", 5, self.camp_halt or self.api_halt)
+            if self.stop_requested:
+                return end("stop_requested", 1, "stop requested (Ctrl-C / signal) between worlds")
+            recs = campaign.ledger_read(ledger)
+            cs = campaign.cycle_state(n, recs, n.get("_worlds"))
+            if n.get("max_worlds") and len(cs["done"]) >= int(n["max_worlds"]):
+                return end("max_worlds", 0, f"{len(cs['done'])} finished worlds (max_worlds {n['max_worlds']})")
+            if not cs["world"]:
+                return end("pool_exhausted", 4, f"every accepted world of pool {n['pool']} has been used "
+                           f"({len(cs['used'])}); make more (setup/make_world_pool.py --pool-id {n['pool']} --n <more>) "
+                           "and resume")
+            days = cs["length_days"]
+            proj, src = campaign.project_world_usd(n, days, recs)
+            spent = self.campaign_spend()
+            go, msg = campaign.world_budget_decision(spent, proj, cap)
+            self.log(f"  slot {cs['slot'] + 1}: a {days:g}-day world on {cs['world']}; {msg} ({src})")
+            if not go:
+                return end("budget", 0, msg)
+            cell = campaign.cycle_cell(n, cs["world"], cs["slot"], days, proj)
+            self.log(f"### START {cell['cell']} (slot {cs['slot'] + 1}: {days:g} in-game days, ~{dur(campaign.world_hours(days) * 3600)}; "
+                     f"{len(cs['done'])} finished, {len(cs['excluded'])} excluded so far) {time.strftime('%F %T')}")
+            try:
+                status = self.run_cell(n, cell, 1, batch, ledger, rec_jar, fb_jar)
+            except Exception as e:  # noqa: BLE001  (the world may have started: exclude it and halt)
+                why = f"kit error: {type(e).__name__}: {e}"[:300]
+                self.log(f"### FAILED {cell['cell']} - {why}")
+                rd = self.out / "worlds" / cell["cell"]
+                started = any(r.get("cell") == cell["cell"] and r.get("event") == "start"
+                              for r in campaign.ledger_read(ledger))
+                if started:
+                    campaign.mark_excluded(rd, why, {"batch": batch, "slot": cell["slot"]})
+                    campaign.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"],
+                                                    "seed": None, "condition": cell["condition"], "attempt": 1,
+                                                    "event": "end", "status": "excluded", "stop_reason": "kit_error",
+                                                    "exclude_reason": why, "run_dir": f"worlds/{cell['cell']}"
+                                                    if rd.exists() else None, "usd": None, "decisions": None,
+                                                    "wall_s": None, "kind": "cell", "slot": cell["slot"],
+                                                    "length_days": days})
+                self.camp_halt = f"{cell['cell']}: {why}"
+                status = "excluded" if started else "halt"
+            counts[status] = counts.get(status, 0) + 1
+
+    def campaign_summary_cycle(self, n: dict) -> None:
+        """campaign_summary.json / .md for a cycle campaign: one row per world in ledger order."""
+        recs = campaign.ledger_read(self.out / "campaign_ledger.jsonl")
+        cs = campaign.cycle_state(n, recs, n.get("_worlds"))
+        rows = []
+        for r in recs:
+            if r.get("event") == "end" and r.get("kind") == "cell":
+                rows.append({k: r.get(k) for k in ("cell", "world_id", "seed", "slot", "length_days", "status",
+                                                    "stop_reason", "exclude_reason", "usd", "decisions", "wall_s",
+                                                    "days_elapsed", "agents", "run_dir", "batch")})
+        ends = [r for r in recs if r.get("event") in ("campaign_end", "halt")]
+        spent = self.campaign_spend()
+        summ = {"campaign_id": n.get("campaign_id"), "mode": "cycle", "lengths_cycle": n.get("lengths_cycle"),
+                "spent_usd": round(spent, 6), "max_usd_total": n["budget"]["max_usd_total"],
+                "finished": len(cs["done"]), "excluded": len(cs["excluded"]), "next_slot": cs["slot"] + 1,
+                "next_length_days": cs["length_days"], "next_world": cs["world"], "last_end": ends[-1] if ends else None,
+                "batches": sorted({r.get("batch") for r in recs if r.get("batch")}), "worlds": rows}
+        (self.out / "campaign_summary.json").write_text(json.dumps(summ, indent=1, default=str))
+        L = [f"# Campaign {n.get('campaign_id')} (cycle {n.get('lengths_cycle')} in-game days)", "",
+             f"Spend ${spent:.4f} of ${n['budget']['max_usd_total']:.2f}; {len(cs['done'])} finished, "
+             f"{len(cs['excluded'])} excluded; next: slot {cs['slot'] + 1} ({cs['length_days']:g} days) on "
+             f"{cs['world'] or 'no pool world left'}; last end: {(ends[-1] or {}).get('reason') if ends else '-'}.", "",
+             "| world | slot | days | status | reason | $ | wall | agents |", "|---|---|---|---|---|---|---|---|"]
+        for r in rows:
+            money = "" if r["usd"] is None else f"{r['usd']:.4f}"
+            L.append(f"| {r['cell']} | {'' if r['slot'] is None else r['slot'] + 1} | {r['length_days'] or ''} | "
+                     f"{r['status']} | {(r['exclude_reason'] or r['stop_reason'] or '')[:120]} | {money} | "
+                     f"{dur(r['wall_s']) if r['wall_s'] else ''} | {', '.join(r['agents'] or [])} |")
+        (self.out / "campaign_summary.md").write_text("\n".join(L) + "\n")
 
     def run_campaign(self) -> int:
         a = self.a
@@ -2275,6 +2589,9 @@ class Kit:
         self.plan = self.campaign_steps(n)
         self.camp_halt: str | None = None
         self.camp_budget_stop: str | None = None
+        self.cycle_end: dict | None = None
+        self.names_file: Path | None = None
+        cyc = campaign.is_cycle(n)
         ledger = self.out / "campaign_ledger.jsonl"
         records = campaign.ledger_read(ledger)
         batch = campaign.next_batch(records)
@@ -2303,6 +2620,9 @@ class Kit:
                 rec_jar, fb_jar = self.campaign_jars(n)
                 self.state["campaign"]["jars_used"] = {"mcrec": str(rec_jar) if rec_jar else None,
                                                        "flashback": str(fb_jar) if fb_jar else None}
+                self.names_file = self.campaign_names(n)
+                if campaign.is_cycle(n):   # the next world is known only now (the ledger), for the preflight
+                    self.plan = self.campaign_steps(n)
                 if not self.preflight() and not a.force:
                     setup_error = "preflight has [FAIL] items (see above; or pass --force)"
             except Exception as e:  # noqa: BLE001
@@ -2313,7 +2633,9 @@ class Kit:
                 self.log(f"### SETUP FAILED - {setup_error}. Nothing was run.")
                 self.state["setup_error"] = setup_error
                 return 2
-            cells = campaign.plan_cells(n)
+            if cyc:
+                self.cycle_end = self.run_cycle(n, ledger, batch, rec_jar, fb_jar, counts)
+            cells = campaign.plan_cells(n)   # cycle mode: [] (the legacy loops below do nothing)
             state = campaign.replay(records)
             # crashed attempts of an earlier session: an end record, the folder set aside; the cell runs again
             for c in cells:
@@ -2404,7 +2726,7 @@ class Kit:
             if self.api_key and not self.halt_all and not setup_error:
                 self.scan_key("wrap-up (the whole output folder)")
             try:
-                self.campaign_summary(n)
+                (self.campaign_summary_cycle if cyc else self.campaign_summary)(n)
             except Exception as e:  # noqa: BLE001
                 self.log(f"  summary failed: {type(e).__name__}: {e}")
             if (self.out / "STOP").exists():
@@ -2421,10 +2743,40 @@ class Kit:
                      f"spend ${self.campaign_spend():.4f} of ${self.max_usd:.2f}. Ledger: {ledger}")
             if self.halt_all:
                 self.log(f"### STOPPED: {self.halt_all}. See the ### API KEY FOUND ON DISK lines above.")
+            if cyc and not setup_error:
+                ce = self.cycle_end or {"reason": "error", "code": 5,
+                                        "detail": self.camp_halt or self.halt_all or "the cycle loop ended unexpectedly"}
+                self.cycle_end = ce
+                self.state["campaign"]["cycle_end"] = ce
+                self.save_state()
+                notify = (n.get("halt") or {}).get("notify", True)
+                if ce["code"] in (3, 5) or self.halt_all:
+                    line = campaign.halt_line(ce["detail"], self.resume_command())
+                    self.log("#" * 110)
+                    self.log(line)
+                    self.log("#" * 110)
+                    print(line, flush=True)
+                    if notify:
+                        ok = self.notify(f"Campaign {n['campaign_id']} HALTED", ce["detail"])
+                        self.log(f"  macOS notification {'shown' if ok else 'NOT shown (osascript failed)'}")
+                elif ce["code"] == 4:
+                    line = f"CAMPAIGN PAUSED: {ce['detail']}; resume with {self.resume_command()}"
+                    self.log(line)
+                    print(line, flush=True)
+                    if notify:
+                        self.notify(f"Campaign {n['campaign_id']} paused", ce["detail"])
+                else:
+                    line = f"CAMPAIGN ENDED ({ce['reason']}): {ce['detail']}"
+                    self.log(line)
+                    print(line, flush=True)
+                    if notify and ce["reason"] in ("budget", "max_worlds"):
+                        self.notify(f"Campaign {n['campaign_id']} finished", ce["detail"])
             if caff:
                 caff.terminate()
         if self.halt_all:
             return 3
+        if cyc:
+            return int((self.cycle_end or {}).get("code", 5))
         return 0 if not (set(counts) - {"done", "kept"}) else 1
 
     def campaign_summary(self, n: dict) -> None:

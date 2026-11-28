@@ -203,6 +203,114 @@ final class Logic {
         return Math.max(0, groundAmount - Math.max(0, remaining));
     }
 
+    // ------------------------------------------------------------------ fire / TNT bookkeeping
+    /**
+     * One long per block: dim index (o=0, n=1, e=2) in bits 62-63, y (10 bits, -512..511) in 52-61, z and x (26 bits
+     * each, +-33.5M, wider than the 30M world limit) in 26-51 and 0-25. Distinct for every block of the three dims.
+     */
+    static long posKey(int dim, int x, int y, int z) {
+        return ((long) (dim & 3) << 62) | (((long) y & 0x3FFL) << 52) | (((long) z & 0x3FFFFFFL) << 26)
+                | ((long) x & 0x3FFFFFFL);
+    }
+
+    /** In-game day number from World#getFullTime (24000 ticks per day; day 0 is the first). */
+    static long day(long fullTime) {
+        return Math.floorDiv(fullTime, 24000L);
+    }
+
+    /** Bounded LRU map (access order). Main thread only. */
+    static final class Lru<K, V> extends LinkedHashMap<K, V> {
+        private final int cap;
+
+        Lru(int cap) {
+            super(256, 0.75f, true);
+            this.cap = cap;
+        }
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<K, V> e) {
+            return size() > cap;
+        }
+    }
+
+    /**
+     * Flood guard for fire records that trace back to no player (natural spread, lava, lightning): at most maxPerS
+     * records per wall-clock second; the rest are only counted, by kind and by chunk, and reported in one summary
+     * record per window. maxPerS < 0 means no limit; 0 means every such record is only counted. Main thread only.
+     */
+    static final class FireGuard {
+        static final int MAX_CHUNKS = 64;
+        final int maxPerS;
+        private long sec = Long.MIN_VALUE;
+        private int used;
+        private long dropped;
+        private final TreeMap<String, Long> byKind = new TreeMap<>();
+        private final LinkedHashMap<String, long[]> chunks = new LinkedHashMap<>();
+        private long unlisted; // dropped records in chunks beyond MAX_CHUNKS
+
+        FireGuard(int maxPerS) {
+            this.maxPerS = maxPerS;
+        }
+
+        /** True if a natural record may be written now (and counts it against this second's budget). */
+        boolean allow(long nowMs) {
+            if (maxPerS < 0) return true;
+            long s = Math.floorDiv(nowMs, 1000L);
+            if (s != sec) {
+                sec = s;
+                used = 0;
+            }
+            if (used >= maxPerS) return false;
+            used++;
+            return true;
+        }
+
+        /** Count one record that allow() refused. */
+        void drop(String kind, String dim, int cx, int cz) {
+            dropped++;
+            byKind.merge(kind, 1L, Long::sum);
+            String ck = dim + ":" + cx + ":" + cz;
+            long[] c = chunks.get(ck);
+            if (c == null) {
+                if (chunks.size() >= MAX_CHUNKS) {
+                    unlisted++;
+                    return;
+                }
+                chunks.put(ck, new long[] {1});
+            } else {
+                c[0]++;
+            }
+        }
+
+        long pending() {
+            return dropped;
+        }
+
+        /**
+         * Fields of the summary record ({dropped, by_kind, chunks:[[dim,cx,cz,n]] most first, unlisted}) and a
+         * reset, or null when nothing was dropped since the last call.
+         */
+        Map<String, Object> take() {
+            if (dropped == 0) return null;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("dropped", dropped);
+            m.put("by_kind", new LinkedHashMap<>(byKind));
+            List<Object[]> rows = new ArrayList<>();
+            for (Map.Entry<String, long[]> e : chunks.entrySet()) {
+                String[] p = e.getKey().split(":");
+                rows.add(new Object[] {p[0], Integer.parseInt(p[1]), Integer.parseInt(p[2]), e.getValue()[0]});
+            }
+            rows.sort((a, b) -> Long.compare((Long) b[3], (Long) a[3]));
+            m.put("chunks", rows);
+            m.put("unlisted", unlisted);
+            dropped = 0;
+            unlisted = 0;
+            byKind.clear();
+            chunks.clear();
+            return m;
+        }
+    }
+
     // ------------------------------------------------------------------ tiles
     /** Water shading by depth (vanilla-map-like brightness steps). */
     static int shadeWater(int rgb, int depth) {

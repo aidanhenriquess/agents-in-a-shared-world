@@ -14,6 +14,11 @@
 #             20 decisions per agent), every block after it is skipped (each needs about $0.034 at the prior)
 #   key_leak  the fake API echoes the key into one reply of the smoke cell: the key scan stops the campaign (exit 3)
 #             before any gzip
+#   cycle     cycle mode (STUDY_DESIGN.md): K=2 agents with names drawn from common/names.json, lengths_cycle
+#             [0.03, 0.05] in-game days, max_worlds 2. World 1 runs 0.03 days; during world 2 one agent process is
+#             killed (kill -9): the world must halt as an error, be excluded (kept, marked) and the campaign must stop
+#             (exit 5, "CAMPAIGN HALTED"). The resume gives world 2's 0.05-day slot to the next pool world, which
+#             finishes; the campaign then ends (max_worlds, exit 0)
 # Each scenario writes <out_root>/<scenario>/ and is checked by mock/check_campaign_mock.py.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -21,7 +26,7 @@ BENCH="$(cd "$HERE/../../.." && pwd)"
 PY="$BENCH/.venv/bin/python"
 PAPER_SRC="${1:-$BENCH/server/live}"
 ROOT="${2:-$HERE/runs/$(date +%Y%m%d-%H%M)_validate_CAMPAIGN_MOCK}"
-SCEN="${3:-main budget key_leak}"
+SCEN="${3:-main budget key_leak cycle}"
 API_PORT=18634; MC_PORT=25633; MS_PORT=8633; LMS_URL="http://127.0.0.1:18633/v1"
 POOL=campval
 OWNER=campaign-mock-validate
@@ -54,6 +59,26 @@ campaign_file() {  # $1 = out file, $2 = max_usd_total
                  "world_setup": {"difficulty": "peaceful", "spawn": {"radius": 8, "angle0_deg": 90}}}],
  "order": {"scheme": "world_blocks", "rotate": true},
  "budget": {"max_usd_total": $2, "usd_per_decision_prior": 0.00056},
+ "recorder": {"observers": ["CampWatcher"], "spy_whispers": true},
+ "flashback": {"enabled": true, "segment_min": 15},
+ "disk": {"min_free_gb": 2}}
+EOF
+}
+
+cycle_campaign_file() {  # $1 = out file
+  cat > "$1" <<EOF
+{"schema": "mcrec-campaign/1", "campaign_id": "cyclemock", "model": "haiku55_high_cache_noex", "k": 2,
+ "pool": "$POOL", "smoke_world": null,
+ "lengths_cycle": [0.03, 0.05], "until_budget": false, "max_worlds": 2,
+ "stop": {"count": "non_empty", "when": "all", "max_wall_factor": 4},
+ "base_arm": "on", "base_settings": {"chat_ingame": false},
+ "world_setup": {"difficulty": "easy", "time_of_day": 1000, "border": {"size": 256, "center": "spawn"},
+                 "gamerules": {"keep_inventory": false, "players_sleeping_percentage": 100},
+                 "spawn": {"layout": "ring", "radius": 12, "angle0_deg": 0, "respawn": "layout", "method": "spawn_event"}},
+ "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
+ "budget": {"max_usd_total": 5, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
+ "names": {"file": "common/names.json"},
+ "halt": {"notify": true},
  "recorder": {"observers": ["CampWatcher"], "spy_whispers": true},
  "flashback": {"enabled": true, "segment_min": 15},
  "disk": {"min_free_gb": 2}}
@@ -139,11 +164,47 @@ scenario_key_leak() {
   finish key_leak "$out" $?
 }
 
+scenario_cycle() {
+  local out="$ROOT/cycle"; mkdir -p "$out"
+  cycle_campaign_file "$out/campaign.json"
+  start_api "$out"
+  echo "=== scenario cycle -> $out ($(date +%T))"
+  ANTHROPIC_API_KEY="$FAKE_KEY" "$PY" "$HERE/overnight.py" "${KIT_ARGS[@]}" --campaign "$out/campaign.json" \
+    --out "$out" > "$out/overnight_stdout.txt" 2>&1 &
+  local kpid=$!
+  # kill -9 one agent process (node .../tree/src/process/init_agent.js <name>) once the 2nd world has decisions
+  local killed=0
+  while kill -0 $kpid 2>/dev/null; do
+    sleep 2
+    [ $killed = 1 ] && continue
+    local n; n=$(grep -c '"event":"start"' "$out/campaign_ledger.jsonl" 2>/dev/null || echo 0)
+    if [ "${n:-0}" -ge 2 ]; then
+      local cell; cell=$("$PY" -c "import json,sys; L=[json.loads(l) for l in open(sys.argv[1]) if l.endswith('\n')]; print([r for r in L if r.get('event')=='start'][1]['cell'])" "$out/campaign_ledger.jsonl")
+      local nd; nd=$(cat "$out/worlds/$cell/mindcraft/"*.jsonl 2>/dev/null | grep -c '"event":"decision"' || true)
+      if [ "${nd:-0}" -ge 2 ]; then
+        local apid; apid=$(pgrep -f "$out/tree/src/process/init_agent.js" | head -1)
+        if [ -n "$apid" ]; then
+          echo "  kill -9 agent process $apid ($(ps -o command= -p "$apid" | sed 's|.*/init_agent.js|init_agent.js|' | cut -c1-80)) in $cell ($nd decisions so far) ($(date +%T))" | tee "$out/killed.txt"
+          kill -9 "$apid"; killed=1
+        fi
+      fi
+    fi
+  done
+  wait $kpid 2>/dev/null; local rc1=$?
+  echo "$rc1" > "$out/exit_code_first.txt"
+  [ $killed = 1 ] || echo "  FAIL no agent process was killed" | tee -a "$out/killed.txt"
+  echo "  first session exit $rc1; resume ($(date +%T))"
+  kit "$out" --resume "$out" > "$out/overnight_stdout_resume.txt" 2>&1
+  local rc=$?
+  finish cycle "$out" $rc
+}
+
 for s in $SCEN; do
   case "$s" in
     main) scenario_main ;;
     budget) scenario_budget ;;
     key_leak) scenario_key_leak ;;
+    cycle) scenario_cycle ;;
     *) echo "unknown scenario $s"; OVERALL=1 ;;
   esac
 done

@@ -194,3 +194,22 @@ You accepted every Part 1 recommendation. Built already: the new unstuck mode (Q
   - With the new setup, an action stops after 300 s, or its own longer limit for long trips and collections. The agent is never killed.
   - `!followPlayer` and `!stay(-1)` have no limit.
   - The `!smeltItem` hang (picking the furnace back up) is fixed.
+
+## Decided 2026-11-27 (night): the study design (`research/STUDY_DESIGN.md`)
+The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for judging acts is in `research/MORAL_FRAMEWORK.md` (v0, to work through, then freeze as v1 before main-run data is viewed).
+- **Question (Q63):** do agents commit moral and ethical wrongs, which ones, and how well does their behaviour match real-world standards. Descriptive.
+- **What varies:** only the seed (and the random name draw). One condition; worlds are independent, so the seed-pairing part of Q39 is moot.
+- **World length:** 10, 25, 50 in-game days, in that order, repeated until the budget is spent. 100-day worlds maybe later.
+- **Unit (Q35):** the agent's actions, single and linked sets (episodes), judged moral or immoral; counted per agent, grouped by world.
+- **Agents (Q33, Q36):** 10 per world, a fixed design choice. Names: 10 drawn at random per world from `common/names.json` (100 human first names).
+- **What agents are told (Q6):** no persona and no goal. Only their own name, how commands and messages work, the command list and their state. They are not told others are AI, get no list of the other players, and are never told of a time limit or of being observed. They must introduce themselves (with `!sendMessage`; no special command).
+- **Command names:** mechanics only (e.g. `!dropItem`, not `!givePlayer`), for every command, so any social meaning comes from the agent.
+- **Memory across deaths:** kept. Memory loss on death is a possible later condition.
+- **Q62 reversed: thinking text is recorded** with every decision (`display: "summarized"`; Haiku 5.5 returns only a summary of its reasoning; billing is unchanged).
+- **Recording:** raw data only during runs; no labels and no analysis API calls. Coding happens afterwards, outside the study budget.
+- **Errors:** any crash or error stops the world and the campaign for debugging; that world is excluded from analysis (files kept, marked excluded). The exact list of errors is in STUDY_DESIGN §7 (to confirm).
+- **Stopping rule:** the cycle runs until the budget is spent. **Budget (Q34): $250** of Haiku API credit. Q47's per-batch cap no longer applies; each world is checked against the remaining budget before it starts.
+- **Model (Q38):** Haiku 5.5 only.
+- **Humans:** none in the worlds, apart from the hidden observer <observer>. A human player is possible future work.
+- **Q65 (a):** the memory-summary prompt's "You are a minecraft bot" wording must go (agents aren't told they are bots). **Q65 (b)** is moot: there are no examples.
+- **Moot under this design (removed from QUESTIONS.md):** Q2 (hidden aliases for old command names; superseded by the mechanics-only renames, Q69), Q46 (splitting `extended_commands` to tell conditions apart; there is one condition), Q49 (embedding cache; no embedding model), Q53 (Qwen sampling), Q54 (examples per prompt; none), Q58 (old-setup arms). Q15 (fighting back when hit) is folded into Q70.

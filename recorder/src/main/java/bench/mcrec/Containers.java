@@ -113,7 +113,10 @@ final class Containers implements Listener {
             }
             s.kind = kind;
             s.before = count(inv.getContents(), null);
-            s.selfBefore = count(p.getInventory().getContents(), p.getItemOnCursor());
+            // No cursor at open: the new menu's cursor starts empty, and getItemOnCursor() would still read the previous
+            // menu's (a mineflayer craft can leave its result there; it is not reachable during this session and stays
+            // there after it, so counting it here made a phantom loss in self_diff). Close counts the session's cursor.
+            s.selfBefore = count(p.getInventory().getContents(), null);
             if (inv.getViewers().size() > 1) s.shared = true;
             for (String k : s.keys) {
                 List<Session> l = byBlock.computeIfAbsent(k, x -> new ArrayList<>());

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Takes the shared BENCH/.paper_lock (ports 25565/8080), runs test/harness.py, always releases the lock.
-#   recorder/test/run_live.sh scripted|observer|tickcost|tools|all
+#   recorder/test/run_live.sh scripted|observer|tickcost|tools|fireguard|all
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BENCH="$(cd "$HERE/../.." && pwd)"

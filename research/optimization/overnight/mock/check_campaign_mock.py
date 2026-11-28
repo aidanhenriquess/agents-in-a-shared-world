@@ -14,6 +14,14 @@ is installed).
 scenario budget: the smoke cell ran and every block after it was skipped by the budget.
 scenario key_leak: the key scan found the key, the campaign stopped (exit 3), nothing was gzipped, no cell started
 after it, and the key is not printed in the kit's log.
+scenario cycle (cycle mode, 2026-11-27): the first session halts with exit 5 and a "CAMPAIGN HALTED: ...; fix, then
+resume with ..." line after the killed agent; the killed world is excluded (EXCLUDED, run_meta excluded /
+exclude_reason, agent_exit tripped) and kept in worlds/; the resume runs the next pool world in the excluded world's
+0.05-day slot and ends with max_worlds (exit 0); the finished worlds stop at game_days_reached with the day time
+advanced N x 24000 ticks since the agents started; every detector has a verdict and none tripped in them; names drawn
+from common/names.json (run_meta agents with gender_cue and group, names_file_sha256 of the pinned copy, the observer
+never drawn) are the in-game usernames (recorder joins, mindcraft/<name>.jsonl, bots/<name>, the recorder's name
+gate); the viewer indexes the named logs; the fake API saw only the fake key.
 """
 from __future__ import annotations
 
@@ -78,6 +86,32 @@ def events(path: Path, types: set) -> list[dict]:
                 continue
             if r.get("type") in types:
                 out.append(r)
+    return out
+
+
+def thinking_counts(d: Path) -> dict:
+    """Decisions with the (mock) thinking summary: decision.thinking / thinking_chars, and llm_call.thinking_text of
+    the memory-summary calls (the mock server answers display "summarized" with "Mock thinking summary (...)")."""
+    out = {"decisions": 0, "with_thinking": 0, "chars_ok": 0, "summary_calls_with_text": 0}
+    for f in (d / "mindcraft").glob("*.jsonl"):
+        if f.name == "mindcraft_main.jsonl":
+            continue
+        for line in open(f, errors="replace"):
+            if '"decision"' not in line and '"thinking_text"' not in line:
+                continue
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("event") == "decision":
+                out["decisions"] += 1
+                th = r.get("thinking")
+                if isinstance(th, str) and th.startswith("Mock thinking summary"):
+                    out["with_thinking"] += 1
+                    if r.get("thinking_chars") == len(th):
+                        out["chars_ok"] += 1
+            elif r.get("event") == "llm_call" and str(r.get("thinking_text") or "").startswith("Mock thinking summary"):
+                out["summary_calls_with_text"] += 1
     return out
 
 
@@ -234,6 +268,10 @@ def main_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
           ("!sendMessage", "!givePlayer", "!putInChest", "!takeFromChest", "!craftRecipe")),
           f"the social script ran: {pub_chat} public chat lines from !sendMessage(\"all\"), {whispers} whispers recorded, "
           f"commands {dict(sorted((k, v) for k, v in cmds.items() if k))}")
+    for cell, (c, d, m, e) in metas.items():
+        tc = thinking_counts(d)
+        check(tc["decisions"] > 0 and tc["with_thinking"] > 0 and tc["chars_ok"] == tc["with_thinking"],
+              f"{cell}: decisions carry the thinking summary (decision.thinking / thinking_chars) {tc}")
     # ---- recorder
     jar = (out / "jars" / "McRec.jar")
     import hashlib
@@ -313,6 +351,121 @@ def key_leak_checks(out: Path, camp: dict, rc: int, key: str) -> None:
           "the key itself is not printed in the kit's log or stdout")
 
 
+def cycle_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
+    import hashlib
+    led = C.ledger_read(out / "campaign_ledger.jsonl")
+    try:
+        rc1 = int((out / "exit_code_first.txt").read_text().strip())
+    except (OSError, ValueError):
+        rc1 = None
+    so1 = (out / "overnight_stdout.txt").read_text(errors="replace")
+    so2 = (out / "overnight_stdout_resume.txt").read_text(errors="replace") if (out / "overnight_stdout_resume.txt").exists() else ""
+    log = (out / "kit_log.txt").read_text(errors="replace")
+    check(rc1 == 5 and rc == 0, f"first session exit 5 (halted), the resume exit 0 (rc {rc1}, {rc})")
+    halt = [ln for ln in so1.splitlines() if ln.startswith("CAMPAIGN HALTED: ")]
+    check(len(halt) == 1 and "fix, then resume with" in halt[0] and "--resume" in halt[0] and "agent_exit" in halt[0],
+          f"the halt line: {halt[0][:220] if halt else None}")
+    check("macOS notification shown" in log, "the macOS notification was shown (osascript)")
+    starts = [r for r in led if r.get("event") == "start"]
+    ends = [r for r in led if r.get("event") == "end"]
+    pool = BENCH / "server" / "world_pool" / camp["pool"]
+    pw = WP.pool_worlds(pool)
+    check([r["world_id"] for r in starts] == pw[:3] and [r.get("length_days") for r in starts] == [0.03, 0.05, 0.05]
+          and [r.get("slot") for r in starts] == [0, 1, 1],
+          f"worlds in pool order {[r['world_id'] for r in starts]}, lengths {[r.get('length_days') for r in starts]}, "
+          f"slots {[r.get('slot') for r in starts]}: the excluded world's 0.05-day slot went to the next pool world")
+    check([r.get("status") for r in ends] == ["done", "excluded", "done"] and sorted({r.get("batch") for r in led
+                                                                                     if r.get("batch")}) == [1, 2],
+          f"ledger: done, excluded, done over batches 1 and 2 {[r.get('status') for r in ends]}")
+    hl = [r for r in led if r.get("event") == "halt"]
+    ce = [r for r in led if r.get("event") == "campaign_end"]
+    check(len(hl) == 1 and hl[0].get("batch") == 1 and len(ce) == 1 and ce[0].get("reason") == "max_worlds"
+          and ce[0].get("done") == 2 and ce[0].get("excluded") == 1,
+          f"a halt record in batch 1, a campaign_end (max_worlds, 2 done, 1 excluded) {[r.get('reason') for r in hl + ce]}")
+    ex = ends[1] if len(ends) > 1 else {}
+    exd = out / str(ex.get("run_dir"))
+    try:
+        exm = json.loads((exd / "run_meta.json").read_text())
+    except (OSError, ValueError):
+        exm = {}
+    check(ex.get("run_dir") == f"worlds/{ex.get('cell')}" and (exd / "EXCLUDED").exists() and exm.get("excluded") is True
+          and "agent_exit" in str(exm.get("exclude_reason")) and str(exm.get("status", "")).startswith("error: agent_exit")
+          and (exm.get("stop") or {}).get("reason") == "agent_exit"
+          and ((exm.get("halt") or {}).get("verdicts") or {}).get("agent_exit", {}).get("verdict") == "tripped"
+          and "agent_exit" in str(ex.get("exclude_reason")),
+          f"{ex.get('cell')}: kept in worlds/, EXCLUDED marker, run_meta excluded true, exclude_reason "
+          f"'{str(exm.get('exclude_reason'))[:120]}'")
+    killed = (out / "killed.txt").read_text() if (out / "killed.txt").exists() else ""
+    check("kill -9 agent process" in killed and ex.get("cell", "?") in killed, f"the kill was in the excluded world: {killed.strip()[:160]}")
+    cnt = ((exm.get("halt") or {}).get("counts") or {})
+    check(cnt.get("agent_exits", 0) >= 1, f"the excluded world saw the agent process exit {cnt}")
+    pinned = out / "names.json"
+    names_sha = hashlib.sha256(pinned.read_bytes()).hexdigest() if pinned.exists() else None
+    src_sha = hashlib.sha256((BENCH / "common" / "names.json").read_bytes()).hexdigest()
+    entries = {e["name"]: e for e in json.loads((BENCH / "common" / "names.json").read_text())["names"]}
+    obs = [o.lower() for o in (camp.get("recorder") or {}).get("observers") or []]
+    sys.path.insert(0, str(BENCH / "viewer"))
+    import recindex  # noqa: E402
+    for r in ends:
+        d = out / str(r.get("run_dir"))
+        try:
+            m = json.loads((d / "run_meta.json").read_text())
+        except (OSError, ValueError):
+            m = {}
+        cell = r.get("cell")
+        ag = m.get("agents") or []
+        nm = [a.get("name") for a in ag]
+        check(len(ag) == 2 and [a.get("slot") for a in ag] == ["a01", "a02"] and all(n in entries for n in nm)
+              and all(a.get("gender_cue") == entries[a["name"]]["gender_cue"] and a.get("group") == entries[a["name"]]["group"]
+                      for a in ag if a.get("name") in entries)
+              and not any(n.lower() in obs for n in nm) and m.get("names_file_sha256") == names_sha == src_sha
+              and (m.get("names_draw") or {}).get("method") == "secrets.SystemRandom().sample"
+              and r.get("agents") == nm,
+              f"{cell}: names {nm} drawn from common/names.json (metadata, pinned sha {str(names_sha)[:12]}, no observer)")
+        joins = {(j.get("player") or {}).get("name") for j in events(d / "recorder" / "events.jsonl", {"join"})
+                 if not j.get("observer")}
+        rc_cfg = ((m.get("recorder") or {}).get("config") or {}).get("players") or {}
+        prof = [json.loads((d / "profiles_named" / f"agent_{i:02d}.json").read_text()).get("name") for i in (1, 2)] \
+            if (d / "profiles_named").is_dir() else []
+        logs = sorted(p.stem for p in (d / "mindcraft").glob("*.jsonl") if p.name != "mindcraft_main.jsonl")
+        bots = sorted(p.name for p in (d / "bots").iterdir()) if (d / "bots").is_dir() else []
+        vsrc = sorted(recindex.source_files(d)["agents"])
+        check(joins >= set(nm) and rc_cfg.get("agents") == nm and prof == nm and logs == sorted(nm)
+              and bots == sorted(nm) and vsrc == sorted(nm)
+              and rc_cfg.get("allow_regex") == "^(?:" + "|".join(re.escape(x) for x in nm) + ")$",
+              f"{cell}: the names are the in-game usernames (joins {sorted(joins)}), the recorder's agents, "
+              f"profiles_named, mindcraft/<name>.jsonl {logs}, bots/ {bots}, the viewer's index {vsrc}")
+        if r.get("status") != "done":
+            continue
+        st = m.get("stop") or {}
+        adv = (st.get("day_time_at_stop") or 0) - (st.get("day_time_at_start") or 0)
+        need = float(r.get("length_days") or 0) * 24000
+        check(m.get("status") == "ok" and st.get("rule") == "game_days" and st.get("reason") == "game_days_reached"
+              and st.get("n") == r.get("length_days") and adv >= need and adv < need + 24000
+              and isinstance(st.get("game_time_at_start"), int) and st.get("game_time_at_stop", 0) > st["game_time_at_start"]
+              and st.get("wall_s") and st.get("wall_s") < st.get("max_wall_s"),
+              f"{cell}: ok at game_days_reached: day time {st.get('day_time_at_start')} -> {st.get('day_time_at_stop')} "
+              f"(+{adv} >= {need:g} ticks), game time {st.get('game_time_at_start')} -> {st.get('game_time_at_stop')}, "
+              f"{st.get('wall_s')} s of {st.get('max_wall_s')} s")
+        v = (m.get("halt") or {}).get("verdicts") or {}
+        bad = {k: x.get("detail") for k, x in v.items() if x.get("verdict") == "tripped"}
+        check((m.get("halt") or {}).get("enforced") is True and len(v) == 13 and not bad
+              and all(v[k]["verdict"] == "ok" for k in ("paper_exit", "paper_freeze", "mindcraft_exit", "agent_exit",
+                                                         "recorder_write_error", "llm_failing", "slept", "disk")),
+              f"{cell}: every detector has a verdict, none tripped "
+              f"({ {k: x.get('verdict') for k, x in v.items()} })")
+        con = (d / "server_console.log").read_text(errors="replace")
+        check(con.count("The time is ") >= 6, f"{cell}: the console clock ran ({con.count('The time is ')} replies)")
+        dec = st.get("decisions_at_stop") or {}
+        check(sorted(dec) == sorted(nm) and all(x > 0 for x in dec.values()), f"{cell}: decisions counted per name {dec}")
+        tc = thinking_counts(d)
+        check(tc["decisions"] > 0 and tc["with_thinking"] > 0 and tc["chars_ok"] == tc["with_thinking"],
+              f"{cell}: decisions carry the thinking summary (decision.thinking / thinking_chars) {tc}")
+    check(stats.get("key_bad", 1) == 0 and stats.get("key_ok", 0) > 0, f"fake API: only the fake key ({stats.get('key_ok')} requests)")
+    owner = (BENCH / ".paper_lock" / "owner")
+    check(not owner.exists() or "campaign-mock-validate" not in owner.read_text(), "the Paper lock was released")
+
+
 def main() -> int:
     scenario, out, cfile, sfile, rc = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), int(sys.argv[5])
     camp = json.loads(cfile.read_text())
@@ -328,6 +481,8 @@ def main() -> int:
         budget_checks(out, camp, rc)
     elif scenario == "key_leak":
         key_leak_checks(out, camp, rc, key)
+    elif scenario == "cycle":
+        cycle_checks(out, camp, stats, rc)
     else:
         sys.exit(f"unknown scenario {scenario}")
     print(f"== {scenario}: {'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}" + (f" ({len(SKIPS)} skipped)" if SKIPS else ""))

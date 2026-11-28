@@ -17,6 +17,21 @@ module holds the rules:
   budget runs it). usd_per_decision is the prior until the campaign has measured enough decisions.
 - gzip (opt-in): only after the key scan; "keep" writes .gz next to the file, "replace" also removes the original
   after the .gz was read back and matched byte for byte. Default: no compression (INTERFACES.md change 4).
+
+Stop by in-game days: `stop.game_days` (instead of decisions_per_agent) runs each cell for that many in-game days
+(run_world.py --stop-game-days; max_wall = stop.max_wall_min, else max_wall_factor (1.5) x days x 20 min).
+
+Cycle mode (STUDY_DESIGN.md sections 2, 7, 8; a campaign with "lengths_cycle"): one condition, worlds from the pool in
+order, the n-th finished world runs lengths_cycle[n mod len] in-game days, until the budget (until_budget) or
+max_worlds finished worlds. The plan is not fixed in advance: cycle_state() derives the next slot, its length and its
+pool world from the ledger. A world that does not end ok is "excluded" (its folder stays in worlds/, marked by an
+EXCLUDED file and run_meta.json excluded/exclude_reason; never run again) and the campaign halts; on resume its length
+slot goes to the next unused pool world (a fresh seed), so the cycle stays in order. Before each world its cost is
+projected at the high estimate (project_world_usd: hours = days x 20/60; the prior hours x k x
+decisions_per_agent_hour_prior x usd_per_decision_prior until a world has finished, then the measured USD per
+world-hour of the finished worlds x measured_margin) and the world starts only if the spend so far (excluded worlds
+included) plus that projection fits max_usd_total; otherwise the campaign ends normally ("budget"). Inside a world
+only a hard breach of max_usd_total stops it (and that is an error like any other).
 """
 from __future__ import annotations
 
@@ -43,7 +58,14 @@ FORCED_SETTINGS = {"chat_ingame": False}
 DERIVED_SETTINGS = {"observer_names"}
 TOP_KEYS = {"schema", "campaign_id", "model", "k", "pool", "worlds", "smoke_world", "smoke", "stop", "base_arm",
             "base_settings", "world_setup", "conditions", "order", "budget", "recorder", "flashback", "disk", "_comment",
-            "description"}
+            "description", "lengths_cycle", "until_budget", "max_worlds", "halt", "names"}
+MIN_PER_GAME_DAY = 20
+# cycle mode: the high cost priors of STUDY_DESIGN.md section 10 (10-agent tests: 430 decisions per agent-hour at
+# $0.00056 per decision = $2.41 per world-hour) and the margin on the measured cost
+CYCLE_BUDGET_DEFAULTS = {"usd_per_decision_prior": 0.00056, "decisions_per_agent_hour_prior": 430, "measured_margin": 1.25}
+CYCLE_STOP_KEYS = {"count", "when", "max_wall_factor"}
+HALT_KEYS = {"freeze_s", "tps_min", "tps_low_s", "llm_fail_s", "llm_fail_min_calls", "wall_jump_s", "power_every_s",
+             "disk_every_s", "quit_grace_s", "agent_exit_exempt", "notify"}
 DEFAULTS = {
     "smoke": {"k": 1, "decisions_per_agent": 10, "max_wall_min": 20},
     "stop": {"count": "non_empty", "when": "all", "max_wall_min": 150},
@@ -135,7 +157,15 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
     errors: list[str] = []
     if not isinstance(c, dict):
         return {}, ["the campaign file must hold one JSON object"]
+    cyc = is_cycle(c)
     n = _merge({k: v for k, v in DEFAULTS.items()}, c)
+    if cyc:   # cycle mode: its own stop and budget defaults; worlds and smoke do not apply
+        n["stop"] = _merge({"count": "non_empty", "when": "all", "max_wall_factor": 1.5}, c.get("stop") or {})
+        n["budget"] = _merge(CYCLE_BUDGET_DEFAULTS, c.get("budget") or {})
+        n["halt"] = _merge({"notify": True}, c.get("halt") or {})
+    elif isinstance(c.get("stop"), dict) and "game_days" in c["stop"]:
+        n["stop"] = _merge({"count": "non_empty", "when": "all", "max_wall_factor": 1.5, "max_wall_min": None},
+                           c["stop"])
     unknown = sorted(set(c) - TOP_KEYS)
     if unknown:
         errors.append(f"unknown top-level key(s) {unknown}")
@@ -152,7 +182,10 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
         errors.append("pool: a pool id (server/world_pool/<pool>)")
     w = c.get("worlds")
     worlds: list[str] = []
-    if not isinstance(w, dict) or not (("from_pool" in w) ^ ("ids" in w)):
+    if cyc:
+        _check_cycle(c, n, pool_worlds, errors)
+        worlds = list(n.get("_worlds") or [])
+    elif not isinstance(w, dict) or not (("from_pool" in w) ^ ("ids" in w)):
         errors.append('worlds: {"from_pool": n} or {"ids": ["w0001", ...]}')
     elif "from_pool" in w:
         fp = w["from_pool"]
@@ -173,6 +206,9 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
                 if miss:
                     errors.append(f"worlds.ids {miss} are not accepted worlds of pool {c.get('pool')}")
     n["_worlds"] = worlds
+    for key in ("lengths_cycle", "until_budget", "max_worlds"):
+        if key in c and not cyc:
+            errors.append(f"{key}: only in cycle mode (with lengths_cycle)")
     sw = c.get("smoke_world")
     if sw is not None and pool_worlds is not None and sw not in pool_worlds:
         errors.append(f"smoke_world {sw!r} is not an accepted world of pool {c.get('pool')} (null = no smoke cell)")
@@ -181,14 +217,33 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
             or not isinstance(sm.get("decisions_per_agent"), int) or sm["decisions_per_agent"] < 1:
         errors.append("smoke: {k: 1.., decisions_per_agent: 1.., max_wall_min: >0}")
     st = n["stop"]
-    if not isinstance(st.get("decisions_per_agent"), int) or isinstance(st.get("decisions_per_agent"), bool) \
-            or st["decisions_per_agent"] < 1:
-        errors.append("stop.decisions_per_agent: an integer >= 1")
+    walls = [("smoke.max_wall_min", (sm or {}).get("max_wall_min"))]
+    if cyc:
+        bad = sorted(set(c.get("stop") or {}) - CYCLE_STOP_KEYS)
+        if bad:
+            errors.append(f"stop: in cycle mode only {sorted(CYCLE_STOP_KEYS)} (the length comes from lengths_cycle; "
+                          f"got {bad})")
+        if not _num(st.get("max_wall_factor")) or st["max_wall_factor"] < 1:
+            errors.append("stop.max_wall_factor: a number >= 1")
+    elif "game_days" in st:
+        if "decisions_per_agent" in (c.get("stop") or {}):
+            errors.append("stop: game_days and decisions_per_agent exclude each other")
+        if not _num(st.get("game_days")) or st["game_days"] <= 0:
+            errors.append("stop.game_days: a number > 0 (fractional allowed)")
+        if not _num(st.get("max_wall_factor")) or st["max_wall_factor"] < 1:
+            errors.append("stop.max_wall_factor: a number >= 1")
+        if st.get("max_wall_min") is not None:
+            walls.append(("stop.max_wall_min", st.get("max_wall_min")))
+    else:
+        if not isinstance(st.get("decisions_per_agent"), int) or isinstance(st.get("decisions_per_agent"), bool) \
+                or st["decisions_per_agent"] < 1:
+            errors.append("stop.decisions_per_agent: an integer >= 1 (or stop.game_days)")
+        walls.append(("stop.max_wall_min", st.get("max_wall_min")))
     if st.get("count") not in COUNT_RULES:
         errors.append(f"stop.count: one of {COUNT_RULES}")
     if st.get("when") != "all":
         errors.append('stop.when: only "all" (every agent has N decisions) is supported')
-    for where, v in (("stop.max_wall_min", st.get("max_wall_min")), ("smoke.max_wall_min", (sm or {}).get("max_wall_min"))):
+    for where, v in walls:
         if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0:
             errors.append(f"{where}: a number > 0")
     if n.get("base_arm") != "on":
@@ -221,6 +276,17 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
         errors.append("budget.max_usd_total: a number > 0")
     if not isinstance(b.get("usd_per_decision_prior"), (int, float)) or b["usd_per_decision_prior"] <= 0:
         errors.append("budget.usd_per_decision_prior: a number > 0")
+    if cyc or "game_days" in st:
+        b.setdefault("decisions_per_agent_hour_prior", CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"])
+        if not _num(b.get("decisions_per_agent_hour_prior")) or b["decisions_per_agent_hour_prior"] <= 0:
+            errors.append("budget.decisions_per_agent_hour_prior: a number > 0")
+    if cyc and (not _num(b.get("measured_margin")) or b["measured_margin"] < 1):
+        errors.append("budget.measured_margin: a number >= 1")
+    _check_halt(c.get("halt"), errors)
+    nm = c.get("names")
+    if nm is not None and (not isinstance(nm, dict) or set(nm) - {"file"} or not isinstance(nm.get("file"), str)
+                           or not nm["file"]):
+        errors.append('names: {"file": "common/names.json"} (a path relative to BENCH) or null')
     r = n["recorder"]
     if not isinstance(r, dict) or set(r) - RECORDER_KEYS:
         errors.append(f"recorder: allowed keys {sorted(RECORDER_KEYS)}")
@@ -236,6 +302,68 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
     if not isinstance(d.get("min_free_gb"), (int, float)) or d["min_free_gb"] < 0:
         errors.append("disk.min_free_gb: a number >= 0")
     return n, errors
+
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def is_cycle(c: dict) -> bool:
+    """A campaign in cycle mode (lengths_cycle: worlds in order until the budget; STUDY_DESIGN.md section 2)."""
+    return isinstance(c, dict) and "lengths_cycle" in c
+
+
+def _check_cycle(c: dict, n: dict, pool_worlds: list[str] | None, errors: list) -> None:
+    lc = c.get("lengths_cycle")
+    if not isinstance(lc, list) or not lc or not all(_num(x) and x > 0 for x in lc):
+        errors.append("lengths_cycle: a non-empty list of in-game day counts > 0 (fractional allowed)")
+    if not isinstance(c.get("until_budget", True), bool):
+        errors.append("until_budget: true or false")
+    mw = c.get("max_worlds")
+    if mw is not None and (not isinstance(mw, int) or isinstance(mw, bool) or mw < 1):
+        errors.append("max_worlds: an integer >= 1 (finished worlds), or leave it out")
+    if c.get("until_budget") is False and mw is None:
+        errors.append("until_budget false needs max_worlds")
+    if c.get("smoke_world") is not None:
+        errors.append("smoke_world: must be null in cycle mode (every world is a data world; run a short test "
+                      "campaign instead)")
+    conds = c.get("conditions")
+    if isinstance(conds, list) and len(conds) != 1:
+        errors.append("conditions: cycle mode runs exactly one condition (only the seed varies)")
+    w = c.get("worlds")
+    worlds = list(pool_worlds or [])
+    if w is not None:
+        if not isinstance(w, dict) or set(w) - {"ids"} or not isinstance(w.get("ids"), list) or not w["ids"] \
+                or len(set(w["ids"])) != len(w["ids"]):
+            errors.append('worlds: in cycle mode leave it out (every accepted pool world, in order) or give '
+                          '{"ids": [...]} (that order)')
+        else:
+            worlds = list(w["ids"])
+            if pool_worlds is not None:
+                miss = [x for x in worlds if x not in pool_worlds]
+                if miss:
+                    errors.append(f"worlds.ids {miss} are not accepted worlds of pool {c.get('pool')}")
+    n["_worlds"] = worlds
+
+
+def _check_halt(h, errors: list) -> None:
+    if h is None:
+        return
+    if not isinstance(h, dict):
+        errors.append("halt: an object")
+        return
+    bad = sorted(set(h) - HALT_KEYS)
+    if bad:
+        errors.append(f"halt: unknown key(s) {bad} (allowed {sorted(HALT_KEYS)})")
+    for k, v in h.items():
+        if k == "agent_exit_exempt":
+            if not isinstance(v, list) or not all(isinstance(x, str) and x for x in v):
+                errors.append("halt.agent_exit_exempt: a list of clean_kill message prefixes")
+        elif k == "notify":
+            if not isinstance(v, bool):
+                errors.append("halt.notify: true or false")
+        elif k in HALT_KEYS and (not _num(v) or v <= 0):
+            errors.append(f"halt.{k}: a number > 0")
 
 
 def cell_settings(n: dict, cond: dict) -> dict:
@@ -295,13 +423,34 @@ def plan_cells(n: dict) -> list[dict]:
                       "k": sm["k"], "n": sm["decisions_per_agent"], "count": st["count"],
                       "max_wall_s": float(sm["max_wall_min"]) * 60, "settings": cell_settings(n, c0),
                       "world_setup": cell_setup(n, c0)})
+    if is_cycle(n):
+        return cells   # cycle mode: the plan comes from the ledger (cycle_state / cycle_cell)
+    gd = st.get("game_days")
     for b, w in enumerate(n.get("_worlds") or [], start=1):
         for pos, c in enumerate(rotated(conds, b - 1, n["order"].get("rotate", True))):
-            cells.append({"cell": cell_name(w, c["name"]), "kind": "cell", "block": b, "pos": pos, "world": w,
-                          "condition": c["name"], "k": n["k"], "n": st["decisions_per_agent"], "count": st["count"],
-                          "max_wall_s": float(st["max_wall_min"]) * 60, "settings": cell_settings(n, c),
-                          "world_setup": cell_setup(n, c)})
+            cell = {"cell": cell_name(w, c["name"]), "kind": "cell", "block": b, "pos": pos, "world": w,
+                    "condition": c["name"], "k": n["k"], "count": st["count"], "settings": cell_settings(n, c),
+                    "world_setup": cell_setup(n, c)}
+            if gd:
+                cell.update({"n": None, "game_days": float(gd),
+                             "max_wall_s": float(st["max_wall_min"]) * 60 if st.get("max_wall_min")
+                             else max_wall_s_for(gd, st.get("max_wall_factor", 1.5)),
+                             "est_decisions": n["k"] * world_hours(gd) * float(
+                                 n["budget"].get("decisions_per_agent_hour_prior",
+                                                 CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"]))})
+            else:
+                cell.update({"n": st["decisions_per_agent"], "max_wall_s": float(st["max_wall_min"]) * 60})
+            cells.append(cell)
     return cells
+
+
+def world_hours(days: float) -> float:
+    """Real hours of `days` in-game days at 20 ticks per second (a day is 20 minutes)."""
+    return float(days) * MIN_PER_GAME_DAY / 60.0
+
+
+def max_wall_s_for(days: float, factor: float = 1.5) -> float:
+    return float(factor) * float(days) * MIN_PER_GAME_DAY * 60.0
 
 
 def blocks(cells: list[dict]) -> list[list[dict]]:
@@ -393,7 +542,7 @@ def cell_status(meta: dict | None) -> tuple[str, str | None]:
         return "failed", "no run_meta.json"
     s = str(meta.get("status") or "")
     reason = (meta.get("stop") or {}).get("reason")
-    if s == "ok" and reason == "decisions_reached":
+    if s == "ok" and reason in ("decisions_reached", "game_days_reached"):
         return "done", reason
     if s.startswith("stopped:"):
         return "partial", reason or s.split(":", 1)[1].strip()
@@ -416,6 +565,12 @@ def usd_per_decision(prior: float, spent_usd: float, decisions: int, min_decisio
 
 
 def project_cell_usd(cell: dict, rate: float) -> float:
+    """K x N decisions (or, for a game-day cell, its expected decisions at the prior rate per agent-hour) x USD per
+    decision. A cycle-mode cell carries its own projection (est_usd)."""
+    if cell.get("est_usd") is not None:
+        return float(cell["est_usd"])
+    if cell.get("n") is None:
+        return float(cell.get("est_decisions") or 0) * rate
     return cell["k"] * cell["n"] * rate
 
 
@@ -430,17 +585,159 @@ def block_decision(spent: float, todo: list[dict], rate: float, cap: float) -> t
 
 def in_cell_over(spent: float, cell: dict, done_decisions: int, rate: float, cap: float, margin_decisions: int = 20) \
         -> tuple[bool, float]:
-    """During a cell: would spend + the rest of this cell (+ a margin of margin_decisions per agent) exceed the cap?"""
+    """During a cell: would spend + the rest of this cell (+ a margin of margin_decisions per agent) exceed the cap?
+    A game-day cell (it must run its full length to count) is stopped only by a hard breach: spend > cap."""
+    if cell.get("game_days"):
+        return hard_cap_breached(spent, cap), 0.0
     rest = max(0, cell["k"] * cell["n"] - done_decisions) * rate
     margin = cell["k"] * margin_decisions * rate
     return spent + rest + margin > cap, rest
+
+
+def hard_cap_breached(spent: float, cap: float) -> bool:
+    return spent > cap
+
+
+# --------------------------------------------------------------------------------------------- cycle mode
+def _cycle_ends(records: list[dict]) -> list[dict]:
+    return [r for r in records if r.get("event") == "end" and r.get("kind") == "cell" and r.get("cell")]
+
+
+def cycle_state(n: dict, records: list[dict], pool_worlds: list[str] | None = None) -> dict:
+    """Where a cycle campaign stands, from its ledger: the finished (done) and excluded worlds in ledger order, the
+    open attempts (a start without an end: the kit was killed), the pool worlds used so far (a world with any start
+    record is never run again), the next slot (= number of done worlds), its length and the next unused pool world."""
+    cyc = list(n["lengths_cycle"])
+    worlds = list(pool_worlds if pool_worlds is not None else (n.get("_worlds") or []))
+    used: list[str] = []
+    for r in records:
+        if r.get("kind") == "cell" and r.get("event") == "start" and r.get("world_id") not in used:
+            used.append(r.get("world_id"))
+    done = [r for r in _cycle_ends(records) if r.get("status") == "done"]
+    excluded = [r for r in _cycle_ends(records) if r.get("status") != "done"]
+    st = replay([r for r in records if r.get("kind") == "cell"])
+    open_ = [c for c, s in st.items() if s.get("open")]
+    slot = len(done)
+    nxt = next((w for w in worlds if w not in used), None)
+    return {"slot": slot, "length_days": cyc[slot % len(cyc)], "world": nxt, "used": used, "done": done,
+            "excluded": excluded, "open": open_, "pool_left": [w for w in worlds if w not in used]}
+
+
+def cycle_cell(n: dict, world: str, slot: int, days: float, est_usd: float | None = None) -> dict:
+    cond = n["conditions"][0]
+    st = n["stop"]
+    return {"cell": cell_name(world, cond["name"]), "kind": "cell", "block": slot + 1, "slot": slot, "pos": 0,
+            "world": world, "condition": cond["name"], "k": n["k"], "n": None, "game_days": float(days),
+            "count": st.get("count", "non_empty"), "max_wall_s": max_wall_s_for(days, st.get("max_wall_factor", 1.5)),
+            "settings": cell_settings(n, cond), "world_setup": cell_setup(n, cond), "est_usd": est_usd}
+
+
+def measured_world_hour_usd(records: list[dict]) -> tuple[float | None, str]:
+    """USD per world-hour (one in-game day = 20 min) over the finished worlds of a cycle campaign, or None."""
+    done = [r for r in _cycle_ends(records) if r.get("status") == "done" and _num(r.get("usd"))
+            and _num(r.get("length_days")) and r["length_days"] > 0]
+    hours = sum(world_hours(r["length_days"]) for r in done)
+    usd = sum(float(r["usd"]) for r in done)
+    if hours > 0 and usd > 0:
+        return usd / hours, f"{len(done)} finished world(s), ${usd:.4f} over {hours:.3f} world-hours"
+    return None, "no finished world yet"
+
+
+def project_world_usd(n: dict, days: float, records: list[dict]) -> tuple[float, str]:
+    """The high estimate for a world of `days` in-game days: hours = days x 20/60; prior hours x k x
+    decisions_per_agent_hour_prior x usd_per_decision_prior until a world has finished, then the measured USD per
+    world-hour of the finished worlds x measured_margin."""
+    b = n["budget"]
+    h = world_hours(days)
+    m, why = measured_world_hour_usd(records)
+    if m is not None:
+        mm = float(b.get("measured_margin", 1.25))
+        return h * m * mm, f"measured ${m:.4f}/world-hour x {mm:g} ({why})"
+    dph = float(b.get("decisions_per_agent_hour_prior", CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"]))
+    upd = float(b.get("usd_per_decision_prior", CYCLE_BUDGET_DEFAULTS["usd_per_decision_prior"]))
+    return h * n["k"] * dph * upd, (f"prior {h:.2f} h x {n['k']} agents x {dph:g} decisions/agent-hour x "
+                                    f"${upd:g}/decision")
+
+
+def world_budget_decision(spent: float, projected: float, cap: float) -> tuple[bool, str]:
+    """Before a world: start it only if the spend so far plus its projection fits the cap."""
+    rem = cap - spent
+    if projected > rem:
+        return False, (f"budget: ${spent:.4f} spent, ${rem:.4f} left of ${cap:.2f}; the next world needs "
+                       f"${projected:.4f} at the high estimate")
+    return True, f"budget: ${spent:.4f} spent + ${projected:.4f} projected <= ${cap:.2f}"
+
+
+def simulate_cycle(n: dict, spent: float = 0.0, max_n: int = 1000) -> list[tuple[float, float]]:
+    """The worlds a fresh cycle campaign would run at the prior: [(days, usd)] until the budget or max_worlds."""
+    out: list[tuple[float, float]] = []
+    cap = float(n["budget"]["max_usd_total"])
+    mw = n.get("max_worlds")
+    cyc = list(n["lengths_cycle"])
+    while len(out) < max_n and (mw is None or len(out) < mw):
+        d = cyc[len(out) % len(cyc)]
+        u, _ = project_world_usd(n, d, [])
+        if spent + u > cap:
+            break
+        spent += u
+        out.append((d, u))
+    return out
+
+
+# --------------------------------------------------------------------------------------------- exclusion
+def mark_excluded(run_dir: Path, reason: str, info: dict | None = None) -> dict:
+    """Mark a world folder as excluded (STUDY_DESIGN.md section 7: kept for debugging, skipped by analysis): an
+    EXCLUDED file (appended, never replaced) and run_meta.json excluded / exclude_reason / excluded_at (when
+    run_meta.json exists; it is never created here)."""
+    d = Path(run_dir)
+    out = {"run_dir": str(d), "marker": None, "run_meta": False}
+    if not d.is_dir():
+        return out
+    t = time.time()
+    rec = {"excluded": True, "reason": reason, "t": round(t, 3), "at": time.strftime("%Y-%m-%d %H:%M:%S"), **(info or {})}
+    with open(d / "EXCLUDED", "a") as f:
+        f.write(f"EXCLUDED: {reason}\n" + json.dumps(rec, default=str) + "\n")
+    out["marker"] = str(d / "EXCLUDED")
+    mp = d / "run_meta.json"
+    if mp.exists():
+        try:
+            meta = json.loads(mp.read_text())
+        except ValueError:
+            meta = None
+        if isinstance(meta, dict):
+            meta.update({"excluded": True, "exclude_reason": reason, "excluded_at": rec["at"]})
+            if info:
+                meta["exclude_info"] = info
+            mp.write_text(json.dumps(meta, indent=2, default=str))
+            out["run_meta"] = True
+    return out
+
+
+def is_excluded(run_dir: Path) -> bool:
+    d = Path(run_dir)
+    if (d / "EXCLUDED").exists():
+        return True
+    try:
+        return bool(json.loads((d / "run_meta.json").read_text()).get("excluded"))
+    except (OSError, ValueError):
+        return False
+
+
+def tripped(meta: dict | None) -> list[str]:
+    """Detectors that tripped in a world (run_meta.halt.verdicts), whether or not they ended it."""
+    v = ((meta or {}).get("halt") or {}).get("verdicts") or {}
+    return sorted(k for k, x in v.items() if isinstance(x, dict) and x.get("verdict") == "tripped")
+
+
+def halt_line(reason: str, resume_cmd: str) -> str:
+    return f"CAMPAIGN HALTED: {reason}; fix, then resume with {resume_cmd}"
 
 
 # --------------------------------------------------------------------------------------------- files
 def gzip_targets(run_dir: Path) -> list[Path]:
     d = Path(run_dir)
     out = [d / "recorder" / "events.jsonl", d / "recorder" / "map_tiles.jsonl"]
-    out += sorted((d / "mindcraft").glob("agent_*.jsonl"))
+    out += sorted(p for p in (d / "mindcraft").glob("*.jsonl") if p.name != "mindcraft_main.jsonl")
     return [p for p in out if p.is_file()]
 
 

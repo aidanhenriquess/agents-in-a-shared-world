@@ -1,7 +1,30 @@
-"""World runner: K Mindcraft agents in a fresh copy of one pool world, until every agent has made N decisions.
+"""World runner: K Mindcraft agents in a fresh copy of one pool world, until every agent has made N decisions, or
+until N in-game days have passed.
 
   python stage_w/run_world.py --model haiku55_high_cache_noex --k 6 --world server/world_pool/p1/w0003 \
       --label base --stop-decisions 500 --server-dir <a Paper working copy, never server/live> [--dry-run]
+  python stage_w/run_world.py ... --stop-game-days 10 [--names-file common/names.json] [--halt-on-error]
+
+Stop by in-game days (--stop-game-days N, fractional allowed): a console clock (common/halt_watch.py TimeProbe) asks
+Paper `time query day` / `daytime` / `gametime` every --day-poll-s (10) seconds, one query after the other's reply.
+Absolute day time = day x 24000 + daytime, read right before Mindcraft starts (day_time_at_start); the run stops,
+status "ok" and stop.reason "game_days_reached", once it has advanced N x 24000 ticks (sleeping through a night counts
+as the time it skips). Safety: --max-wall-s defaults to 1.5 x N x 20 min (decisions rule: 9000 s).
+run_meta.stop = {rule: "game_days", n, day_time_at_start, day_time_at_stop, game_time_at_start, game_time_at_stop,
+wall_s, ...}.
+
+Errors (STUDY_DESIGN.md section 7; common/halt_watch.py lists the detectors and thresholds, --halt JSON overrides them):
+every detector's verdict is in run_meta.halt.verdicts. With --halt-on-error the first tripped detector ends the run
+at once: status "error: <detector>: <detail>", stop.reason = the detector name (paper_exit, paper_freeze, low_tps,
+mindcraft_exit, agent_exit, agent_quit, recorder_write_error, recorder_dropped, llm_failing, api_credit, power, slept,
+disk). Without it the detectors only record (the old behaviour: a Mindcraft or Paper exit and a recorder WRITE_ERROR
+still end the run).
+
+Agent names (--names-file common/names.json): k names drawn with secrets.SystemRandom().sample (a draw with an
+observer name is rejected; common/agent_names.py), or given with --agent-names. The profiles are copied to
+<run>/profiles_named/agent_NN.json with "name" replaced, so the in-game usernames, mindcraft/<name>.jsonl and
+bots/<name>/ carry the names; run_meta.agents = [{slot: "a01", name, gender_cue, group, profile}] plus
+names_file / names_file_sha256 / names_draw. The recorder admits exactly those names (players.allow_regex).
 
 Normally started by the overnight kit's campaign mode (research/optimization/overnight, `--plan campaign`) through
 bench_wrappers.py `world`, which swaps the same module globals as for stage_b/run_stage_b.py (load_config, RAW,
@@ -49,7 +72,9 @@ from benchlib import (CLEAN_WORLD_DIR, LIVE_DIR, PROFILES_DIR, RAW, ROOT, WORLD_
                       git_short_patch_hash, java_major, lms_ps, lms_ps_json, lms_run, lmstudio_models, load_config,
                       node_version, now_stamp, on_ac_power, resolve_java, sha256_file, start_caffeinate, unique_dir,
                       write_json)
+import agent_names as names_mod  # noqa: E402  (common/agent_names.py: the names draw, named profile copies)
 import conditions  # noqa: E402  (common/conditions.py: run_meta condition record)
+import halt_watch  # noqa: E402  (common/halt_watch.py: the console clock, error detectors)
 import worldpool  # noqa: E402  (common/worldpool.py: seeds, world hashes, McRec console lines)
 from decisions import RULES, DecisionTailer  # noqa: E402
 from paper import PaperServer, TpsSampler  # noqa: E402
@@ -57,6 +82,8 @@ from sysmon import SysMon  # noqa: E402
 
 RECORDS_CONDITIONS = True  # the overnight kit checks this before adding its own run_meta fields
 STALL_S = 600   # an agent with no counted decision for this long (while the run goes on) is flagged in run_meta
+MIN_PER_GAME_DAY = 20   # 24000 ticks at 20 ticks per second
+DEFAULT_AGENT_REGEX = "^agent_\\d{2}$"
 DEFAULT_RECORDER_JAR = ROOT / "recorder" / "build" / "McRec.jar"
 FLASHBACK_PLUGIN_DIR = "FlashbackServer"   # plugins/<this>/ (Zeffut/FlashbackServer: replays/, clips/, config.yml)
 # Flashback Server config written before its first start: telemetry off (and no PostHog key or host, so nothing
@@ -141,10 +168,14 @@ DEFAULT_SETUP = {"difficulty": "easy", "time_of_day": 0, "border": {"size": 512,
 def recorder_config(run_id: str, seed: int, out_dir: Path, agents: list[str], setup: dict,
                     overrides: dict | None = None, observers: list[str] | None = None) -> dict:
     """The mcrec_config.yml of a run (INTERFACES.md section 2; JSON, which is valid YAML). expect_seed is a string."""
+    # agent_NN names keep the old pattern; any other names are admitted by exact name only (the plugin also admits
+    # every name in players.agents, ignoring case)
+    allow = DEFAULT_AGENT_REGEX if all(re.match(DEFAULT_AGENT_REGEX, a) for a in agents) else \
+        "^(?:" + "|".join(re.escape(a) for a in agents) + ")$"
     cfg = {
         "enabled": True, "mode": "record", "run_id": run_id, "expect_seed": worldpool.seed_str(seed),
         "output": {"dir": str(Path(out_dir).resolve()), "flush_ms": 250, "queue_capacity": 200000},
-        "players": {"agents": list(agents), "allow_regex": "^agent_\\d{2}$"},
+        "players": {"agents": list(agents), "allow_regex": allow},
         "observers": {"names": [], "spy_whispers": True, "allowed_commands": ["tp", "gamemode", "spectate"]},
         "sampling": {"pos_ticks": 5, "vitals_ticks": 20, "mobs_ticks": 20, "mob_radius": 32,
                      "items_on_ground": True, "inv_keyframe_s": 60, "stats_s": 60},
@@ -257,7 +288,20 @@ def main() -> int:
     ap.add_argument("--stop-decisions", type=int, default=None, help="N decisions per agent (default: bench.config "
                     "targets.decisions_per_agent_per_world)")
     ap.add_argument("--count", default="non_empty", choices=list(RULES))
-    ap.add_argument("--max-wall-s", type=float, default=9000, help="stop after this many seconds of agent time")
+    ap.add_argument("--stop-game-days", type=float, default=None, help="stop once the world's day time has advanced "
+                    "this many in-game days (x 24000 ticks) since the agents started (fractional allowed); replaces "
+                    "the decisions rule")
+    ap.add_argument("--day-poll-s", type=float, default=10, help="console clock interval (s, at most 30)")
+    ap.add_argument("--max-wall-s", type=float, default=None, help="stop after this many seconds of agent time "
+                    "(default: 1.5 x N x 20 min with --stop-game-days, else 9000)")
+    ap.add_argument("--halt", default=None, help="detector thresholds, JSON inline or file (common/halt_watch.py "
+                    "DEFAULTS: freeze_s, tps_min, tps_low_s, llm_fail_s, llm_fail_min_calls, wall_jump_s, "
+                    "power_every_s, disk_every_s, min_free_gb, quit_grace_s, agent_exit_exempt)")
+    ap.add_argument("--halt-on-error", action="store_true", help="the first tripped detector ends the run as an error "
+                    "(STUDY_DESIGN.md section 7); without it the detectors only record their verdicts")
+    ap.add_argument("--names-file", default=None, help="draw the agents' names from this list (common/names.json)")
+    ap.add_argument("--agent-names", default=None, help="comma list of K names to use instead of a draw (needs "
+                    "--names-file for their metadata, or names alone)")
     ap.add_argument("--campaign-meta", default=None, help="JSON (inline or file): campaign_id, condition, batch, attempt")
     ap.add_argument("--flashback-jar", default=None, help="Flashback Server plugin jar (records every agent)")
     ap.add_argument("--flashback-segment-min", type=float, default=15, help="restart each Flashback recording this "
@@ -289,10 +333,15 @@ def main() -> int:
         cfg["server"]["seed"] = worldpool.seed_str(pool_seed)
     label = a.label or "run"
     cell = a.cell or f"{world_id}__{label}"
+    game_days = a.stop_game_days
     n_stop = a.stop_decisions if a.stop_decisions is not None else int(cfg["targets"]["decisions_per_agent_per_world"])
+    if a.max_wall_s is None:
+        a.max_wall_s = 1.5 * game_days * MIN_PER_GAME_DAY * 60 if game_days else 9000.0
     setup = deep_merge(DEFAULT_SETUP, load_json_arg(a.setup) or {})
     rec_over = load_json_arg(a.recorder_config) or {}
     observers = [x.strip() for x in a.observers.split(",") if x.strip()]
+    all_observers = list(dict.fromkeys([*observers, *((rec_over.get("observers") or {}).get("names") or [])]))
+    halt_cfg = halt_watch.config(load_json_arg(a.halt) or {})
     campaign_meta = load_json_arg(a.campaign_meta)
     use_rec = not a.no_recorder
     rec_jar = Path(a.recorder_jar).resolve() if use_rec else None
@@ -301,11 +350,42 @@ def main() -> int:
     mc_dir = ROOT / mc["dir"]
     prof_dir = PROFILES_DIR / a.model
     profiles = [str(prof_dir / f"{mc['agent_name_prefix']}{i:02d}.json") for i in range(1, a.k + 1)]
+    base_profiles = list(profiles)
     agent_names = [Path(p).stem for p in profiles]
+    agents_rec = [{"slot": names_mod.slot(i), "name": nm, "gender_cue": None, "group": None,
+                   "profile": Path(p).name} for i, (nm, p) in enumerate(zip(agent_names, profiles))]
+    names_meta: dict | None = None
+    name_problems: list[str] = []
+    if a.names_file or a.agent_names:
+        try:
+            entries, nsha = names_mod.load(Path(a.names_file)) if a.names_file else ([], None)
+            by_lc = {e["name"].lower(): e for e in entries}
+            if a.agent_names:
+                given = [x.strip() for x in a.agent_names.split(",") if x.strip()]
+                bad = [x for x in given if not names_mod.NAME_RE.match(x) or x.lower() in names_mod.RESERVED
+                       or x.lower() in {o.lower() for o in all_observers} or (entries and x.lower() not in by_lc)]
+                if len(given) != a.k or len({x.lower() for x in given}) != a.k or bad:
+                    raise ValueError(f"--agent-names needs {a.k} distinct Minecraft names, none an observer"
+                                     + (" and all in the names file" if entries else "") + f" (problems: {bad or given})")
+                picked = [dict(by_lc.get(x.lower()) or {"name": x, "gender_cue": None, "group": None}) for x in given]
+                tries, method = 0, "given (--agent-names)"
+            else:
+                picked, tries = names_mod.draw(entries, a.k, all_observers)
+                method = "secrets.SystemRandom().sample"
+            agent_names = [e["name"] for e in picked]
+            agents_rec = [{"slot": names_mod.slot(i), "name": e["name"], "gender_cue": e.get("gender_cue"),
+                           "group": e.get("group"), "profile": Path(p).name}
+                          for i, (e, p) in enumerate(zip(picked, profiles))]
+            names_meta = {"file": str(Path(a.names_file).resolve()) if a.names_file else None, "sha256": nsha,
+                          "n_names": len(entries), "method": method, "draws": tries,
+                          "observers_excluded": all_observers}
+        except (OSError, ValueError) as e:
+            name_problems.append(f"agent names: {type(e).__name__}: {e}")
     plan = {"run": cell, "model": a.model, "identifier": mcfg["identifier"], "k": a.k, "world": str(world_src),
-            "world_id": world_id, "pool_id": wmeta.get("pool_id"), "label": label, "stop_decisions": n_stop,
+            "world_id": world_id, "pool_id": wmeta.get("pool_id"), "label": label,
+            "stop_decisions": None if game_days else n_stop, "stop_game_days": game_days,
             "count": a.count, "max_wall_s": a.max_wall_s, "recorder": use_rec, "flashback": bool(fb_jar),
-            "profiles": profiles}
+            "profiles": profiles, "agents": agent_names, "halt_on_error": a.halt_on_error}
 
     # ---------------- preflight ----------------
     problems = []
@@ -327,8 +407,16 @@ def main() -> int:
         problems.append(f"no world/ in {world_src}")
     if pool_seed is None:
         problems.append(f"{world_src}/world_meta.json has no seed")
-    if n_stop < 1:
+    if game_days is not None:
+        if a.stop_decisions is not None:
+            problems.append("--stop-game-days and --stop-decisions exclude each other")
+        if not game_days > 0:
+            problems.append("--stop-game-days must be > 0")
+        if not 0 < a.day_poll_s <= 30:
+            problems.append("--day-poll-s must be in (0, 30]")
+    elif n_stop < 1:
         problems.append("--stop-decisions must be >= 1")
+    problems += name_problems
     if not 1 <= a.k <= int(mc.get("max_agents", 10)):
         problems.append(f"--k must be 1..{mc.get('max_agents', 10)}")
     for p in profiles:
@@ -380,6 +468,12 @@ def main() -> int:
     rec_dir = run_dir / "recorder"
     rec_dir.mkdir()
     print(f"run folder: {run_dir}")
+    if names_meta is not None:   # per-world profile copies with the drawn names (file names stay agent_NN.json)
+        profiles = names_mod.named_profiles(base_profiles, agent_names, run_dir / "profiles_named")
+        plan["profiles"] = profiles
+        plan["base_profiles"] = base_profiles
+        record_env = {**os.environ, "PROFILES": json.dumps(profiles)}
+        print(f"agents: {', '.join(f'{r['slot']}={r['name']}' for r in agents_rec)}")
 
     for nm in agent_names:   # leftover bot memory from an earlier crash -> archive, never reuse
         bd = mc_dir / "bots" / nm
@@ -442,8 +536,17 @@ def main() -> int:
         "spawn_layout": None,
         "recorder": {"enabled": use_rec, "jar_sha256": rec_sha, "config": rcfg,
                      "config_path": str(rcfg_path) if use_rec else None, "counters": None},
-        "stop": {"rule": "decisions_per_agent", "count": a.count, "n": n_stop, "max_wall_s": a.max_wall_s,
-                 "reason": None, "decisions_at_stop": None, "t_decision_n": None},
+        "stop": ({"rule": "game_days", "n": game_days, "count": a.count, "max_wall_s": a.max_wall_s,
+                  "day_poll_s": a.day_poll_s, "reason": None, "day_time_at_start": None, "day_time_at_stop": None,
+                  "game_time_at_start": None, "game_time_at_stop": None, "wall_s": None, "decisions_at_stop": None}
+                 if game_days else
+                 {"rule": "decisions_per_agent", "count": a.count, "n": n_stop, "max_wall_s": a.max_wall_s,
+                  "reason": None, "decisions_at_stop": None, "t_decision_n": None}),
+        "agents": agents_rec,
+        "names_file": (names_meta or {}).get("file"),
+        "names_file_sha256": (names_meta or {}).get("sha256"),
+        "names_draw": names_meta,
+        "halt": {"enforced": a.halt_on_error, "config": halt_cfg, "verdicts": None, "first_trip": None},
         "campaign": campaign_meta,
         "flashback": {"enabled": bool(fb_jar), "jar_sha256": fb_sha, "jar": str(fb_jar) if fb_jar else None,
                       "segment_min": a.flashback_segment_min if fb_jar else None},
@@ -468,6 +571,14 @@ def main() -> int:
     tps = None
     mind = None
     tailer = DecisionTailer(mc_log_dir, a.count)
+    hw = halt_watch.HaltWatch(halt_cfg, agent_names, all_observers)
+    probe = halt_watch.TimeProbe(server.command, a.day_poll_s)
+    server.add_listener(probe.on_line)
+    agent_tail = halt_watch.JsonlTail(mc_log_dir, "*.jsonl", (b'"llm_call"', b'"clean_kill"', b'"agent_process_'))
+    rec_tail = halt_watch.JsonlTail(rec_dir / "events.jsonl", needles=(b'"type":"stats"', b'"type":"quit"',
+                                                                       b'"type": "stats"', b'"type": "quit"'))
+    clock0: dict | None = None
+    clock_last: dict | None = None
     status, stop_reason = "running", None
     at_stop: dict | None = None
     fb_recording: dict[str, float] = {}   # agent -> time its current Flashback recording started
@@ -541,22 +652,54 @@ def main() -> int:
             "BENCH_CHARS_PER_TOKEN_FLOOR": str(lm.get("prompt_chars_per_token_floor", 3.0)),
             "MINDCRAFT_BIND_HOST": "127.0.0.1",
         })
+        # the console clock: one synchronous reading right before the agents start (day_time_at_start), then a
+        # reading every --day-poll-s in its own thread (game-day stop, freeze and TPS detectors)
+        clock0 = probe.probe(timeout=30)
+        if clock0 is None:
+            raise RuntimeError("Paper did not answer `time query` within 30 s (console clock)")
+        meta["clock_at_agents_start"] = clock0
+        if game_days:
+            meta["stop"].update({"day_time_at_start": clock0["abs"], "game_time_at_start": clock0["gametime"]})
         if use_rec:
-            server.command("mcrec mark agents_start " + json.dumps({"k": a.k, "agents": agent_names, "cell": cell},
-                                                                   separators=(",", ":")))
+            server.command("mcrec mark agents_start " + json.dumps(
+                {"k": a.k, "agents": agent_names, "cell": cell, "day_time": clock0["abs"], "game_time": clock0["gametime"]},
+                separators=(",", ":")))
         mc_console = open(run_dir / "mindcraft_console.log", "a")
         mind = subprocess.Popen(["node", "main.js"], cwd=mc_dir, env=env, stdout=mc_console, stderr=subprocess.STDOUT,
                                 start_new_session=True)
         t0 = time.time()
+        probe.start()
         meta.update({"t_mindcraft_start": t0, "t_measure_start": t0})
         write_json(run_dir / "run_meta.json", meta)
-        print(f"mindcraft started with {a.k} agents; stop when each has {n_stop} decisions ({a.count}) or after "
-              f"{a.max_wall_s:g} s (by ~{time.strftime('%H:%M', time.localtime(t0 + a.max_wall_s))})")
+        goal = (f"{game_days:g} in-game day(s) ({game_days * MIN_PER_GAME_DAY:g} min at 20 TPS) from day time "
+                f"{clock0['abs']}" if game_days else f"each has {n_stop} decisions ({a.count})")
+        print(f"mindcraft started with {a.k} agents; stop when {goal} or after {a.max_wall_s:g} s (by ~"
+              f"{time.strftime('%H:%M', time.localtime(t0 + a.max_wall_s))}); errors "
+              f"{'end the run (--halt-on-error)' if a.halt_on_error else 'are recorded only'}")
 
         last_print = 0.0
         stalled: dict[str, float] = {}
+        free_gb = lambda: shutil.disk_usage(run_dir).free / 1e9  # noqa: E731
         while True:
             time.sleep(2)
+            now = time.time()
+            # ---- the detectors (common/halt_watch.py); every verdict goes to run_meta.halt
+            hw.poll_tick(now, time.monotonic())
+            hw.server(server.alive())
+            hw.mindcraft(mind.poll())
+            hw.write_error(watch.write_error)
+            recs = agent_tail.poll()
+            hw.agent_records([r for f, r in recs if f.name != "mindcraft_main.jsonl"])
+            hw.main_records([r for f, r in recs if f.name == "mindcraft_main.jsonl"])
+            hw.recorder_records([r for _, r in rec_tail.poll()])
+            hw.clock_probe(probe, now)
+            hw.power(now, on_ac_power)
+            hw.disk(now, free_gb)
+            trip = hw.check(now)
+            if a.halt_on_error and trip:
+                status, stop_reason = f"error: {trip[0]}: {trip[1]}", trip[0]
+                print(f"  !! {trip[0]}: {trip[1]}")
+                break
             if mind.poll() is not None:
                 status, stop_reason = f"mindcraft exited early (code {mind.returncode})", "mindcraft_exited"
                 break
@@ -579,7 +722,12 @@ def main() -> int:
                         break   # one restart per 2 s pass: each start encodes a snapshot on the server thread
                                 # (a tick spike of tens of ms), so the agents' restarts are spread out
             tailer.poll()
-            if tailer.all_reached(agent_names, n_stop):
+            clock_last = probe.latest()
+            if game_days:
+                if clock_last and halt_watch.game_days_reached(clock0["abs"], clock_last["abs"], game_days):
+                    status, stop_reason = "ok", "game_days_reached"
+                    break
+            elif tailer.all_reached(agent_names, n_stop):
                 status, stop_reason = "ok", "decisions_reached"
                 break
             sr = run_dir / "STOP_REQUEST"
@@ -604,8 +752,10 @@ def main() -> int:
                         stalled.pop(nm, None)
                 meta["stop"]["stalled_agents"] = sorted(stalled)
                 c = {nm: tailer.count(nm) for nm in agent_names}
-                print(f"  [{time.strftime('%H:%M:%S')}] decisions ({a.count}) {c}; min {min(c.values())}/{n_stop}; "
-                      f"{count_events(mc_log_dir, 'llm_call')} LLM calls so far")
+                days = ((clock_last["abs"] - clock0["abs"]) / halt_watch.TICKS_PER_DAY) if clock_last else 0.0
+                prog = f"day {days:.3f}/{game_days:g}" if game_days else f"min {min(c.values())}/{n_stop}"
+                print(f"  [{time.strftime('%H:%M:%S')}] {prog}; decisions ({a.count}) {c}; "
+                      f"{hw.counts['llm_calls']} LLM calls so far ({hw.counts['llm_failed']} failed)")
     except KeyboardInterrupt:
         status, stop_reason = "interrupted by user", "sigint"
         print("\ninterrupted - shutting down cleanly...")
@@ -622,7 +772,17 @@ def main() -> int:
         except Exception:  # noqa: BLE001
             pass
         at_stop = {nm: tailer.count(nm) for nm in agent_names}
-        t_n = tailer.t_reached(n_stop)
+        t_n = tailer.t_reached(n_stop) if not game_days else {}
+        probe.stop()
+        clock_last = probe.latest() or clock_last
+        if game_days:
+            meta["stop"].update({"day_time_at_stop": (clock_last or {}).get("abs") if clock0 else None,
+                                 "game_time_at_stop": (clock_last or {}).get("gametime") if clock0 else None,
+                                 "days_elapsed": round((clock_last["abs"] - clock0["abs"]) / halt_watch.TICKS_PER_DAY, 4)
+                                 if clock0 and clock_last else None,
+                                 "wall_s": round(t_stop - meta["t_mindcraft_start"], 1) if "t_mindcraft_start" in meta
+                                 else None})
+        meta["clock_at_stop"] = clock_last
         if use_rec and server.alive():
             server.command("mcrec mark stop " + json.dumps({"reason": stop_reason, "status": status,
                                                             "decisions": at_stop}, separators=(",", ":")))
@@ -687,6 +847,10 @@ def main() -> int:
             except ValueError:
                 counters = {"error": "recorder_status.json does not parse"}
         meta["recorder"]["counters"] = counters
+        hw.recorder_counters(counters)
+        meta["halt"].update({"verdicts": hw.verdicts(), "first_trip": list(hw.first) if hw.first else None,
+                             "counts": dict(hw.counts), "tps_min_seen": hw.tps_min_seen,
+                             "clock_queries": probe.queries})
         meta["stop"]["last_decision_t"] = {nm: (tailer.times.get(nm) or [None])[-1] for nm in agent_names}
         meta["stop"].update({"reason": stop_reason, "decisions_at_stop": at_stop, "t_decision_n": t_n,
                              "agents_reached": sorted(t_n), "decisions_final": {nm: tailer.count(nm) for nm in agent_names},

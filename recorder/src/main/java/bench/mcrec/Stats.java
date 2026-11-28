@@ -9,11 +9,12 @@ import java.util.logging.Logger;
 /** Nanoseconds spent per listener family (reported per stats interval) and error counts. */
 final class Stats {
     static final String[] FAM = {"player", "block", "container", "item", "combat", "chat", "command", "inventory",
-            "craft", "world", "pos", "vitals", "mobs", "periodic", "map", "observer", "spawn"};
+            "craft", "world", "pos", "vitals", "mobs", "periodic", "map", "observer", "spawn", "fire", "animal"};
     /** Families whose handlers run off the main thread (excluded from main-thread-per-tick). */
     static final boolean[] ASYNC = new boolean[FAM.length];
     static final int PLAYER = 0, BLOCK = 1, CONTAINER = 2, ITEM = 3, COMBAT = 4, CHAT = 5, COMMAND = 6, INVENTORY = 7,
-            CRAFT = 8, WORLD = 9, POS = 10, VITALS = 11, MOBS = 12, PERIODIC = 13, MAP = 14, OBSERVER = 15, SPAWN = 16;
+            CRAFT = 8, WORLD = 9, POS = 10, VITALS = 11, MOBS = 12, PERIODIC = 13, MAP = 14, OBSERVER = 15, SPAWN = 16,
+            FIRE = 17, ANIMAL = 18;
 
     static {
         ASYNC[CHAT] = true;

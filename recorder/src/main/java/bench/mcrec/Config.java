@@ -36,6 +36,8 @@ final class Config {
     int invKeyframeS, statsS;
     // record switches
     boolean rBlocks, rContainers, rItems, rCombat, rChat, rCommands, rInventory, rCrafting, rExplosions, rSigns;
+    boolean rFire, rTnt, rAnimals;
+    int fireMaxPerS;
     int textMax;
     // map
     boolean mapEnabled;
@@ -119,6 +121,10 @@ final class Config {
         c.rCrafting = b(r, "crafting", true);
         c.rExplosions = b(r, "explosions", true);
         c.rSigns = b(r, "signs", true);
+        c.rFire = b(r, "fire", true);         // ignite, block_burn, fire_dropped
+        c.rTnt = b(r, "tnt", true);           // tnt_prime, explode.prime_seq
+        c.rAnimals = b(r, "animals", true);   // breed, leash, unleash
+        c.fireMaxPerS = (int) l(r, "fire_max_per_s", 20);
         c.textMax = (int) l(r, "text_max", 2000);
         Map<String, Object> mp = obj(m, "map");
         c.mapEnabled = b(mp, "enabled", true);

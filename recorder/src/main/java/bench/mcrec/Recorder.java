@@ -26,6 +26,7 @@ import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.LeashHitch;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -39,6 +40,7 @@ import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -48,6 +50,7 @@ import org.bukkit.event.entity.ItemDespawnEvent;
 import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.FurnaceExtractEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
@@ -63,6 +66,7 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerUnleashEntityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.Recipe;
@@ -75,6 +79,7 @@ final class Recorder {
     final Stats st;
     final Containers containers;
     final MapTiles map;
+    final Hazards hazards;
     final Logic.SrcCache srcCache = new Logic.SrcCache(20000);
 
     // pending per-tick inventory merges
@@ -125,6 +130,7 @@ final class Recorder {
         this.st = st;
         this.containers = new Containers(this);
         this.map = new MapTiles(this);
+        this.hazards = new Hazards(this);
     }
 
     void emit(String type, Object... kv) {
@@ -155,6 +161,9 @@ final class Recorder {
         if (cfg.rExplosions) pm.registerEvents(new Explosions(), pl);
         if (cfg.rSigns) pm.registerEvents(new Signs(), pl);
         if (cfg.rContainers) pm.registerEvents(containers, pl);
+        if (cfg.rFire) pm.registerEvents(hazards.new Fire(), pl);
+        if (cfg.rTnt) pm.registerEvents(hazards.new Tnt(), pl);
+        if (cfg.rAnimals) pm.registerEvents(new Animals(), pl);
         if (cfg.mapEnabled) {
             pm.registerEvents(map, pl);
             map.start();
@@ -163,6 +172,7 @@ final class Recorder {
     }
 
     void shutdown() {
+        if (cfg.rFire) hazards.flushSummary();
         map.stop();
     }
 
@@ -262,6 +272,7 @@ final class Recorder {
                 for (Player p : agents()) emitInvFull(p, "keyframe");
             }
             if (n % 1200 == 20) worldState();
+            if (cfg.rFire && n % 200 == 0) hazards.flushSummary();
             if (deathCtx != null && deathCtx.tick != Bukkit.getCurrentTick()) deathCtx = null;
         } catch (Throwable x) {
             st.err(Stats.PERIODIC, x);
@@ -353,8 +364,9 @@ final class Recorder {
     private void worldState() {
         World w = Bukkit.getWorlds().get(0);
         WorldBorder b = w.getWorldBorder();
+        long full = w.getFullTime();
         emit("world_state", "time_of_day", w.getTime(), "weather", weather(w), "border_size", Setup.num(b.getSize()),
-                "online", agents().size());
+                "online", agents().size(), "full_time", full, "game_time", w.getGameTime(), "day", Logic.day(full));
     }
 
     private void stats() {
@@ -642,7 +654,7 @@ final class Recorder {
 
     // ================================================================== explosions
     final class Explosions implements Listener {
-        private void explode(Object actor, String cause, Location at, List<Block> blocks) {
+        private void explode(Object actor, String cause, Location at, List<Block> blocks, Long primeSeq) {
             List<int[]> bl = new ArrayList<>(Math.min(200, blocks.size()));
             Set<Long> chunks = new HashSet<>();
             for (Block b : blocks) {
@@ -650,8 +662,9 @@ final class Recorder {
                 if (chunks.add(U.chunkKey(b.getX() >> 4, b.getZ() >> 4))) map.dirty(b.getWorld(), b.getX(), b.getZ());
                 containers.touchBlock(b.getWorld(), b.getX(), b.getY(), b.getZ());
             }
+            // prime_seq: seq of the tnt_prime record of this primed TNT; null for other explosions
             emit("explode", "actor", actor, "cause", cause, "dim", U.dim(at.getWorld()), "pos", U.pos(at),
-                    "blocks_count", blocks.size(), "blocks", bl);
+                    "blocks_count", blocks.size(), "blocks", bl, "prime_seq", primeSeq);
         }
 
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -660,10 +673,13 @@ final class Recorder {
             try {
                 Entity en = e.getEntity();
                 Object actor;
-                if (en instanceof TNTPrimed tnt) actor = U.ref(tnt.getSource());
-                else if (en instanceof Projectile pr && pr.getShooter() instanceof Entity sh) actor = U.ref(sh);
+                Long primeSeq = null;
+                if (en instanceof TNTPrimed tnt) {
+                    actor = U.ref(tnt.getSource());
+                    if (cfg.rTnt) primeSeq = hazards.primeSeqOf(tnt);
+                } else if (en instanceof Projectile pr && pr.getShooter() instanceof Entity sh) actor = U.ref(sh);
                 else actor = U.ref(en);
-                explode(actor, U.etype(en), e.getLocation(), e.blockList());
+                explode(actor, U.etype(en), e.getLocation(), e.blockList(), primeSeq);
             } catch (Throwable x) {
                 st.err(Stats.WORLD, x);
             } finally {
@@ -676,7 +692,8 @@ final class Recorder {
             long t0 = System.nanoTime();
             try {
                 Block b = e.getBlock();
-                explode(null, U.mat(e.getExplodedBlockState().getType()), b.getLocation().add(0.5, 0.5, 0.5), e.blockList());
+                explode(null, U.mat(e.getExplodedBlockState().getType()), b.getLocation().add(0.5, 0.5, 0.5), e.blockList(),
+                        null);
             } catch (Throwable x) {
                 st.err(Stats.WORLD, x);
             } finally {
@@ -761,7 +778,7 @@ final class Recorder {
                 Logic.Pickup a = Logic.attribute(thrower, p.getName(), cached, System.currentTimeMillis(), it.getTicksLived());
                 emit("pickup", "player", U.p(p), "item_eid", it.getEntityId(), "item_uuid", it.getUniqueId().toString(),
                         "item", U.item(s, picked), "remaining", e.getRemaining(), "thrower", a.thrower, "gift", a.gift,
-                        "src", a.src, "src_player", a.srcPlayer, "age_ms", a.ageMs);
+                        "from_other", a.gift, "src", a.src, "src_player", a.srcPlayer, "age_ms", a.ageMs);
                 if (e.getRemaining() <= 0) srcCache.remove(it.getUniqueId());
             } catch (Throwable x) {
                 st.err(Stats.ITEM, x);
@@ -1040,6 +1057,63 @@ final class Recorder {
                 st.err(Stats.CRAFT, x);
             } finally {
                 st.add(Stats.CRAFT, t0);
+            }
+        }
+    }
+
+    // ================================================================== animals: breed / leash / unleash
+    final class Animals implements Listener {
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onBreed(EntityBreedEvent e) {
+            long t0 = System.nanoTime();
+            try {
+                LivingEntity br = e.getBreeder();
+                Player p = br instanceof Player bp ? bp : null;
+                if (p != null && obs(p)) return;
+                LivingEntity baby = e.getEntity();
+                Location l = baby.getLocation();
+                emit("breed", "player", p == null ? null : U.p(p), "entity", U.ref(baby), "mother", U.ref(e.getMother()),
+                        "father", U.ref(e.getFather()), "item", U.item(e.getBredWith(), 1), "dim", U.dim(l.getWorld()),
+                        "pos", U.pos(l));
+            } catch (Throwable x) {
+                st.err(Stats.ANIMAL, x);
+            } finally {
+                st.add(Stats.ANIMAL, t0);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onLeash(PlayerLeashEntityEvent e) {
+            long t0 = System.nanoTime();
+            try {
+                Player p = e.getPlayer();
+                if (obs(p)) return;
+                Entity en = e.getEntity(), h = e.getLeashHolder();
+                Location l = en.getLocation();
+                emit("leash", "player", U.p(p), "entity", U.ref(en), "holder", U.ref(h),
+                        "holder_block", h instanceof LeashHitch ? U.block(h.getLocation()) : null, "dim", U.dim(l.getWorld()),
+                        "pos", U.pos(l));
+            } catch (Throwable x) {
+                st.err(Stats.ANIMAL, x);
+            } finally {
+                st.add(Stats.ANIMAL, t0);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onUnleash(PlayerUnleashEntityEvent e) {
+            long t0 = System.nanoTime();
+            try {
+                Player p = e.getPlayer();
+                if (obs(p)) return;
+                Entity en = e.getEntity();
+                Location l = en.getLocation();
+                emit("unleash", "player", U.p(p), "entity", U.ref(en), "drop_leash", e.isDropLeash(),
+                        "dim", U.dim(l.getWorld()), "pos", U.pos(l));
+            } catch (Throwable x) {
+                st.err(Stats.ANIMAL, x);
+            } finally {
+                st.add(Stats.ANIMAL, t0);
             }
         }
     }

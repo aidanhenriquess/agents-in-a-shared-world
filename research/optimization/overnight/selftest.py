@@ -34,8 +34,15 @@
    entry has params timeout_ms 90000 and max_retries 3 (claude.js reads and strips them) and on_settings
    summary_max_in_flight 0; cost_prior holds the measured values (about $0.18 per agent-hour, $0.00056 per decision).
 12. Campaign mode: test_campaign.py (campaign.py schema, order, ledger replay and resume, budget skip, gzip; the
-   decision counter common/decisions.py; the world runner's recorder config) and a --plan campaign dry run (smoke cell,
-   world blocks with the conditions rotated; a condition with extended_commands false is refused).
+   decision counter common/decisions.py; the world runner's recorder config; cycle mode, names, the game clock and
+   the error detectors) and a --plan campaign dry run (smoke cell, world blocks with the conditions rotated; a
+   condition with extended_commands false is refused).
+13. Cycle mode in the kit with fake worlds (no Paper, no agents; run_cell, the spend and the notification are
+   stand-ins): the dry run of a cycle campaign; worlds in pool order with the lengths in turn; a world that does not
+   end ok is excluded (EXCLUDED, run_meta) and the cycle halts (code 5) with no retry; the resume gives the excluded
+   world's slot to the next pool world; the budget ends the campaign before a world that does not fit, counting the
+   excluded world's spend; a world found open on resume (the kit was killed) is excluded and its slot reused;
+   max_worlds; the names list is pinned; the resume command; the API spend ledger counts an excluded world's calls.
 """
 from __future__ import annotations
 
@@ -816,13 +823,21 @@ def test_no_embedding() -> None:
     api = K.load_api_models()
     base = api["models"]["haiku55_high_cache"]
     modes = {"haiku55_high_cache_noex": "none", "haiku55_high_cache_fixedex": "fixed"}
+    # params.thinking may differ (2026-11-27: haiku55_high_cache_noex alone has thinking {type adaptive, display
+    # summarized}, so the thinking summary is recorded with every decision); every other key must be equal
+    def no_thinking(m: dict) -> dict:
+        out = {k: v for k, v in m.items() if k not in ("label", "on_settings", "embedding")}
+        out["params"] = {k: v for k, v in (out.get("params") or {}).items() if k != "thinking"}
+        return out
     for key, mode in modes.items():
         a = api["models"].get(key) or {}
-        same = {k: v for k, v in a.items() if k not in ("label", "on_settings", "embedding")} == \
-            {k: v for k, v in base.items() if k not in ("label", "on_settings")}
+        same = no_thinking(a) == no_thinking(base)
+        th = (a.get("params") or {}).get("thinking")
         check(same and a.get("on_settings") == {**base.get("on_settings", {}), "conversation_examples": mode}
-              and "embedding" in a and a["embedding"] is None,
-              f"api_models.json {key} = haiku55_high_cache + on_settings conversation_examples {mode} + embedding null")
+              and "embedding" in a and a["embedding"] is None
+              and (th is None or th == {"type": "adaptive", "display": "summarized"}),
+              f"api_models.json {key} = haiku55_high_cache + on_settings conversation_examples {mode} + embedding null"
+              f" (params.thinking may differ: {th})")
     plan_models = "haiku55_high_cache_noex,haiku55_high_cache_fixedex"
     kit = overnight.Kit(_ns(plan="api", models=plan_models, arms="on", ks="10", warmup_min=5, measure_min=20))
     steps = kit.build_plan()
@@ -875,7 +890,10 @@ def test_no_embedding() -> None:
         bad = []
         for p in sorted(d.glob("agent_*.json")):
             a, b = json.loads(p.read_text()), json.loads((src / p.name).read_text())
-            if "embedding" in a or a["model"] != {"api": "anthropic", "model": ident, "params": base["params"]}:
+            want_params = (api["models"]["haiku55_high_cache_noex"].get("params") or {})
+            if "embedding" in a or a["model"] != {"api": "anthropic", "model": ident, "params": want_params} \
+                    or {k: v for k, v in want_params.items() if k != "thinking"} != \
+                    {k: v for k, v in (base["params"] or {}).items() if k != "thinking"}:
                 bad.append(p.name)
             if {k: v for k, v in a.items() if k != "model"} != {k: v for k, v in b.items() if k not in ("model", "embedding")}:
                 bad.append(p.name + " (other keys)")
@@ -1060,6 +1078,141 @@ def test_campaign() -> None:
           "observer_names (who watches) is infrastructure, not part of the condition_id; chat_ingame is part of it")
 
 
+def test_cycle_kit() -> None:
+    """13. Cycle mode in the kit with fake worlds."""
+    print("13. Cycle mode in the kit (fake worlds: no Paper, no agents)")
+    import campaign as CP
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        pools = td / "pools"
+        for i in range(1, 7):
+            w = pools / "cyc" / f"w{i:04d}"
+            (w / "world").mkdir(parents=True)
+            (w / "world_meta.json").write_text(json.dumps({"world_id": w.name, "pool_id": "cyc", "seed": str(1000 + i),
+                                                           "screen": {"pass": True}}))
+        camp = {"schema": "mcrec-campaign/1", "campaign_id": "cycself", "model": "haiku55_high_cache_noex", "k": 2,
+                "pool": "cyc", "smoke_world": None, "lengths_cycle": [0.5, 1, 2], "until_budget": True,
+                "stop": {"max_wall_factor": 2}, "base_arm": "on", "base_settings": {"chat_ingame": False},
+                "world_setup": {"difficulty": "easy"}, "conditions": [{"name": "base", "settings": {}}],
+                "budget": {"max_usd_total": 0.45, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
+                "names": {"file": "common/names.json"}, "halt": {"notify": True},
+                "recorder": {"observers": ["Watcher"], "spy_whispers": True}, "flashback": {"enabled": False},
+                "disk": {"min_free_gb": 1}}
+        cf = td / "c.json"
+        cf.write_text(json.dumps(camp))
+        out = td / "out"
+        r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "campaign", "--campaign",
+                            str(cf), "--pool-root", str(pools), "--out", str(out)], capture_output=True, text=True)
+        txt = r.stdout + r.stderr
+        check(r.returncode == 0 and "CYCLE MODE" in txt and "next: slot 1 = 0.5 days on w0001" in txt
+              and "6 accepted worlds" in txt and not out.exists(),
+              f"cycle dry run: mode, pool, next slot; nothing created {txt[-400:] if r.returncode else ''}")
+        moral = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "campaign",
+                                "--campaign", str(HERE / "campaigns" / "moral_v1.json"), "--out", str(td / "m")],
+                               capture_output=True, text=True)
+        check("pool" in moral.stdout and "m1" in moral.stdout and not (td / "m").exists(),
+              "moral_v1 dry run names its pool m1 (not made yet here) and creates nothing")
+
+        kit = overnight.Kit(_ns(plan="campaign", campaign=str(cf), pool_root=str(pools), out=str(out), allow_battery=True,
+                                no_recorder=True, gzip_logs="off", paper_lock=None, lock_owner="x", cell_max_attempts=3,
+                                mc_port=25999, mindserver_port=8999, retries=0))
+        out.mkdir()
+        logs: list[str] = []
+        kit.log = lambda m="": logs.append(str(m))
+        n, errs = kit.campaign_load(overnight.REPO)
+        check(not errs and CP.is_cycle(n) and n["_worlds"] == [f"w{i:04d}" for i in range(1, 7)], f"campaign loads {errs}")
+        kit.camp_halt = None
+        names = kit.campaign_names(n)
+        check(names == kit.out / "names.json" and names.read_bytes() == (BENCH / "common" / "names.json").read_bytes()
+              and kit.state["campaign"]["names_sha256"], "the names list is pinned in <out>/names.json")
+        spend = [0.0]
+        ran: list = []
+        fate = {"w0002": "excluded"}
+
+        def fake_run_cell(n_, cell, attempt, batch, ledger, rec_jar, fb_jar):
+            rd = out / "worlds" / cell["cell"]
+            rd.mkdir(parents=True)
+            CP.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"], "attempt": attempt,
+                                      "event": "start", "kind": "cell", "slot": cell["slot"],
+                                      "length_days": cell["game_days"], "run_dir": f"worlds/{cell['cell']}"})
+            st = fate.get(cell["world"], "done")
+            (rd / "run_meta.json").write_text(json.dumps({"status": "ok" if st == "done" else "error: agent_exit: x"}))
+            usd = cell["game_days"] * 0.1
+            spend[0] += usd
+            ran.append((cell["world"], cell["game_days"], cell["slot"]))
+            if st == "excluded":
+                CP.mark_excluded(rd, "agent_exit: x")
+                kit.camp_halt = f"{cell['cell']} excluded"
+            CP.ledger_append(ledger, {"batch": batch, "cell": cell["cell"], "world_id": cell["world"], "attempt": attempt,
+                                      "event": "end", "status": st, "kind": "cell", "usd": usd, "slot": cell["slot"],
+                                      "length_days": cell["game_days"], "run_dir": f"worlds/{cell['cell']}"})
+            return st
+        kit.run_cell = fake_run_cell
+        kit.campaign_spend = lambda: spend[0]
+        ledger = out / "campaign_ledger.jsonl"
+        counts: dict = {}
+        e1 = kit.run_cycle(n, ledger, 1, None, None, counts)
+        check(e1["code"] == 5 and ran == [("w0001", 0.5, 0), ("w0002", 1.0, 1)] and "w0002" in e1["detail"]
+              and (out / "worlds" / "w0002__base" / "EXCLUDED").exists(),
+              f"batch 1: w0001 (0.5 d) done, w0002 (1 d) excluded -> halt (code 5), no retry {ran} {e1}")
+        kit.camp_halt = None
+        e2 = kit.run_cycle(n, ledger, 2, None, None, counts)
+        recs = CP.ledger_read(ledger)
+        ends = [r for r in recs if r.get("event") in ("campaign_end", "halt")]
+        check(ran[2:] == [("w0003", 1.0, 1)] and e2["code"] == 0 and e2["reason"] == "budget"
+              and ends[-1]["event"] == "campaign_end" and ends[-1]["reason"] == "budget" and ends[0]["event"] == "halt",
+              f"resume: w0003 takes the excluded 1-day slot; then the 2-day world (~$0.25) does not fit $0.45 with "
+              f"$0.25 spent (the excluded world's $0.10 included) -> budget end, code 0 {ran[2:]} {e2}")
+        # with the excluded spend left out the next world would have fit: $0.15 + $0.25 <= $0.45
+        u, _ = CP.project_world_usd(n, 2, recs)
+        check(abs(u - 0.25) < 1e-9 and 0.15 + u <= 0.45 < 0.25 + u, "the excluded world's spend decided the budget stop")
+        # a world found open on resume (the kit was killed during it)
+        CP.ledger_append(ledger, {"batch": 3, "cell": "w0004__base", "world_id": "w0004", "attempt": 1, "event": "start",
+                                  "kind": "cell", "slot": 2, "length_days": 2, "run_dir": "worlds/w0004__base"})
+        (out / "worlds" / "w0004__base").mkdir(parents=True)
+        (out / "worlds" / "w0004__base" / "run_meta.json").write_text(json.dumps({"status": "running"}))
+        n2 = dict(n, budget=dict(n["budget"], max_usd_total=10.0), max_worlds=3)
+        e3 = kit.run_cycle(n2, ledger, 3, None, None, counts)
+        recs = CP.ledger_read(ledger)
+        w4 = [r for r in recs if r.get("cell") == "w0004__base" and r.get("event") == "end"]
+        m4 = json.loads((out / "worlds" / "w0004__base" / "run_meta.json").read_text())
+        check(w4 and w4[0]["status"] == "excluded" and "crashed" in w4[0]["exclude_reason"] and m4.get("excluded")
+              and (out / "worlds" / "w0004__base" / "EXCLUDED").exists()
+              and ran[3:] == [("w0005", 2.0, 2)] and e3["reason"] == "max_worlds" and e3["code"] == 0,
+              f"open world on resume: excluded in place, its 2-day slot goes to w0005; then max_worlds 3 {ran[3:]} {e3}")
+        st = CP.cycle_state(n2, recs, n2["_worlds"])
+        check([r["world_id"] for r in st["done"]] == ["w0001", "w0003", "w0005"]
+              and [r["length_days"] for r in st["done"]] == [0.5, 1.0, 2.0]
+              and sorted(r["world_id"] for r in st["excluded"]) == ["w0002", "w0004"] and st["world"] == "w0006",
+              "the finished worlds keep the cycle in order (0.5, 1, 2); excluded worlds are never run again")
+        e4 = kit.run_cycle(dict(n2, max_worlds=None), ledger, 4, None, None, counts)
+        check(ran[-1] == ("w0006", 0.5, 3) and len(ran) == 5 and e4["reason"] == "pool_exhausted" and e4["code"] == 4,
+              f"without max_worlds the last pool world runs (slot 4 = 0.5 d), then the campaign pauses: pool exhausted "
+              f"(code 4) {ran[-1]} {e4}")
+        # the spend ledger counts an excluded world's API calls (worlds/ keeps it in place)
+        kit2 = overnight.Kit(_ns(plan="campaign", out=str(td / "out2")))
+        rd = td / "out2" / "worlds" / "w0009__base"
+        (rd / "mindcraft").mkdir(parents=True)
+        (rd / "EXCLUDED").write_text("EXCLUDED: x\n")
+        (rd / "run_meta.json").write_text(json.dumps({"excluded": True, "plan": {"k": 1, "model": "haiku55_high_cache_noex"},
+                                                      "t_mindcraft_start": 100.0, "t_end": 200.0,
+                                                      "config_snapshot": {"_kit": {"api": {"model": "claude-haiku-5-5"}}}}))
+        (rd / "mindcraft" / "Emily.jsonl").write_text(json.dumps({"event": "llm_call", "t_wall": 150.0, "ok": True,
+                                                                  "model": "claude-haiku-5-5", "prompt_tokens": 7000,
+                                                                  "input_tokens": 7000, "completion_tokens": 200}) + "\n")
+        check(kit2.campaign_spend() > 0, f"campaign_spend counts an excluded world's calls (${kit2.campaign_spend():.5f})")
+        old_argv = sys.argv
+        sys.argv = ["overnight.py", "--plan", "campaign", "--campaign", "c.json", "--out", "runs/x", "--gzip-logs", "keep"]
+        try:
+            rc = kit.resume_command()
+        finally:
+            sys.argv = old_argv
+        check(rc.endswith(f"./run_all.sh --plan campaign --gzip-logs keep --resume {kit.out}") and "--campaign" not in rc,
+              f"resume command: the session's options, --resume instead of --campaign/--out ({rc})")
+        line = CP.halt_line(e1["detail"], rc)
+        check(line.startswith("CAMPAIGN HALTED: ") and "fix, then resume with" in line, "the halt line")
+
+
 CAMPAIGN_EXAMPLE = {"schema": "mcrec-campaign/1", "campaign_id": "selftest", "model": "haiku55_high_cache_noex", "k": 2,
                     "pool": "pool", "worlds": {"from_pool": 2}, "smoke_world": "w0001",
                     "stop": {"decisions_per_agent": 15, "count": "non_empty", "when": "all", "max_wall_min": 20},
@@ -1090,5 +1243,6 @@ if __name__ == "__main__":
     test_no_embedding()
     test_haiku_fixes()
     test_campaign()
+    test_cycle_kit()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     sys.exit(1 if FAILS else 0)

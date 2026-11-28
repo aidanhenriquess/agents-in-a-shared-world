@@ -20,8 +20,11 @@
 //   breakpoint looks back at most 20 blocks for the longest entry an earlier request wrote (shared/prompt-caching.md
 //   "20-block lookback window"), so a growing conversation reads what the previous request cached.
 //   usage: input_tokens, cache_creation_input_tokens, cache_read_input_tokens, cache_creation {ephemeral_5m/1h},
-//   output_tokens (thinking included), output_tokens_details.thinking_tokens. Content: a thinking block with empty
-//   text (display omitted, the default) and a signature, then the text block.
+//   output_tokens (thinking included), output_tokens_details.thinking_tokens. Content: a thinking block and a
+//   signature, then the text block. The thinking block's text is empty (thinking.display "omitted", the default) unless
+//   the request sets thinking {type: "adaptive", display: "summarized"}: then it is a short mock summary naming the
+//   purpose (so the kit can check the agents' decision.thinking). thinking.display other than "omitted" / "summarized",
+//   or display with a thinking type other than adaptive, is a 400. The request log has "display" (null when not set).
 //   Errors: 429 rate_limit_error with retry-after: 1 (probability --p429) and 529 overloaded_error (--p529); the SDK
 //   retries both. One refusal: the --refusal-at-th conversation request gets stop_reason "refusal" with stop_details.
 //   --leak-key-at N (or POST /__mock/leak_key_once): the first successful conversation reply from the N-th request on
@@ -57,8 +60,14 @@ const A = parseArgs(process.argv.slice(2), {
 });
 if (A.script && A.script !== 'social') { console.error(`mock_anthropic: unknown --script ${A.script} (social)`); process.exit(2); }
 const scriptPos = new Map();   // agent -> next line of the social script
-function otherAgent(agent) { return agent === 'agent_02' ? 'agent_01' : 'agent_02'; }
+const seenAgents = new Set();   // agent names seen in system prompts (agent_NN or drawn names, 2026-11-27)
+function otherAgent(agent) {
+    const others = [...seenAgents].filter(a => a !== agent && a !== 'unknown').sort();
+    if (others.length) return others[0];
+    return agent === 'agent_02' ? 'agent_01' : 'agent_02';
+}
 function scriptLine(agent) {
+    if (agent) seenAgents.add(agent);
     const o = otherAgent(agent);
     const lines = [
         '!collectBlocks("oak_log", 2)',
@@ -104,6 +113,7 @@ delete process.env.MOCK_ANTHROPIC_EXPECT_KEY;
 
 const MODEL = 'claude-haiku-5-5';
 const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+const THINKING_DISPLAYS = new Set(['omitted', 'summarized']);
 const MIN_CACHE_TOKENS = 512;
 const CPT = A['chars-per-token'];
 let rng = A.seed >>> 0 || 1;
@@ -119,7 +129,7 @@ const BAD = ['I will look around first.', '!collectBlock("oak_log", 1)', "!colle
 
 const stats = { requests: 0, ok: 0, by_status: {}, refusals: 0, conversation: 0, memory_summary: 0, other: 0,
     key_ok: 0, key_bad: 0, cache_read_tokens: 0, cache_write_tokens: 0, input_tokens: 0, output_tokens: 0,
-    leaks: 0, models: {}, bad_requests: [], outage_529: 0 };
+    leaks: 0, models: {}, bad_requests: [], outage_529: 0, thinking_summaries: 0 };
 const cache = new Map();   // sha256(prefix) -> expiry ms
 const logStream = A.log ? fs.createWriteStream(A.log, { flags: 'a' }) : null;
 let refusalDone = false;
@@ -192,6 +202,8 @@ function validate(body, headers) {
         if (th.type === 'enabled' || 'budget_tokens' in th) return [400, 'invalid_request_error', `thinking.type.enabled / budget_tokens is not supported for ${MODEL}; use thinking.type adaptive and output_config.effort`];
         if (th.type === 'disabled' && ['xhigh', 'max'].includes(effort)) return [400, 'invalid_request_error', 'thinking disabled is not supported at effort xhigh/max'];
         if (!['adaptive', 'disabled'].includes(th.type)) return [400, 'invalid_request_error', `thinking.type: ${th.type}`];
+        if ('display' in th && th.type !== 'adaptive') return [400, 'invalid_request_error', `thinking.display: not allowed with thinking.type ${th.type}`];
+        if ('display' in th && !THINKING_DISPLAYS.has(th.display)) return [400, 'invalid_request_error', `thinking.display: unknown value ${th.display} (omitted, summarized)`];
     }
     const msgs = body.messages;
     if (!Array.isArray(msgs) || !msgs.length) return [400, 'invalid_request_error', 'messages: at least one message is required'];
@@ -317,7 +329,13 @@ function messages(req, res, body) {
     const outTokens = thinkingTokens + textTokens;
     const id = 'msg_mock_' + crypto.randomBytes(8).toString('hex');
     content = [];
-    if (thinkingTokens > 0) content.push({ type: 'thinking', thinking: '', signature: crypto.randomBytes(24).toString('base64') });
+    const display = body.thinking?.display ?? null;
+    if (thinkingTokens > 0) {
+        // display "summarized": a short summary of the (mock) reasoning; otherwise the empty text of "omitted"
+        const summary = display === 'summarized' ? `Mock thinking summary (${purpose}): check the state, then take the next step.` : '';
+        if (summary) stats.thinking_summaries++;
+        content.push({ type: 'thinking', thinking: summary, signature: crypto.randomBytes(24).toString('base64') });
+    }
     if (text) content.push({ type: 'text', text });
     const usage = {
         input_tokens: u.input, cache_creation_input_tokens: u.write, cache_read_input_tokens: u.read,
@@ -336,7 +354,7 @@ function messages(req, res, body) {
             system_messages: body.messages.filter(m => m.role === 'system').length,
             last_role: body.messages[body.messages.length - 1].role,
             breakpoints: segments(body).filter(x => x.cc).length,
-            effort, thinking: body.thinking?.type ?? null, max_tokens: body.max_tokens, stop_reason: stop, usage,
+            effort, thinking: body.thinking?.type ?? null, display, max_tokens: body.max_tokens, stop_reason: stop, usage,
             examples: examplesOf(body), key_ok: true }) + '\n');
         send(res, 200, { id, type: 'message', role: 'assistant', model: body.model, content, stop_reason: stop,
             stop_sequence: null, ...(stopDetails ? { stop_details: stopDetails } : {}), usage });

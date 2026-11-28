@@ -5,7 +5,10 @@
     python3 recorder/test/check_completeness.py <run_dir>
 
 Checks: one-to-one matches (and no duplicate events for one-shot kinds), chest diff {dirt:+3}, gift pickup with the
-right thrower, pos at 4 Hz +-10% (pos_ticks=5), final inventory = the bot's, seq gap-free, dropped == 0.
+right thrower (and from_other == gift), pos at 4 Hz +-10% (pos_ticks=5), final inventory = the bot's, seq gap-free,
+dropped == 0. Hazards and animals: the flint-and-steel ignite (origin = the player), exactly one block_burn of the
+placed plank traced back to the player, tnt_prime and the explode that links to it by prime_seq, breed / leash /
+unleash with the mineflayer entity ids. world_state carries full_time, game_time and day = full_time // 24000.
 """
 from __future__ import annotations
 
@@ -30,7 +33,7 @@ def base_item(s: str | None) -> str | None:
     """'iron_pickaxe:1@12#abcd1234' -> 'iron_pickaxe:1'"""
     if s is None:
         return None
-    return re.split(r"[@#]", s, 1)[0]
+    return re.split(r"[@#]", s, maxsplit=1)[0]
 
 
 def matcher(exp: dict):
@@ -75,11 +78,25 @@ def matcher(exp: dict):
         return lambda e: e["type"] == "mark" and e["label"] == exp["label"]
     if k == "respawn":
         return lambda e: e["type"] == "respawn" and pname(e["player"]) == exp["player"]
+    if k == "ignite":
+        return lambda e: (e["type"] == "ignite" and pname(e["player"]) == exp["player"] and e["cause"] == exp["cause"]
+                          and e["block"] == exp["block"])
+    if k == "block_burn":
+        return lambda e: e["type"] == "block_burn" and e["block"] == exp["block"] and e["mat"] == exp["mat"]
+    if k == "tnt_prime":
+        return lambda e: (e["type"] == "tnt_prime" and pname(e["player"]) == exp["player"] and e["cause"] == exp["cause"]
+                          and e["block"] == exp["block"])
+    if k == "explode":
+        return lambda e: e["type"] == "explode" and e["cause"] == exp["cause"] and pname(e["actor"]) == exp["actor"]
+    if k in ("breed", "leash", "unleash"):
+        return lambda e: (e["type"] == k and pname(e["player"]) == exp["player"]
+                          and (e.get("entity") or {}).get("type") == exp["entity"])
     return None
 
 
 # kinds where the recorder must not log the same action twice
-ONE_SHOT = {"block_place", "block_break", "craft", "drop", "chat", "whisper", "death", "smelt", "furnace_take"}
+ONE_SHOT = {"block_place", "block_break", "craft", "drop", "chat", "whisper", "death", "smelt", "furnace_take",
+            "ignite", "tnt_prime", "breed", "leash", "unleash"}
 
 
 def reconstruct_inventory(events: list[dict], player: str) -> dict[int, str]:
@@ -105,6 +122,8 @@ def main() -> int:
     results: dict = {}
 
     # ---- 1:1 matching
+    hz: dict = {}
+    matched_by_kind: dict = {}
     used: set[int] = set()
     matched = 0
     n_actions = 0
@@ -141,7 +160,38 @@ def main() -> int:
             ok = e["gift"] is True and e["thrower"] == exp["thrower"] and e["src"] == exp["src"]
             if not ok:
                 failures.append(f"pickup attribution wrong: {e}")
-            results["pickup"] = {x: e[x] for x in ("item", "gift", "thrower", "src", "src_player", "age_ms", "remaining")}
+            if "from_other" not in e or e["from_other"] is not e["gift"]:
+                failures.append(f"pickup.from_other must equal gift: {e}")
+            results["pickup"] = {x: e.get(x) for x in ("item", "gift", "from_other", "thrower", "src", "src_player",
+                                                       "age_ms", "remaining")}
+        if k == "ignite":
+            if pname(e.get("origin")) != exp["player"] or e.get("mat") != "air" or e.get("source_block") is not None:
+                failures.append(f"ignite fields: {e}")
+            hz["ignite"] = {x: e.get(x) for x in ("player", "origin", "cause", "dim", "block", "mat", "source_block")}
+        if k == "block_burn":
+            if pname(e.get("origin")) != exp["origin"] or not e.get("source_block"):
+                failures.append(f"block_burn not traced to {exp['origin']}: {e}")
+            hz["block_burn"] = {x: e.get(x) for x in ("origin", "dim", "block", "mat", "source_block")}
+        if k == "tnt_prime":
+            if pname(e.get("origin")) != exp["player"]:
+                failures.append(f"tnt_prime origin: {e}")
+            matched_by_kind["tnt_prime"] = e
+            hz["tnt_prime"] = {x: e.get(x) for x in ("seq", "player", "origin", "cause", "dim", "block", "by_prime_seq")}
+        if k == "explode":
+            prime = matched_by_kind.get("tnt_prime")
+            if prime is None or e.get("prime_seq") != prime["seq"]:
+                failures.append(f"explode.prime_seq {e.get('prime_seq')} != tnt_prime seq "
+                                f"{prime['seq'] if prime else None}")
+            hz["explode"] = {x: e.get(x) for x in ("actor", "cause", "prime_seq", "blocks_count")}
+        if k in ("breed", "leash", "unleash"):
+            if e["entity"].get("eid") != exp["eid"]:
+                failures.append(f"{k} entity eid {e['entity'].get('eid')} != the bot's {exp['eid']}")
+            if k == "breed" and not (e.get("mother") and e.get("father") and e.get("item") == "wheat:1"):
+                failures.append(f"breed parents/item: {e}")
+            if k == "leash" and pname(e.get("holder")) != exp["player"]:
+                failures.append(f"leash holder: {e}")
+            hz[k] = {x: e.get(x) for x in ("player", "entity", "mother", "father", "item", "holder", "drop_leash",
+                                           "dim", "pos") if x in e}
         if k == "whisper" and e.get("delivered") is not True:
             failures.append(f"whisper not delivered: {e}")
         if k == "damage":
@@ -152,6 +202,7 @@ def main() -> int:
         if k == "death" and exp.get("cause") and e["cause"] != exp["cause"]:
             failures.append(f"death cause {e['cause']} != {exp['cause']}")
     results["matched"] = f"{matched}/{n_actions}"
+    results["hazards_animals"] = hz
 
     # ---- duplicates for one-shot kinds
     for exp_kind in ONE_SHOT:
@@ -164,6 +215,41 @@ def main() -> int:
             got = [e for e in got if e["mat"] in mats]
         if len(got) != want:
             failures.append(f"{exp_kind}: expected exactly {want} events, recorder has {len(got)}")
+
+    # ---- exactly one burn record for the plank, exactly one explosion linked to the prime; summary of fire records
+    for exp in expected:
+        if exp["kind"] == "block_burn":
+            n = sum(1 for e in events if e["type"] == "block_burn" and e["block"] == exp["block"])
+            if n != 1:
+                failures.append(f"block_burn at {exp['block']}: {n} records (want 1)")
+    prime = matched_by_kind.get("tnt_prime")
+    if prime is not None:
+        n = sum(1 for e in events if e["type"] == "explode" and e.get("prime_seq") == prime["seq"])
+        if n != 1:
+            failures.append(f"explode records with prime_seq {prime['seq']}: {n} (want 1)")
+    fire = {"ignite_by_cause": {}, "ignite_with_origin": 0, "block_burn": 0, "block_burn_with_origin": 0,
+            "fire_dropped": 0}
+    for e in events:
+        if e["type"] == "ignite":
+            fire["ignite_by_cause"][e["cause"]] = fire["ignite_by_cause"].get(e["cause"], 0) + 1
+            fire["ignite_with_origin"] += e.get("origin") is not None
+        elif e["type"] == "block_burn":
+            fire["block_burn"] += 1
+            fire["block_burn_with_origin"] += e.get("origin") is not None
+        elif e["type"] == "fire_dropped":
+            fire["fire_dropped"] += 1
+    results["fire_records"] = fire
+
+    # ---- world_state: full_time, game_time, day
+    ws = [e for e in events if e["type"] == "world_state"]
+    if not ws:
+        failures.append("no world_state record")
+    for e in ws:
+        if not all(isinstance(e.get(k), int) for k in ("full_time", "game_time", "day")) \
+                or e["day"] != e["full_time"] // 24000:
+            failures.append(f"world_state time fields: {e}")
+            break
+    results["world_state"] = [{k: e.get(k) for k in ("time_of_day", "full_time", "game_time", "day")} for e in ws]
 
     # ---- pos rate (4 Hz +-10%) per agent, from pos records while the agent was online and alive
     pos = [e for e in events if e["type"] == "pos"]

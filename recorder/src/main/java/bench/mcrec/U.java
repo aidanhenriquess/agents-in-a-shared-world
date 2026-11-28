@@ -66,6 +66,24 @@ final class U {
         };
     }
 
+    /** 0 overworld, 1 nether, 2 end (as Logic.posKey expects). */
+    static int dimIdx(World w) {
+        if (w == null) return 0;
+        return switch (w.getEnvironment()) {
+            case NETHER -> 1;
+            case THE_END -> 2;
+            default -> 0;
+        };
+    }
+
+    static long posKey(Block b) {
+        return Logic.posKey(dimIdx(b.getWorld()), b.getX(), b.getY(), b.getZ());
+    }
+
+    static long posKey(Location l) {
+        return Logic.posKey(dimIdx(l.getWorld()), l.getBlockX(), l.getBlockY(), l.getBlockZ());
+    }
+
     /** Thread-safe (immutable profile data). */
     static Rec.PRef p(Player pl) {
         UUID id = pl.getUniqueId();

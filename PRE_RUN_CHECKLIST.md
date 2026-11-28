@@ -24,19 +24,51 @@ in the kit's `api_models.json`. LM Studio is not needed.
 
 ## 1. Machine [you, every run day]
 
-1. **Restart the Mac** right before the campaign. macOS rarely gives swap back. Check `sysctl vm.swapusage`; the
-   kit warns above 1 GB.
-2. **Plug in power.** Real cells require AC power: the kit's preflight fails on battery.
-3. **Keep the lid open.** `caffeinate` can't stop lid-close sleep. Alternatively run `sudo pmset -a disablesleep 1`
-   before, and `sudo pmset -a disablesleep 0` after.
+1. **Restart the Mac first**, right before the campaign. macOS rarely gives swap back (23.5 GB on 2026-11-27). Check
+   `sysctl vm.swapusage`; the kit warns above 1 GB.
+2. **Mac on mains power.** Real cells require AC power: the kit's preflight fails on battery, and in the study
+   campaign (`moral_v1`, cycle mode) a world halts as an error if the Mac switches to battery (`pmset` is checked
+   every minute).
+3. **Keep the lid open.** `caffeinate` can't stop lid-close sleep, and in the study campaign a sleep (a wall-clock jump
+   of more than 60 s) halts the world as an error. Alternatively run `sudo pmset -a disablesleep 1` before, and
+   `sudo pmset -a disablesleep 0` after.
 4. **Quit heavy apps**, such as browsers with many tabs (Dia, Arc, Chrome) and Docker. Turn off automatic macOS updates
    for the run window.
-5. **Set a spend limit in the Anthropic Console** (Settings → Limits) as a backstop. The campaign budget is a guard,
-   not a hard cap.
+5. **Set an Anthropic Console monthly spend limit just above $250** (Settings → Limits; for example $260) as a
+   backstop. The campaign budget (`budget.max_usd_total` 250) is the kit's own guard, not a hard cap: it projects each
+   world's cost before starting it and stops a running world only once the spend is already over the cap. The Console
+   limit is what really stops spending.
 6. **Disk.** About 9 GB was free on 2026-11-27 (`df -h .`). Plan about 80-120 MB per cell with plain logs, plus
    about 0.3 GB per campaign for its frozen tree and Paper copy. The kit refuses a cell when less than the campaign's
    `disk.min_free_gb` is free (5 GB in the example), so 9 GB covers about 35 cells. Nothing is ever deleted
    automatically.
+
+## 1b. The study campaign (`campaigns/moral_v1.json`, cycle mode)
+
+`moral_v1` is the campaign of `research/STUDY_DESIGN.md`. It is still a draft: the open items there (prompt, command
+names, name visibility, modes, world setup) come first. It differs from the block campaigns in steps 2-8:
+- **Pool `m1`**: `setup/make_world_pool.py --pool-id m1 --n 40`. Worlds are used in pool order, each once. At the
+  high estimate $250 buys about 11 worlds; excluded worlds use up pool worlds too, so make more than you expect to run.
+  When the pool runs out the campaign pauses (exit 4); add worlds and resume.
+- **Lengths** 10, 25, 50 in-game days in turn (the n-th finished world gets `lengths_cycle[n mod 3]`), until the budget.
+  A world stops when the day time has advanced N × 24000 ticks since the agents started (20 min per day at 20 TPS),
+  with a safety stop at 1.5 × N × 20 min. A 10-day world takes about 3.3 h, a 25-day world 8.3 h, a 50-day world
+  16.7 h.
+- **Budget.** Before each world, spend so far (excluded worlds included) plus that world's cost at the high estimate
+  must fit $250, else the campaign ends normally (`budget`). The estimate is the prior (430 decisions per agent-hour ×
+  $0.00056) until a world has finished, then the measured cost per world-hour × 1.25.
+- **Names.** Each world draws 10 names from `common/names.json` (pinned in `<out>/names.json`); they are the in-game
+  usernames. `run_meta.json` `agents` lists slot, name, gender_cue and group.
+- **Errors halt everything.** Any world that does not end ok (Paper crash or freeze, low TPS, an agent process exit,
+  restart or disconnect, recorder drops, failing model calls, credit, key scan, battery, sleep, disk) is excluded:
+  its folder stays in `worlds/`, with an `EXCLUDED` file and `run_meta.json` `excluded: true` / `exclude_reason`. The
+  campaign stops at once (exit 5), prints `CAMPAIGN HALTED: <reason>; fix, then resume with <command>` and shows a
+  macOS notification. Nothing is retried. Fix the cause, then run the printed command; the excluded world is never
+  run again and its length slot goes to the next pool world.
+- **No smoke cell.** Watch the first world instead (step 7). Ctrl-C or a Mac restart during a world also excludes it.
+- **Before the first real world:** the free mock check (`bash validate_campaign_mock.sh ../../../server/live <out>
+  cycle` in the kit folder), then one short test world with Haiku while you watch (a copy of `moral_v1.json` with its
+  own `campaign_id`, `"lengths_cycle": [0.25]`, `"until_budget": false`, `"max_worlds": 1` and a small budget).
 
 ## 2. Make or extend the world pool
 
@@ -160,9 +192,11 @@ and one lane per agent with its latest decisions. Reload the page to see new cel
 - **`comparison.md`** is written by the kit's `--plan api` trials, such as the examples A/B test (`analyze.py`), not
   by a campaign. Outcome analysis of campaign cells waits for the study design's primary outcomes.
 - **Per cell** (`runs/<id>/worlds/<world>__<condition>/`):
-  - `run_meta.json` (conditions, `condition_id`, seed checks, stop record);
+  - `run_meta.json` (conditions, `condition_id`, seed checks, stop record; in the study campaign also `agents`,
+    `halt.verdicts`, and `excluded` / `exclude_reason` on an excluded world, which also has an `EXCLUDED` file:
+    analysis skips those);
   - `recorder/events.jsonl` and `map_tiles.jsonl`;
-  - `mindcraft/agent_NN.jsonl` (formats in `recorder/INTERFACES.md`);
+  - `mindcraft/<agent name>.jsonl` (`agent_NN.jsonl` without a names file; formats in `recorder/INTERFACES.md`);
   - the console logs, `world_final/` and `bots/`.
 - **Logs** stay plain JSONL. Compression is opt-in: pass `--gzip-logs keep` (adds a `.gz` next to each log) or
   `--gzip-logs replace` (removes the original once its `.gz` reads back identical) to a campaign run or resume. It

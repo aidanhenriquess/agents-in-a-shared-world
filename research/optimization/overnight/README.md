@@ -7,7 +7,7 @@ LM Studio is not used. The run-day steps are in `BENCH/PRE_RUN_CHECKLIST.md`; th
 
 | Plan | What runs | Status |
 |---|---|---|
-| `--plan campaign --campaign <file>` | Conditions × pool worlds: K agents per cell until N decisions each, with the recorder, a ledger, `--resume`, a budget across batches and the condition order rotated per world | **Current.** Section "Campaign mode" |
+| `--plan campaign --campaign <file>` | Conditions × pool worlds: K agents per cell until N decisions each (or N in-game days), with the recorder, a ledger, `--resume`, a budget across batches and the condition order rotated per world. **Cycle mode** (`lengths_cycle`, the study campaign `campaigns/moral_v1.json`): one condition, worlds of 10/25/50 in-game days in turn until the budget, drawn agent names, halt on any error | **Current.** Section "Campaign mode" |
 | `--plan api` | Fixed-time Haiku trials: a smoke trial, then K10/K3 trials with new-setup (ON) and baseline (OFF) arms. Used for tests such as the pending examples A/B test | Current, for tests. Section "API (Haiku 5.5)" |
 | `full`, `core`, `quick`, `latency` | Qwen 3.6 and Andy 4.2 on LM Studio, plus latency scripts | **Legacy.** Section "Legacy: local-model nights" |
 
@@ -153,6 +153,59 @@ cd "<BENCH>/research/optimization/overnight"
 - **Ctrl-C** ends the current cell cleanly (`interrupted by user`; it runs again on resume). `touch <out>/STOP`
   stops after the current cell.
 
+**Stop by in-game days.** `"stop": {"game_days": 10}` (instead of `decisions_per_agent`; fractional values work for
+tests) runs each cell for that many in-game days: `run_world.py --stop-game-days N`. A console clock
+(`common/halt_watch.py`) asks Paper `time query day`, `daytime` and `gametime` every 10 s, one query after the other's
+reply, so a reply is never credited to the wrong query. The run stops (status `ok`, `stop.reason: game_days_reached`)
+once the absolute day time (day × 24000 + daytime) has advanced N × 24000 ticks since the moment the agents started; a
+night skipped by sleeping counts as the time it skips. Safety: max wall = `stop.max_wall_factor` (1.5) × N × 20 min.
+`run_meta.stop` records `day_time_at_start/_at_stop`, `game_time_at_start/_at_stop`, `days_elapsed` and `wall_s`.
+Inside a game-day world no budget projection stops it; only spend already over `max_usd_total` does.
+
+**Cycle mode: the study campaign (`campaigns/moral_v1.json`).** A campaign with `"lengths_cycle": [10, 25, 50]` and `"until_budget": true` runs `research/STUDY_DESIGN.md` (sections 2, 4,
+7, 8). `moral_v1.json` is still a draft: the design's open items (prompt, command names, name visibility, modes,
+world setup) come first.
+- **Worlds and lengths.** One condition (only the seed varies). Worlds are taken from the pool in order, each once.
+  The n-th finished world runs `lengths_cycle[n mod 3]` in-game days. There is no plan in advance: before each world
+  the kit derives the slot, its length and the next unused pool world from the ledger (`campaign.cycle_state`).
+  `max_worlds` (optional) ends the campaign after that many finished worlds (a short test world: `"lengths_cycle":
+  [0.25], "until_budget": false, "max_worlds": 1`). When the pool runs out the campaign pauses (exit 4); make more
+  worlds (`setup/make_world_pool.py --pool-id m1 --n <more>`) and resume.
+- **Budget (STUDY_DESIGN section 8).** Before each world its cost is projected at the high estimate: hours = days ×
+  20/60, then hours × k × `decisions_per_agent_hour_prior` (430) × `usd_per_decision_prior` ($0.00056) until a world
+  has finished, and afterwards the measured USD per world-hour of the finished worlds × `measured_margin` (1.25). A
+  world-hour is 3 in-game days of a finished world, so slower ticks or skipped nights are in the measurement. The world
+  starts only if spend so far (excluded worlds included) plus the projection fits `max_usd_total` (250); otherwise
+  the campaign ends normally, reason `budget` (a `campaign_end` record in the ledger, exit 0). At the prior, $250 buys
+  11 worlds (`--dry-run` shows the arithmetic). Nothing else can stop a funded world midway: the in-world guard acts
+  only on spend > cap (`budget_cap_exceeded`), and that is an error like any other.
+- **Names (STUDY_DESIGN section 4).** `"names": {"file": "common/names.json"}`: the list is pinned in
+  `<out>/names.json`; each world draws k names with `secrets.SystemRandom().sample`, and a draw that contains an
+  observer name is drawn again (`common/agent_names.py`). The profiles are copied to `<cell>/profiles_named/agent_NN.json`
+  with `name` replaced, so the names are the in-game usernames, the log files (`mindcraft/<name>.jsonl`) and the bot
+  memory folders. `run_meta.json` has `agents: [{slot:"a01", name, gender_cue, group, profile}]`,
+  `names_file_sha256` and `names_draw`; the recorder admits exactly those names. The metadata is never shown to agents.
+- **Halt on any error (STUDY_DESIGN section 7).** The cells run with `--halt-on-error`: the first detector that trips
+  ends the world at once as `error: <detector>: <detail>`. Detectors (thresholds in the campaign's `halt` block,
+  defaults in `common/halt_watch.py`): Paper exit; freeze (no console reply or no game-time progress for 60 s); TPS
+  below 15 for 5 min; the Mindcraft main process exiting; any agent process exit or restart (Mindcraft's
+  `agent_process_exit` / `_restart` in `mindcraft/mindcraft_main.jsonl`; a disconnect ends the agent process too) and
+  an agent leaving the server (recorder `quit`); recorder `WRITE_ERROR` or dropped events (`stats` records, final
+  counters); one agent's model calls all failing for 5 min (at least 2 calls, no success between); an error
+  mentioning the credit balance; battery (`pmset` every minute); a wall-clock jump over 60 s in the poll loop (sleep);
+  free disk below `disk.min_free_gb`. The kit adds: the run health check, any detector that tripped, recorder drops
+  in `recorder_status.json`, a key-scan hit, an API error no retry fixes, Ctrl-C, a kit crash found on resume. Not
+  errors: deaths, failed commands, stuck reports, watchdog-stopped actions, a single failed call that is retried.
+  `halt.agent_exit_exempt` (default empty) can list `clean_kill` reason prefixes (for example `"Code execution refused
+  stop"`) whose restarts do not count. Every detector's verdict is in `run_meta.halt.verdicts`.
+- **On an error** the world is excluded: its folder stays in `worlds/<world>__base/`, with an `EXCLUDED` file and
+  `run_meta.json` `excluded: true` / `exclude_reason`; the ledger end record has `status: "excluded"`. The campaign
+  stops (exit 5), prints `CAMPAIGN HALTED: <reason>; fix, then resume with <command>`, and shows a macOS notification
+  (`halt.notify`). Nothing is retried. On resume, excluded worlds are never run again and the excluded world's length
+  slot goes to the next pool world (a fresh seed), so the cycle stays in order. Exit codes: 0 ended (budget,
+  `max_worlds`, STOP file), 3 key found on disk, 4 pool exhausted, 5 halted, 2 not started.
+- `campaign_summary.md` / `.json` list every world with its slot, length, status, reason, cost and names.
+
 **Results.** Each cell is in `<out>/worlds/<world>__<condition>/`, laid out as in INTERFACES.md section 1:
 - `run_meta.json`, with the whole Stage B condition record plus `world`, `world_setup`, `spawn_layout`, `recorder`,
   `stop`, `campaign` and `flashback`;
@@ -183,6 +236,9 @@ whisper, `!givePlayer`, `!putInChest` / `!takeFromChest` and crafting. The scrip
 - `main`: 2 pool worlds × 2 conditions, K=2, N=15. The kit is SIGKILLed mid-cell and resumed.
 - `budget`: a tiny budget, so blocks are skipped.
 - `key_leak`: the scan finds a key the fake API leaked, so the campaign stops before any gzip.
+- `cycle`: cycle mode with K=2 drawn names, `lengths_cycle` [0.03, 0.05] days, `max_worlds` 2. One agent process is
+  killed in world 2: that world is excluded and the campaign halts (exit 5); the resume runs the next pool world in
+  its slot and ends (exit 0). `bash validate_campaign_mock.sh ../../../server/live <out> cycle` runs only this one.
 
 `mock/check_campaign_mock.py` checks the results. Unit tests: `test_campaign.py`, also run by `selftest.py` (section
 12).

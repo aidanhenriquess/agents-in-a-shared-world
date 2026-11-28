@@ -2,6 +2,10 @@
 
 Used by stage_w/run_world.py (stop after N decisions per agent) and the overnight kit's campaign guard.
 
+Agent log files are mindcraft/<agent name>.jsonl: agent_01.jsonl ... with the bench's default names, or the drawn
+names (Emily.jsonl, ...; common/agent_names.py) in a campaign that uses common/names.json. Every *.jsonl file of the
+folder is read except mindcraft_main.jsonl (the Mindcraft main process: agent_process_exit / _restart, no decisions).
+
   tailer = DecisionTailer(run_dir / "mindcraft", rule="non_empty")
   tailer.poll()                      # reads only what was appended since the last poll; never a partial last line
   tailer.counts                      # {"agent_01": 12, ...}
@@ -44,12 +48,14 @@ def counts_as_decision(rec: dict, rule: str = "non_empty") -> bool:
 
 
 class DecisionTailer:
-    def __init__(self, log_dir: Path, rule: str = "non_empty", pattern: str = "agent_*.jsonl"):
+    def __init__(self, log_dir: Path, rule: str = "non_empty", pattern: str = "*.jsonl",
+                 exclude: tuple[str, ...] = ("mindcraft_main.jsonl",)):
         if rule not in RULES:
             raise ValueError(f"unknown decision rule {rule!r} (one of {', '.join(RULES)})")
         self.log_dir = Path(log_dir)
         self.rule = rule
         self.pattern = pattern
+        self.exclude = set(exclude or ())
         self._offsets: dict[str, int] = {}
         self._partial: dict[str, bytes] = {}
         self.counts: dict[str, int] = {}
@@ -64,6 +70,8 @@ class DecisionTailer:
             return self.counts
         now = time.time()
         for f in sorted(self.log_dir.glob(self.pattern)):
+            if f.name in self.exclude or not f.is_file():
+                continue
             key = str(f)
             try:
                 size = f.stat().st_size
