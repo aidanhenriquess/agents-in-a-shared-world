@@ -1,247 +1,44 @@
-# Overnight kit: local-model tests (Qwen 3.6 and Andy 4.2)
+# Overnight kit: Claude Haiku 5.5 campaigns and trials (plus the legacy local-model nights)
 
-One command runs the whole night in a sensible order, with time estimates. It reloads the model before every step,
-stops the Paper server after every live trial, keeps going if one step fails, and ends with **one comparison table**
-against `results/summary.md`.
+**Current state (2026-11-27).** The real experiment is a **campaign**: Claude Haiku 5.5 agents over the Anthropic API
+in screened random-seed worlds, recorded by McRec (`BENCH/recorder/`) and watched in the viewer (`BENCH/viewer/`).
+LM Studio is not used. The run-day steps are in `BENCH/PRE_RUN_CHECKLIST.md`; this file is the kit's reference.
+`BENCH` means `mc-capacity-bench/`.
 
-| Part | What runs | Default size |
+| Plan | What runs | Status |
 |---|---|---|
-| 1. Live trials | Real Mindcraft agents on a fresh copy of the seeded world, started by the bench's own `stage_b/run_stage_b.py`: qwen36 and andy42 at **3 and 10 agents**, each with **extended_commands ON** (new setup) and **OFF** (pure baseline; or "old setup + fixes" with `--off-fixes`) | 8 runs × (5 min warm-up + 30 min measured) |
-| 2. Latency scripts | `latency_scripts/run_overnight.sh` per model: prefix probes plus `sim_agents.mjs` for **A** (flag off), **B** (Tier 1 snapshot) and **C** (optimized) at **1 and 10 agents** | 2 × (3 probes + 6 sims of 12 min) |
-| 3. Analysis | `analyze.py`: one table of tonight's ON and OFF runs vs `summary.md`, using the bench's own metric code | about 1 min |
+| `--plan campaign --campaign <file>` | Conditions × pool worlds: K agents per cell until N decisions each, with the recorder, a ledger, `--resume`, a budget across batches and the condition order rotated per world | **Current.** Section "Campaign mode" |
+| `--plan api` | Fixed-time Haiku trials: a smoke trial, then K10/K3 trials with new-setup (ON) and baseline (OFF) arms. Used for tests such as the pending examples A/B test | Current, for tests. Section "API (Haiku 5.5)" |
+| `full`, `core`, `quick`, `latency` | Qwen 3.6 and Andy 4.2 on LM Studio, plus latency scripts | **Legacy.** Section "Legacy: local-model nights" |
+
+**Model.** There is one place to change it: the campaign file's `"model"`. For `--plan api`, use `--models` or the
+constant `DEFAULT_API_MODEL` in `overnight.py`. The default is `haiku55_high_cache_noex`:
+- Haiku 5.5 at effort high, with `prompt_layout: state_after_history`;
+- a 90 s timeout with 3 retries, and `summary_max_in_flight: 0`;
+- no conversation examples and no embedding model.
+
+The alternative is a fixed pair of examples (`haiku55_high_cache_fixedex`). The choice is **pending a real A/B test**,
+which waits for AC power. Both entries are in `api_models.json`.
 
 Nothing in the bench is edited. The kit does the following:
-- It imports `run_stage_b.py` and `lmstudio_check.py` unchanged. In memory it swaps only their config, output
-  folder, Paper folder and profile folder (`bench_wrappers.py`).
-- It writes everything to `overnight/runs/<date-time>_<plan>/`, never to `results/raw`.
+- It imports the bench runners unchanged: `stage_w/run_world.py` for campaign cells, `stage_b/run_stage_b.py` for
+  trials, and `lmstudio_check.py` for local models. In memory it swaps only their config, output folder, Paper folder
+  and profile folder (`bench_wrappers.py`).
+- It writes everything to `overnight/runs/<date-time>_<plan>/` (or `--out`), never to `results/raw`.
 - It runs Paper from its own copy of the server files, never from `server/live`.
 - It runs Mindcraft from a frozen copy of `mindcraft-ce` taken at the start, so edits to the repo during the night
   cannot change the runs.
 
-## Before the night
+## Before a run
 
-1. **Restart the Mac.** At the time of writing, 14.7 GB of swap is in use, and the summary flags every run that
-   starts with more than 1 GB of swap. Plug in power, quit heavy apps, and keep the lid open.
-2. **Free disk.** You need at least 15 GB free; about 28 GB is free now. The night itself writes about 1 GB.
-3. **Open LM Studio.** Make sure its server is running on 127.0.0.1:1234 (`~/.lmstudio/bin/lms server start`).
-   Load nothing: the kit unloads and loads models itself.
-4. **Check the plan:**
-
-```bash
-cd "<BENCH>/research/optimization/overnight"
-./run_all.sh --dry-run --deadline 08:00     # prints every step with its estimated end time; starts nothing
-```
-
-## Run it
-
-```bash
-cd "<BENCH>/research/optimization/overnight"
-./run_all.sh --deadline 08:00
-```
-
-**Keep the Mac awake.** `run_all.sh` runs the whole kit under `caffeinate -i -m -s` (no idle, disk or system sleep
-on AC power) from start to the final table, and `overnight.py` holds its own `caffeinate` as well. In the
-2026-11-24 test session the Mac still slept: the lid was closed ('Clamshell Sleep' at 01:30 in `pmset -g log`),
-followed by maintenance sleeps every 10-15 min, and every agent restart in the end-to-end runs came at a wake.
-`caffeinate` cannot stop lid-close sleep on a MacBook without an external display, so either keep the lid open or
-run `sudo pmset -a disablesleep 1` before the night and `sudo pmset -a disablesleep 0` in the morning. Preflight
-shows a `[WARN] sleep` line while lid-close sleep is still possible, and after every step the kit checks
-`pmset -g log`: a step during which the Mac slept gets a `[WARN] the Mac slept ...` line in `kit_log.txt` and
-`sleeps` in `state.json`. (Set `OVERNIGHT_NO_CAFFEINATE=1` to skip the wrapper.)
-
-Leave the terminal open, or run it detached:
-
-```bash
-nohup ./run_all.sh --deadline 08:00 > runs/night_$(date +%Y%m%d).out 2>&1 &
-```
-
-**To stop it:**
-- Clean stop after the current step: `touch runs/<folder>/STOP`
-- Stop the current step cleanly, then wrap up: Ctrl-C once (or `kill -INT <pid>`)
-- Stop harder: Ctrl-C a second time
-
-Every way of stopping still unloads the models, stops leftovers and writes the comparison table. If the Mac
-restarts during the night, `./run_all.sh --resume runs/<folder>` continues and skips the steps that already finished.
-
-## API (Haiku 5.5)
-
-Claude Haiku 5.5 (`claude-haiku-5-5`) is the model for the real experiment runs. The kit runs it through the Anthropic
-API instead of LM Studio, with the same bench runner, world, windows, arms and analysis as the local models.
-
-**Before the first API night:**
-1. **Paste the API key** into `mindcraft-ce/keys.json`: `"ANTHROPIC_API_KEY": "sk-ant-..."` (the file exists; every
-   value is empty now). Or put `ANTHROPIC_API_KEY=sk-ant-...` in `mc-capacity-bench/.env` (git-ignored) or in the `.env` one
-   folder above it (`Minecraft Experiment/.env`); both are outside the Mindcraft tree, so never copied into a run. Or
-   export it in the shell. Order: keys.json, the environment, `mc-capacity-bench/.env`, then the folder above; the
-   first non-empty one wins. Without a key the kit stops at once with a message and
-   creates nothing.
-2. **Set a spend limit in the Anthropic Console** (Settings → Limits) as a second guard behind `--max-usd`. A
-   credit or limit problem makes the API return errors; the kit then stops the API steps (below), but the Console
-   limit is the only hard cap on the account.
-3. Same as for a local night: restart the Mac, plug in power, keep the lid open (or `sudo pmset -a disablesleep 1`).
-   Start the LM Studio server and load nothing: the kit loads only the embedding model (no LLM). Not needed when
-   every model of the plan has `"embedding": null` (`haiku55_high_cache_noex`, `haiku55_high_cache_fixedex`; below).
-
-**Check the plan, then start it:**
-
-```bash
-cd "<BENCH>/research/optimization/overnight"
-./run_all.sh --plan api --dry-run                  # steps, end times, estimated cost per step, whether the key is found
-./run_all.sh --plan api --max-usd 15               # the real run (or detached:)
-mkdir -p runs && nohup ./run_all.sh --plan api --max-usd 15 > runs/api_$(date +%Y%m%d).out 2>&1 &
-```
-
-**What `--plan api` runs** (about 2 h 45 min; `--models` defaults to `haiku55_high_cache_noex`, the constant
-`DEFAULT_API_MODEL` in `overnight.py`; provisional, the examples test may switch it to `haiku55_high_cache_fixedex`):
-
-| # | Step | Windows | Est. time | Est. cost |
-|---|---|---|---|---|
-| 1 | `smoke-<model>-K1-on`: 1 agent, new setup | 1 min warm-up + 2 min measured | 7 min | ~$0.01 |
-| 2 | `B-<model>-K10-on`, `B-<model>-K10-off`, `B-<model>-K3-off`, `B-<model>-K3-on` (ABBA, as for the local models) | the bench's 5 + 30 min | 4 × 39 min | ~$1.06 per K10 trial, ~$0.32 per K3 trial |
-| 3 | `analysis` | | 1 min | |
-
-The cost estimate (about **$2.80 for the plan**) uses the measured cost of 2026-11-26 (`runs/20261126-1239_cache`,
-haiku55_high_cache, K10): about 480 calls per agent-hour of about 7,000 input tokens (about 70% read from the prompt
-cache, about 750 cache writes) and 190 output tokens (thinking included), about $0.18 per agent-hour at Haiku 5.5 prices
-(measured $0.188; 335 decisions per agent-hour, about $0.00056 per decision). The assumptions are in `api_models.json`
-(`cost_prior`); a night's own cost is known after its smoke trial, and the guard then re-projects with it.
-
-**Requests (2026-11-27).** The `haiku55_high_cache*` entries add `"timeout_ms": 90000, "max_retries": 3` to their params
-(claude.js reads and strips both: a hung request is given up after 90 s and retried at most 3 times; before, no
-timeout and 5 retries) and `"summary_max_in_flight": 0` to their `on_settings` (the machine-wide gate on background
-memory summaries was sized for LM Studio; 0 = no limit). Both change these entries' condition_id.
-
-**How the API steps differ from the local ones:**
-- **Model and profiles.** The model entry lives only in the kit (`api_models.json`; `bench.config.json` and
-  `setup/gen_profiles.py` stay LM Studio only). Profiles are written to `runs/<night>/profiles/api/haiku55/`: the
-  qwen36 profiles (same names, modes and static-first `conversing`) with the whole model block replaced by
-  `{"api": "anthropic", "model": "claude-haiku-5-5", "params": {"output_config": {"effort": "medium"}}}`. No url (the
-  SDK's default `api.anthropic.com`), no temperature or other sampling setting. Thinking is adaptive (on); change the
-  effort in `api_models.json`.
-- **LM Studio.** No LLM is loaded, no `lmstudio_check`, no latency scripts, no LM Studio variants. Before each API step
-  the kit unloads everything and loads only the embedding model (nomic, as in the other conditions), then checks that
-  no LLM is resident. If LM Studio does not answer, the kit warns, calls no `lms` command and goes on: Mindcraft then
-  picks examples by word overlap, and `run_meta.json` records it (`api_model.embedding.available: false`).
-- **The bench runner.** `run_stage_b.py` is still used unchanged. In memory, `bench_wrappers.py` bypasses only its
-  check that LM Studio lists the model identifier (the check that no other bench model is loaded stays), and records
-  N/A where a field is LM Studio-only: `lms_ps`, `lmstudio_load`, the load flags and the max_tokens rule in
-  `conditions` (claude.js sends max_tokens 16000; the LM Studio context cap is off, `BENCH_CONTEXT_TOKENS=0`), and
-  `concurrency_setting_as_recorded`. `run_meta.json` gets an `api_model` block (model, params, endpoint, embedding
-  state, where the key came from).
-- **The smoke trial** stops every API step at once on HTTP 401 (key), 402 (billing), 403, 404 (model), 400 or 413
-  (request, or "credit balance is too low"), or when a call has no price in `api_models.json`. When it fails only on
-  retryable trouble (429, 529, other 5xx, no successful call), it runs once more after `--smoke-retry-wait-s` (60 s);
-  a second failure stops the API steps. In the long trials a 401/402/403/404, a spend-cap 429
-  (`enforced_spend_limit_reached`) or a credit message, or 10 failed calls in a row with a 400/413, stops them too.
-  Other 429s and 529/5xx are retried by the SDK (up to 5 times, following `retry-after`) and counted; a trial in which
-  more than half of the calls fail is marked failed and retried once.
-- **Failed calls in the agents** (`src/models/claude.js`). In the ON arm a call that still fails after the SDK's
-  retries behaves as on LM Studio: the agent's decision loop retries it after 2 s and 4 s, a failed memory summary
-  keeps the old memory, and nothing is said in chat. The OFF arm keeps the stock reply "My brain disconnected, try
-  again." as before.
-- **The cost guard** (`--max-usd`, default 15). Spend is computed from every `llm_call` record of the night (smoke
-  trial and set-aside attempts included): uncached input, cache reads (0.1×), cache writes (1.25×) and output tokens
-  (thinking included) at Haiku 5.5 prices; an aborted call is counted at the run's mean call cost. It decides **per
-  pair** (ON and OFF at one K, run back to back): a pair starts only if spend + the projected cost of its trials still
-  to run (not those done in an earlier session or cut by `--deadline`) fits under the cap; a pair that does not fit is
-  skipped whole, so no trial is left without its partner. The K10 pair comes first, so the K3 pair is dropped first.
-  The smoke trial only needs its own cost to fit. Before the smoke trial the projection is the prior (about $0.18 per
-  agent-hour), after it the measured cost per agent-second (per arm once there is enough data). At the default $15 the
-  whole plan runs up to about 5× the prior (`mock/sim_pairs.py` checks the pair rule with the cap scaled to the
-  prior). The dry run marks the trials the guard would skip at the estimate. During a trial,
-  every `--guard-every-s` (60 s): if spend + the rest of this trial (+ 2 minutes of margin) > the cap, the trial is
-  stopped cleanly (SIGINT, set aside) and the API steps stop. The guard's checks also stop a trial when they fail
-  3 times in a row.
-- **Rate limits.** claude.js logs the `anthropic-ratelimit-*` headers of every response in its `llm_call` record (bench
-  log only). After the smoke trial the kit projects each pair's demand (the smoke trial's requests, input tokens that
-  count toward ITPM, i.e. uncached + cache writes, and output tokens per agent-minute, × K) against the account's
-  per-minute limits: above 80% of a limit a loud `!!! RATE LIMITS` warning (kit_log, state.json, comparison.md);
-  above 150% that pair is skipped with the reason (normally the K10 pair; the K3 pair still runs). Haiku 5.5's Start
-  tier is 4,000 RPM, 2,000,000 ITPM and 400,000 OTPM, far above the expected K10 demand; a new account can still get
-  429s from the API's ramp limits while its usage grows. `comparison.md` flags a trial **THROTTLED** when more than 5%
-  of its HTTP attempts got a 429 or it needed more than 0.25 retries per call (both numbers shown): its comparison is
-  not a clean result.
-- **The API key** is read once at launch (keys.json, then the environment, then `mc-capacity-bench/.env`, then the `.env` above it). It must look like an Anthropic key
-  (`sk-ant-` then letters, digits, `-`, `_`); a pasted space, quote, line break or other control character is refused
-  before anything starts, and the message never prints the key. The kit drops it from its own environment and writes
-  it to the stdin of the API step's `bench_wrappers.py`, so it is in no command line and in no environment until
-  Mindcraft starts. **The Mindcraft (node) process does get it in its environment** (`ANTHROPIC_API_KEY`), because the
-  SDK reads it from there; anyone logged in as you can see it with `ps eww` while a trial runs. Every other
-  `ANTHROPIC_*` variable of your shell, `NODE_OPTIONS` and `NODE_DEBUG` are left out of that process. The key is never
-  written: not to `run_meta.json`, configs, profiles, state, logs, `tree_info`, the frozen tree or the archived worlds.
-  After setup, after every step and at the end the kit scans the whole output folder for the key string, raw and
-  JSON-escaped; if it is found anywhere it stops the night loudly (`### API KEY FOUND ON DISK`, exit code 3), lists the
-  files (never the key) and changes nothing. Rotate the key then.
-- **Ctrl-C, `kill`, or a closed terminal (SIGHUP)** all end with the same clean wrap-up.
-
-**In the morning,** `comparison.md` has, besides the usual tables (haiku55 has no past rows), the section
-"Anthropic API per trial": $ for the whole run (as billed) and for the measured window, $ per agent-hour,
-cache-read share of input tokens, refusals, HTTP errors (429, 529, other 5xx, other 4xx), retries, failed and
-successful calls, 429 share, retries per call, THROTTLED, p50/p95 request latency, the rate-limit projection and
-each pair's decision, plus the night's total API spend. `comparison.csv` has the same as `api_*` columns.
-
-**Cache-friendly prompt layout (`haiku55_cache`, `haiku55_high_cache`).** The same model and effort as `haiku55` /
-`haiku55_high`, plus the claude.js wrapper-only param `"prompt_layout": "state_after_history"`
-(`../cache-layout.md`): conversation requests send the static part of the prompt as `system` (cached), the history
-(cached up to its last block) and then the per-call state (memory, stats, inventory, retrieved docs, examples) as a
-`{"role": "system"}` message, which is never cached. Same text as the default layout, only reordered; memory
-summaries are unchanged. The param is in the profiles and in `run_meta.json` (`conditions.model.params`,
-`api_model.params`), so these runs get their own condition_id. Expected saving from a replay of the pilot's calls:
-about 17% per agent-hour at K10 (12% at K3). A side-by-side trial, 10 agents, the new setup only, the two layouts
-next to each other at each effort:
-
-```bash
-./run_all.sh --plan api --models haiku55,haiku55_cache,haiku55_high_cache,haiku55_high --arms on --ks 10 \
-  --warmup-min 5 --measure-min 20 --label cache --max-usd 15 --dry-run      # then without --dry-run
-```
-
-Each model gets its own 1-agent smoke trial first. `comparison.md` then has a "Prompt layout" table: per K and arm,
-$ per agent-hour, $ and tokens per conversation call (uncached, cache read, cache write, output), the cache-read share
-and the behaviour columns of both layouts, with the Δ. The API per-trial table has a `layout` column. Before a model
-has a measured cost, the guard's prior for the `*_cache` entries is `cost_prior` x `cost_prior_scale` (0.83 medium, 0.86 high).
-
-**Conversation examples and no LM Studio (`haiku55_high_cache_noex`, `haiku55_high_cache_fixedex`).** The same as
-`haiku55_high_cache`, plus two optional keys of an `api_models.json` entry:
-- `"on_settings": {...}`: Mindcraft settings added to the `SETTINGS_JSON` of this model's ON-arm steps (smoke trial
-  included), after the arm's own settings and before `--settings-json` / `--on-settings-json`. The OFF arms stay the
-  pure baseline. These two set `conversation_examples` to `"none"` and `"fixed"` (Mindcraft
-  `src/models/ext/prompt_content.js`, extended_commands only; `"similar"`, the default, is the embedding/word-overlap
-  pick of 2 of the 29 balanced examples as before). `"none"`: no examples and no "Examples of how to respond:" header
-  (the `$EXAMPLES` line is left out). `"fixed"`: the same two balanced examples on every call for every agent, in the
-  same place (a self-prompted turn answered with one command, `!smeltItem`, and queued messages answered with
-  `!sendMessage`; the comment in prompt_content.js says why these two).
-- `"embedding": null`: the generated profiles have no `embedding` block, so Mindcraft has no embedding model
-  (examples are fixed or none; skill docs and `!searchDocs` go straight to their lexical ranking; no request to
-  127.0.0.1:1234, no embedding cache). The kit then calls no `lms` command and sends no request to LM Studio for
-  that model (no load, unload, `ps`, `ls`, server check; `run_stage_b`'s LM Studio listing is not fetched), and when
-  no model of the plan needs LM Studio, the preflight says `LM Studio: not used` and LM Studio need not be running.
-  `run_meta.json` records `conditions.model.embedding_available: false` and `embedding_configured: false` (whether or
-  not LM Studio runs), `api_model.embedding.configured: false`, the LM Studio records as N/A, and the setting in
-  `settings_json` / `effective_settings.merged` and the `promptContentInfo` gate (`conversation_examples_mode`), so
-  each entry has its own `condition_id`. Without these keys an entry works as before (embedding block kept, the
-  embedding model loaded in LM Studio).
-
-```bash
-./run_all.sh --plan api --models haiku55_high_cache_noex,haiku55_high_cache_fixedex --arms on --ks 10 \
-  --warmup-min 5 --measure-min 20 --max-usd 15 --dry-run      # then without --dry-run; LM Studio need not run
-```
-
-Mock check: `bash validate_api_mock.sh <paper_src> <out> no_embedding` runs both entries (K2, ON) against the fake
-API with the mock LM Studio running; it must get no request at all, the profiles have no embedding block, the agent
-logs show no embedding activity, the fake API sees no examples for `_noex` and the same two for `_fixedex`.
-
-**Other ways to run it:** `--plan core --models qwen36,haiku55` mixes both (the smoke trial comes first); `--only`
-drops the smoke trial unless you name `smoke-haiku55-K1-on`; `--smoke-warmup-s` / `--smoke-measure-s` change its
-windows; `--deadline` and `--resume` work as for local nights (on resume the spend so far counts against the cap,
-and API profiles written from other `api_models.json` settings are moved aside and written again, with a warning).
-
-**Validation (fake API only):** `bash validate_api_mock.sh <paper_src>` runs eleven scenarios: seven end to end with
-real Paper and Mindcraft against `mock/mock_anthropic.mjs` (a fake Messages API: usage with cache fields, a thinking
-block plus text, 429s with `retry-after`, 529s, one refusal, rate-limit headers, an outage switch) and the mock LM
-Studio with a fake key, a bad-key refusal, and two simulated nights for the per-pair guard (`mock/sim_pairs.py`); see
-`../haiku-kit.md` for the results. A twelfth, `cache_layout` (`bash validate_api_mock.sh <paper_src> <out> cache_layout`),
-runs haiku55 and haiku55_cache side by side (K3, ON): the fake API checks the mid-conversation system message rules and
-reads a growing history through its 20-block lookback; see `../cache-layout.md`.
+For a campaign, follow `BENCH/PRE_RUN_CHECKLIST.md`. In short:
+1. **Restart the Mac** (the summary flags every run that starts with more than 1 GB of swap). Plug in power: the
+   preflight fails on battery. Keep the lid open, and quit heavy apps.
+2. **API key and Console spend limit:** see "API (Haiku 5.5)" below.
+3. **Disk.** About 9 GB was free on 2026-11-27. The preflight warns below 15 GB and fails below 5 GB. A campaign cell
+   takes about 80-120 MB with plain logs, and a campaign also checks its `disk.min_free_gb` before each cell.
+4. **LM Studio** need not run for the default model, which has no embedding model. Only the older API entries and the
+   legacy local plans use it.
 
 ## Campaign mode (real worlds: conditions × pool worlds)
 
@@ -380,26 +177,234 @@ whisper, `!givePlayer`, `!putInChest` / `!takeFromChest` and crafting. The scrip
 `mock/check_campaign_mock.py` checks the results. Unit tests: `test_campaign.py`, also run by `selftest.py` (section
 12).
 
-## Expected duration (from `--dry-run`; real model loads take about 10 s plus a 1 min check)
+## Keeping the Mac awake, stopping, resuming
+
+**Keep the Mac awake.** `run_all.sh` runs the whole kit under `caffeinate -i -m -s` (no idle, disk or system sleep
+on AC power) from start to the final table, and `overnight.py` holds its own `caffeinate` as well. In the
+2026-11-24 test session the Mac still slept: the lid was closed ('Clamshell Sleep' at 01:30 in `pmset -g log`),
+followed by maintenance sleeps every 10-15 min, and every agent restart in the end-to-end runs came at a wake.
+`caffeinate` cannot stop lid-close sleep on a MacBook without an external display, so either keep the lid open or
+run `sudo pmset -a disablesleep 1` before the night and `sudo pmset -a disablesleep 0` in the morning. Preflight
+shows a `[WARN] sleep` line while lid-close sleep is still possible, and after every step the kit checks
+`pmset -g log`: a step during which the Mac slept gets a `[WARN] the Mac slept ...` line in `kit_log.txt` and
+`sleeps` in `state.json`. (Set `OVERNIGHT_NO_CAFFEINATE=1` to skip the wrapper.)
+
+**To stop `--plan api` or a legacy night** (a campaign stops per cell; see "Campaign mode"):
+- Clean stop after the current step: `touch runs/<folder>/STOP`
+- Stop the current step cleanly, then wrap up: Ctrl-C once (or `kill -INT <pid>`)
+- Stop harder: Ctrl-C a second time
+
+Every way of stopping still unloads any local models, stops leftovers and writes the comparison table. If the Mac
+restarts during the night, `./run_all.sh --resume runs/<folder>` continues and skips the steps that already finished.
+
+## API (Haiku 5.5)
+
+Claude Haiku 5.5 (`claude-haiku-5-5`) is the model for the real experiment runs. The kit runs it through the Anthropic
+API instead of LM Studio, with the same bench runner, world, windows, arms and analysis as the local models. This
+section covers the fixed-time `--plan api` trials, and what every API step shares with campaign cells: the key
+handling, the smoke check, profiles, rate limits and the model entries.
+
+**Before the first API night:**
+1. **The API key** is kept as `ANTHROPIC_API_KEY=sk-ant-...` in the `.env` one folder above BENCH
+   (`Minecraft Experiment/.env`). The kit also reads `mindcraft-ce/keys.json` (`"ANTHROPIC_API_KEY": "sk-ant-..."`),
+   the environment and `mc-capacity-bench/.env` (git-ignored). Order: keys.json, the environment,
+   `mc-capacity-bench/.env`, then the folder above; the first non-empty one wins. Both `.env` files are outside the
+   Mindcraft tree, so they are never copied into a run. Without a key the kit stops at once with a message and
+   creates nothing.
+2. **Set a spend limit in the Anthropic Console** (Settings → Limits) as a second guard behind `--max-usd`. A
+   credit or limit problem makes the API return errors; the kit then stops the API steps (below), but the Console
+   limit is the only hard cap on the account.
+3. Restart the Mac, plug in power (the preflight fails on battery), and keep the lid open (or
+   `sudo pmset -a disablesleep 1`). LM Studio is not needed when every model of the plan has `"embedding": null`.
+   That covers the default `haiku55_high_cache_noex` and `haiku55_high_cache_fixedex` (below). Only the older entries
+   (`haiku55`, `haiku55_high`, `haiku55_cache`, `haiku55_high_cache`) need it: start its server and load nothing,
+   and the kit loads only the embedding model (no LLM).
+
+**Check the plan, then start it:**
+
+```bash
+cd "<BENCH>/research/optimization/overnight"
+./run_all.sh --plan api --dry-run                  # steps, end times, estimated cost per step, whether the key is found
+./run_all.sh --plan api --max-usd 15               # the real run (or detached:)
+mkdir -p runs && nohup ./run_all.sh --plan api --max-usd 15 > runs/api_$(date +%Y%m%d).out 2>&1 &
+```
+
+**What `--plan api` runs** (about 2 h 45 min; `--models` defaults to `haiku55_high_cache_noex`, the constant
+`DEFAULT_API_MODEL` in `overnight.py`; provisional, the examples test may switch it to `haiku55_high_cache_fixedex`):
+
+| # | Step | Windows | Est. time | Est. cost |
+|---|---|---|---|---|
+| 1 | `smoke-<model>-K1-on`: 1 agent, new setup | 1 min warm-up + 2 min measured | 7 min | ~$0.01 |
+| 2 | `B-<model>-K10-on`, `B-<model>-K10-off`, `B-<model>-K3-off`, `B-<model>-K3-on` (ABBA, as for the local models) | the bench's 5 + 30 min | 4 × 39 min | ~$1.06 per K10 trial, ~$0.32 per K3 trial |
+| 3 | `analysis` | | 1 min | |
+
+The cost estimate (about **$2.80 for the plan**) uses the measured cost of 2026-11-26 (`runs/20261126-1239_cache`,
+haiku55_high_cache, K10): about 480 calls per agent-hour of about 7,000 input tokens (about 70% read from the prompt
+cache, about 750 cache writes) and 190 output tokens (thinking included), about $0.18 per agent-hour at Haiku 5.5 prices
+(measured $0.188; 335 decisions per agent-hour, about $0.00056 per decision). The assumptions are in `api_models.json`
+(`cost_prior`); a night's own cost is known after its smoke trial, and the guard then re-projects with it. The real
+trials so far cost $0.64-0.75 each for 25 min with 10 agents (5 min warm-up plus 20 min measured; runs of
+2026-11-25 and 2026-11-26).
+
+**Requests (2026-11-27).** The `haiku55_high_cache*` entries add `"timeout_ms": 90000, "max_retries": 3` to their params
+(claude.js reads and strips both: a hung request is given up after 90 s and retried at most 3 times; before, no
+timeout and 5 retries) and `"summary_max_in_flight": 0` to their `on_settings` (the machine-wide gate on background
+memory summaries was sized for LM Studio; 0 = no limit). Both change these entries' condition_id.
+
+**How the API steps differ from the local ones:**
+- **Model and profiles.** The model entry lives only in the kit (`api_models.json`; `bench.config.json` and
+  `setup/gen_profiles.py` stay as they were for the local models). Profiles are written to
+  `runs/<night>/profiles/api/<model>/`: the qwen36 profiles (same names, modes and static-first `conversing`) with the
+  whole model block replaced by the entry's `{api, model, params}`. For the default entry that is
+  `{"api": "anthropic", "model": "claude-haiku-5-5", "params": {"output_config": {"effort": "high"}, "prompt_layout":
+  "state_after_history", "timeout_ms": 90000, "max_retries": 3}}`. There is no url (the SDK's default is
+  `api.anthropic.com`), and no temperature or other sampling setting. Thinking is adaptive (on). The current choice
+  is effort high (DECISIONS.md, 2026-11-27). `haiku55` and `haiku55_cache` are the older effort-medium entries.
+  Change the effort in `api_models.json`.
+- **LM Studio.** No LLM is loaded, no `lmstudio_check`, no latency scripts, no LM Studio variants. The default entry
+  uses no LM Studio at all (see "Conversation examples and no LM Studio" below). For the older entries with an
+  embedding block, before each API step the kit unloads everything and loads only the embedding model (nomic, as in the other conditions), then checks that
+  no LLM is resident. If LM Studio does not answer, the kit warns, calls no `lms` command and goes on: Mindcraft then
+  picks examples by word overlap, and `run_meta.json` records it (`api_model.embedding.available: false`).
+- **The bench runner.** `run_stage_b.py` is still used unchanged. In memory, `bench_wrappers.py` bypasses only its
+  check that LM Studio lists the model identifier (the check that no other bench model is loaded stays), and records
+  N/A where a field is LM Studio-only: `lms_ps`, `lmstudio_load`, the load flags and the max_tokens rule in
+  `conditions` (claude.js sends max_tokens 16000; the LM Studio context cap is off, `BENCH_CONTEXT_TOKENS=0`), and
+  `concurrency_setting_as_recorded`. `run_meta.json` gets an `api_model` block (model, params, endpoint, embedding
+  state, where the key came from).
+- **The smoke trial** stops every API step at once on HTTP 401 (key), 402 (billing), 403, 404 (model), 400 or 413
+  (request, or "credit balance is too low"), or when a call has no price in `api_models.json`. When it fails only on
+  retryable trouble (429, 529, other 5xx, no successful call), it runs once more after `--smoke-retry-wait-s` (60 s);
+  a second failure stops the API steps. In the long trials a 401/402/403/404, a spend-cap 429
+  (`enforced_spend_limit_reached`) or a credit message, or 10 failed calls in a row with a 400/413, stops them too.
+  Other 429s and 529/5xx are retried by the SDK (up to `max_retries` times: 3 for the `haiku55_high_cache*` entries,
+  otherwise the SDK's 5; following `retry-after`) and counted; a trial in which
+  more than half of the calls fail is marked failed and retried once.
+- **Failed calls in the agents** (`src/models/claude.js`). In the ON arm a call that still fails after the SDK's
+  retries behaves as on LM Studio: the agent's decision loop retries it after 2 s and 4 s, a failed memory summary
+  keeps the old memory, and nothing is said in chat. The OFF arm keeps the stock reply "My brain disconnected, try
+  again." as before.
+- **The cost guard** (`--max-usd`, default 15). Spend is computed from every `llm_call` record of the night (smoke
+  trial and set-aside attempts included): uncached input, cache reads (0.1×), cache writes (1.25×) and output tokens
+  (thinking included) at Haiku 5.5 prices; an aborted call is counted at the run's mean call cost. It decides **per
+  pair** (ON and OFF at one K, run back to back): a pair starts only if spend + the projected cost of its trials still
+  to run (not those done in an earlier session or cut by `--deadline`) fits under the cap; a pair that does not fit is
+  skipped whole, so no trial is left without its partner. The K10 pair comes first, so the K3 pair is dropped first.
+  The smoke trial only needs its own cost to fit. Before the smoke trial the projection is the prior (about $0.18 per
+  agent-hour), after it the measured cost per agent-second (per arm once there is enough data). At the default $15 the
+  whole plan runs up to about 5× the prior (`mock/sim_pairs.py` checks the pair rule with the cap scaled to the
+  prior). The dry run marks the trials the guard would skip at the estimate. During a trial,
+  every `--guard-every-s` (60 s): if spend + the rest of this trial (+ 2 minutes of margin) > the cap, the trial is
+  stopped cleanly (SIGINT, set aside) and the API steps stop. The guard's checks also stop a trial when they fail
+  3 times in a row.
+- **Rate limits.** claude.js logs the `anthropic-ratelimit-*` headers of every response in its `llm_call` record (bench
+  log only). After the smoke trial the kit projects each pair's demand (the smoke trial's requests, input tokens that
+  count toward ITPM, i.e. uncached + cache writes, and output tokens per agent-minute, × K) against the account's
+  per-minute limits: above 80% of a limit a loud `!!! RATE LIMITS` warning (kit_log, state.json, comparison.md);
+  above 150% that pair is skipped with the reason (normally the K10 pair; the K3 pair still runs). Haiku 5.5's published
+  Start tier is 4,000 RPM, 2,000,000 ITPM and 400,000 OTPM. This account's measured response headers (2026-11-26)
+  show 45,000 requests/min and 10M input tokens/min, and the K10 trials used 0-1% of that. A new account can still get
+  429s from the API's ramp limits while its usage grows. `comparison.md` flags a trial **THROTTLED** when more than 5%
+  of its HTTP attempts got a 429 or it needed more than 0.25 retries per call (both numbers shown): its comparison is
+  not a clean result.
+- **The API key** is read once at launch (keys.json, then the environment, then `mc-capacity-bench/.env`, then the `.env` above it). It must look like an Anthropic key
+  (`sk-ant-` then letters, digits, `-`, `_`); a pasted space, quote, line break or other control character is refused
+  before anything starts, and the message never prints the key. The kit drops it from its own environment and writes
+  it to the stdin of the API step's `bench_wrappers.py`, so it is in no command line and in no environment until
+  Mindcraft starts. **The Mindcraft (node) process does get it in its environment** (`ANTHROPIC_API_KEY`), because the
+  SDK reads it from there; anyone logged in as you can see it with `ps eww` while a trial runs. Every other
+  `ANTHROPIC_*` variable of your shell, `NODE_OPTIONS` and `NODE_DEBUG` are left out of that process. The key is never
+  written: not to `run_meta.json`, configs, profiles, state, logs, `tree_info`, the frozen tree or the archived worlds.
+  After setup, after every step and at the end the kit scans the whole output folder for the key string, raw and
+  JSON-escaped; if it is found anywhere it stops the night loudly (`### API KEY FOUND ON DISK`, exit code 3), lists the
+  files (never the key) and changes nothing. Rotate the key then.
+- **Ctrl-C, `kill`, or a closed terminal (SIGHUP)** all end with the same clean wrap-up.
+
+**In the morning,** `comparison.md` has, besides the usual tables (haiku55 has no past rows), the section
+"Anthropic API per trial": $ for the whole run (as billed) and for the measured window, $ per agent-hour,
+cache-read share of input tokens, refusals, HTTP errors (429, 529, other 5xx, other 4xx), retries, failed and
+successful calls, 429 share, retries per call, THROTTLED, p50/p95 request latency, the rate-limit projection and
+each pair's decision, plus the night's total API spend. `comparison.csv` has the same as `api_*` columns.
+
+**Cache-friendly prompt layout (`haiku55_cache`, `haiku55_high_cache`).** The same model and effort as `haiku55` /
+`haiku55_high`, plus the claude.js wrapper-only param `"prompt_layout": "state_after_history"`
+(`../cache-layout.md`): conversation requests send the static part of the prompt as `system` (cached), the history
+(cached up to its last block) and then the per-call state (memory, stats, inventory, retrieved docs, examples) as a
+`{"role": "system"}` message, which is never cached. Same text as the default layout, only reordered; memory
+summaries are unchanged. The param is in the profiles and in `run_meta.json` (`conditions.model.params`,
+`api_model.params`), so these runs get their own condition_id. Expected saving from a replay of the pilot's calls:
+about 17% per agent-hour at K10 (12% at K3). A side-by-side trial, 10 agents, the new setup only, the two layouts
+next to each other at each effort:
+
+```bash
+./run_all.sh --plan api --models haiku55,haiku55_cache,haiku55_high_cache,haiku55_high --arms on --ks 10 \
+  --warmup-min 5 --measure-min 20 --label cache --max-usd 15 --dry-run      # then without --dry-run
+```
+
+Each model gets its own 1-agent smoke trial first. `comparison.md` then has a "Prompt layout" table: per K and arm,
+$ per agent-hour, $ and tokens per conversation call (uncached, cache read, cache write, output), the cache-read share
+and the behaviour columns of both layouts, with the Δ. The API per-trial table has a `layout` column. Before a model
+has a measured cost, the guard's prior for the `*_cache` entries is `cost_prior` x `cost_prior_scale` (0.83 for `haiku55_cache`; 1.0 for the `haiku55_high_cache*` entries, because
+`cost_prior` is now their measured cost).
+
+**Conversation examples and no LM Studio (`haiku55_high_cache_noex`, `haiku55_high_cache_fixedex`).** The same as
+`haiku55_high_cache`, plus two optional keys of an `api_models.json` entry:
+- `"on_settings": {...}`: Mindcraft settings added to the `SETTINGS_JSON` of this model's ON-arm steps (smoke trial
+  included), after the arm's own settings and before `--settings-json` / `--on-settings-json`. The OFF arms stay the
+  pure baseline. These two set `conversation_examples` to `"none"` and `"fixed"` (Mindcraft
+  `src/models/ext/prompt_content.js`, extended_commands only; `"similar"`, the default, is the embedding/word-overlap
+  pick of 2 of the 29 balanced examples as before). `"none"`: no examples and no "Examples of how to respond:" header
+  (the `$EXAMPLES` line is left out). `"fixed"`: the same two balanced examples on every call for every agent, in the
+  same place (a self-prompted turn answered with one command, `!smeltItem`, and queued messages answered with
+  `!sendMessage`; the comment in prompt_content.js says why these two).
+- `"embedding": null`: the generated profiles have no `embedding` block, so Mindcraft has no embedding model
+  (examples are fixed or none; skill docs and `!searchDocs` go straight to their lexical ranking; no request to
+  127.0.0.1:1234, no embedding cache). The kit then calls no `lms` command and sends no request to LM Studio for
+  that model (no load, unload, `ps`, `ls`, server check; `run_stage_b`'s LM Studio listing is not fetched), and when
+  no model of the plan needs LM Studio, the preflight says `LM Studio: not used` and LM Studio need not be running.
+  `run_meta.json` records `conditions.model.embedding_available: false` and `embedding_configured: false` (whether or
+  not LM Studio runs), `api_model.embedding.configured: false`, the LM Studio records as N/A, and the setting in
+  `settings_json` / `effective_settings.merged` and the `promptContentInfo` gate (`conversation_examples_mode`), so
+  each entry has its own `condition_id`. Without these keys an entry works as before (embedding block kept, the
+  embedding model loaded in LM Studio).
+
+```bash
+./run_all.sh --plan api --models haiku55_high_cache_noex,haiku55_high_cache_fixedex --arms on --ks 10 \
+  --warmup-min 5 --measure-min 20 --max-usd 15 --dry-run      # then without --dry-run; LM Studio need not run
+```
+
+Mock check: `bash validate_api_mock.sh <paper_src> <out> no_embedding` runs both entries (K2, ON) against the fake
+API with the mock LM Studio running; it must get no request at all, the profiles have no embedding block, the agent
+logs show no embedding activity, the fake API sees no examples for `_noex` and the same two for `_fixedex`.
+
+**Other ways to run it:** `--plan core --models qwen36,haiku55` mixes both (the smoke trial comes first); `--only`
+drops the smoke trial unless you name `smoke-haiku55-K1-on`; `--smoke-warmup-s` / `--smoke-measure-s` change its
+windows; `--deadline` and `--resume` work as for local nights (on resume the spend so far counts against the cap,
+and API profiles written from other `api_models.json` settings are moved aside and written again, with a warning).
+
+**Validation (fake API only):** `bash validate_api_mock.sh <paper_src>` runs eleven scenarios: seven end to end with
+real Paper and Mindcraft against `mock/mock_anthropic.mjs` (a fake Messages API: usage with cache fields, a thinking
+block plus text, 429s with `retry-after`, 529s, one refusal, rate-limit headers, an outage switch) and the mock LM
+Studio with a fake key, a bad-key refusal, and two simulated nights for the per-pair guard (`mock/sim_pairs.py`); see
+`../haiku-kit.md` for the results. A twelfth, `cache_layout` (`bash validate_api_mock.sh <paper_src> <out> cache_layout`),
+runs haiku55 and haiku55_cache side by side (K3, ON): the fake API checks the mid-conversation system message rules and
+reads a growing history through its 20-block lookback; see `../cache-layout.md`.
+
+## Expected duration (from `--dry-run`)
 
 | Command | Steps | Time |
 |---|---|---|
-| `./run_all.sh` (plan `full`) | 8 live trials (about 40 min each, including cool-down, load and server start), then latency for qwen36 and andy42 (about 1 h 36 min each), then analysis | **about 8 h 30 min** |
-| `./run_all.sh --plan core` | only the 8 live trials, then analysis | about 5 h 20 min |
-| `./run_all.sh --plan quick` | everything, with 3 + 15 min trials and 8 min sims | about 5 h 30 min |
-| `./run_all.sh --plan latency` | only the latency scripts | about 3 h 10 min |
+| `./run_all.sh --plan campaign --campaign <file>` | conditions × pool worlds until N decisions per agent (see "Campaign mode") | about 1.5 h and about $1.70 per cell at K6, N500 (335 decisions per agent-hour, $0.00056 per decision) |
 | `./run_all.sh --plan api` | Claude Haiku 5.5 over the Anthropic API: smoke trial, 4 live trials, analysis (see "API (Haiku 5.5)") | about 2 h 45 min, about $2.80 (estimate) |
-| `./run_all.sh --plan campaign --campaign <file>` | conditions × pool worlds until N decisions per agent (see "Campaign mode") | about 1.5 h per cell at K6, N500 (335 decisions per agent-hour) |
+| (legacy) `./run_all.sh` (plan `full`) | 8 live trials (about 40 min each, including cool-down, load and server start), then latency for qwen36 and andy42 (about 1 h 36 min each), then analysis | **about 8 h 30 min** |
+| (legacy) `./run_all.sh --plan core` | only the 8 live trials, then analysis | about 5 h 20 min |
+| (legacy) `./run_all.sh --plan quick` | everything, with 3 + 15 min trials and 8 min sims | about 5 h 30 min |
+| (legacy) `./run_all.sh --plan latency` | only the latency scripts | about 3 h 10 min |
 | `--deadline HH:MM` | skips any step that would end after HH:MM; the analysis always runs | — |
 
-Order: the steps with the highest priority run first. That means K10 before K3, the two models alternating, and the
-ON/OFF order flipping for each pair (ABBA), so that drift during the night (swap, heat) does not favour one arm. The
-latency scripts come last because they are the first thing a deadline drops.
-
-Before each step the kit unloads every model, then loads the one the step needs plus the embedding model. It uses
-the exact `lms load` commands from `PRE_RUN_CHECKLIST.md` (qwen: `--context-length 16384 --parallel 10`; andy:
-`--context-length 163840 --parallel 10`). After each step it unloads again. The first load of each model also runs
-`common/lmstudio_check.py`, about 1 min; its record goes to `runs/<folder>/checks/`.
+Order (`--plan api` and the legacy plans): the steps with the highest priority run first. That means K10 before K3,
+the two models alternating, and the ON/OFF order flipping for each pair (ABBA), so that drift during the night (swap,
+heat) does not favour one arm. The latency scripts come last because they are the first thing a deadline drops.
 
 ## When a step fails
 
@@ -412,7 +417,9 @@ the exact `lms load` commands from `PRE_RUN_CHECKLIST.md` (qwen: `--context-leng
 - After every step, only processes started by this night are stopped: Paper in `server_work/`, Mindcraft in
   `tree/`, and the sims. Paper is sent SIGTERM, so it saves and stops itself. Nothing else on the machine is touched.
 
-## Results (morning)
+## Results of `--plan api` and the legacy nights (`comparison.md`)
+
+A campaign writes `campaign_summary.md` instead (see "Campaign mode").
 
 `runs/<folder>/comparison.md` contains:
 - **Live-trial table.** For each model and K there are rows for `past: summary.md` (mean of the earlier old-setup
@@ -473,7 +480,7 @@ Since 2026-11-25 `bench.config.json` itself has `"extended_commands": true` (Q1)
 - **ON**: the bench's `settings_overrides` with `"extended_commands": true`. That turns on everything that was
   integrated with its default setting: the Tier 1 commands and the compact docs, the removed biased commands, the
   Part 1 changes (neutral persona and balanced examples, the chat queue for everyone, mode lines to the log,
-  item_collecting and elbow_room starting off, hidden `!newAction`, ...), background summaries (cap 2), the request
+  item_collecting and elbow_room starting off, hidden `!newAction`, ...), background summaries (cap 2; the `haiku55_high_cache*` entries set `summary_max_in_flight: 0`, no cap), the request
   fixes, the shared embedding cache, the cheap-first torch check, and the movement, flow, unstuck, upstream and craft
   fixes. Reasoning is untouched. The lazy loading of unused SDKs (about 200 MB less memory per agent process) applies
   to every arm.
@@ -496,9 +503,58 @@ Since 2026-11-25 `bench.config.json` itself has `"extended_commands": true` (Q1)
 - **All arms**: the same profiles (`BENCH/profiles/<model>`, copied byte for byte), the same self-prompt, the same
   profile modes and the same seeded world as Stage B.
 
-## Optional variants (not run unless you ask)
+## Legacy: local-model nights (Qwen 3.6 and Andy 4.2 on LM Studio)
 
-`./run_all.sh --list-variants` shows them. They come from `latency.md` and `requests.md`. Add them with
+The kit was built for these nights (2026-11-24 and 2026-11-25). They still work and are documented here, but the real
+runs use Haiku (above). One command runs the whole night in a sensible order, with time estimates. It reloads the
+model before every step, stops the Paper server after every live trial, keeps going if one step fails, and ends with
+**one comparison table** against `results/summary.md`.
+
+| Part | What runs | Default size |
+|---|---|---|
+| 1. Live trials | Real Mindcraft agents on a fresh copy of the seeded world, started by the bench's own `stage_b/run_stage_b.py`: qwen36 and andy42 at **3 and 10 agents**, each with **extended_commands ON** (new setup) and **OFF** (pure baseline; or "old setup + fixes" with `--off-fixes`) | 8 runs × (5 min warm-up + 30 min measured) |
+| 2. Latency scripts | `latency_scripts/run_overnight.sh` per model: prefix probes plus `sim_agents.mjs` for **A** (flag off), **B** (Tier 1 snapshot) and **C** (optimized) at **1 and 10 agents** | 2 × (3 probes + 6 sims of 12 min) |
+| 3. Analysis | `analyze.py`: one table of tonight's ON and OFF runs vs `summary.md`, using the bench's own metric code | about 1 min |
+
+### Before the night
+
+1. **Restart the Mac.** On 2026-11-24, 14.7 GB of swap was in use, and the summary flags every run that
+   starts with more than 1 GB of swap. Plug in power, quit heavy apps, and keep the lid open.
+2. **Free disk.** You need at least 15 GB free. About 28 GB was free on 2026-11-24, but only about 9 GB on
+   2026-11-27, so free space first. The night itself writes about 1 GB.
+3. **Open LM Studio.** Make sure its server is running on 127.0.0.1:1234 (`~/.lmstudio/bin/lms server start`).
+   Load nothing: the kit unloads and loads models itself.
+4. **Check the plan:**
+
+```bash
+cd "<BENCH>/research/optimization/overnight"
+./run_all.sh --dry-run --deadline 08:00     # prints every step with its estimated end time; starts nothing
+```
+
+### Run it
+
+```bash
+cd "<BENCH>/research/optimization/overnight"
+./run_all.sh --deadline 08:00
+```
+
+Leave the terminal open, or run it detached:
+
+```bash
+nohup ./run_all.sh --deadline 08:00 > runs/night_$(date +%Y%m%d).out 2>&1 &
+```
+
+### Model loads
+
+Before each step the kit unloads every model, then loads the one the step needs plus the embedding model. It uses
+the exact `lms load` commands from `PRE_RUN_CHECKLIST.md` (appendix, Phase 3) (qwen: `--context-length 16384 --parallel 10`; andy:
+`--context-length 163840 --parallel 10`). After each step it unloads again. The first load of each model also runs
+`common/lmstudio_check.py`, about 1 min; its record goes to `runs/<folder>/checks/`.
+Real model loads take about 10 s plus a 1 min check.
+
+### Optional variants (not run unless you ask)
+
+`./run_all.sh --list-variants` shows them. They come from `latency.md` (removed 2026-11-27; see git history, commit d5c4e2f) and `requests.md`. Add them with
 `--variants a,b`. Compare each one against the matching plain run from the **same night**, for example:
 
 ```bash
@@ -540,7 +596,9 @@ reasons are in `variants.json`.
 - `--settings-json '{...}'` adds Mindcraft settings to **every** arm, after the arm's own settings. That changes the
   baseline, so use it only on purpose. `--on-settings-json '{...}'` changes only the ON arm.
 
-## Validation done (mock only; no LM Studio, nothing sent to 127.0.0.1:1234)
+## Validation done: local-model plans (mock only; no LM Studio, nothing sent to 127.0.0.1:1234)
+
+The API and campaign validations are in their own sections above.
 
 **2026-11-25, Part 1 (`validation/part1_mock/`, report `../part1/build-bench-config.md`).** Run:
 `overnight.py --mock … --plan core --models qwen36,andy42 --ks 2 --arms on,off,off_fixes`, with a real Paper 1.21.11

@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # errors-code: flow problems in the agent decision loop
 
 Code-level review of the decision loop: agent.js, self_prompter.js, action_manager.js, modes.js, history.js, prompter.js, conversation.js, lmstudio.js, commands, and the extended_commands paths. Each finding was checked against the Stage B bench logs (`results/raw/stageB/*/mindcraft/agent_*.jsonl`, 18 runs: 3,281 decisions, 3,641 LLM calls) or reproduced with a stub. No source files were changed. Line numbers refer to the current REPO.

@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # final-fixes: fixes from the post-fix playtest, and an overnight kit that keeps the Mac awake
 
 Agent `final-fixes`, 2026-11-24, 06:15-07:10. No local LLM was used: no LM Studio request and no model load. The token counts below come from the tokenizer file only. Test server: private Paper 1.21.11 build 132 on port 25619, now stopped. No files were deleted and REPO's git state was not changed.

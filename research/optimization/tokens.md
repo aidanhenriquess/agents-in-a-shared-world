@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # tokens: where the input tokens go per LLM call, and how to cut them
 
 Agent `tokens`, 2026-11-23. Read-only on REPO. Tools and README: `research/optimization/token_tools/`.

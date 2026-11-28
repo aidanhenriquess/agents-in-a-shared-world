@@ -1,28 +1,116 @@
 # mc-capacity-bench
 
-Measures how many Mindcraft agents this Mac (M1 Max, 64 GB) can run at once on LM Studio, and how many decisions per hour each agent gets. Spec: `~/Downloads/capacity_benchmark_spec.md`. **Start with `PRE_RUN_CHECKLIST.md`.**
+Runs groups of Mindcraft agents, each driven by **Claude Haiku 5.5** over the Anthropic API, in fresh Minecraft worlds
+(Paper 1.21.11 on this Mac), and records everything that happens. One world × one condition is a **cell**. A
+**campaign** runs every condition on every world of a pool of screened random-seed worlds, until each agent has made
+N decisions. LM Studio and local models are no longer used. They belong to the project's first phase (see "History"
+below).
+
+**Run day: start with `PRE_RUN_CHECKLIST.md`.** Open decisions: `research/function_catalog/QUESTIONS.md`. Decisions
+made: `research/function_catalog/DECISIONS.md`. Build state and open items: `research/ARCHITECTURE.md`.
+
+## Current setup (2026-11-27)
+
+- **Model:** Haiku 5.5 at effort high with `prompt_layout: state_after_history`, 90 s request timeout with 3 retries,
+  and no machine-wide summary gate (`summary_max_in_flight: 0`). The settings live in the kit's
+  `research/optimization/overnight/api_models.json`, not in `bench.config.json`.
+- **Which entry:** the campaign file's `"model"` names it. The kit default is `haiku55_high_cache_noex` (no
+  conversation examples, no embedding model). The alternative is `haiku55_high_cache_fixedex` (the same two examples
+  on every call). The choice is **pending a real A/B test**, which waits for AC power; if it switches, change the
+  campaign file's `"model"`.
+- **Chat:** agents speak only through `!sendMessage` (`chat_ingame: false` plus one persona line). Whispers are
+  private.
+- **Worlds:** every world gets a new screened seed from `setup/make_world_pool.py`.
+- **Recording:** McRec (`recorder/`) records every block, container, item, damage, chat and whisper event on the
+  server, plus positions, mobs and map tiles. Agents log their decisions, replies, messages and state. A hidden
+  spectator observer, configured by name, can watch live and gets whispers as `[spy]` lines.
+- **Viewing:** the browser viewer (`viewer/`) replays a campaign or follows it live.
+- **Flashback 3D replay:** not installed. No usable official build exists, and a decision is pending
+  (`recorder/third_party/flashback/SOURCE.md`).
+- **Measured cost:** about $0.00056 per decision and about $0.19 per agent-hour (10 agents, 335 decisions per
+  agent-hour).
+- **Code:** the Mindcraft-CE changes are committed on the local-only branch `experiment-haiku` in `mindcraft-ce/`
+  (not on GitHub). This repo is pushed to a private GitHub repo on branch `experiment-haiku`.
+
+## Folder map
 
 ```
-bench.config.json            all settings (models, seed, durations, modes, self-prompt, targets)
-PRE_RUN_CHECKLIST.md         step-by-step setup + run order
-setup/preflight.py           read-only readiness check
-setup/install_mindcraft.sh   clone Mindcraft-CE @ pinned commit, apply patch, npm ci
-setup/prepare_server.py      Paper jar, eula, server.properties, clean seeded world, bukkit.yml throttle fix
-setup/gen_profiles.py        agent_01..10 profiles per model
-mindcraft_patch/             bench_hooks.patch (JSONL logging hooks; no-op unless BENCH_LOG_DIR is set)
-common/                      benchlib, sysmon (5 s system stats), paper (server control + spark TPS), lmstudio_check,
-                             conditions (every condition of a run for run_meta.json: effective settings and
-                             sub-settings, prompts, model + load flags, world, code hashes, condition_id)
-stage_a/bench_llm.py         LLM-only load test with N simulated agents (streaming, TTFT)
-stage_b/run_stage_b.py       K real bots in a fresh world copy (also Stage C via --tick-rate, prompt capture via
-                             --capture-prompts, a free-text condition label via --condition)
-analysis/summarize.py        results/summary.csv + results/summary.md
-results/raw/                 every run in its own folder (never overwritten; nothing is deleted)
-server/live/                 Paper working dir;  server/clean_world/  pristine seeded world
+PRE_RUN_CHECKLIST.md         run-day checklist for a Haiku campaign (legacy local-model setup in its appendix)
+bench.config.json            Mindcraft pin and settings overrides, self-prompt, modes, Paper server settings, Stage B
+                             windows (the legacy LM Studio blocks are kept for the old runs)
+research/
+  ARCHITECTURE.md            how the build works, what is done, what is still open
+  PUBLIC_RELEASE.md          what blocks a public release and how to clear it
+  function_catalog/          QUESTIONS.md (open), DECISIONS.md (made), bias audit, command catalog
+  optimization/overnight/    the kit: run_all.sh / overnight.py (campaign, API and legacy plans), api_models.json
+                             (the Haiku entries), campaigns/ (campaign files), analyze.py, mock/ and validation
+  optimization/*.md          dated work reports (the newest ones say where they are superseded)
+recorder/                    McRec, the Paper plugin: event stream, map tiles, world setup, hidden observer, pool
+                             tools. INTERFACES.md freezes the run-folder, log, campaign and ledger formats
+recorder/third_party/flashback/  Flashback 3D replay: why it is not installed, and how to watch once it is
+viewer/                      browser replay and live view (serve.py, standard library only, 127.0.0.1:8765)
+stage_w/run_world.py         one cell: K agents in a copy of one pool world until N decisions per agent
+setup/make_world_pool.py     screened random-seed world pool (server/world_pool/<pool>/wNNNN/)
+setup/                       also install_mindcraft.sh, prepare_server.py (Paper jar, eula, server.properties),
+                             gen_profiles.py and preflight.py (legacy local-model setup)
+common/                      shared code: benchlib, conditions (condition_id), decisions, paper (server control),
+                             paperlock, worldpool, run_health, sysmon; lmstudio_check (legacy)
+stage_b/run_stage_b.py       fixed-time live runner, used by the kit's --plan api trials (stage_w writes the same
+                             run_meta condition record)
+profiles/qwen36/             agent profiles; the kit builds the Haiku profiles from these (model block replaced)
+mindcraft-ce/                Mindcraft-CE at 0cbe67b plus this project's changes (local branch experiment-haiku)
+mindcraft_patch/             bench_hooks.patch: the original JSONL logging hooks
+server/                      live/ (Paper working dir), clean_world/ (legacy seed 8675309), world_pool/
+tools/scrub_paths.py         dry-run path scrubber for a public release
+stage_a/, analysis/, results/, run_phase5.sh, profiles/andy42/   legacy local-model benchmark (History)
 ```
 
-**Since 2026-11-25 runs use the new setup** (QUESTIONS.md Part 1): `bench.config.json` sets `extended_commands: true`
-(Q1) and `craft_fix: true` (Q41, so an old-setup run still crafts correctly). Every Stage B run records its full
-condition in `run_meta.json` (Q20; `common/conditions.py`), and Stage A records its templates, model and load flags
-in `meta.json`. Results and Stage A templates from before that date are the old setup (see `PRE_RUN_CHECKLIST.md`,
-"Phase 6"). Overnight ON/OFF comparisons: `research/optimization/overnight/`.
+## Quick start: a campaign
+
+Details and every check are in `PRE_RUN_CHECKLIST.md`. The kit's reference is
+`research/optimization/overnight/README.md`, section "Campaign mode".
+
+```bash
+cd mc-capacity-bench
+# 1. world pool (once; run again with a larger --n to add worlds)
+.venv/bin/python setup/make_world_pool.py --pool-id p1 --n 20
+
+# 2. campaign file: copy research/optimization/overnight/campaigns/example_pilot.json and set the conditions,
+#    K, N, worlds, budget and recorder.observers (your Minecraft name). The study design is still to be written.
+
+# 3. check, then run, then resume batch by batch
+cd research/optimization/overnight
+./run_all.sh --plan campaign --campaign campaigns/<file>.json --out runs/<id> --dry-run
+./run_all.sh --plan campaign --campaign campaigns/<file>.json --out runs/<id>
+./run_all.sh --plan campaign --resume runs/<id>
+
+# 4. watch, live or afterwards
+python3 ../../../viewer/serve.py --root runs/<id>      # then open http://127.0.0.1:8765
+```
+
+Each cell lands in `runs/<id>/worlds/<world>__<condition>/` (layout: `recorder/INTERFACES.md` section 1). The campaign
+keeps an append-only ledger, a budget across batches, and rotates the condition order per world. Logs are plain
+JSONL; `--gzip-logs` is opt-in. Plan about 80-120 MB of disk per cell.
+
+## History: capacity benchmark on local models (Stage A/B, LM Studio)
+
+The project began (2026-11-08) as a capacity benchmark. It measured how many Mindcraft agents this Mac (M1 Max,
+64 GB) could run at once on LM Studio, and how many decisions per hour each agent got. The models were Qwen3.6-35B-A3B
+(MLX 4-bit, fp16 copy) and Andy-4.2 (GGUF Q8_0). The spec was `~/Downloads/capacity_benchmark_spec.md`. Those results
+and tools are kept unchanged:
+- `stage_a/bench_llm.py`: LLM-only load test with N simulated agents (streaming, TTFT); templates in
+  `stage_a/templates/`.
+- `stage_b/run_stage_b.py`: K real bots in a fresh copy of `server/clean_world` (Stage C via `--tick-rate`, prompt
+  capture via `--capture-prompts`, a free-text label via `--condition`).
+- `analysis/summarize.py` → `results/summary.csv` and `results/summary.md`; every run in `results/raw/` (never
+  overwritten).
+- `setup/preflight.py`, `setup/gen_profiles.py`, `setup/make_fp16_mlx.py`, `common/lmstudio_check.py`,
+  `run_phase5.sh`, `profiles/{qwen36,andy42}`, and the `lmstudio` and `models` blocks of `bench.config.json`.
+- Setup and run order: `PRE_RUN_CHECKLIST.md`, appendix "Legacy: local-model capacity benchmark". Overnight ON/OFF
+  nights: `research/optimization/overnight/README.md`, section "Legacy: local-model nights".
+
+Since 2026-11-25 (QUESTIONS.md Part 1), `bench.config.json` sets `extended_commands: true` (Q1) and
+`craft_fix: true` (Q41). Every Stage B run records its full condition in `run_meta.json` (Q20;
+`common/conditions.py`), and Stage A records its templates, model and load flags in `meta.json`. Results and Stage A
+templates from before that date are the old setup. On 2026-11-25 Claude Haiku 5.5 replaced the local models for the
+real runs (DECISIONS.md).

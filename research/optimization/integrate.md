@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # integrate: bringing the optimization round together
 
 Status: done, 2026-11-24. No local LLM was loaded and nothing was sent to 127.0.0.1:1234. No git state was changed and no file was deleted. The test server (port 25615) was stopped with `stop`, and its console feeder was ended.

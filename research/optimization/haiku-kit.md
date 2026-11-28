@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** current docs are `overnight/README.md` (sections "Campaign mode" and "API (Haiku 5.5)") and `../function_catalog/DECISIONS.md`. The cost prior ($0.57 per agent-hour), plan estimates and rate limits below are out of date. The body below is unchanged.
+
 # haiku-kit: Claude Haiku 5.5 (Anthropic API) in the overnight kit
 
 Agent `haiku-kit`, 2026-11-25, with a second round the same evening that fixes every finding of an independent review

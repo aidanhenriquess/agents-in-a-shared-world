@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # errors-logs: errors and wasted turns in past benchmark runs
 
 **Scope.** Read-only mining of `results/raw/stageB/*`, excluding `_smoke` and `_capture`. That is 9 qwen36 runs (34.3 agent-hours, including the tick5/tick10 runs) and 7 andy42 runs (22.7 agent-hours). I used the per-agent `mindcraft/agent_*.jsonl` events and `mindcraft_console.log` for the reply text. I also glanced at `phase5_logs` and `_interrupted`. All runs used the old command set (extended_commands off). Each count covers the whole run, not only the measurement window.

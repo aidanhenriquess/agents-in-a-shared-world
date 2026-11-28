@@ -5,7 +5,7 @@ Status: done, 2026-11-23. Owner: error-fixes. No LM Studio was loaded and nothin
 ## Summary
 
 - **Gate.** Every change is behind `flowFixesEnabled()` (`src/agent/ext/flow_fixes.js:8`). It uses `settings.flow_fixes` when that is a boolean, and otherwise `settings.extended_commands === true` (the same rule as `movement_fixes`). `"flow_fixes": false` gives the Tier 1 behaviour with none of these fixes.
-- **Unstuck no longer kills the process.** I applied upstream-port's tested **patch 5** as-is: a progress-based unstuck mode that moves away for at most 15 s and never kills, gated by `unstuck_progress`. Writing a second unstuck mode would have duplicated it. **The integrator must skip patch 5** (see `handoff_error_fixes.md` §0).
+- **Unstuck no longer kills the process.** I applied upstream-port's tested **patch 5** as-is: a progress-based unstuck mode that moves away for at most 15 s and never kills, gated by `unstuck_progress`. Writing a second unstuck mode would have duplicated it. **The integrator must skip patch 5** (see `handoff_error_fixes.md` §0, removed 2026-11-27; see git history, commit d5c4e2f).
 - **Flag-off identity holds:**
   - `dump_docs.mjs` output is byte-identical to `docs_base.json`.
   - The full flag-off conversing prompt for `qwen36/agent_01` and `andy42/agent_01`, rendered from REPO and from `verify_base`, is byte-identical. I used bias-removal's `render_prompt.mjs`; outputs are in `scratchpad/opt/error-fixes/render/`.
@@ -67,7 +67,7 @@ Raw data:
    - G4 prints "Could not get into reach" only when the container really is out of reach (`library/ext/G4:240-251`). In the playtest it came before successful takes.
    - `useItem` adds `(before: bread x19). Food: 20/20 before, 20/20 now` (`library/ext/G3:1039-1042`, `:1081-1086`).
 
-## Handed off (owner files): see `handoff_error_fixes.md` and `error-fixes/handoff.patch`
+## Handed off (owner files): see `handoff_error_fixes.md` (removed 2026-11-27; see git history, commit d5c4e2f) and `error-fixes/handoff.patch`
 
 1. `actions.js:20-21`: the old commands return the interrupted text.
 2. `agent.js:402`: `Command !collectBlock does not exist. Closest command: !collectBlocks.`

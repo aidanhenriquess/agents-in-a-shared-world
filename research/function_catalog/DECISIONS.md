@@ -163,3 +163,8 @@ You accepted every Part 1 recommendation. Built already: the new unstuck mode (Q
 - **Example conversations and LM Studio:** runs no longer use LM Studio. Examples are either none or a fixed neutral pair, decided by a Haiku test without LM Studio (result recorded below when it's in).
 - **Saving the code:** Mindcraft changes are committed on the local-only branch `experiment-haiku`. The bench repo is pushed to the user's private GitHub repo on the branch `experiment-haiku`.
 - **Study design (Q63):** the user is writing it.
+- **Housekeeping (2026-11-27):**
+  - bStats telemetry is off in `server/live/plugins/bStats/config.yml` (`enabled: false`), so new server copies inherit it.
+  - Flashback Server is built from source, pinned by hash, with telemetry off.
+  - Stale docs are rewritten.
+  - `latency.md` and `handoff_error_fixes.md` are deleted with the user's approval; they remain in git history at d5c4e2f.

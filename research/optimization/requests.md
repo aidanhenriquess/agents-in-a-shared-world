@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # Requests: request path and scheduling (extended_commands only)
 
 Agent: `requests`. No LM Studio, nothing sent to 127.0.0.1:1234. Verified with unit tests, a mock OpenAI server

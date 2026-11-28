@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # Similar projects: what we can reuse
 
 Status: **v2, 2026-11-23** (replaces the v1 posted earlier today; items 1-2, 4-6 and 10 are unchanged in substance, items 3 and 7-9 and 11-13 are new or extended).

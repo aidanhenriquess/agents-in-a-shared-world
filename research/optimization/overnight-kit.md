@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report on the local-model (LM Studio) night. Current kit docs: `overnight/README.md` (Haiku campaign first, local nights as legacy). The body below is unchanged.
+
 # overnight-kit: one command for the local-model night
 
 Agent: `overnight-kit`. No LM Studio was used: no model was loaded and nothing was sent to 127.0.0.1:1234. The
@@ -83,7 +85,7 @@ installed `lms` and LM Studio app were only read as files. No bench file and no 
 
 ## Optional variants (`variants.json`, `--variants`, off by default)
 
-These come from latency.md F10 and from the "Recommendations" in requests.md.
+These come from latency.md F10 (removed 2026-11-27; see git history, commit d5c4e2f) and from the "Recommendations" in requests.md.
 
 | Variant | Source | How it is applied |
 |---|---|---|

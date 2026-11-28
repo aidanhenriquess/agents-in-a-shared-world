@@ -1,12 +1,191 @@
-# Pre-run checklist: capacity benchmark
+# Run-day checklist: a Claude Haiku 5.5 campaign
 
-Work through these in order. Steps marked **[you]** need you (a decision, a GUI click, or approving a download). Everything else is a command that Claude Code can run once you say go. Progress is marked ✅ below.
+Work through these in order. Steps marked **[you]** need you: a decision, a click, or your Minecraft client. Paths
+are relative to `mc-capacity-bench/`. "Kit" means `research/optimization/overnight/`, and `<id>` is the campaign's
+output folder name. LM Studio is not used. The old local-model setup is in the appendix at the end.
 
-Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python 3.13, uv installed. **Only 63 GB of disk is free.** LM Studio is not installed. `/usr/bin/java` is an old x86 Java 8 that won't run; Homebrew's Java 27 is installed and works.
+**Model.** The campaign file's `"model"` is the one place that names it. The kit default is `haiku55_high_cache_noex`:
+Haiku 5.5 at effort high, `prompt_layout: state_after_history`, no conversation examples, no embedding model. The
+alternative is `haiku55_high_cache_fixedex` (a fixed pair of examples). The choice is **pending a real A/B test**,
+which waits for AC power. Both entries are in the kit's `api_models.json`.
 
 ---
 
-## Phase 0: Decisions [you]
+## 0. Once, before the first campaign
+
+1. **API key.** Put `ANTHROPIC_API_KEY=sk-ant-...` in `Minecraft Experiment/.env` (one folder above this repo; never
+   committed). The kit also looks in `mindcraft-ce/keys.json`, the environment and `mc-capacity-bench/.env`, in that
+   order. It passes the key only to the Mindcraft process and scans every output folder for it.
+2. **Tools already installed** (appendix, Phase 2): the `.venv`, Node 22, Java 21, the Paper 1.21.11 jar in
+   `server/live/`, and `mindcraft-ce/` on its local branch `experiment-haiku`.
+3. **Recorder jar.** `recorder/build/McRec.jar` exists. After a change under `recorder/src/`, rebuild it with
+   `recorder/build.sh --test`. A campaign pins its own copy in `<out>/jars/` and keeps it on resume.
+4. **[you] Minecraft Java 1.21.11** in the normal launcher, for watching as the hidden observer (step 7).
+
+## 1. Machine [you, every run day]
+
+1. **Restart the Mac** right before the campaign. macOS rarely gives swap back. Check `sysctl vm.swapusage`; the
+   kit warns above 1 GB.
+2. **Plug in power.** Real cells require AC power: the kit's preflight fails on battery.
+3. **Keep the lid open.** `caffeinate` can't stop lid-close sleep. Alternatively run `sudo pmset -a disablesleep 1`
+   before, and `sudo pmset -a disablesleep 0` after.
+4. **Quit heavy apps**, such as browsers with many tabs (Dia, Arc, Chrome) and Docker. Turn off automatic macOS updates
+   for the run window.
+5. **Set a spend limit in the Anthropic Console** (Settings → Limits) as a backstop. The campaign budget is a guard,
+   not a hard cap.
+6. **Disk.** About 9 GB was free on 2026-11-27 (`df -h .`). Plan about 80-120 MB per cell with plain logs, plus
+   about 0.3 GB per campaign for its frozen tree and Paper copy. The kit refuses a cell when less than the campaign's
+   `disk.min_free_gb` is free (5 GB in the example), so 9 GB covers about 35 cells. Nothing is ever deleted
+   automatically.
+
+## 2. Make or extend the world pool
+
+```bash
+.venv/bin/python setup/make_world_pool.py --pool-id p1 --n 20     # about 20-25 s per world
+.venv/bin/python setup/make_world_pool.py --pool-id p1 --n 30     # later: adds worlds until 30 have passed
+```
+
+- Every world gets a new random seed. It is screened with McRec (default: no ocean at spawn, at least 75% land and
+  5 trees within 64 blocks, no surface lava within 32), then saved as `server/world_pool/p1/wNNNN/` with
+  `world_meta.json`. Rejected worlds go to `_rejected/`.
+- Extend with the same `--pool-id` and the same criteria.
+- You need one passed world per world in the campaign. The smoke cell may reuse one of them, because every cell gets a
+  fresh copy. The count is in `server/world_pool/p1/index.json` (`passed`).
+
+## 3. Check the campaign file
+
+Copy `research/optimization/overnight/campaigns/example_pilot.json` to `campaigns/<id>.json`. Its format is in
+`recorder/INTERFACES.md` section 8. Check each key:
+
+| Key | Check |
+|---|---|
+| `model` | The entry from "Model" above. |
+| `conditions` | From the study design (QUESTIONS.md Q63). The study design is still yours to write; the example has one condition, `base`. |
+| `k`, `stop` | Agents per world, and `stop.decisions_per_agent` (N). At 335 decisions per agent-hour, N = 500 takes about 1.5 h per cell. `max_wall_min` caps a cell. |
+| `pool`, `worlds`, `smoke_world` | Must be passed worlds of the pool. |
+| `base_settings` | `{"chat_ingame": false}`. Agents speak only through `!sendMessage`, and whispers are private. The kit refuses `chat_ingame: true` and `extended_commands: false`. |
+| `world_setup` | Difficulty, time, border (512 in the example) and ring spawn. A condition's `world_setup` is merged over it. |
+| `budget` | `max_usd_total` across all batches. A cell costs about K × N × $0.00056, so about $1.70 at K = 6 and N = 500. |
+| `recorder` | The observer name (step 4), and `spy_whispers: true`. |
+| `flashback` | `{"enabled": false}`. Flashback is not installed (`recorder/third_party/flashback/SOURCE.md`). |
+| `disk` | `min_free_gb`. |
+
+## 4. Put the observer name in `recorder.observers` [you]
+
+Set `"recorder": {"observers": ["<your Minecraft name>"], "spy_whispers": true}`. Use the exact name your client logs
+in with.
+- McRec makes that player an invisible spectator. Agents never see it: no player-list entry and no join message, and
+  its chat and commands never reach them.
+- Any other name that is not an agent is refused at login.
+- The names also reach the agents as the setting `observer_names`. That setting is for logging only: an agent that
+  ever perceives an observer logs `observer_seen`. It is not part of the `condition_id`.
+
+## 5. Dry run
+
+```bash
+cd research/optimization/overnight
+./run_all.sh --plan campaign --campaign campaigns/<id>.json --out runs/<id> --dry-run
+```
+
+It starts nothing. Check:
+- The preflight shows `[OK]` for power (AC), node, java, swap and the API key. Disk shows `[WARN]` below 15 GB
+  free, which is expected at about 9 GB, and `[FAIL]` below 5 GB.
+- It says `LM Studio: not used`.
+- The campaign file is accepted against the frozen tree.
+- The cells are in order (the smoke cell, then one block per world, with the condition order rotating), with $ per
+  cell and the budget.
+
+## 6. Smoke cell
+
+```bash
+./run_all.sh --plan campaign --campaign campaigns/<id>.json --out runs/<id>
+# or detached:
+nohup ./run_all.sh --plan campaign --campaign campaigns/<id>.json --out runs/<id> > runs/<id>.out 2>&1 &
+```
+
+- The first batch starts with the smoke cell: 1 agent, 10 decisions, at most 20 min, on `smoke_world`. If its API
+  check fails (key, billing, model), the campaign stops before any real cell.
+- To look at the smoke cell before going on, `touch runs/<id>/STOP` while it runs. The kit stops after the current
+  cell. Then check:
+  - `runs/<id>/kit_log.txt` has no `### FAILED`;
+  - the cell's `run_meta.json` has status `ok` and `stop.reason: decisions_reached`;
+  - `recorder/events.jsonl` is growing;
+  - the viewer shows the agent and its decisions.
+- Resume with step 8.
+
+## 7. Watch it
+
+**In game [you].**
+1. Start Minecraft Java **1.21.11**.
+2. Go to Multiplayer → **Direct Connection** → `127.0.0.1:25565` (the kit's `--mc-port`, default 25565), playing as the
+   observer name.
+3. You join as a hidden spectator. To follow an agent, use `/tp <agent>` or `/spectate <agent>`. A teleport to chunks
+   that no agent keeps loaded is refused, so that the observer never generates chunks.
+4. Agent whispers appear to you as `[spy] a -> b: text`. Your own chat is echoed only to you.
+
+**In the browser** (a second terminal, from `mc-capacity-bench/`).
+
+```bash
+python3 viewer/serve.py --root research/optimization/overnight/runs/<id>
+open http://127.0.0.1:8765
+```
+
+The running cell is marked LIVE and followed automatically. It shows the map, agents, events, chat and whispers,
+and one lane per agent with its latest decisions. Reload the page to see new cells in the picker.
+
+**Stopping.**
+- `touch runs/<id>/STOP` stops after the current cell.
+- Ctrl-C once ends the current cell cleanly. That cell runs again on resume.
+
+## 8. Resume, batch by batch
+
+```bash
+./run_all.sh --plan campaign --resume runs/<id>
+```
+
+- Each session is a new batch, with one frozen tree and one Paper copy for the whole campaign.
+- Done cells are skipped. A cell whose kit was killed is set aside (never deleted) and runs again from a fresh pool
+  copy. Blocks skipped by the budget run on a later resume, if the budget allows.
+- The ledger is `runs/<id>/campaign_ledger.jsonl` (append-only).
+- After a crash or a Mac restart, resume the same way.
+- Read `campaign_summary.md` after each batch (about 5 worlds, as suggested in `research/ARCHITECTURE.md` 2.6) before
+  starting the next.
+
+## 9. After the run
+
+- **Replay** the whole campaign in the viewer (step 7). The first open of a cell builds its `viewer_cache/` in a few
+  seconds.
+- **Summary.** `runs/<id>/campaign_summary.md` / `.json` gives, per cell, the status, stop reason, decisions, $, wall
+  time and attempts, plus total spend. Also check `kit_log.txt` for warnings and the ledger.
+- **`comparison.md`** is written by the kit's `--plan api` trials, such as the examples A/B test (`analyze.py`), not
+  by a campaign. Outcome analysis of campaign cells waits for the study design's primary outcomes.
+- **Per cell** (`runs/<id>/worlds/<world>__<condition>/`):
+  - `run_meta.json` (conditions, `condition_id`, seed checks, stop record);
+  - `recorder/events.jsonl` and `map_tiles.jsonl`;
+  - `mindcraft/agent_NN.jsonl` (formats in `recorder/INTERFACES.md`);
+  - the console logs, `world_final/` and `bots/`.
+- **Logs** stay plain JSONL. Compression is opt-in: pass `--gzip-logs keep` (adds a `.gz` next to each log) or
+  `--gzip-logs replace` (removes the original once its `.gz` reads back identical) to a campaign run or resume. It
+  compresses each cell after the cell's key scan. The viewer reads both forms.
+- **3D replay** (Flashback) needs a working server-plugin build first. The decision is pending
+  (`recorder/third_party/flashback/`).
+
+---
+
+## Appendix. Legacy: local-model capacity benchmark (LM Studio, 2026-11-08 to 2026-11-25)
+
+Kept as the record of how the first phase was set up and run: Stage A/B on Qwen3.6 and Andy-4.2 through LM Studio.
+None of it is needed for a Haiku campaign. Some pieces from Phase 2 are still shared: Java 21 (step 1), the Python
+env (step 3), the agent profiles (step 5), and the Paper jar and server files (steps 6-8). The kit builds the Haiku
+profiles from `profiles/qwen36`. Dated measurements are as they were on that date.
+
+Work through these in order. Steps marked **[you]** need you (a decision, a GUI click, or approving a download). Everything else is a command that Claude Code can run once you say go. Progress is marked ✅ below.
+
+Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python 3.13, uv installed. **Only 63 GB of disk was free** (about 9 GB on 2026-11-27). LM Studio was not installed yet (step 2 below). `/usr/bin/java` is an old x86 Java 8 that won't run; Homebrew's Java 27 is installed and works.
+
+---
+
+### Phase 0: Decisions [you]
 
 | # | Decision | Default in the config | Notes |
 |---|---|---|---|
@@ -18,7 +197,7 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 | D6 | **World seed** | `8675309` (placeholder) | You can change it in `bench.config.json` before step 8. Check in the smoke test that spawn isn't in an ocean. |
 | D7 | **Keep-alive.** Mindcraft stops a bot's self-prompting after 3 replies without a command. | on: restarts it after 10 s idle, and each restart is logged | Keeps the load steady. Restart counts appear in the summary. |
 
-## Phase 1: Machine prep [you, every run day]
+### Phase 1: Machine prep [you, every run day]
 
 1. **Restart the Mac** right before the real runs. macOS rarely gives swap back, and the smoke test started with ~9–10 GB already in swap from earlier use. Then plug in power, quit heavy apps (Dia/browsers with many tabs, Docker, other LLM apps), keep the lid open. `python setup/preflight.py` warns if swap is above 1 GB.
 2. **After the restart**, bring LM Studio back (all CLI):
@@ -32,14 +211,14 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 3. The scripts start `caffeinate -i` on their own. If you run anything by hand, wrap it in `caffeinate -i …`.
 4. Turn off automatic macOS updates and restarts for the run window.
 
-## Phase 2: Installs (each download needs your OK)
+### Phase 2: Installs (each download needs your OK)
 
 | Step | What | Size | Command / action |
 |---|---|---|---|
 | 1 | Java 21 (optional, D4) ✅ 21.0.13 | ~200 MB | `brew install openjdk@21` (the scripts find it at `/opt/homebrew/opt/openjdk@21`) |
 | 2 | **LM Studio** app [you] ✅ done | ~0.6 GB | Use **LM Studio** from `https://lmstudio.ai/download/latest/darwin/arm64`, not "Bionic" (a separate agent app). Open it once. Installed: 0.4.28, MLX engine 1.14.0, llama.cpp 2.71.0, nomic embedding model already present. `lms bootstrap` is optional because the scripts call `~/.lmstudio/bin/lms` directly. |
 | 3 | Python env ✅ | ~10 MB | `cd mc-capacity-bench && uv venv .venv && uv pip install -r requirements.txt && source .venv/bin/activate` |
-| 4 | Mindcraft-CE plus logging patch ✅ | ~55 MB clone, plus a few hundred MB for `npm ci` | `bash setup/install_mindcraft.sh` (pins commit `0cbe67b`, applies `mindcraft_patch/bench_hooks.patch`, runs `npm ci`) |
+| 4 | Mindcraft-CE plus logging patch ✅ | ~55 MB clone, plus a few hundred MB for `npm ci` | `bash setup/install_mindcraft.sh` (pins commit `0cbe67b`, applies `mindcraft_patch/bench_hooks.patch`, runs `npm ci`). Since 2026-11-27 this no longer rebuilds the tree used in runs: that is the local branch `experiment-haiku` in `mindcraft-ce/`. |
 | 5 | Agent profiles ✅ | — | `python setup/gen_profiles.py` → `profiles/{qwen36,andy42}/agent_01..10.json` |
 | 6 | Paper 1.21.11 jar ✅ | 55 MB | `python setup/prepare_server.py --download` (checks the sha256) |
 | 7 | EULA plus server.properties [you: D5] ✅ accepted 2026-11-08 | — | `python setup/prepare_server.py --accept-eula --write-config` |
@@ -51,7 +230,7 @@ Machine checked on 2026-11-08: M1 Max, 64 GB RAM, macOS 27, Node 22.16.0, Python
 
 Then run `python setup/preflight.py`. It's read-only. Everything except "model loaded" and "templates" should show ✓.
 
-## Phase 3: LM Studio configuration, once per model (all CLI)
+### Phase 3: LM Studio configuration, once per model (all CLI)
 
 1. `lms server start`. Keep **"Serve on Local Network" off** so the server stays on localhost.
 2. Load **one** model at a time with the identifier the scripts expect. `--parallel 10` sets "Max Concurrent Predictions" (default 4); `lms` 0.4.28 has this flag:
@@ -71,7 +250,7 @@ Then run `python setup/preflight.py`. It's read-only. Everything except "model l
 - **Qwen prompt order** (`models.qwen36.prompt_order: static_first`; `gen_profiles.py` writes a `conversing` override into the Qwen profiles). Same prompt text, but the ~2k-token command docs come before the stats that change on every call, so LM Studio reuses each bot's previous prompt up to there. 10 agents' prompts at once: 32 s → 14 s (fp16); one bot's next prompt ~3 s → ~1 s. Andy keeps Mindcraft's default order: its llama.cpp engine can't reuse part of a prompt for this model type, and Andy was fine-tuned on the default layout. Qwen templates were recaptured with the new order (old ones moved to `stage_a/templates_archive/`).
 - **Cancel replies Mindcraft will throw away** (in `bench_hooks.patch`). When a newer message arrives while the model is still thinking, Mindcraft always discards the old reply; now it also cancels that request, so LM Studio stops generating it. Logged as `llm_call` with `aborted: true` and `response_discarded` with `when: aborted_in_flight`. The summary reports these in `aborted_in_flight` and doesn't count them as LLM errors.
 
-## Phase 4: Smoke test (about 30 min, needed before the long runs) ✅ done 2026-11-08
+### Phase 4: Smoke test (about 30 min, needed before the long runs) ✅ done 2026-11-08
 
 Results:
 - **qwen36 capture** (1 bot, 5 min): spawn on land near (11, 64, 83); 16 decisions (~190/h), p50 11 s, 23–917 thinking tokens per decision; 2 memory-summary calls took ~70 s each (thinking on; Stage A does not simulate these). TPS 19.6–20.0. 5 templates captured.
@@ -91,7 +270,7 @@ Run these with only Qwen loaded:
 4. `python analysis/summarize.py`. Runs labelled smoke or capture are left out, so this only confirms the script works.
 5. Swap to Andy (Phase 3 for `andy42`) and repeat step 2 with `--model andy42`.
 
-## Phase 5: The real runs (about 7 h, mostly unattended)
+### Phase 5: The real runs (about 7 h, mostly unattended)
 
 | Order | Command | Wall time |
 |---|---|---|
@@ -105,7 +284,7 @@ Run these with only Qwen loaded:
 
 Start the B runs before bed. Each run keeps its own folder and is never overwritten. The final world and the bots' memory get **moved** into the run folder. Nothing is deleted.
 
-## Phase 6: New setup on by default (2026-11-25, QUESTIONS.md Part 1)
+### Phase 6: New setup on by default (2026-11-25, QUESTIONS.md Part 1)
 
 `bench.config.json` → `mindcraft.settings_overrides` now has:
 - `"extended_commands": true` (Q1). Every run uses the new setup: Tier 1 commands with the compact docs, neutral persona
@@ -149,7 +328,7 @@ Before the next runs:
 
 ---
 
-## Where the spec and current reality differ
+### Where the spec and current reality differ
 
 1. **spark is bundled with Paper 1.21+**, so there's no plugin to install. TPS/MSPT come from `spark tps` on the console, with Paper's `tps`/`mspt` as a fallback.
 2. **There's no MLX 8-bit build of Andy-4.2** (the base is Qwen3.5-9B). The Q8_0 GGUF runs on the llama.cpp engine instead (D2).
@@ -159,6 +338,8 @@ Before the next runs:
 6. Changes beyond the spec: `spawn-protection=0`, so non-op bots can build near spawn, and `connection-throttle: -1`, so 10 bots can log in back to back from localhost.
 7. Andy's model card recommends a 32k context and an 8-bit KV cache. Both models are kept at **16k** context and default KV cache so they can be compared directly.
 
-## What the Mindcraft patch logs (`results/raw/stageB/<run>/mindcraft/<agent>.jsonl`)
+### What the Mindcraft patch logs (`results/raw/stageB/<run>/mindcraft/<agent>.jsonl`)
+
+The 2026-11-27 additions for campaigns (decision arguments and reply text, chat text, `message_sent`, `world_event`, `state`, deaths, `observer_seen`) are in `recorder/INTERFACES.md` section 6.
 
 `llm_call` (purpose, latency, prompt/output/reasoning tokens, finish reason) · `decision` (did the reply contain a valid command) · `command_result` · `action_start`/`action_end` (command vs. mode, success, interrupted, timed out, output text) · `mode_activation` (unstuck = stuck event) · `self_prompt_start/stopped/restart` · `clean_kill` · `agent_process_exit/restart` · `response_discarded` (Mindcraft threw away a reply because a newer message arrived mid-generation, or retries ran out) · `response_retry` (model hallucinated another bot's message). It does nothing unless `BENCH_LOG_DIR` is set, and a logging error can't crash a bot.

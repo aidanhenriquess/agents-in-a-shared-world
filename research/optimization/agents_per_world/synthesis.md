@@ -494,5 +494,5 @@ Local files:
 - `mc-capacity-bench/results/summary.md` (Stage B and C tables)
 - `mc-capacity-bench/bench.config.json` (`max_agents` 10, `max_concurrent_predictions` 10, Xmx 4G, `max-players` 20, seed 8675309)
 - `research/optimization/agents_per_world/capacity-stats_files/model.py` (throughput interpolation, reused here)
-- `research/optimization/latency.md` (GPU saturation and memory-summary load at K = 10)
+- `research/optimization/latency.md` (removed 2026-11-27; see git history, commit d5c4e2f) (GPU saturation and memory-summary load at K = 10)
 - `research/optimization/projects.md` (fix #7, merging chat bursts)

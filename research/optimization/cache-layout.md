@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** this layout is now the chosen setting (effort high with `state_after_history`; `../function_catalog/DECISIONS.md`). Current kit docs: `overnight/README.md`. The body below is unchanged.
+
 # cache-layout: a cache-friendly prompt layout for the Anthropic (Claude Haiku 5.5) path
 
 Agent `cache-layout`, 2026-11-26. No request went to api.anthropic.com or to LM Studio (127.0.0.1:1234): every request

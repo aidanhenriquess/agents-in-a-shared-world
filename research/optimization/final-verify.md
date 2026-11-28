@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # final-verify: independent check before the overnight local-model runs
 
 Agent `final-verify`, 2026-11-24, 07:51 to 08:35. REPO was not edited, and its git state is the same as at the start

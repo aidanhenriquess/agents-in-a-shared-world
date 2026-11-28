@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** `claude.js` has changed since (prompt layout, 90 s timeout with 3 retries). Current docs: `../ARCHITECTURE.md` section 1.4 and `overnight/README.md` section "API (Haiku 5.5)". The body below is unchanged.
+
 # claude-api: `src/models/claude.js` updated for the current Claude API
 
 Scope: only `mindcraft-ce/src/models/claude.js` (rewritten) and a new test file `mindcraft-ce/tests/ext_claude.test.js`. No profile, setting or other source file changed. The original file is backed up at `<SCRATCH>/opt/claude-api/claude.js.orig`.

@@ -34,3 +34,6 @@ server.properties
 node_modules/
 # tools/scrub_paths.py undo manifests hold the original absolute paths
 *.scrub-manifest.json
+
+# viewer indexes (rebuilt from the run files)
+viewer_cache/

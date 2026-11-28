@@ -1,5 +1,42 @@
 # Current build and launch readiness (2026-11-27)
 
+## Update 2026-11-27 (evening)
+
+Most of Part 2 was built after this review was written earlier the same day. The original text below this section is
+unchanged; read it with this list in mind.
+
+**Done:**
+
+| Part 2 item | Now |
+|---|---|
+| 2.2 item 1, Q64: recorder | McRec (`recorder/`), a Paper plugin instead of CoreProtect. It records block, container (with diffs), item and gift, damage, death, chat and whisper events, each attributed to the player who caused it, plus positions at 4 Hz, mobs and map tiles. The formats are frozen in `recorder/INTERFACES.md`. |
+| 2.2 item 1: agent logging | Mindcraft commit `2ea5a89` logs decision arguments and reply text, chat text, `message_sent`, `world_event` (the EventLog, now written to the JSONL), `state`, deaths and respawns, and an `observer_seen` canary. |
+| 2.2 item 3: runner | `stage_w/run_world.py` runs one cell and stops when every agent has N decisions, with status `ok`. Before anyone joins, McRec applies the border, ring spawn, difficulty and gamerules. The seed is checked three ways and recorded. The kit's `--plan campaign` adds one frozen tree, a ledger, `--resume`, a budget across batches, conditions rotated per world, and a smoke cell. |
+| 2.2 item 3, Q39 (in part): world pool | `setup/make_world_pool.py` gives every world a new, screened random seed. |
+| 3.1, Q56: private chat | Fixed with `chat_ingame: false` (the kit refuses `true`). Only `!sendMessage` reaches chat, whispers are private, and one persona line tells the agents. |
+| 2.2 item 4: timeouts | Requests time out at 90 s with 3 retries (`timeout_ms`, `max_retries`). The machine-wide summary gate is off for API runs (`summary_max_in_flight: 0`). |
+| 2.2 items 3, 5, 6: kit fixes | The default model is `haiku55_high_cache_noex` (effort high, not medium). `cost_prior` is the measured cost, about $0.19 per agent-hour. The embedding dependency is gone: the default entry has no embedding model, so runs don't use LM Studio. |
+| Viewer | `viewer/`: browser replay and live view (`python3 viewer/serve.py --root <campaign out>`). A hidden spectator observer, set by name, can also watch in game, with whispers mirrored as `[spy]` lines. |
+| 2.2 item 7: code saved | The Mindcraft changes are committed on the local-only branch `experiment-haiku` (`f8baa26`, `f442eec`, `2ea5a89`). The bench repo is pushed to the private GitHub repo on branch `experiment-haiku`. |
+| 2.2 item 8: docs | The root README, `PRE_RUN_CHECKLIST.md` (now the run-day checklist for a Haiku campaign) and the kit README describe the Haiku campaign. The LM Studio material is kept, marked as legacy. |
+| Q62: thinking summaries | Decided: not recorded for now. |
+
+**Still open:**
+1. **Study design (Q63).** You are writing it. It also settles the run design (Q33, Q34, Q47), the rest of Q39
+   (spawn layout, border, seed pairing across conditions) and the 2.1 item 3 questions about what agents see or can do.
+2. **Examples test.** No examples (`haiku55_high_cache_noex`) vs a fixed pair (`haiku55_high_cache_fixedex`). It waits
+   for AC power. If the fixed pair wins, change the campaign file's `"model"`.
+3. **Flashback 3D replay.** Not installed, because no usable official build exists
+   (`recorder/third_party/flashback/SOURCE.md`). A decision is pending.
+4. **Public-release decisions** (`research/PUBLIC_RELEASE.md`): the licence, the git history and author email, and how
+   to include the Mindcraft changes.
+5. **Pilot world** (2.6 step 2) at the final config, after items 1 and 2.
+
+Not re-checked in this update: the 2.3 small fixes, the 2.4 neutrality leftovers, and the `node_modules` freeze in 2.2
+item 7. Disk is down to about 9 GB free (2.5 says 17 GB).
+
+---
+
 How the build works today, and what to decide, build and check before the full run. Paths are relative to `mc-capacity-bench/`. "Kit" means `research/optimization/overnight/`. Decisions are in `research/function_catalog/DECISIONS.md`; open questions (Qn) are in `QUESTIONS.md`.
 
 **Summary.** The agent side is in good shape. The model, effort and prompt layout are settled: Claude Haiku 5.5, effort high, `state_after_history`. The new setup is built and tested (661 tests). API runs work end to end with cost guards and key scans. Three things are missing before data from a real run would be usable:

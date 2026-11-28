@@ -1,5 +1,5 @@
 {
-  "_comment": "OPTIONAL variants. None of these run unless named with --variants. They come from the LM Studio / request recommendations in research/optimization/latency.md and requests.md. Compare each against the same night's matching baseline step (B-andy42-K10-on, L-andy42 probe C, or sim C k10). Only andy42 (llama.cpp) has engine settings worth trying; for qwen36 (MLX) the findings say keep the bench load (parallel 10).",
+  "_comment": "OPTIONAL variants. None of these run unless named with --variants. They come from the LM Studio / request recommendations in research/optimization/latency.md (removed 2026-11-27; see git history, commit d5c4e2f) and requests.md. Compare each against the same night's matching baseline step (B-andy42-K10-on, L-andy42 probe C, or sim C k10). Only andy42 (llama.cpp) has engine settings worth trying; for qwen36 (MLX) the findings say keep the bench load (parallel 10).",
 
   "lmstudio": {
     "andy42_flash_attention": {
@@ -9,7 +9,7 @@
       "runs": [["stageB", 10, "on"], ["probe"]],
       "what": "Load Andy with flash attention on (LM Studio's llama.cpp default is off). Live trial at K10 with extended_commands on, plus the prefill probe.",
       "why": "Andy is prefill-bound: about 48% of its GPU time at K10 is prompt processing, and llama.cpp reuses none of the prompt.",
-      "source": "latency.md F10; requests.md 'Recommendations for the overnight runs' item 2",
+      "source": "latency.md F10 (removed 2026-11-27; see git history, commit d5c4e2f); requests.md 'Recommendations for the overnight runs' item 2",
       "how": "lms load has no flash-attention flag (checked in lms 0.4.28), so this variant loads through LM Studio's REST endpoint POST /api/v1/models/load. That endpoint takes no identifier, so the instance gets LM Studio's default name (e.g. 'andy-4.2'); the kit writes that name into copies of the profiles for this step only. Validated against the mock only."
     },
     "andy42_fa_batch2048": {
@@ -19,7 +19,7 @@
       "runs": [["stageB", 10, "on"], ["probe"]],
       "what": "Flash attention plus a larger physical batch (LM Studio default 512) at eval batch 2048.",
       "why": "Larger prompt batches should raise prefill speed for a prefill-bound model.",
-      "source": "latency.md F10 ('try larger evalBatchSize/physicalBatchSize'); requests.md recommendation 2",
+      "source": "latency.md F10 (removed 2026-11-27; see git history, commit d5c4e2f) ('try larger evalBatchSize/physicalBatchSize'); requests.md recommendation 2",
       "how": "Same REST load as andy42_flash_attention. Validated against the mock only."
     },
     "andy42_spec_draft": {
@@ -29,7 +29,7 @@
       "runs": [["stageB", 3, "on"]],
       "what": "Speculative decoding with a small same-vocabulary draft model, K3 only.",
       "why": "Only worth one test at K <= 3: at K10 the GPU is already busy, so the expected gain is small or negative.",
-      "source": "latency.md F10; requests.md recommendation 4",
+      "source": "latency.md F10 (removed 2026-11-27; see git history, commit d5c4e2f); requests.md recommendation 4",
       "how": "Needs a draft model you download first (none is on this Mac now); pass its lms key with --draft-model. Uses lms load --speculative-draft-simple --speculative-draft-model (flags present in lms 0.4.28)."
     }
   },
@@ -53,9 +53,9 @@
   },
 
   "not_variants": {
-    "qwen36_parallel": "Keep --parallel 10 for qwen36. With the flag on, summaries are capped at 2 in flight, so more slots should not help (latency.md F9, requests.md recommendation 3).",
+    "qwen36_parallel": "Keep --parallel 10 for qwen36. With the flag on, summaries are capped at 2 in flight, so more slots should not help (latency.md F9 (removed 2026-11-27; see git history, commit d5c4e2f), requests.md recommendation 3).",
     "llm_request_timeout_s": "Keep 1800 s; a shorter limit would cut normal reasoning at K10 (requests.md recommendation 5).",
-    "kv_cache_q8": "llama.cpp KV cache q8_0 for andy42 halves the ~5 GB KV memory but is not a speed setting (latency.md F10). The REST load has no field for it; set it in the LM Studio app if you want to try it.",
+    "kv_cache_q8": "llama.cpp KV cache q8_0 for andy42 halves the ~5 GB KV memory but is not a speed setting (latency.md F10 (removed 2026-11-27; see git history, commit d5c4e2f)). The REST load has no field for it; set it in the LM Studio app if you want to try it.",
     "context_checkpoints": "Already on by default (32 per slot). They can only help andy42 if its prompt order changes (DECISIONS 23, open)."
   }
 }

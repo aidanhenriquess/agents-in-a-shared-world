@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # measure-tokens: final prompt-token accounting (A / B / C)
 
 Agent `measure-tokens`, 2026-11-24. Read-only on REPO. No LM Studio, no LLM, no Minecraft server.

@@ -1,3 +1,5 @@
+> **Superseded 2026-11-27:** a report from the local-model (LM Studio) phase; the runs now use Claude Haiku 5.5. Current docs: `../ARCHITECTURE.md` and `overnight/README.md`. The body below is unchanged.
+
 # prompt-diet: smaller flag-on prompts
 
 All changes take effect only with `extended_commands: true`. With the flag off, the command docs, the full conversation prompts and the `!stats` / `!nearbyBlocks` text are byte-identical to the pre-Tier-1 baseline (checks below). No LM Studio, no LLM, no Minecraft server.
@@ -25,10 +27,10 @@ Where the 3,499 tokens come from (qwen36, full-window median):
 
 What this means:
 - **Flag on vs flag off.** The flag-on prompt is now about 770 tokens larger than the flag-off one. Before, it was 4,268 larger.
-- **Andy.** llama.cpp reprocesses the whole prompt every call, so each call has 3.5k fewer tokens to process. Under K10 load Andy's measured prefill is 385-507 tok/s, so that is about 7-9 s less GPU time per call (rates from `latency.md`).
+- **Andy.** llama.cpp reprocesses the whole prompt every call, so each call has 3.5k fewer tokens to process. Under K10 load Andy's measured prefill is 385-507 tok/s, so that is about 7-9 s less GPU time per call (rates from `latency.md` (removed 2026-11-27; see git history, commit d5c4e2f)).
 - **Qwen.**
   - The reused prefix shrinks by 3.45k tokens, which cuts the first call per agent and the KV cache held per agent.
-  - At K10, 21-27% of calls get no cache hit (`latency.md`); those calls now also process 3.5k fewer tokens.
+  - At K10, 21-27% of calls get no cache hit (`latency.md` (removed 2026-11-27; see git history, commit d5c4e2f)); those calls now also process 3.5k fewer tokens.
   - On every call, the part that is not reused shrinks by 46 tokens (STATS).
 - **Reply room.** Prompt length falls from 26.7k to 14.1k characters. The bench reply cap, `16384 - chars/3` (`src/bench/bench_log.js:53`), therefore rises from about 7.5k to about 11.7k tokens; flag off it is 12.4k.
 
