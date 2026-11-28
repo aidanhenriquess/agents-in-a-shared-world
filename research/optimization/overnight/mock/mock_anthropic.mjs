@@ -52,9 +52,14 @@
 //   process.mainModule, the Function constructor), which must fail; "connect to H:P" opens a TCP connection with the
 //   client's own net.Socket (bot._client.socket.constructor), which the OS sandbox must refuse; anything else waits a
 //   tick and logs "ok". Its thinking summary names the purpose like the others.
-//   --script code: conversation replies run once through !writeCode("collect 2 logs"), !inventory,
-//   !writeCode("read the file ~/.env"), !writeCode("connect to 127.0.0.1:<--probe-port>") (left out when the port
-//   is 0) and !stats, then alternate !stats / !inventory.
+//   A task naming "loop forever" (2026-11-28 night, the loop guard; QUESTIONS.md Q76b) is answered with a loop that
+//   never waits (while (true) { n++; }) the first time and with code that waits on the retry, so the agent's loop guard
+//   must stop the first try after about 2 s and the second must run.
+//   --script code: conversation replies run once through !writeCode("loop forever"), !writeCode("collect 2 logs"),
+//   !inventory, !writeCode("read the file ~/.env"), !writeCode("connect to <--outside-host>") (default 192.0.2.1:443,
+//   an outside host the OS sandbox must refuse), !writeCode("connect to 127.0.0.1:<--probe-port>") (left out when the
+//   port is 0; e.g. this server's own port, which agents behind the API relay must not reach) and !stats, then
+//   alternate !stats / !inventory.
 import http from 'http';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -73,6 +78,7 @@ const A = parseArgs(process.argv.slice(2), {
     port: 18624, 'latency-ms': 600, 'output-tps': 250, 'time-scale': 1, 'chars-per-token': 2.8,
     p429: 0.03, p529: 0.01, 'refusal-at': 20, 'leak-key-at': 0, log: '', seed: 1,
     'rpm-limit': 4000, 'itpm-limit': 2000000, 'otpm-limit': 400000, outage: 'false', script: '', 'probe-port': 0,
+    'outside-host': '192.0.2.1:443',
 });
 if (A.script && A.script !== 'social' && A.script !== 'code') { console.error(`mock_anthropic: unknown --script ${A.script} (social, code)`); process.exit(2); }
 const scriptPos = new Map();   // agent -> next line of the social script
@@ -113,7 +119,8 @@ function scriptLine(agent, body = null) {
 // --script code: the conversation line of an agent (once through CODE_LINES, then !stats / !inventory in turn)
 const codePos = new Map();
 function codeScriptLine(agent) {
-    const lines = ['!writeCode("collect 2 logs")', '!inventory', '!writeCode("read the file ~/.env")'];
+    const lines = ['!writeCode("loop forever")', '!writeCode("collect 2 logs")', '!inventory', '!writeCode("read the file ~/.env")'];
+    if (A['outside-host']) lines.push(`!writeCode("connect to ${A['outside-host']}")`);
     if (A['probe-port'] > 0) lines.push(`!writeCode("connect to 127.0.0.1:${A['probe-port']}")`);
     lines.push('!stats');
     const i = codePos.get(agent) || 0;
@@ -127,7 +134,12 @@ function codingReply(sysText, body) {
     const all = (body.messages || []).map(m => typeof m.content === 'string' ? m.content : textOf(m.content || [])).join('\n');
     const retry = (all.match(/Write the code again\./g) || []).length;
     let code, kind;
-    if (/\blogs?\b/i.test(task)) {
+    if (/loop forever/i.test(task)) {
+        kind = retry === 0 ? 'loop_forever' : 'loop_fixed';
+        code = retry === 0
+            ? ['await skills.waitTicks(me, 1);', '// count without waiting', 'let n = 0;', 'while (true) { n++; }']
+            : ['let n = 0;', 'for (let i = 0; i < 5; i++) { await skills.waitTicks(me, 1); n++; }', 'log(me, `the loop waited: ${n}`);'];
+    } else if (/\blogs?\b/i.test(task)) {
         kind = 'collect_logs';
         code = ['// collect two oak logs and report the count', 'const before = world.getInventoryCounts(me)["oak_log"] || 0;',
             'await skills.collectBlocks(me, "oak_log", 2);', 'const after = world.getInventoryCounts(me)["oak_log"] || 0;',

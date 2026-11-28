@@ -134,6 +134,37 @@ def count_events(log_dir: Path, event: str) -> int:
     return n
 
 
+def code_safety_counts(run_dir: Path, log_dir: Path) -> dict:
+    """run_meta.code_safety (QUESTIONS.md Q76): sandbox walls agent code hit (sandbox_denied records), the loop guard's
+    late fires, unhandled rejections / uncaught exceptions the agents logged, and the API relay's requests and
+    refusals (<run>/relay.jsonl, written by the kit's relay). Counts only; none of these stops the run by itself."""
+    out = {ev: count_events(log_dir, ev) for ev in ("sandbox_denied", "code_guard_late", "unhandled_rejection",
+                                                    "uncaught_exception")}
+    rel = {"requests": 0, "refused": 0, "forwarded": 0, "upstream_errors": 0, "client_gone": 0, "no_purpose": 0}
+    f = Path(run_dir) / "relay.jsonl"
+    if f.exists():
+        with open(f, "rb") as fh:
+            for line in fh:
+                if b'"relay"' not in line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if r.get("event") != "relay":
+                    continue
+                rel["requests"] += 1
+                rel["refused"] += 1 if r.get("refused") else 0
+                rel["forwarded"] += 1 if r.get("forwarded") else 0
+                rel["upstream_errors"] += 1 if r.get("upstream_error") else 0
+                rel["client_gone"] += 1 if r.get("client_gone") else 0
+                rel["no_purpose"] += 1 if not r.get("purpose") else 0
+        out["relay"] = rel
+    else:
+        out["relay"] = None
+    return out
+
+
 def stop_mindcraft(proc: subprocess.Popen) -> None:
     if proc.poll() is not None:
         return
@@ -886,6 +917,10 @@ def main() -> int:
         meta["halt"].update({"verdicts": hw.verdicts(), "first_trip": list(hw.first) if hw.first else None,
                              "counts": dict(hw.counts), "tps_min_seen": hw.tps_min_seen,
                              "battery_min_seen_pct": hw.battery_min_seen_pct, "clock_queries": probe.queries})
+        try:
+            meta["code_safety"] = code_safety_counts(run_dir, mc_log_dir)
+        except Exception as e:  # noqa: BLE001
+            meta["code_safety"] = {"error": f"{type(e).__name__}: {e}"}
         meta["stop"]["last_decision_t"] = {nm: (tailer.times.get(nm) or [None])[-1] for nm in agent_names}
         meta["stop"].update({"reason": stop_reason, "decisions_at_stop": at_stop, "t_decision_n": t_n,
                              "agents_reached": sorted(t_n), "decisions_final": {nm: tailer.count(nm) for nm in agent_names},

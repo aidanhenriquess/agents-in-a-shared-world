@@ -54,6 +54,17 @@
    running worlds' reservations leave no room; records without the home folder (configs, state.json, kit_step, logs,
    the resume command); the capacity dry run (cost estimate, stop rules; nothing created) and a ramp step's metrics
    and verdict from fake run folders.
+15. The API relay (api_relay.py; QUESTIONS.md Q76a, 2026-11-28 night) against a fake upstream on loopback (no network,
+   no real key): a good request is forwarded unchanged with the real key (never the agent's token or purpose header) and
+   its response and headers come back; an upstream 429 keeps retry-after; an unknown token, the real key used as a
+   token, another model, another path (count_tokens, models, files, a query string), max_tokens over 16000, stream,
+   tools, MCP servers, image / document URLs and a service tier are refused (relay_refused) and never reach the
+   upstream; a token sent straight to the API is rejected there; a dead upstream gives a 502; the relay log has agent,
+   purpose, status, usage and latency and never the key, a token or a body; api_kit prices the relay's usage
+   (run_usd = the larger of llm_call and relay) and counts sandbox walls (agent sandbox_denied records + relay
+   refusals); bench_wrappers' shim starts the relay at the Mindcraft start and gives Mindcraft only the dummy key, the
+   relay URL and the agents' tokens, and refuses a tree with keys.json or a profile with the key; guard_mock refuses a
+   mock profile with a model url (it would bypass the relay).
 """
 from __future__ import annotations
 
@@ -348,8 +359,9 @@ def test_api() -> None:
                                mock_anthropic="http://127.0.0.1:18998"))
         dm = mk.api_profiles_dir("haiku55", "claude-haiku-5-5") / "haiku55"
         pm = json.loads((dm / "agent_03.json").read_text())
-        check(pm["model"].get("url") == "http://127.0.0.1:18998" and pm["embedding"]["url"] == "http://127.0.0.1:18999/v1",
-              f"mock API profiles point at the fake servers {pm['model']} {pm['embedding']}")
+        check("url" not in pm["model"] and pm["embedding"]["url"] == "http://127.0.0.1:18999/v1",
+              f"mock API profiles: no model url (every request goes through the relay, whose upstream is the fake "
+              f"server); the embedding url is the mock LM Studio {pm['model']} {pm['embedding']}")
         for bad_url in ("https://api.anthropic.com", "http://10.0.0.5:8080"):
             r = subprocess.run([sys.executable, str(HERE / "overnight.py"), "--dry-run", "--plan", "api", "--mock",
                                 "http://127.0.0.1:18999/v1", "--mock-anthropic", bad_url], capture_output=True, text=True)
@@ -917,8 +929,8 @@ def test_no_embedding() -> None:
                                mock_anthropic="http://127.0.0.1:18998"))
         pm = json.loads((mk.api_profiles_dir("haiku55_high_cache_fixedex", ident) / "haiku55_high_cache_fixedex"
                          / "agent_02.json").read_text())
-        check("embedding" not in pm and pm["model"].get("url") == "http://127.0.0.1:18998",
-              "mock profiles: fake API url, no embedding block")
+        check("embedding" not in pm and "url" not in pm["model"],
+              "mock profiles: no model url (the relay), no embedding block")
 
         # run_stage_b's preflight through bench_wrappers (dry run): LM Studio's URL is a listener that counts connections,
         # the lms CLI a stand-in that records its calls. The noex step must reach neither; haiku55_high_cache does.
@@ -1591,6 +1603,251 @@ def test_parallel_kit() -> None:
               "capacity_summary.md: the table and the recommended number of worlds")
 
 
+def test_relay() -> None:
+    print("\n15. the API relay (api_relay.py, Q76a): fake upstream on loopback, no network")
+    import http.client
+    import http.server
+    import threading
+    import api_kit as K
+    import api_relay as R
+    import bench_wrappers as W
+    key = "sk-ant-FAKE-relay-" + "7" * 24
+    seen: list[dict] = []
+
+    class Up(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):  # noqa: ANN002
+            return
+
+        def _send(self, status, obj, extra=()):
+            body = json.dumps(obj).encode()
+            self.send_response(status)
+            self.send_header("content-type", "application/json")
+            for k, v in extra:
+                self.send_header(k, v)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):  # noqa: N802
+            raw = self.rfile.read(int(self.headers.get("content-length") or 0))
+            hdr = {k.lower(): v for k, v in self.headers.items()}
+            body = json.loads(raw or b"{}")
+            seen.append({"path": self.path, "headers": hdr, "body": body})
+            if hdr.get("x-api-key") != key:
+                return self._send(401, {"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}})
+            if "please 429" in json.dumps(body):
+                return self._send(429, {"type": "error", "error": {"type": "rate_limit_error", "message": "slow down"}},
+                                  [("retry-after", "7"), ("x-should-retry", "true"), ("request-id", "req_up_429")])
+            self._send(200, {"id": "msg_x", "type": "message", "role": "assistant", "model": body.get("model"),
+                             "content": [{"type": "text", "text": "hi"}], "stop_reason": "end_turn",
+                             "usage": {"input_tokens": 100, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 50,
+                                       "output_tokens": 20, "output_tokens_details": {"thinking_tokens": 5}}},
+                       [("request-id", "req_up_1"), ("anthropic-ratelimit-tokens-remaining", "999")])
+
+    up = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Up)
+    up.daemon_threads = True
+    threading.Thread(target=up.serve_forever, daemon=True).start()
+    upstream = f"http://127.0.0.1:{up.server_address[1]}"
+
+    def call(port, token, body, path="/v1/messages", method="POST", headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+        raw = json.dumps(body).encode() if body is not None else b""
+        h = {"content-type": "application/json", "anthropic-version": "2023-06-01", **(headers or {})}
+        if token:
+            h["x-api-key"] = token
+        c.request(method, path, body=raw, headers=h)
+        r = c.getresponse()
+        data = r.read()
+        hd = {k.lower(): v for k, v in r.getheaders()}
+        c.close()
+        try:
+            j = json.loads(data)
+        except ValueError:
+            j = None
+        return r.status, hd, j
+
+    good = {"model": "claude-haiku-5-5", "max_tokens": 16000,
+            "system": [{"type": "text", "text": "sys", "cache_control": {"type": "ephemeral"}}],
+            "messages": [{"role": "user", "content": [{"type": "text", "text": "hello there"}]},
+                         {"role": "system", "content": "state"}],
+            "thinking": {"type": "adaptive", "display": "summarized"}, "output_config": {"effort": "high"}}
+    api_models = K.load_api_models()
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        rd = td / "run"
+        relay = R.Relay(key, "claude-haiku-5-5", ["Emily", "Kenji"], rd / "relay.jsonl", upstream=upstream)
+        url = relay.start()
+        port = int(url.rsplit(":", 1)[1])
+        tE = relay.tokens["Emily"]
+        check(url.startswith("http://127.0.0.1:") and sorted(relay.tokens) == ["Emily", "Kenji"]
+              and tE != relay.tokens["Kenji"] and re.match(r"^sk-ant-relay-[0-9a-f]{40}$", tE) is not None,
+              "relay: listens on 127.0.0.1 only, one random token per agent")
+        st, hd, j = call(port, tE, good, headers={"x-bench-purpose": "conversation", "anthropic-beta": "some-beta-2026",
+                                                   "x-stainless-retry-count": "0"})
+        uh = seen[-1]["headers"] if seen else {}
+        check(st == 200 and (j or {}).get("content", [{}])[0].get("text") == "hi" and hd.get("request-id") == "req_up_1"
+              and hd.get("anthropic-ratelimit-tokens-remaining") == "999" and uh.get("x-api-key") == key
+              and uh.get("anthropic-version") == "2023-06-01" and uh.get("anthropic-beta") == "some-beta-2026"
+              and uh.get("x-stainless-retry-count") == "0" and "x-bench-purpose" not in uh
+              and tE not in json.dumps(uh) and seen[-1]["body"] == good and seen[-1]["path"] == "/v1/messages",
+              "relay: a good request reaches the upstream unchanged with the real key (not the token or the purpose "
+              "header; anthropic-version / -beta and the SDK headers pass); the response and its headers come back")
+        st, hd, j = call(port, tE, {**good, "messages": [{"role": "user", "content": "please 429"}]})
+        check(st == 429 and hd.get("retry-after") == "7" and hd.get("x-should-retry") == "true"
+              and (j or {}).get("error", {}).get("type") == "rate_limit_error",
+              "relay: an upstream error status comes back unchanged with retry-after (the SDK retries as before)")
+        n_up = len(seen)
+        doc_url = {"type": "document", "source": {"type": "url", "url": "https://example.org/a.pdf"}}
+        cases = [
+            ("unknown token", "sk-ant-relay-" + "0" * 40, good, "/v1/messages", "POST", 401),
+            ("no token", None, good, "/v1/messages", "POST", 401),
+            ("the real key used as a token", key, good, "/v1/messages", "POST", 401),
+            ("another model", tE, {**good, "model": "claude-opus-5-5"}, "/v1/messages", "POST", 403),
+            ("count_tokens", tE, good, "/v1/messages/count_tokens", "POST", 403),
+            ("models list", tE, None, "/v1/models", "GET", 403),
+            ("a query string", tE, good, "/v1/messages?beta=true", "POST", 403),
+            ("files", tE, good, "/v1/files", "POST", 403),
+            ("max_tokens 16001", tE, {**good, "max_tokens": 16001}, "/v1/messages", "POST", 403),
+            ("stream", tE, {**good, "stream": True}, "/v1/messages", "POST", 403),
+            ("a web fetch tool", tE, {**good, "tools": [{"type": "web_fetch_20250910", "name": "web_fetch"}]}, "/v1/messages", "POST", 403),
+            ("MCP servers", tE, {**good, "mcp_servers": [{"type": "url", "url": "https://example.org/mcp", "name": "x"}]}, "/v1/messages", "POST", 403),
+            ("an image by URL", tE, {**good, "messages": [{"role": "user", "content": [{"type": "image", "source": {"type": "url", "url": "https://example.org/x.png"}}]}]}, "/v1/messages", "POST", 403),
+            ("a document by URL", tE, {**good, "messages": [{"role": "user", "content": [doc_url]}]}, "/v1/messages", "POST", 403),
+            ("a service tier", tE, {**good, "service_tier": "priority"}, "/v1/messages", "POST", 403),
+        ]
+        bad = []
+        for what, tok, body, path, method, want in cases:
+            st, hd, j = call(port, tok, body, path, method)
+            if st != want or (j or {}).get("error", {}).get("type") != "relay_refused":
+                bad.append(f"{what}: {st} {j}")
+        check(not bad and len(seen) == n_up,
+              f"relay: {len(cases)} requests refused (relay_refused: an unknown token or the real key 401; another model, "
+              f"another path, max_tokens over 16000, stream, tools, MCP, URL sources, service tier 403); none reached "
+              f"the upstream {bad[:3]}")
+        st, hd, j = call(up.server_address[1], tE, good)
+        check(st == 401 and (j or {}).get("error", {}).get("type") == "authentication_error",
+              "relay: an agent's token sent straight to the API (the fake upstream) is rejected: it is useless outside the relay")
+        import socket as _so
+        with _so.socket() as so:
+            so.bind(("127.0.0.1", 0))
+            dead = so.getsockname()[1]
+        relay2 = R.Relay(key, "claude-haiku-5-5", ["Emily"], td / "run2" / "relay.jsonl", upstream=f"http://127.0.0.1:{dead}")
+        u2 = relay2.start()
+        st, hd, j = call(int(u2.rsplit(":", 1)[1]), relay2.tokens["Emily"], good)
+        relay2.stop()
+        r2 = [json.loads(x) for x in (td / "run2" / "relay.jsonl").read_text().splitlines()]
+        check(st == 502 and (j or {}).get("error", {}).get("type") == "api_error"
+              and any(x.get("upstream_error") for x in r2 if x["event"] == "relay"),
+              "relay: an upstream it cannot reach gives a 502 api_error (the SDK retries it), logged")
+        try:
+            R.Relay(key, "m", [], td / "x.jsonl", upstream="http://10.0.0.5:80")
+            remote_http = False
+        except ValueError:
+            remote_http = True
+        check(remote_http, "relay: plain http only to a loopback upstream (the mock); the real upstream is https")
+        relay.stop()
+        text = (rd / "relay.jsonl").read_text()
+        recs = [json.loads(x) for x in text.splitlines()]
+        rel = [x for x in recs if x["event"] == "relay"]
+        leaks = [w for w in [key, tE, relay.tokens["Kenji"], "hello there", "please 429", "sys"] if w in text]
+        check(not leaks, f"relay log: never the key, a token or a request body {leaks}")
+        first = rel[0] if rel else {}
+        check(recs[0]["event"] == "relay_start" and recs[0]["agents"] == ["Emily", "Kenji"] and recs[-1]["event"] == "relay_stop"
+              and first.get("agent") == "Emily" and first.get("purpose") == "conversation" and first.get("status") == 200
+              and first.get("usage", {}).get("input_tokens") == 100 and first.get("usage", {}).get("thinking_tokens") == 5
+              and first.get("model") == "claude-haiku-5-5" and first.get("max_tokens") == 16000
+              and isinstance(first.get("latency_s"), float) and first.get("retry_count") == "0"
+              and rel[1].get("status") == 429 and rel[1].get("error_type") == "rate_limit_error" and rel[1].get("purpose") is None
+              and sum(1 for x in rel if x.get("refused")) == len(cases) and recs[-1]["refused"] == len(cases)
+              and [x["agent"] for x in rel[2:5]] == [None, None, None] and rel[5]["agent"] == "Emily",
+              "relay log: relay_start (port, agents), one record per request (agent, purpose, status, usage, latency, "
+              "refusal reason), relay_stop with counts")
+        (rd / "mindcraft").mkdir()
+        price = K.pricing_for("claude-haiku-5-5", api_models)
+        one = K.call_cost_usd({"ok": True, "input_tokens": 100, "cache_read_input_tokens": 1000,
+                               "cache_creation_input_tokens": 50, "completion_tokens": 20}, price)
+        spend = K.run_usd(rd, [], api_models)
+        llm_more = [{"event": "llm_call", "ok": True, "model": "claude-haiku-5-5", "input_tokens": 100000, "completion_tokens": 0}]
+        spend2 = K.run_usd(rd, llm_more, api_models)
+        check(abs(spend["usd_relay"] - one) < 1e-12 and spend["usd"] == spend["usd_relay"] and spend["usd_llm_call"] == 0.0
+              and spend["relay_calls"] == len(rel) and spend2["usd"] == spend2["usd_llm_call"] > one,
+              f"api_kit: the relay's usage is priced (${one:.6f} for the one billed call); the spend is the larger of "
+              f"llm_call and relay")
+        (rd / "mindcraft" / "Emily.jsonl").write_text(json.dumps({"event": "sandbox_denied", "source": "code", "marker": "EPERM"}) + "\n"
+                                                     + json.dumps({"event": "decision"}) + "\n")
+        sd = K.count_sandbox_denied(rd)
+        check(sd["agent_records"] == 1 and sd["relay_refusals"] == len(cases) and sd["total"] == len(cases) + 1
+              and sd["by_agent"].get("Emily") == 1 + len(cases) - 3 and sd["by_agent"].get("?") == 3,
+              f"api_kit: sandbox walls counted (agent sandbox_denied records + relay refusals, by agent) {sd}")
+
+        # bench_wrappers' shim: the relay starts with Mindcraft; Mindcraft gets the dummy key, the URL and the tokens
+        probe = td / "tree"
+        probe.mkdir()
+        (probe / "main.js").write_text(
+            "console.log(JSON.stringify({key: process.env.ANTHROPIC_API_KEY, base: process.env.ANTHROPIC_BASE_URL,"
+            " relay: process.env.BENCH_RELAY_URL, tokens: JSON.parse(process.env.BENCH_RELAY_TOKENS || '{}'),"
+            " other: Object.keys(process.env).filter(k => k.startsWith('ANTHROPIC_')).sort()}))")
+        profs = []
+        for nm in ("Emily", "Kenji"):
+            pp = td / f"agent_{nm}.json"
+            pp.write_text(json.dumps({"name": nm, "model": {"api": "anthropic", "model": "claude-haiku-5-5"}}))
+            profs.append(str(pp))
+        run3 = td / "run3"
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}, "ANTHROPIC_AUTH_TOKEN": "t",
+               "PROFILES": json.dumps(profs), "BENCH_LOG_DIR": str(run3 / "mindcraft")}
+        shim = W.subprocess_with_relay(key, "claude-haiku-5-5", upstream)
+        pr = shim.Popen(["node", "main.js"], cwd=probe, env=env, stdout=subprocess.PIPE, text=True)
+        out = pr.communicate()[0]
+        o = json.loads(out)
+        rport = int(str(o.get("relay")).rsplit(":", 1)[1])
+        st, _, _ = call(rport, o["tokens"].get("Kenji"), good, headers={"x-bench-purpose": "coding"})
+        W.stop_relays()
+        r3 = [json.loads(x) for x in (run3 / "relay.jsonl").read_text().splitlines()]
+        check(o["key"] == W.RELAY_MAIN_DUMMY and o["base"] == o["relay"] and o["relay"].startswith("http://127.0.0.1:")
+              and sorted(o["tokens"]) == ["Emily", "Kenji"] and key not in out
+              and o["other"] == ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"] and st == 200
+              and [x.get("agent") for x in r3 if x["event"] == "relay"] == ["Kenji"] and r3[-1]["event"] == "relay_stop",
+              f"bench_wrappers: Mindcraft gets only the dummy key, the relay URL and the agents' tokens (no key, no other "
+              f"ANTHROPIC_*); the relay logs into <run>/relay.jsonl {o.get('other')}")
+        (probe / "keys.json").write_text("{}")
+        try:
+            shim.Popen(["node", "main.js"], cwd=probe, env=env, stdout=subprocess.PIPE, text=True)
+            refused_keys = False
+        except RuntimeError:
+            refused_keys = True
+        (probe / "keys.json").rename(probe / "keys.json.moved_by_selftest")
+        Path(profs[1]).write_text(json.dumps({"name": "Kenji", "note": key}))
+        try:
+            shim.Popen(["node", "main.js"], cwd=probe, env=env, stdout=subprocess.PIPE, text=True)
+            refused_prof = False
+        except RuntimeError:
+            refused_prof = True
+        W.stop_relays()
+        check(refused_keys and refused_prof, "bench_wrappers: Mindcraft is not started from a tree with keys.json, or "
+                                             "with the key in a profile")
+        # guard_mock: a mock profile with a model url would bypass the relay
+        pdir = td / "profiles"
+        (pdir / "m").mkdir(parents=True)
+        cfgm = {"_kit": {"mock": True, "api": {"base_url": "http://127.0.0.1:18998", "model_key": "m"}},
+                "lmstudio": {"base_url": "http://127.0.0.1:18999/v1"}}
+        verdicts = []
+        for url_ in (None, "http://127.0.0.1:18998"):
+            blk = {"api": "anthropic", "model": "claude-haiku-5-5"}
+            if url_:
+                blk["url"] = url_
+            (pdir / "m" / "agent_01.json").write_text(json.dumps({"name": "a", "model": blk}))
+            try:
+                W.guard_mock(cfgm, str(td / "fake_lms"), str(pdir))
+                verdicts.append("ok")
+            except SystemExit:
+                verdicts.append("refused")
+        check(verdicts == ["ok", "refused"], f"guard_mock: a mock profile without a url passes, one with a url "
+                                            f"(bypassing the relay) is refused {verdicts}")
+    up.shutdown()
+
+
 CAMPAIGN_EXAMPLE = {"schema": "mcrec-campaign/1", "campaign_id": "selftest", "model": "haiku55_high_cache_noex", "k": 2,
                     "pool": "pool", "worlds": {"from_pool": 2}, "smoke_world": "w0001",
                     "stop": {"decisions_per_agent": 15, "count": "non_empty", "when": "all", "max_wall_min": 20},
@@ -1623,5 +1880,6 @@ if __name__ == "__main__":
     test_campaign()
     test_cycle_kit()
     test_parallel_kit()
+    test_relay()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     sys.exit(1 if FAILS else 0)

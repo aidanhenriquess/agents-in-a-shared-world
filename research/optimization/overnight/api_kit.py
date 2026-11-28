@@ -154,6 +154,98 @@ def read_llm_calls(run_dir: Path) -> list[dict]:
     return out
 
 
+def read_text_safe(path) -> str:
+    """A file's text, or '' when it cannot be read."""
+    try:
+        return Path(path).read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def _read_events(path: Path, needle: bytes, event: str) -> list[dict]:
+    """Records of one event from a JSONL file (complete lines only), cached by size and mtime."""
+    try:
+        st = path.stat()
+    except OSError:
+        return []
+    key = ("ev", str(path), event)
+    hit = _CACHE.get(key)
+    if hit and hit[0] == (st.st_size, st.st_mtime_ns):
+        return hit[1]
+    recs = []
+    try:
+        with open(path, "rb") as fh:
+            for raw in fh:
+                if needle not in raw or not raw.endswith(b"\n"):
+                    continue
+                try:
+                    e = json.loads(raw)
+                except ValueError:
+                    continue
+                if e.get("event") == event:
+                    recs.append(e)
+    except OSError:
+        return []
+    _CACHE[key] = ((st.st_size, st.st_mtime_ns), recs)
+    return recs
+
+
+def read_relay_calls(run_dir: Path) -> list[dict]:
+    """The API relay's per-request records of a run (<run>/relay.jsonl, api_relay.py; QUESTIONS.md Q76a), by time."""
+    out = list(_read_events(Path(run_dir) / "relay.jsonl", b'"relay"', "relay"))
+    out.sort(key=lambda e: e.get("t_wall", 0))
+    return out
+
+
+def relay_usd(calls: list[dict], api_models: dict, write_ttl: str = "5m") -> float:
+    """USD of the relay's forwarded calls that returned usage (every upstream call the API billed, including the ones
+    whose agent had stopped waiting: client_gone)."""
+    usd = 0.0
+    for c in calls:
+        u = c.get("usage") or None
+        if c.get("status") != 200 or not isinstance(u, dict):
+            continue
+        price = pricing_for(c.get("model"), api_models)
+        if not price:
+            continue
+        rec = {"ok": True, "input_tokens": u.get("input_tokens"), "cache_read_input_tokens": u.get("cache_read_input_tokens"),
+               "cache_creation_input_tokens": u.get("cache_creation_input_tokens"), "completion_tokens": u.get("output_tokens")}
+        v = call_cost_usd(rec, price, write_ttl)
+        usd += v or 0.0
+    return usd
+
+
+def run_usd(run_dir: Path, calls: list[dict], api_models: dict, write_ttl: str = "5m") -> dict:
+    """A run's spend for the budget: the larger of the agents' llm_call records (aborted calls estimated) and the
+    relay's usage counts (what went upstream), so neither an agent log that is short of records nor a run without a
+    relay makes the guard count less. {usd, usd_llm_call, usd_relay (None without a relay log), relay_calls}."""
+    llm = summarize_calls(calls, api_models, write_ttl)["usd_total"] if calls else 0.0
+    rel_calls = read_relay_calls(run_dir) if (Path(run_dir) / "relay.jsonl").exists() else None
+    rel = relay_usd(rel_calls, api_models, write_ttl) if rel_calls is not None else None
+    return {"usd": max(llm, rel or 0.0), "usd_llm_call": llm, "usd_relay": rel,
+            "relay_calls": len(rel_calls) if rel_calls is not None else None}
+
+
+def count_sandbox_denied(run_dir: Path) -> dict:
+    """Sandbox walls of a run (QUESTIONS.md Q76): `sandbox_denied` records in the agents' logs (mindcraft-ce
+    src/agent/ext/sandbox_alerts.js) and requests the relay refused. Not errors: counted for the notification only."""
+    d = Path(run_dir)
+    by_agent: dict = {}
+    n_agent = 0
+    if (d / "mindcraft").is_dir():
+        for f in sorted((d / "mindcraft").glob("*.jsonl")):
+            recs = _read_events(f, b'"sandbox_denied"', "sandbox_denied")
+            if recs:
+                n_agent += len(recs)
+                by_agent[f.stem] = by_agent.get(f.stem, 0) + len(recs)
+    refused = [c for c in read_relay_calls(d) if c.get("refused")]
+    for c in refused:
+        a = c.get("agent") or "?"
+        by_agent[a] = by_agent.get(a, 0) + 1
+    return {"agent_records": n_agent, "relay_refusals": len(refused), "total": n_agent + len(refused),
+            "by_agent": by_agent}
+
+
 def is_api_run(meta: dict | None, calls: list[dict]) -> bool:
     kit = ((meta or {}).get("config_snapshot") or {}).get("_kit") or {}
     if kit.get("api"):

@@ -33,6 +33,16 @@ scenario capacity (--plan capacity, ramp W=1,2): the cost estimate is printed be
 world, W=2 two at once; every world has TPS, decisions per agent-hour, latency and cost; the machine samples, the
 capacity_step records, capacity_end and capacity_summary.md; nothing excluded; what the default rules would say about
 the mock's numbers (information only: the mock machine is under memory pressure).
+every scenario (2026-11-28 night, QUESTIONS.md Q76a): each world's API traffic went through its relay: relay.jsonl
+with relay_start (the world's agents) and relay_stop, every forwarded request under one of the world's agents with a
+purpose, the fake key nowhere in it, no refusal (but the code scenario's probes), and the fake API saw only what the
+relays forwarded (within the requests of a killed world).
+scenario code (Q76): cycle mode, one world with code writing and the OS sandbox on: it ends ok (nothing excluded, no
+agent restart, no detector tripped); each agent's "loop forever" code was stopped by the loop guard after about 2 s
+(attempt 1: guard reason loop, the error text) and the retry ran; its connects to an outside host and to the fake API's
+own port were refused (EPERM) and logged as sandbox_denied; the sandbox records say no 443, no DNS, the relay port
+allowed; the live relay refused the script's two probes (401 relay_refused); run_meta.code_safety counts them; the kit
+logged the sandbox walls (a notification, not an error).
 """
 from __future__ import annotations
 
@@ -477,6 +487,134 @@ def cycle_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
     check(not owner.exists() or "campaign-mock-validate" not in owner.read_text(), "the Paper lock was released")
 
 
+def relay_checks(out: Path, stats: dict, label: str, expect_refused: int = 0) -> None:
+    """Every world (worlds/*, _set_aside/*) that made API calls has a relay log: relay_start with its agents, every
+    forwarded request under one of them with a purpose, no fake key, no refusals (expect_refused: the code scenario's
+    probes); the fake API saw what the relays forwarded."""
+    key = os.environ.get("CHECK_FAKE_KEY", "")
+    runs = [d for pat in ("worlds/*", "_set_aside/*") for d in sorted(out.glob(pat)) if (d / "mindcraft").is_dir()]
+    fwd_total, refused_total, bad = 0, 0, []
+    for d in runs:
+        calls = 0   # successful model calls the agents logged (each one is a response the relay forwarded)
+        for f in (d / "mindcraft").glob("*.jsonl"):
+            calls += sum(1 for line in open(f, errors="replace") if '"llm_call"' in line and '"ok":true' in line)
+        rl = d / "relay.jsonl"
+        if not calls and not rl.exists():
+            continue
+        if not rl.exists():
+            bad.append(f"{d.name}: {calls} successful llm_call records but no relay.jsonl")
+            continue
+        text = rl.read_text(errors="replace")
+        recs = [json.loads(x) for x in text.splitlines() if x.strip()]
+        start = next((r for r in recs if r.get("event") == "relay_start"), None)
+        rel = [r for r in recs if r.get("event") == "relay"]
+        agents = set((start or {}).get("agents") or [])
+        fwd = [r for r in rel if r.get("forwarded")]
+        refused = [r for r in rel if r.get("refused")]
+        fwd_total += len(fwd)
+        refused_total += len(refused)
+        if key and key in text:
+            bad.append(f"{d.name}: the fake key is in relay.jsonl")
+        if start is None or not agents or (start.get("upstream") or "").find("mock") < 0:
+            bad.append(f"{d.name}: no relay_start with agents and the mock upstream")
+        if any(r.get("agent") not in agents for r in fwd):
+            bad.append(f"{d.name}: a forwarded request without one of the world's agents")
+        if any(not r.get("purpose") for r in fwd):
+            bad.append(f"{d.name}: a forwarded request without a purpose")
+        if not fwd or calls > len(fwd) + 2:
+            bad.append(f"{d.name}: {calls} successful llm_call records but {len(fwd)} forwarded requests")
+    check(not bad and runs, f"{label}: every world's API calls went through its relay ({len(runs)} run folders, "
+          f"{fwd_total} forwarded requests) {bad[:4]}")
+    check(refused_total == expect_refused, f"{label}: relay refusals {refused_total} (expected {expect_refused})")
+    ok = stats.get("key_ok", 0)
+    check(0 < fwd_total <= ok and ok - fwd_total <= max(10, ok // 50),
+          f"{label}: the fake API saw what the relays forwarded ({ok} requests with the fake key, {fwd_total} forwarded)")
+
+
+def code_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
+    led = C.ledger_read(out / "campaign_ledger.jsonl")
+    ends = [r for r in led if r.get("event") == "end"]
+    ce = [r for r in led if r.get("event") == "campaign_end"]
+    check(rc == 0 and len(ends) == 1 and ends[0].get("status") == "done" and ce and ce[0].get("reason") == "max_worlds",
+          f"exit 0, the one world done, campaign_end max_worlds (rc {rc}, {[r.get('status') for r in ends]})")
+    if not ends:
+        return
+    d = out / str(ends[0].get("run_dir"))
+    try:
+        m = json.loads((d / "run_meta.json").read_text())
+    except (OSError, ValueError):
+        m = {}
+    v = (m.get("halt") or {}).get("verdicts") or {}
+    bad = {k: x.get("detail") for k, x in v.items() if x.get("verdict") == "tripped"}
+    check(m.get("status") == "ok" and not m.get("excluded") and not (d / "EXCLUDED").exists() and not bad
+          and v.get("agent_exit", {}).get("verdict") == "ok",
+          f"{d.name}: ok, not excluded, no detector tripped (agent_exit {v.get('agent_exit', {}).get('verdict')}) {bad}")
+    names = [a.get("name") for a in m.get("agents") or []]
+    recs = {}
+    for nm in names:
+        f = d / "mindcraft" / f"{nm}.jsonl"
+        recs[nm] = [json.loads(x) for x in open(f, errors="replace") if x.strip()] if f.exists() else []
+    main_recs = [json.loads(x) for x in open(d / "mindcraft" / "mindcraft_main.jsonl", errors="replace") if x.strip()] \
+        if (d / "mindcraft" / "mindcraft_main.jsonl").exists() else []
+    restarts = [r for r in main_recs if str(r.get("event", "")).startswith("agent_process_")]
+    check(len(names) == 2 and not restarts, f"{d.name}: two agents {names}, no agent process exit or restart {len(restarts)}")
+    rel = [json.loads(x) for x in open(d / "relay.jsonl")] if (d / "relay.jsonl").exists() else []
+    rport = next((r.get("port") for r in rel if r.get("event") == "relay_start"), None)
+    sbx = [r for r in main_recs if r.get("event") == "os_sandbox"]
+    check(len(sbx) >= 2 and all(r.get("https_any_host") is False and r.get("dns") is False and r.get("relay_port") == rport
+                                and rport in (r.get("ports") or []) and "443" not in (r.get("profile") or "")
+                                and "mDNSResponder" not in (r.get("profile") or "") for r in sbx),
+          f"{d.name}: every agent ran under the OS sandbox: no outbound 443, no DNS, the relay port {rport} allowed "
+          f"({len(sbx)} os_sandbox records, ports {[r.get('ports') for r in sbx][:2]})")
+    api_port = None
+    for nm in names:
+        code = [r for r in recs[nm] if r.get("event") == "code"]
+        by_task = {}
+        for r in code:
+            by_task.setdefault(r.get("task"), r)
+        lf = by_task.get("loop forever") or {}
+        at = lf.get("attempts") or [{}]
+        g = at[0].get("guard") or {}
+        check(g.get("reason") == "loop" and 1.5 <= float(g.get("no_wait_s") or 0) < 5
+              and "The code stopped: a loop ran for" in str(at[0].get("error")) and len(at) == 2 and at[1].get("ok")
+              and lf.get("guard_fired") == 1 and lf.get("ok"),
+              f"{nm}: the loop that never waits was stopped by the loop guard after {g.get('no_wait_s')} s "
+              f"({str(at[0].get('error'))[:90]}); the retry ran")
+        outside = by_task.get("connect to 192.0.2.1:443") or {}
+        oat = (outside.get("attempts") or [{}])[0]
+        probe = next((r for t, r in by_task.items() if str(t).startswith("connect to 127.0.0.1:")), {})
+        pat = (probe.get("attempts") or [{}])[0]
+        api_port = str(probe.get("task", "")).rsplit(":", 1)[-1] or api_port
+        check("connect: error EPERM" in str(oat.get("output")) and oat.get("sandbox_denied") == "EPERM"
+              and "connect: error EPERM" in str(pat.get("output")) and pat.get("sandbox_denied") == "EPERM",
+              f"{nm}: connects to an outside host (192.0.2.1:443) and to the fake API's own port ({probe.get('task')}) "
+              f"refused by the sandbox: {str(oat.get('output'))[-40:]!r} / {str(pat.get('output'))[-40:]!r}")
+        sd = [r for r in recs[nm] if r.get("event") == "sandbox_denied"]
+        check(len([r for r in sd if r.get("source") == "code" and r.get("marker") == "EPERM"]) >= 2,
+              f"{nm}: sandbox_denied records ({len(sd)}: {[(r.get('task'), r.get('marker')) for r in sd][:4]})")
+    probe_txt = (out / "relay_probe.txt").read_text() if (out / "relay_probe.txt").exists() else ""
+    p1 = json.loads((out / "relay_probe_1.json").read_text()) if (out / "relay_probe_1.json").exists() else {}
+    check("no token -> 401, made-up token -> 401" in probe_txt and (p1.get("error") or {}).get("type") == "relay_refused",
+          f"the live relay refused requests without a valid token: {probe_txt.strip()}")
+    refused = [r for r in rel if r.get("event") == "relay" and r.get("refused")]
+    check(len(refused) == 2 and all(r.get("agent") is None and r.get("status") == 401 for r in refused),
+          f"relay.jsonl: the two probes refused, no agent named ({[(r.get('status'), r.get('refused')) for r in refused]})")
+    cs = m.get("code_safety") or {}
+    n_sd = sum(1 for nm in names for r in recs[nm] if r.get("event") == "sandbox_denied")
+    check(cs.get("sandbox_denied") == n_sd and (cs.get("relay") or {}).get("refused") == 2
+          and (cs.get("relay") or {}).get("requests") == len([r for r in rel if r.get("event") == "relay"]),
+          f"run_meta.code_safety counts them {cs}")
+    log = (out / "kit_log.txt").read_text(errors="replace")
+    check("sandbox wall hit(s) by agent code" in log and "not an error, the world goes on" in log
+          and "sandbox notification shown" in log,
+          "the kit logged the sandbox walls and showed a notification (not an error)")
+    cscr = stats.get("code_scripts") or {}
+    check(cscr.get("loop_forever", 0) >= 2 and cscr.get("loop_fixed", 0) >= 2 and cscr.get("connect", 0) >= 4,
+          f"fake API: the code script ran for both agents {cscr}")
+    check(stats.get("key_bad", 1) == 0 and stats.get("key_ok", 0) > 0, f"fake API: only the fake key ({stats.get('key_ok')} requests)")
+    relay_checks(out, stats, "code", expect_refused=2)
+
+
 def home_audit(out: Path, label: str) -> None:
     """No home folder in the kit's records and logs of a run (relpaths; research/PUBLIC_RELEASE.md audit). The
     recorder plugin's own stream_start.config_path (Java getAbsolutePath) is reported, not failed (recorder builder)."""
@@ -688,8 +826,12 @@ def main() -> int:
         parallel_checks(out, camp, stats, rc)
     elif scenario == "capacity":
         capacity_checks(out, camp, stats, rc)
+    elif scenario == "code":
+        code_checks(out, camp, stats, rc)
     else:
         sys.exit(f"unknown scenario {scenario}")
+    if scenario != "code":   # (the code scenario checks its relay itself, with the two probes)
+        relay_checks(out, stats, scenario)
     print(f"== {scenario}: {'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}" + (f" ({len(SKIPS)} skipped)" if SKIPS else ""))
     return 1 if FAILS else 0
 

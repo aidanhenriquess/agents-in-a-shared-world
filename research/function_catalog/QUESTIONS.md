@@ -41,3 +41,4 @@ Answer by number, e.g. "accept all of part 1, 33 yes, 34 3 nights, 15b". Questio
 73. **Licences** for the public repo: MIT for code and CC BY 4.0 for docs (rec), and whose name goes in the copyright line.
 74. **Lab notes in the public repo:** keep them (scrubbed of personal remarks) or leave them out?
 75. **New repo name.**
+77. **Ore digging speed:** minecraft-data 1.21.11 lacks pickaxe speeds for ores, so bots mine ores about 4× slower than vanilla (iron with a stone pickaxe: 4.55 s instead of about 1.15 s). Fix it to vanilla speed (changes the mining pace for every world; rec: yes, since the study should match the real game), or leave it?

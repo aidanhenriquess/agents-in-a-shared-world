@@ -127,8 +127,9 @@ def no_embedding_checks(out: Path, state: dict, log: str, steps: dict, metas: di
     for m, mode in NO_EMB.items():
         prof = sorted((out / "profiles" / "api" / m).glob("agent_*.json"))
         ps = [json.loads(p.read_text()) for p in prof]
+        # no model url (2026-11-28 night): every request goes through the run's API relay, whose upstream is the mock
         check(len(ps) == 10 and all("embedding" not in p and p["model"] == {"api": "anthropic", "model": "claude-haiku-5-5",
-              "params": lay, "url": (state.get("args") or {}).get("mock_anthropic")} for p in ps),
+              "params": lay} for p in ps),
               f"{m}: 10 profiles with no embedding block, model block of haiku55_high_cache")
         for name, meta in metas.items():
             if f"/{m}_K" not in "/" + name:
@@ -220,8 +221,7 @@ def main() -> int:
         bad = []
         for p in sorted(prof.glob("agent_*.json")):
             a, b = json.loads(p.read_text()), json.loads((src / p.name).read_text())
-            if a["model"] != {"api": "anthropic", "model": "claude-haiku-5-5", "params": {"output_config": {"effort": "medium"}},
-                              "url": (state.get("args") or {}).get("mock_anthropic")}:
+            if a["model"] != {"api": "anthropic", "model": "claude-haiku-5-5", "params": {"output_config": {"effort": "medium"}}}:
                 bad.append(p.name)
             b["embedding"]["url"] = a["embedding"]["url"]
             if {k: v for k, v in a.items() if k != "model"} != {k: v for k, v in b.items() if k != "model"}:
@@ -324,8 +324,7 @@ def main() -> int:
         lay = {"output_config": {"effort": "medium"}, "prompt_layout": "state_after_history"}
         prof = out / "profiles" / "api" / "haiku55_cache"
         blocks = [json.loads(p.read_text())["model"] for p in sorted(prof.glob("agent_*.json"))]
-        check(len(blocks) == 10 and all(b == {"api": "anthropic", "model": "claude-haiku-5-5", "params": lay,
-                                               "url": (state.get("args") or {}).get("mock_anthropic")} for b in blocks),
+        check(len(blocks) == 10 and all(b == {"api": "anthropic", "model": "claude-haiku-5-5", "params": lay} for b in blocks),
               f"10 haiku55_cache profiles with params.prompt_layout {blocks[:1]}")
         for name, meta in metas.items():
             cache = "haiku55_cache" in name

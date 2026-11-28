@@ -856,10 +856,12 @@ class Kit:
     # ---------------------------------------------------------------- Anthropic API models
     def api_profiles_dir(self, model: str, ident: str) -> Path:
         """BENCH/profiles/<profiles_from> (qwen36: same names, modes and static-first `conversing`), with each agent's
-        whole model block replaced by {api, model, params} from api_models.json: no url (the SDK's default
-        https://api.anthropic.com), no sampling params. The embedding block (LM Studio's nomic model) is kept, unless
-        the entry has "embedding": null: then it is left out (Mindcraft gets no embedding model; LM Studio not used).
-        Mock mode: the model url is the fake Anthropic server, the embedding url the mock LM Studio.
+        whole model block replaced by {api, model, params} from api_models.json: no url, no sampling params. Every
+        API request goes through the run's API relay (api_relay.py; Q76a): bench_wrappers gives Mindcraft
+        ANTHROPIC_BASE_URL = the relay, whose upstream is https://api.anthropic.com, or the fake Anthropic server in
+        mock mode (so mock profiles have no model url either since 2026-11-28 night; a url would bypass the relay).
+        The embedding block (LM Studio's nomic model) is kept, unless the entry has "embedding": null: then it is left
+        out (Mindcraft gets no embedding model; LM Studio not used). Mock mode: the embedding url is the mock LM Studio.
         What they were written from (model block, source profiles' sha256, embedding url) is kept next to them in
         <model>.kit_spec.json and in state.json; on --resume, profiles written from anything else are moved aside
         (never deleted) and written again, with a warning."""
@@ -868,8 +870,6 @@ class Kit:
         d = self.out / "profiles" / "api"
         dst = d / model
         block = {"api": spec["api"], "model": ident, "params": copy.deepcopy(spec.get("params") or {})}
-        if self.mock:
-            block["url"] = self.mock_anthropic
         emb = self.api_embedding(model)
         want = {"model_block": block, "profiles_from": spec["profiles_from"],
                 "source_sha256": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(src.glob("*.json"))},
@@ -909,8 +909,8 @@ class Kit:
         text = "".join(p.read_text() for p in dst.glob("*.json"))
         if self.mock and (":1234" in text or "anthropic.com" in text):
             raise RuntimeError(f"mock API profiles in {dst} mention port 1234 or anthropic.com; refusing")
-        if not self.mock and any("url" in (json.loads(p.read_text()).get("model") or {}) for p in dst.glob("agent_*.json")):
-            raise RuntimeError(f"API profiles in {dst} have a model url; a real run must use the SDK default")
+        if any("url" in (json.loads(p.read_text()).get("model") or {}) for p in dst.glob("agent_*.json")):
+            raise RuntimeError(f"API profiles in {dst} have a model url; every request must go through the API relay")
         spec_path.write_text(json.dumps(want, indent=1))
         self.state.setdefault("api_profiles", {})[model] = {
             "spec_sha256": hashlib.sha256(json.dumps(want, sort_keys=True).encode()).hexdigest()[:16],
@@ -991,14 +991,17 @@ class Kit:
             if not api_kit.is_api_run(meta, calls):
                 continue
             s = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta))
+            # the relay's usage counts (Q76a) feed the spend too: the larger of the two (api_kit.run_usd)
+            spend = api_kit.run_usd(d, calls, self.api, api_kit.run_write_ttl(meta))
             k = (meta.get("plan") or {}).get("k")
             t0 = meta.get("t_mindcraft_start")
             # a run without t_end is still going or was cut off: its agent time ends at its last call, so a stopped
             # run does not keep adding agent-seconds (which would make the measured rate look cheaper)
             t1 = meta.get("t_end") or max([c.get("t_wall", 0) for c in calls] + [t0 or 0])
             kit = (meta.get("config_snapshot") or {}).get("_kit") or {}
-            rows.append({"dir": d.name, "usd": s["usd_total"], "agent_s": (k * max(0.0, t1 - t0)) if k and t0 is not None else 0.0,
-                         "arm": kit.get("arm"), "model": (meta.get("plan") or {}).get("model"), "calls": s["calls"]})
+            rows.append({"dir": d.name, "usd": spend["usd"], "agent_s": (k * max(0.0, t1 - t0)) if k and t0 is not None else 0.0,
+                         "arm": kit.get("arm"), "model": (meta.get("plan") or {}).get("model"), "calls": s["calls"],
+                         "usd_llm_call": spend["usd_llm_call"], "usd_relay": spend["usd_relay"]})
         return rows
 
     def api_rate(self, model: str, arm: str | None, ledger: list[dict]) -> tuple[float, str]:
@@ -2419,7 +2422,7 @@ class Kit:
         of the whole campaign + the rest of this cell + a margin vs max_usd_total). Either writes STOP_REQUEST into the
         run folder (run_world.py stops cleanly, status "stopped: <reason>"); if the cell has not stopped 180 s later,
         the monitor returns a reason and run_proc sends SIGINT."""
-        st = {"err": 0.0, "cost": now(), "stop_t": None}
+        st = {"err": 0.0, "cost": now(), "stop_t": None, "sd": 0, "sd_note": 0.0}
         every = float(getattr(self.a, "guard_every_s", 60))
         tail = DecisionTailer(run_dir / "mindcraft", cell["count"])
         cap = self.campaign_cap(n)
@@ -2453,6 +2456,7 @@ class Kit:
             if t - st["err"] < 15 or not run_dir.is_dir():
                 return None
             st["err"] = t
+            self.sandbox_alert(n, cell, run_dir, st)
             fatal = api_kit.fatal_api_error(api_kit.read_llm_calls(run_dir), cell["kind"] == "smoke")
             if fatal:
                 with self._halt_lock:
@@ -2491,6 +2495,28 @@ class Kit:
                 request_stop("budget")
             return None
         return _mon
+
+    def sandbox_alert(self, n: dict, cell: dict, run_dir: Path, st: dict) -> None:
+        """Agent code hit a sandbox wall (Q76): `sandbox_denied` records in the agents' logs or requests the API relay
+        refused. Logged in the kit log and state.json, with a macOS notification (at most one per world every 5 min;
+        campaign halt.notify false turns it off). Never a stop: a blocked attempt is not a crash or an error."""
+        try:
+            sd = api_kit.count_sandbox_denied(run_dir)
+        except Exception:  # noqa: BLE001  (an alert must never disturb the run)
+            return
+        if sd["total"] <= st["sd"]:
+            return
+        new, st["sd"] = sd["total"] - st["sd"], sd["total"]
+        with self._halt_lock:
+            self.state.setdefault("sandbox_denied", {})[cell["cell"]] = sd
+        who = ", ".join(f"{a} {c}" for a, c in sorted(sd["by_agent"].items()))
+        self.log(f"  ! {cell['cell']}: {new} new sandbox wall hit(s) by agent code ({sd['agent_records']} sandbox_denied "
+                 f"record(s), {sd['relay_refusals']} relay refusal(s) so far: {who}); not an error, the world goes on")
+        if (n.get("halt") or {}).get("notify", True) and now() - st["sd_note"] >= 300:
+            st["sd_note"] = now()
+            ok = self.notify(f"Sandbox wall hit: {cell['cell']}", f"{sd['total']} blocked attempt(s) so far ({who}); the "
+                             "world goes on. See the kit log.")
+            self.log(f"  sandbox notification {'shown' if ok else 'NOT shown (osascript failed)'}")
 
     def run_cell(self, n: dict, cell: dict, attempt: int, batch: int, ledger: Path, rec_jar: Path | None,
                  fb_jar: Path | None) -> str:
@@ -2622,16 +2648,18 @@ class Kit:
             if arc != 0 and not self.api_halt:
                 self.api_halt = f"the campaign's smoke cell failed the API check ({amsg}); no further cell was started"
         usd_cell = 0.0
+        sandbox = None
         if run_dir.exists():
             calls = api_kit.read_llm_calls(run_dir)
-            usd_cell = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta))["usd_total"]
+            usd_cell = api_kit.run_usd(run_dir, calls, self.api, api_kit.run_write_ttl(meta))["usd"]
+            sandbox = api_kit.count_sandbox_denied(run_dir)
         decisions = sum(((meta or {}).get("stop") or {}).get("decisions_at_stop", {}).values()) if meta and \
             isinstance((meta.get("stop") or {}).get("decisions_at_stop"), dict) else 0
         wall = ((meta or {}).get("t_stop_begin") or now()) - ((meta or {}).get("t_mindcraft_start") or t0) if meta else now() - t0
         step = {"cell": {k: v for k, v in cell.items() if k != "_slot"}, "runner_slot": slot["slot"], "attempt": attempt,
                 "batch": batch, "rc": rc, "status": status, "stop_reason": reason, "health": hmsg, "usd": usd_cell,
                 "decisions": decisions, "t_start": t0, "t_end": now(), "config": relpaths.rec_path(cfgp),
-                "campaign_spend_before": usd0, "mock": self.mock}
+                "campaign_spend_before": usd0, "mock": self.mock, "sandbox_denied": sandbox}
         scan_ok = self.campaign_scan(run_dir, f"after {cell['cell']} attempt {attempt}") if run_dir.exists() else True
         if cyc and not scan_ok:
             status, reason = "failed", "key_scan"
@@ -2689,7 +2717,8 @@ class Kit:
                                         "seed": start["seed"], "condition": cell["condition"], "attempt": attempt,
                                         "event": "end", "status": status, "stop_reason": reason,
                                         "run_dir": str(final_dir.relative_to(self.out)), "usd": round(usd_cell, 6),
-                                        "decisions": decisions, "wall_s": round(wall, 1), "kind": cell["kind"], **extra})
+                                        "decisions": decisions, "wall_s": round(wall, 1), "kind": cell["kind"],
+                                        "sandbox_denied": sandbox["total"] if sandbox else None, **extra})
         self.log(f"### {'DONE' if status == 'done' else status.upper()} {cell['cell']} (attempt {attempt}) - "
                  f"{why if status == 'excluded' else reason}; {decisions} decisions, ${usd_cell:.4f}, {dur(wall)}; {hmsg}")
         return ret
@@ -3543,7 +3572,7 @@ class Kit:
             except (OSError, ValueError):
                 meta = None
             calls = api_kit.read_llm_calls(rd) if rd.is_dir() else []
-            usd = api_kit.summarize_calls(calls, self.api, api_kit.run_write_ttl(meta))["usd_total"] if calls else 0.0
+            usd = api_kit.run_usd(rd, calls, self.api, api_kit.run_write_ttl(meta))["usd"] if rd.is_dir() else 0.0
             wm = campaign.world_capacity_metrics(meta, calls, usd)
             wm.update({"cell": c["cell"], "world": c["world"], "runner_slot": i + 1, "run_dir": f"worlds/{c['cell']}",
                        "kit_result": results.get(c["cell"])})

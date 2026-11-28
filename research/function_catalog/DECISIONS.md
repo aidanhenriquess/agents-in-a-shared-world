@@ -237,3 +237,40 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
   - **(12)** `<observer>` is not shown.
   - **(13)** The repo gets a new name.
   - **(8)** Licences: explained, awaiting the answer.
+
+## Done 2026-11-28: agent exits found and fixed (new setup only)
+- **Census:** the Haiku runs had 4 agent exits in 40.9 agent-hours under the new setup (0.10 per agent-hour; the earlier "0.35" came from one short cell).
+  - 2 were `!craftRecipe` waiting forever to pick its crafting table back up (a mineflayer-collectblock wait with no limit).
+  - 2 were out-of-memory crashes in `!collectBlocks` when no tool could mine the block (an endless tool-from-chest recursion).
+- **Fixes:**
+  - collects are bounded and stop on request;
+  - the recursion is cut, and the collect fails at once with a clear message;
+  - a refused stop never kills the process: the action is left behind and isolated.
+- **Stuck in own hole (Q61):** this was common, 4.8 per agent-hour and about 8 minutes lost per agent-hour. Cause: a dig started while airborne takes 5× longer. Fix: wait for the ground first. Live repro: 0 of 6 → 6 of 6.
+- **Checks:** all 793 Mindcraft tests pass; flag-off identity 18/18. Commits: mindcraft `c875a42` (local), bench `98b84f1`.
+
+## Done 2026-11-28 (night): code-writing hardening (Q76 a and b, built as recommended)
+- **As built (a), API relay:** the key never reaches an agent process. `bench_wrappers.py` (which reads the key from stdin) starts one relay per world run (`research/optimization/overnight/api_relay.py`, Python stdlib) on 127.0.0.1 at a free port when Mindcraft starts, and adds the real `x-api-key` itself.
+  - Mindcraft gets a dummy key, the relay URL and one random token per agent; each agent process gets only its own token (`agent_process.js`). The profiles have no model url (mock mode too).
+  - Allowed: POST `/v1/messages` only (Mindcraft never calls `count_tokens`), model `claude-haiku-5-5`, `max_tokens` up to 16000, no streaming, only the body keys and block types claude.js sends (no tools, MCP servers, URL or file sources, service tier). Anything else gets `relay_refused` (401/403). `anthropic-version`, beta headers, error statuses and retry headers pass unchanged.
+  - Log: `<run>/relay.jsonl`, one line per request (agent, purpose, status, usage, latency; never the key, a token or a body). The budget now counts the larger of the agents' `llm_call` records and the relay's usage.
+  - Mindcraft is not started from a tree with `keys.json`, or when the key is in its environment or a profile.
+- **As built, sandbox (profile v2):** no outbound TCP 443 and no DNS socket. Outbound is allowed only to the run's loopback ports (Paper, MindServer, relay). A sandboxed agent with a remote model API and no relay is not started.
+- **As built (b), loop guard:** agent code is rewritten before it runs (espree, already installed with ESLint): every loop body and function body starts with a guard call. A loop that runs 2 s without letting the event loop run stops with "The code stopped: a loop ran for N s without waiting; add await inside long loops." The guard also ends the code on a stop request or at the action's time limit.
+  - The guard's name is random per compile; it cannot be overwritten, deleted or shadowed, and eval/Function code inside the compartment is guarded too.
+  - The `code` record's attempts say when it fired (`guard`).
+- **As built, alerts:** a sandbox wall in agent code (EPERM, "Operation not permitted", "sandbox blocked", a relay refusal) writes `sandbox_denied`. The kit counts these plus relay refusals, logs them and shows a macOS notification; nothing halts or excludes the world.
+  - With `extended_commands`, an unhandled rejection is logged (`unhandled_rejection`) instead of exiting.
+  - A sandbox wall thrown outside the code's own error handling is logged as `sandbox_denied` instead of crashing the agent. Any other uncaught exception still exits as before.
+- **Checks:**
+  - Mindcraft: 810 of 810 tests pass (793 + 17 new).
+  - Flag-off identity: 18/18.
+  - Kit: `test_campaign.py` and `selftest.py` ALL OK, including new section 15 (the relay against a fake upstream).
+  - Mock end to end (`validate_campaign_mock.sh`, all 7 scenarios ALL OK, every world's traffic through its relay):
+    - main, budget, key_leak, cycle, parallel and capacity pass as before;
+    - the new `code` scenario runs real Paper, sandboxed agents and the fake API behind the relay. Each agent's runaway loop stopped at 2.0 s and the retry ran. Connects to 192.0.2.1:443 and to the fake API's own port got EPERM and were logged as `sandbox_denied`, with a notification. The relay refused two outside probes (401). The world ended ok with no restart.
+- **Not covered (residual):**
+  - Code that deliberately leaves the SES compartment (the OS sandbox stays the boundary).
+  - Native work that never returns to JavaScript.
+  - A whole-process stall over 2 s by something else while agent code waits.
+  - Agent code may still spend through the relay with its own token (bounded by the model and max_tokens rules; counted by the relay and the budget).

@@ -129,7 +129,8 @@ cd "<BENCH>/research/optimization/overnight"
   kept in `state.json`. A resume uses the pinned copy: it refuses a different `--recorder-jar`, and it warns when
   `recorder/build/McRec.jar` has changed since.
 - **Each cell runs `stage_w/run_world.py`**, through `bench_wrappers.py world`, with the same in-memory swaps as
-  Stage B. The API key reaches only `node main.js`. The cell:
+  Stage B. The API key stays in the cell's API relay (below, "API relay and code-writing hardening"); Mindcraft gets
+  only a dummy key, the relay's URL and one token per agent. The cell:
   1. copies the pool world and checks its sha256;
   2. writes `recorder/mcrec_config.yml`;
   3. starts Paper with `-Dmcrec.config`;
@@ -480,10 +481,10 @@ memory summaries was sized for LM Studio; 0 = no limit). Both change these entri
 - **The API key** is read once at launch (keys.json, then the environment, then `mc-capacity-bench/.env`, then the `.env` above it). It must look like an Anthropic key
   (`sk-ant-` then letters, digits, `-`, `_`); a pasted space, quote, line break or other control character is refused
   before anything starts, and the message never prints the key. The kit drops it from its own environment and writes
-  it to the stdin of the API step's `bench_wrappers.py`, so it is in no command line and in no environment until
-  Mindcraft starts. **The Mindcraft (node) process does get it in its environment** (`ANTHROPIC_API_KEY`), because the
-  SDK reads it from there; anyone logged in as you can see it with `ps eww` while a trial runs. Every other
-  `ANTHROPIC_*` variable of your shell, `NODE_OPTIONS` and `NODE_DEBUG` are left out of that process. The key is never
+  it to the stdin of the API step's `bench_wrappers.py`, so it is in no command line and in no environment. Since
+  2026-11-28 (night) **no Mindcraft process gets it**: `bench_wrappers.py` keeps it in its API relay and gives
+  Mindcraft a dummy key, the relay URL and per-agent tokens (see "API relay and code-writing hardening" below). Every
+  other `ANTHROPIC_*` variable of your shell, `NODE_OPTIONS` and `NODE_DEBUG` are left out of that process. The key is never
   written: not to `run_meta.json`, configs, profiles, state, logs, `tree_info`, the frozen tree or the archived worlds.
   After setup, after every step and at the end the kit scans the whole output folder for the key string, raw and
   JSON-escaped; if it is found anywhere it stops the night loudly (`### API KEY FOUND ON DISK`, exit code 3), lists the
@@ -559,6 +560,48 @@ Studio with a fake key, a bad-key refusal, and two simulated nights for the per-
 `../haiku-kit.md` for the results. A twelfth, `cache_layout` (`bash validate_api_mock.sh <paper_src> <out> cache_layout`),
 runs haiku55 and haiku55_cache side by side (K3, ON): the fake API checks the mid-conversation system message rules and
 reads a growing history through its 20-block lookback; see `../cache-layout.md`.
+
+## API relay and code-writing hardening (QUESTIONS.md Q76, 2026-11-28 night)
+
+Agent-written code (`!writeCode`) runs inside the agent process, so it can reach whatever that process holds. Three
+guards keep that from costing a world or the key:
+
+- **The API relay** (`api_relay.py`, Python stdlib, started by `bench_wrappers.py` when Mindcraft starts; one per
+  world run, also for Stage B API steps). It listens on `127.0.0.1:<a free port>` and forwards to
+  `https://api.anthropic.com` (mock mode: the fake server), adding the real `x-api-key` itself. Mindcraft gets
+  `ANTHROPIC_API_KEY` = a dummy, `ANTHROPIC_BASE_URL` / `BENCH_RELAY_URL` = the relay and `BENCH_RELAY_TOKENS`; each
+  agent process gets only its own token (random per run, useless anywhere else) and the relay URL. The agent profiles
+  have no model url, in mock mode too. Allowed: `POST /v1/messages` only (Mindcraft never calls `count_tokens`), the
+  run's model (`claude-haiku-5-5`), `max_tokens` up to 16000, no streaming, only the body keys and block types
+  claude.js sends (no tools, MCP servers, URL or file sources, service tier). Anything else gets a `relay_refused`
+  error (401 / 403). `anthropic-version`, beta headers, error statuses and retry headers pass unchanged. Every request
+  is logged to `<run>/relay.jsonl` (agent, purpose, status, usage, latency; never the key, a token or a body). The
+  relay's usage counts feed the budget: a run's spend is the larger of the agents' `llm_call` records and the relay's
+  counts. Mindcraft is not started when the tree has a `keys.json` or a profile or its environment holds the key.
+- **The OS sandbox** (`os_sandbox: true`, `mindcraft-ce/src/process/os_sandbox.js`, profile v2) allows no outbound
+  connection except the run's loopback ports: Paper, the MindServer and the relay. No TCP 443 to any host, no DNS
+  (only `localhost` resolves, from `/etc/hosts`), no UDP. A sandboxed agent whose model API is remote and that has no
+  relay is not started (fail closed).
+- **The loop guard** (`mindcraft-ce/src/agent/ext/loop_guard.js`): before agent code runs, every loop body and function
+  body gets a guard call (espree, ESLint's parser). A loop that runs 2 s without letting the event loop run stops with
+  "The code stopped: a loop ran for N s without waiting; add await inside long loops." (the model sees it and tries
+  again), so a runaway loop no longer freezes the agent (which would be an agent restart and halt the campaign). The
+  guard also ends the code at a stop request or at the action's time limit. Its name is random per run and it cannot
+  be overwritten or shadowed; code made with the compartment's `eval` / `Function` is instrumented too. The `code`
+  record's attempts say when it fired (`guard`).
+- **Sandbox walls are alerts, not errors.** When agent code hits a wall (EPERM, "Operation not permitted",
+  "sandbox blocked", a relay refusal), the agent writes a `sandbox_denied` record. The campaign monitor counts these
+  and the relay's refusals every 15 s, logs them (`! <cell>: N new sandbox wall hit(s) by agent code ...; not an
+  error, the world goes on`) and shows a macOS notification (at most one per world every 5 min; off with campaign
+  `halt.notify: false`). Nothing halts or excludes the world for it. `run_meta.code_safety` and the ledger's end
+  record carry the counts. With `extended_commands`, an unhandled promise rejection is logged (`unhandled_rejection`)
+  instead of ending the agent process, and a sandbox wall thrown outside the code's own error handling is logged as
+  `sandbox_denied` instead of crashing it; any other uncaught exception still exits the process as before.
+
+The validation `validate_campaign_mock.sh code` runs one sandboxed world whose fake model writes a runaway loop and
+connects to an outside host and to the fake API's own port; `selftest.py` section 15 tests the relay against a fake
+upstream; `mindcraft-ce/tests/ext_loop_guard.test.js`, `ext_os_sandbox.test.js` and `ext_sandbox_alerts.test.js` the
+agent side.
 
 ## Expected duration (from `--dry-run`)
 

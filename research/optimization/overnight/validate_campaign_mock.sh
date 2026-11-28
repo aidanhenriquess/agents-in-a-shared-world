@@ -25,6 +25,14 @@
 #             process of the slot-1 world is killed: that world is excluded (agent_exit), the other is stopped at once
 #             and excluded as stopped_by_halt, the campaign halts (exit 5). The resume runs the two freed cycle slots
 #             on the next two pool worlds at once and ends with max_worlds (exit 0). Records without the home folder.
+#   code      (2026-11-28 night, QUESTIONS.md Q76) cycle mode, one 0.15-day world, K=2, code writing on with the OS
+#             sandbox (allow_insecure_coding, os_sandbox), the fake API's --script code: each agent writes a loop that
+#             never waits (the loop guard must stop it after about 2 s; the retry runs), collects logs, tries ~/.env,
+#             connects to an outside host (192.0.2.1:443) and to the fake API's own port (bypassing the relay): both
+#             refused by the sandbox (EPERM), logged as sandbox_denied, notified, and the world still ends ok. While it
+#             runs, this script sends the live relay a request without a token and one with a made-up token (both must
+#             be refused, 401 relay_refused). Every scenario (all of them since 2026-11-28 night) runs its API traffic
+#             through the kit's API relay (api_relay.py): the agents never get the fake key.
 #   capacity  (2026-11-28) --plan capacity --ramp-max 2 --ramp-days 0.05 on a K=2 campaign: W=1 (one world), then
 #             W=2 (two at once); the cost estimate first, the per-step metrics, capacity_summary.md. This machine is
 #             under memory pressure, so the ramp runs with --ramp-rules '{"pressure_levels": [4], "tps_min": 15,
@@ -37,7 +45,7 @@ BENCH="$(cd "$HERE/../../.." && pwd)"
 PY="$BENCH/.venv/bin/python"
 PAPER_SRC="${1:-$BENCH/server/live}"
 ROOT="${2:-$HERE/runs/$(date +%Y%m%d-%H%M)_validate_CAMPAIGN_MOCK}"
-SCEN="${3:-main budget key_leak cycle parallel capacity}"
+SCEN="${3:-main budget key_leak cycle parallel capacity code}"
 API_PORT=18634; MC_PORT=25633; MS_PORT=8633; LMS_URL="http://127.0.0.1:18633/v1"
 POOL=campval
 OWNER=campaign-mock-validate
@@ -113,6 +121,27 @@ parallel_campaign_file() {  # $1 = out file, $2 = observers file (relative to BE
  "halt": {"notify": true},
  "recorder": {"observers_file": "$2", "spy_whispers": true},
  "flashback": {"enabled": true, "segment_min": 15},
+ "disk": {"min_free_gb": 2}}
+EOF
+}
+
+code_campaign_file() {  # $1 = out file
+  cat > "$1" <<EOF
+{"schema": "mcrec-campaign/1", "campaign_id": "codemock", "model": "haiku55_high_cache_noex", "k": 2,
+ "pool": "$POOL", "smoke_world": null,
+ "lengths_cycle": [0.15], "until_budget": false, "max_worlds": 1,
+ "stop": {"count": "non_empty", "when": "all", "max_wall_factor": 4},
+ "base_arm": "on", "base_settings": {"chat_ingame": false, "allow_insecure_coding": true, "code_attempts": 2,
+                                     "code_timeout_mins": 2, "coding_examples": "none", "os_sandbox": true},
+ "world_setup": {"difficulty": "easy", "time_of_day": 1000, "border": {"size": 256, "center": "spawn"},
+                 "gamerules": {"keep_inventory": false, "players_sleeping_percentage": 100},
+                 "spawn": {"layout": "ring", "radius": 12, "angle0_deg": 0, "respawn": "layout", "method": "spawn_event"}},
+ "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
+ "budget": {"max_usd_total": 5, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
+ "names": {"file": "common/names.json"},
+ "halt": {"notify": true},
+ "recorder": {"observers": ["CampWatcher"], "spy_whispers": true},
+ "flashback": {"enabled": false},
  "disk": {"min_free_gb": 2}}
 EOF
 }
@@ -292,6 +321,40 @@ scenario_capacity() {
   finish capacity "$out" $?
 }
 
+scenario_code() {
+  local out="$ROOT/code"; mkdir -p "$out"
+  code_campaign_file "$out/campaign.json"
+  # --script code replaces social (the later --script wins); the probe port is the fake API's own port
+  start_api "$out" --script code --probe-port $API_PORT --outside-host 192.0.2.1:443
+  echo "=== scenario code -> $out ($(date +%T))"
+  ANTHROPIC_API_KEY="$FAKE_KEY" "$PY" "$HERE/overnight.py" "${KIT_ARGS[@]}" --campaign "$out/campaign.json" \
+    --out "$out" > "$out/overnight_stdout.txt" 2>&1 &
+  local kpid=$!
+  # once the world's relay is up: two requests from outside the agents (no token, a made-up token), both refused
+  local probed=0
+  while kill -0 $kpid 2>/dev/null; do
+    sleep 3
+    [ $probed = 1 ] && continue
+    local rl; rl=$(ls "$out"/worlds/*/relay.jsonl 2>/dev/null | head -1)
+    [ -n "$rl" ] || continue
+    local nd; nd=$(cat "$(dirname "$rl")/mindcraft/"*.jsonl 2>/dev/null | grep -c '"event":"decision"' || true)
+    [ "${nd:-0}" -ge 2 ] || continue
+    local rport; rport=$("$PY" -c "import json,sys; print(next(json.loads(l)['port'] for l in open(sys.argv[1]) if '\"relay_start\"' in l))" "$rl")
+    local body='{"model":"claude-haiku-5-5","max_tokens":16,"messages":[{"role":"user","content":"probe"}]}'
+    local c1 c2
+    c1=$(curl -s -o "$out/relay_probe_1.json" -w '%{http_code}' -X POST "http://127.0.0.1:$rport/v1/messages" \
+         -H 'content-type: application/json' -H 'anthropic-version: 2023-06-01' --data "$body")
+    c2=$(curl -s -o "$out/relay_probe_2.json" -w '%{http_code}' -X POST "http://127.0.0.1:$rport/v1/messages" \
+         -H 'content-type: application/json' -H 'anthropic-version: 2023-06-01' \
+         -H "x-api-key: sk-ant-relay-$(openssl rand -hex 20)" --data "$body")
+    echo "relay port $rport: no token -> $c1, made-up token -> $c2" | tee "$out/relay_probe.txt"
+    probed=1
+  done
+  wait $kpid 2>/dev/null; local rc=$?
+  [ $probed = 1 ] || echo "  FAIL the relay was never probed" | tee -a "$out/relay_probe.txt"
+  finish code "$out" $rc
+}
+
 for s in $SCEN; do
   case "$s" in
     main) scenario_main ;;
@@ -300,6 +363,7 @@ for s in $SCEN; do
     cycle) scenario_cycle ;;
     parallel) scenario_parallel ;;
     capacity) scenario_capacity ;;
+    code) scenario_code ;;
     *) echo "unknown scenario $s"; OVERALL=1 ;;
   esac
 done

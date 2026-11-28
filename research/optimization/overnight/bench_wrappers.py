@@ -25,11 +25,16 @@ still holds mindcraft_effective_settings and the embedding cache state (merge-fo
 
 Anthropic API models (the config's _kit.api is set; see api_models.json and overnight.py), still in memory only:
 - The API key arrives on stdin (--key-stdin: one line, written by overnight.py and closed), so it is in no process's
-  environment or command line until Mindcraft starts. It is added only to the env of the `node main.js` child, as
-  ANTHROPIC_API_KEY (run_stage_b's subprocess module is swapped for a shim whose Popen does that; Node and the SDK read
-  it from there). Every other ANTHROPIC_* variable, NODE_OPTIONS and NODE_DEBUG (a Node crash report or debug output
-  could write the env into the frozen tree) are dropped from this process and from that child. In mock mode
-  ANTHROPIC_BASE_URL = the fake server.
+  environment or command line. Since 2026-11-28 (night; QUESTIONS.md Q76a) it never reaches Mindcraft at all: the
+  runner's subprocess module is swapped for a shim whose Popen(["node", "main.js"]) first starts the run's API relay
+  (api_relay.py, in this process, on 127.0.0.1:<free port>, upstream https://api.anthropic.com or in mock mode the fake
+  server), which holds the key, and gives Mindcraft only ANTHROPIC_API_KEY = a dummy, ANTHROPIC_BASE_URL and
+  BENCH_RELAY_URL = the relay, and BENCH_RELAY_TOKENS = {agent name: its relay token} (agent_process.js hands each agent
+  only its own token). The agent profiles have no model url (mock mode too), so every API request goes through the
+  relay, which logs it to <run>/relay.jsonl. Popen refuses to start Mindcraft when the tree has a keys.json, or when the
+  key is in its environment or in a profile it gets. Every other ANTHROPIC_* variable, NODE_OPTIONS and NODE_DEBUG (a
+  Node crash report or debug output could write the env into the frozen tree) are dropped from this process and from
+  that child. The relay stops when the runner returns.
 - run_stage_b's LM Studio preflight check "LM Studio does not list '<identifier>'" is bypassed: lmstudio_models() adds
   an entry for the API identifier to the listing the preflight reads. run_meta.json gets the real listing (write_json
   is wrapped). The check that no other bench model is loaded stays (an API trial has no LLM in LM Studio).
@@ -67,6 +72,7 @@ sys.path.insert(0, str(BENCH / "stage_b"))
 sys.path.insert(0, str(BENCH / "stage_w"))
 sys.path.insert(0, str(HERE))
 import api_kit  # noqa: E402  (this kit)
+import api_relay  # noqa: E402  (this kit: the local API relay)
 import relpaths  # noqa: E402  (BENCH/common/relpaths.py)
 
 
@@ -172,10 +178,12 @@ def guard_mock(cfg: dict, lms_bin: str, profiles_dir: str | None = None) -> None
             texts = [json.dumps(cfg)] + [p.read_text() for p in files]
             urls = [(json.loads(p.read_text()).get("model") or {}).get("url") for p in sorted(mdir.glob("agent_*.json"))] \
                 if mdir else []
+            # every request goes through the relay (ANTHROPIC_BASE_URL), whose upstream is the fake server: the profiles
+            # have no model url (a url would bypass the relay)
             if (not api_kit.is_loopback_url(api.get("base_url")) or any("anthropic.com" in t for t in texts)
-                    or not urls or any(u != api.get("base_url") for u in urls)):
-                sys.exit("bench_wrappers: mock mode but an API model could reach api.anthropic.com (the fake server URL "
-                         "is missing or not loopback, or a profile has another url); refusing to run")
+                    or not urls or any(u is not None for u in urls)):
+                sys.exit("bench_wrappers: mock mode but an API model could reach api.anthropic.com or bypass the relay "
+                         "(the fake server URL is missing or not loopback, or a profile has a model url); refusing to run")
 
 
 # ----------------------------------------------------------------------------------------------- API models
@@ -218,6 +226,57 @@ def subprocess_with_child_env(extra: dict):
 
     shim.Popen = popen
     return shim
+
+
+RELAY_MAIN_DUMMY = "sk-ant-relay-mindserver-unused"   # the Mindcraft main process makes no API call
+RELAYS: list = []   # relays started by subprocess_with_relay in this process (stopped by main())
+
+
+def subprocess_with_relay(key: str, model: str, upstream: str, max_tokens_cap: int = api_relay.MAX_TOKENS_CAP):
+    """A stand-in for the runner's `subprocess` module: identical, except that Popen(["node", "main.js"], env=...) (the
+    Mindcraft start) first starts the run's API relay (one per Mindcraft start; log <run folder>/relay.jsonl, the run
+    folder being the parent of BENCH_LOG_DIR; agents from the PROFILES env value) and gives Mindcraft the relay's URL,
+    the agents' tokens and a dummy key instead of the key (minus any other ANTHROPIC_* variable)."""
+    shim = types.SimpleNamespace(**{k: getattr(subprocess, k) for k in dir(subprocess) if not k.startswith("__")})
+
+    def popen(cmd, *a, **kw):
+        if isinstance(cmd, (list, tuple)) and list(cmd[:2]) == ["node", "main.js"]:
+            env = dict(kw.get("env") or os.environ)
+            drop_api_env(env)
+            env.pop("BENCH_RELAY_URL", None)
+            env.pop("BENCH_RELAY_TOKENS", None)
+            cwd = Path(kw.get("cwd") or ".")
+            if (cwd / "keys.json").exists():
+                raise RuntimeError(f"bench_wrappers: the Mindcraft tree {relpaths.rec_path(cwd)} has a keys.json; an API run "
+                                   "must not have one (the key stays in the relay); refusing to start Mindcraft")
+            profiles = []
+            try:
+                profiles = [Path(x) for x in json.loads(env.get("PROFILES") or "[]")]
+            except ValueError:
+                pass
+            if any(key in api_kit.read_text_safe(pp) for pp in profiles) or any(key in str(v) for v in env.values()):
+                raise RuntimeError("bench_wrappers: the API key would reach Mindcraft (environment or a profile); refusing")
+            log_dir = env.get("BENCH_LOG_DIR")
+            run_dir = Path(log_dir).parent if log_dir else cwd
+            relay = api_relay.Relay(key, model, api_relay.agent_names_from_profiles(env.get("PROFILES")),
+                                    run_dir / "relay.jsonl", upstream=upstream, max_tokens_cap=max_tokens_cap)
+            url = relay.start()
+            RELAYS.append(relay)
+            env.update({"ANTHROPIC_API_KEY": RELAY_MAIN_DUMMY, "ANTHROPIC_BASE_URL": url, "BENCH_RELAY_URL": url,
+                        "BENCH_RELAY_TOKENS": json.dumps(relay.tokens)})
+            kw["env"] = env
+        return subprocess.Popen(cmd, *a, **kw)
+
+    shim.Popen = popen
+    return shim
+
+
+def stop_relays() -> None:
+    while RELAYS:
+        try:
+            RELAYS.pop().stop()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def api_lmstudio_models(orig, ident: str, keep: dict):
@@ -302,14 +361,19 @@ def setup_api(m, cfg: dict, lms_bin: str, key: str | None) -> None:
     if not key:
         sys.exit("bench_wrappers: API model step but no API key was handed over by overnight.py (--key-stdin); "
                  "refusing to run")
-    extra = {"ANTHROPIC_API_KEY": key}
     if cfg["_kit"].get("mock"):
         if "FAKE" not in key:
             sys.exit("bench_wrappers: mock mode accepts only a fake API key; refusing to run")
-        extra["ANTHROPIC_BASE_URL"] = api["base_url"]  # the profile url wins anyway; this is a second guard
+        upstream = api["base_url"]   # the fake server, behind the relay like the real API
+        if not api_kit.is_loopback_url(upstream):
+            sys.exit("bench_wrappers: mock mode but the fake server URL is not loopback; refusing to run")
     elif api.get("base_url"):
         sys.exit("bench_wrappers: a real API run must not set a base URL; refusing to run")
-    m.subprocess = subprocess_with_child_env(extra)
+    else:
+        upstream = api_relay.DEFAULT_UPSTREAM
+    params = (cfg["models"].get(api.get("model_key")) or {}).get("params") or {}
+    cap = int(params.get("max_tokens") or api_relay.MAX_TOKENS_CAP)
+    m.subprocess = subprocess_with_relay(key, ident, upstream, cap)
     keep: dict = {}
     configured = api.get("embedding", {}).get("configured") is not False
     if not configured:  # no embedding model: run_stage_b's listing is not fetched (no request to LM Studio's URL)
@@ -331,6 +395,9 @@ def setup_api(m, cfg: dict, lms_bin: str, key: str | None) -> None:
         m.lms_run = lambda _args: None
     block = {k: v for k, v in api.items() if k != "pricing"}
     block["base_url"] = api.get("base_url") or "default (https://api.anthropic.com)"
+    block["relay"] = {"log": "relay.jsonl", "listen": "127.0.0.1:<free port>", "upstream": block["base_url"],
+                      "paths": list(api_relay.ALLOWED_PATHS), "model": ident, "max_tokens_cap": cap,
+                      "agents_get": "a per-agent token and the relay URL, never the key"}
     block["params"] = (cfg["models"].get(api.get("model_key")) or {}).get("params")
     m.write_json = api_meta_writer(m.write_json, keep, block)
     m.conditions.collect_conditions = api_collect_conditions(m.conditions.collect_conditions, m.conditions._jsha, api,
@@ -392,7 +459,10 @@ def main() -> int:
             setup_api(m, cfg, a.lms_bin, api_key)
             del api_key
         sys.argv = [Path(m.__file__).name, *passthru]
-        return m.main()
+        try:
+            return m.main()
+        finally:
+            stop_relays()
 
     import lmstudio_check as m  # BENCH/common/lmstudio_check.py, unchanged
     m.load_config = lambda: json.loads(json.dumps(cfg))
