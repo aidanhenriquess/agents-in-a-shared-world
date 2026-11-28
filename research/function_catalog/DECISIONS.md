@@ -168,3 +168,21 @@ You accepted every Part 1 recommendation. Built already: the new unstuck mode (Q
   - Flashback Server is built from source, pinned by hash, with telemetry off.
   - Stale docs are rewritten.
   - `latency.md` and `handoff_error_fixes.md` are deleted with the user's approval; they remain in git history at d5c4e2f.
+
+## Decided 2026-11-27 (evening): no conversation examples; LM Studio dropped
+- **Real runs use `haiku55_high_cache_noex`:** Haiku 5.5, effort high, `state_after_history`, no conversation examples, no embedding model. LM Studio is not used at all.
+- **Test** `overnight/runs/20261127-1755_examples` (10 agents, 20 min per arm, $0.92, 0 failed calls, 0 LM Studio requests):
+
+  | Metric | no examples | fixed pair |
+  |---|---|---|
+  | unreadable replies | 4.5% | 4.1% |
+  | invented commands | 0 | 0 |
+  | command failures | 18.7% | 29.4% |
+  | stuck per agent-hour | 10.8 | 23.7 |
+  | thinking before a turn | 78% | 89% |
+  | decisions per agent-hour | 224 | 263 |
+  | $ per decision | 0.00048 | 0.00050 |
+
+  The decision rule (unreadable replies within 2 points, about 0 invented commands) is met.
+- **Bug found:** in the fixed-pair arm, `agent_05` froze for about 22 min inside `!smeltItem("raw_iron", 3)`. Mindcraft actions have no time limit. A fix for the smelt hang plus a generic action watchdog are being built.
+- Both arms started with 19-22 GB of swap and memory-pressure warnings. Restart the Mac before the pilot.
