@@ -77,7 +77,7 @@ FOLLOWS_EXTENDED = ["movement_fixes", "flow_fixes", "unstuck_progress", "upstrea
 # with extended_commands off. Listed rules win over found ones; the gates record is the code's own answer either way.
 ON_WITH_EXTENDED_UNLESS_FALSE = ["background_summaries", "embedding_cache", "balanced_examples"]
 VALUE_WITH_EXTENDED = ["command_docs_layout", "command_docs_retrieved", "summary_max_in_flight",
-                       "llm_request_timeout_s"]
+                       "llm_request_timeout_s", "action_timeout_s", "conversation_examples"]
 # src/agent/ext/chat_routing.js chatRouting(): 'queue' with extended_commands, 'stock' (the original) without
 CHOICE_FOLLOWS = {"chat_routing": {"values": ["queue", "players", "stock"], "on": "queue", "off": "stock"}}
 DEFAULT_FALSE = ["run_player_chat_commands"]
