@@ -275,6 +275,29 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
   - A whole-process stall over 2 s by something else while agent code waits.
   - Agent code may still spend through the relay with its own token (bounded by the model and max_tokens rules; counted by the relay and the budget).
 
+## Done 2026-11-28: ore dig speed (Q77)
+- **Cause (confirmed):** prismarine-block's `digTime` takes the tool speed from `registry.materials[block.material][tool]` and uses 1 when there is none. minecraft-data 3.117.0 names a block's material after the first tool rule that matches it; a pickaxe's first rule is its no-drop rule (`#incorrect_for_<tier>_tool`), which has no speed.
+  - 108 blocks have the material `incorrect_for_wooden_tool`, whose table holds only the four wooden tools at 2: the iron, copper, lapis, gold, redstone, emerald and diamond ores and their deepslate forms, obsidian, crying obsidian, ancient debris, respawn anchor, crafter, the metal and raw-metal blocks, and all copper blocks (incl. stairs, slabs, trapdoors, grates, bulbs, chests, lightning rods).
+  - Every pickaxe except the wooden one dug them at speed 1. A wooden shovel, axe or hoe dug them at 2 instead of 1, faster than the server allows.
+  - Found by the same check: bamboo and bamboo_sapling (`sword_instantly_mines`) got swords at their tier speed instead of an instant break, and bamboo got no axe speeds (slower than vanilla only).
+- **How the set was found:** every block × every tool (4,671 × 38) compared with vanilla 1.21.11, from the local Paper jar: its block tags (identical to Mojang's) and the tool rules from Mojang's data generator (`--reports`, run on the cached vanilla jar). Exactly these 110 blocks differed. Which tool gets the drops already matched for every block. Every `incorrect_for_wooden_tool` block is in `#mineable/pickaxe` and in no other tool tag, so its table is minecraft-data's own pickaxe table.
+- **As built:** `src/agent/ext/vanilla_dig_speeds.js`, applied from `initBot` only with `extended_commands` true.
+  - bot.registry gets patched copies: `incorrect_for_wooden_tool` = the pickaxe table; swords instant on `sword_instantly_mines`; bamboo gets a key of its own that also has the axe speeds. minecraft-data's shared objects are not changed.
+  - Used by `bot.dig`/`bot.digTime`, the pathfinder's dig cost and `bestHarvestTool`, mineflayer-tool's tool choice (collectblock, `!collectBlocks`, `!breakBlockAt`), and the unstuck mode's expected dig time.
+  - With the patch, the same comparison finds 0 differences.
+  - Records: the `vanillaDigSpeedsInfo` gate in run_meta.json (2 tables patched for 108 + 1 blocks, 1 key added for bamboo, 110 blocks), and one `dig_speeds` record per bot in its bench log (recorder/INTERFACES.md §6). With the flag off there is no gate entry and the condition_id is unchanged; only `effective_settings.gate_files` names the new gate.
+  - The kit's "old setup + fixes" arm (`--off-fixes`) does not get it, since it follows `extended_commands` only.
+- **Before → after (`bot.digTime`; after = the vanilla formula):**
+  - iron ore: stone pickaxe 4,550 → 1,150 ms; iron pickaxe 4,550 → 750; diamond pickaxe 4,550 → 600.
+  - deepslate iron ore, stone pickaxe: 6,750 → 1,700. Gold ore, iron pickaxe: 4,550 → 750. Obsidian, diamond pickaxe: 75,000 → 9,400.
+  - iron ore, wooden shovel (no drop): 7,500 → 15,000. Stone, oak log, coal ore and the other blocks: unchanged.
+- **Live check (Paper 1.21.11 scratch server, `.paper_lock` held, one bot):**
+  - With the fix: 28 digs (14 ore/tool pairs × 2, on the ground). The server confirmed air 3-54 ms after each dig, never put a block back, measured times were within 9 ms of vanilla, and 26 of 26 drops were picked up.
+  - Same setup without the fix (HEAD tree): the ores took 4-8× vanilla. The wooden-shovel dig ended at 7.5 s and left a ghost block (the server still had the ore). Flag off on the new tree: the same as before.
+  - `!collectBlocks("iron_ore", 4)` with a stone and an iron pickaxe: the iron pickaxe was used, 4 of 4 raw iron, 10.3-10.6 s (before 28.3 s).
+  - The 6 hole scenarios of Q61: 6 of 6 pass, 7.9-13.5 s each (18.2-27.8 s in the Q61 runs).
+- **Checks:** Mindcraft 822 of 822 tests pass (810 + 12 new); flag-off identity 18/18; kit `test_campaign.py` and `selftest.py` ALL OK.
+
 ## Decided 2026-11-28 (evening)
 - **Q76 follow-ups:** the extra narrow `uncaughtException` handler stays (a blocked connection must not crash an agent and halt the campaign). The known limits are accepted.
 - **Monitoring agent code:** no LLM monitor while worlds run. It would cost API calls, and blocking in-game code it judged "bad" would change the behaviour the study measures. Security comes from the mechanical layers (Mindcraft's JavaScript compartment, the macOS sandbox per agent process, the relay with no outside network). All code is logged for offline review.
