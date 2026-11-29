@@ -36,6 +36,7 @@ public final class McRecPlugin extends JavaPlugin implements Listener {
     Observers observers;
     Tools tools;
     Setup setup;
+    DayClock dayClock;   // only with setup.day_length_factor != 1
     String configSha = "0".repeat(64);
     String configPath;
     private boolean ready;
@@ -109,6 +110,8 @@ public final class McRecPlugin extends JavaPlugin implements Listener {
             if (!setup.fatal.isEmpty()) {
                 setupFailed = true;
                 getLogger().severe("SETUP_ERROR " + Json.encode(Map.of("run_id", cfg.runId, "errors", setup.fatal)));
+            } else {
+                startDayClock();
             }
             return;
         }
@@ -147,9 +150,19 @@ public final class McRecPlugin extends JavaPlugin implements Listener {
             getLogger().severe("SETUP_ERROR " + Json.encode(Map.of("run_id", cfg.runId, "errors", setup.fatal)));
             return;
         }
+        startDayClock();
         recorder = new Recorder(this, sink, stats);
         recorder.register();
         Bukkit.getPluginManager().registerEvents(new SpawnLayout(), this);
+    }
+
+    /** The slower day clock (DayClock), once per tick from the first server tick, if the setup asked for one. */
+    private void startDayClock() {
+        if (setup == null || setup.dayLengthFactor == 1.0) return;
+        dayClock = new DayClock(setup.dayLengthFactor);
+        Bukkit.getScheduler().runTaskTimer(this, dayClock::tick, 1L, 1L);
+        getLogger().info("day clock: day_length_factor " + Setup.num(setup.dayLengthFactor)
+                + " (advance_time off; one day-time tick every " + Setup.num(setup.dayLengthFactor) + " world ticks)");
     }
 
     private volatile boolean pinged;
@@ -329,6 +342,7 @@ public final class McRecPlugin extends JavaPlugin implements Listener {
         m.put("seq", sink == null ? 0 : sink.seq());
         m.put("mode", cfg.mode);
         m.put("errors", stats.totalErrors() + (sink == null ? 0 : sink.errors.get()));
+        if (dayClock != null) m.put("day_clock", dayClock.status());
         getLogger().info("STATUS " + Json.encode(m));
     }
 }

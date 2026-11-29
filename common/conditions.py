@@ -14,7 +14,8 @@ What is recorded (draft: research/optimization/question_evidence/experiment-desi
   - gates: the tree's own gate functions (craftFixEnabled(), startOffModes(), ...) evaluated with those settings.
 - conditions: what the agents experience: every non-infrastructure setting, the sub-settings and gates, each
   profile's prompts/examples/modes (hashes and sizes), self-prompt, keep-alive, the max_tokens rule, the model and
-  its LM Studio load flags, and the world (seed, Paper build, difficulty, view distance, tick rate).
+  its LM Studio load flags, and the world (seed, Paper build, difficulty, view distance, tick rate, and the day length
+  factor when it is not 1).
 - condition_id: sha256 of `conditions` (12 hex). Runs with the same id ran the same condition. The plan's K, the
   windows, ports, paths, timestamps and machine state are not part of it.
 - code: git HEAD, dirty flag, diff hash, dependency versions, node version, and a content hash of the working tree
@@ -682,8 +683,11 @@ def keep_profile_copies(profiles: list[str], dest: Path) -> dict:
 # --------------------------------------------------------------------------------------------- Stage B
 def collect_conditions(cfg: dict, model_key: str, repo: Path, settings_json: dict, profiles: list[str], *,
                        label: str = "", bench_root: Path | None = None, tick_rate: float | None = None,
-                       env: dict | None = None, lms_ps_json=None, lms_run=None) -> dict:
-    """Everything above for a Stage B / C run. Returns keys to merge into run_meta.json."""
+                       env: dict | None = None, lms_ps_json=None, lms_run=None,
+                       day_length_factor: float | None = None) -> dict:
+    """Everything above for a Stage B / C run. Returns keys to merge into run_meta.json.
+    day_length_factor (stage_w/run_world.py, world_setup.day_length_factor; 2026-11-29): recorded in
+    conditions.world only when it is not 1, so the condition_id of a vanilla-clock run is the same as before."""
     repo = Path(repo)
     eff = effective_settings(repo, settings_json, env)
     merged = eff.get("merged") or {}
@@ -710,6 +714,8 @@ def collect_conditions(cfg: dict, model_key: str, repo: Path, settings_json: dic
                   "spawn_protection": srv["properties"].get("spawn-protection"),
                   "tick_rate": tick_rate if tick_rate is not None else cfg.get("stage_b", {}).get("tick_rate")},
     }
+    if day_length_factor is not None and float(day_length_factor) != 1.0:
+        conditions["world"]["day_length_factor"] = float(day_length_factor)
     code = code_state(repo, bench_root, model_key,
                       (bench_root / mc["patch"]) if bench_root and mc.get("patch") else None,
                       [bench_root / p for p in (mc.get("extra_patches") or [])] if bench_root else None)

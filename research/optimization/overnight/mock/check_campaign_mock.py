@@ -876,6 +876,68 @@ def capacity_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
     check(stats.get("key_bad", 1) == 0 and stats.get("key_ok", 0) > 0, f"fake API: only the fake key ({stats.get('key_ok')} requests)")
 
 
+def dayclock_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
+    """world_setup.day_length_factor 2 (2026-11-29): the recorder's slower day clock in a real Paper world."""
+    led = C.ledger_read(out / "campaign_ledger.jsonl")
+    starts = [r for r in led if r.get("event") == "start"]
+    ends = [r for r in led if r.get("event") == "end"]
+    check(rc == 0 and len(starts) == 1 and [r.get("status") for r in ends] == ["done"]
+          and ends[0].get("stop_reason") == "game_days_reached",
+          f"exit 0; one world, done on game_days_reached (rc {rc}, {[(r.get('status'), r.get('stop_reason')) for r in ends]})")
+    check(bool(starts) and starts[0].get("day_length_factor") == 2.0 and bool(ends) and ends[0].get("day_length_factor") == 2.0,
+          f"ledger start/end carry day_length_factor 2 ({[r.get('day_length_factor') for r in starts + ends]})")
+    d = out / str((ends or starts or [{}])[0].get("run_dir"))
+    try:
+        meta = json.loads((d / "run_meta.json").read_text())
+    except (OSError, ValueError):
+        meta = {}
+    st = meta.get("stop") or {}
+    ws = meta.get("world_setup") or {}
+    ap = ws.get("applied") or {}
+    days = 0.03
+    check(st.get("day_length_factor") == 2.0 and st.get("min_per_game_day") == 40.0
+          and abs(float(st.get("max_wall_s") or 0) - 4 * days * 40 * 60) <= 1
+          and (meta.get("plan") or {}).get("day_length_factor") == 2.0,
+          f"run_meta.stop: factor 2, 40 min per day, max wall 4 x {days} x 40 min = {4 * days * 2400:g} s "
+          f"({st.get('day_length_factor')}, {st.get('min_per_game_day')}, {st.get('max_wall_s')})")
+    check((ws.get("requested") or {}).get("day_length_factor") == 2 and ap.get("day_length_factor") == 2
+          and ap.get("day_clock") == "plugin" and (ap.get("gamerules") or {}).get("advance_time") is False,
+          f"setup requested and applied: day_length_factor 2, day_clock plugin, advance_time read back false "
+          f"({ap.get('day_length_factor')}, {ap.get('day_clock')}, {(ap.get('gamerules') or {}).get('advance_time')})")
+    cw = ((meta.get("conditions") or {}).get("world") or {})
+    check(cw.get("day_length_factor") == 2.0, f"conditions.world.day_length_factor 2 ({cw.get('day_length_factor')})")
+    dd = (st.get("day_time_at_stop") or 0) - (st.get("day_time_at_start") or 0)
+    dg = (st.get("game_time_at_stop") or 0) - (st.get("game_time_at_start") or 0)
+    ratio = dg / dd if dd else None
+    wall = float(st.get("wall_s") or 0)
+    check(dd >= days * 24000 and ratio is not None and 1.85 <= ratio <= 2.15,
+          f"the stop counted day time: {dd} day ticks for {dg} game ticks (ratio {ratio and round(ratio, 3)}, want ~2); "
+          f"days_elapsed {st.get('days_elapsed')}")
+    check(0.85 * days * 40 * 60 <= wall < 4 * days * 40 * 60,
+          f"wall time {wall:g} s: about {days} x 40 min = {days * 2400:g} s (vanilla would be {days * 1200:g} s), "
+          "below the max wall")
+    tps = dg / wall if wall else 0
+    check(tps > 17, f"server ticks per second unchanged ({tps:.1f}; only the day clock is slower)")
+    v = (meta.get("halt") or {}).get("verdicts") or {}
+    tripped = sorted(k for k, x in v.items() if (x or {}).get("verdict") == "tripped")
+    check(bool(v) and not tripped and v.get("paper_freeze", {}).get("verdict") == "ok"
+          and v.get("low_tps", {}).get("verdict") == "ok",
+          f"no detector tripped on the slow clock (paper_freeze {v.get('paper_freeze', {}).get('verdict')}, "
+          f"low_tps {v.get('low_tps', {}).get('verdict')}; tripped {tripped})")
+    wsr = events(d / "recorder" / "events.jsonl", {"world_state"})
+    okws = bool(wsr) and all(r.get("day") == r.get("full_time", 0) // 24000
+                             and r.get("time_of_day") == r.get("full_time", 0) % 24000 for r in wsr)
+    rr = None
+    if len(wsr) >= 2:
+        a, b = wsr[0], wsr[-1]
+        rr = (b["game_time"] - a["game_time"]) / max(1, b["full_time"] - a["full_time"])
+        okws = okws and 1.8 <= rr <= 2.2
+    check(okws, f"recorder world_state: day = full_time // 24000, time_of_day = full_time % 24000, game/full ticks "
+                f"{rr and round(rr, 3)} over {len(wsr)} record(s)")
+    so = (out / "overnight_stdout.txt").read_text(errors="replace") if (out / "overnight_stdout.txt").exists() else ""
+    check("day_length_factor 2" in so and "40 min" in so, "the kit's plan text names the factor and 40 min per day")
+
+
 def main() -> int:
     scenario, out, cfile, sfile, rc = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), int(sys.argv[5])
     camp = json.loads(cfile.read_text())
@@ -901,6 +963,11 @@ def main() -> int:
         capacity_checks(out, camp, stats, rc)
     elif scenario == "code":
         code_checks(out, camp, stats, rc)
+    elif scenario == "dayclock":
+        dayclock_checks(out, camp, stats, rc)
+    elif scenario == "wait":   # (2026-11-29, !waitForMessage; the checks are in check_wait_mock.py)
+        import check_wait_mock
+        check_wait_mock.wait_checks(out, camp, stats, rc, check, C.ledger_read)
     else:
         sys.exit(f"unknown scenario {scenario}")
     if scenario != "code":   # (the code scenario checks its relay itself, with the two probes)

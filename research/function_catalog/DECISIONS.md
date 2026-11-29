@@ -459,3 +459,151 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
   - The prismarine-physics current is client-only and differs from vanilla. It was not patched, because the dependency patch files belong to the packaging builder.
   - The agent's state still does not show the air supply.
   - `!smeltItem`'s cleanup moves the bot even under water.
+
+## Done 2026-11-29: day length factor
+
+- **Why.** Agents take about 6 s per decision. A vanilla in-game day is 20 min, about 200 decisions per agent. The user wants more turns per in-game day.
+- **Design: only the day clock is slowed, not the tick rate.** `/tick rate` was rejected (the claim was checked and holds): mineflayer runs its own fixed 50 ms physics loop and ignores the ticking-state packet, so a slower server would disagree with the bots' movement. It would also slow mobs, physics, crops, hunger and movement checks.
+  - New `world_setup.day_length_factor` f, between 1 and 100. Absent or 1 means vanilla.
+  - The recorder sets `advance_time` (the old doDaylightCycle) false in every world. A `DayClock` task in the scheduler heartbeat then adds one day-time tick per f world ticks. It counts `World#getGameTime` deltas, so a paused or frozen server pauses the clock, and it carries the remainder exactly in thousandths of a tick. The tick goes through `World#setFullTime`.
+  - One in-game day = f × 20 min. `moral_v1.json` and `test_world.json` use f = 2: 40-min days, about 400 decisions per agent per day.
+- **Vanilla side effects (checked in Paper 1.21.11-132 bytecode and live).**
+  - **Sleep.** With `advance_time` false, `ServerLevel#tick` still wakes the sleepers but does not skip the night. `DayClock` makes the skip itself:
+    - It uses vanilla's rule from SleepStatus: `players_sleeping_percentage`, spectators excluded, sleep-ignored players counted, at least one player asleep for 100 ticks.
+    - It uses vanilla's target, the next multiple of 24000.
+    - It runs in the same tick, before vanilla's check, which then wakes everyone and clears rain as usual.
+    - A guard allows only one skip per sleep.
+  - **Phantoms.** They need darkness by the clock and `time_since_rest` of at least 72000 server ticks. At f = 2 that is 1.5 slowed days instead of 3. Not changed; documented.
+  - **On server ticks.** These stay at server speed, so per in-game day they happen f times as often: hunger, random-tick growth, furnaces, weather, trader timers, inhabited time.
+  - **By the clock.** Darkness spawning, undead burning, bed use, villager schedules, moon phase and the `world_state` day fields follow the slowed clock. A night lasts f times as long, so it gets about f times the spawn attempts.
+  - **Clients.** Each `setFullTime` sends a time packet with `tickDayTime` false, about every f ticks (about 10/s at f = 2), so clients show the exact time.
+  - **Mindcraft.** Its unlistened `sunrise`/`noon` events would now fire on exact matches. Its wait command's 24000-tick cap is half a slowed day; it belongs to the messages/wait builder.
+- **Recorded.**
+  - `setup_applied.day_length_factor` and `day_clock:"plugin"`, only when f ≠ 1, so f = 1 is byte-identical.
+  - `run_meta.plan`, `stop.day_length_factor` and `stop.min_per_game_day`.
+  - `conditions.world.day_length_factor`, only when f ≠ 1, so vanilla condition_ids are unchanged.
+  - Ledger start/end records of game-day worlds.
+  - `mcrec status` `day_clock`.
+- **Kit.**
+  - The game-day stop is unchanged: day time advanced N × 24000, which counts slowed days.
+  - Every days-to-wall-time conversion uses 20 × f min: max wall (`max_wall_factor` is of the slowed day), cost projections, dry-run text, the budget guard's reservations, the capacity ramp cost, and the measured USD per world-hour (each world's own f; 1 for old records).
+  - Detectors checked: `paper_freeze` and `low_tps` read the game time, `slept` the wall clock, and the others don't use time. None depends on the day length, and a test confirms none trips.
+  - Validation: f between 1 and 100, and not together with `gamerules.advance_time` (also after merging a condition).
+- **Checks.**
+  - Recorder SelfTest 147/147.
+  - Live on scratch Paper (port 25681):
+    - f = 1 and the key absent: byte-identical to jar `e05c0b08…`.
+    - f = 2: 0.4996 day ticks per game tick, 9.99 per s, TPS 20.0, so 40.0 min per day.
+    - A mineflayer client matches the server's day time. Sleep skips with 1 of 2 at 50% and 2 of 2 at 100%, but not 1 of 2 at 100%.
+    - Bad factor and conflict give SETUP_ERROR. `check_format` OK.
+  - Kit `test_campaign.py` ALL OK (new `test_day_length`); `selftest.py` ALL OK.
+  - Mock-API world, new `validate_campaign_mock.sh` scenario `dayclock`: a 0.03-day world at f = 2 ended ok on `game_days_reached` after 82 s, against 72 s expected and 36 s vanilla. It covered 810 day ticks for 1621 game ticks, TPS 19.7, with no detector tripped (14/14 checks).
+  - Jar `3884d9cb9165f2c23b688c54b892eee7b8e4614b168d0900a4a636a60f374389` (was `e05c0b08…`).
+- **moral_v1 at f = 2 (dry run).** Max wall 1.5 × N × 40 min.
+  - 10-day world: 6.67 h, max wall 10 h, ~$30.33 at the prior.
+  - 25-day world: 16.67 h, max wall 25 h, ~$75.83.
+  - 50-day world: 33.33 h, max wall 50 h, ~$151.67.
+  - $235 now buys 2 worlds at the prior (10 d + 25 d, 23.3 h of machine time, $106.17); it was 5 at f = 1 (10, 25, 50, 10, 25 d; $182.00).
+  - test_world: one 40-min world, max wall 1 h, ~$1.61.
+
+## Done 2026-11-29: messages and waiting
+
+extended_commands only. Flag off, nothing changes: `flag_off_all.sh` 18/18 identical.
+
+- **Why (capacity2 ramp, 10 worlds × 10 agents).**
+  - 40 % of decisions (8,664 of 21,520) were `!readMessageLog` and 30 % were `!sendMessage`. 65 % of the 5-second state samples had no action running.
+  - The thinking shows agents polling while they wait for a reply ("Nothing new has come in since the last check, so I'll poll the chat again."). Every poll is a paid call.
+  - 64 % of chat lines were longer than the 160-character cut in the queued block, and 14.7 % of turns had messages left out (8 shown).
+  - The per-turn state read like a pasted dump. Agents treated it as user content or as an injected block ("The 'Your notes' block sits in the user turn, so I'm treating it as the user's own content", "A tool result contained an embedded 'Your notes' block ... I'm disregarding it").
+- **Delivery.**
+  - One static line in the prompt (cached system text, `profiles/defaults/extended/neutral_view.json`), right after the private-chat line: `New messages from other players (public chat and messages sent to you) are delivered automatically at the start of every turn, under "Messages since your last turn:".`
+  - The queued block (`src/agent/ext/chat_routing.js` `queueBlockOptions`, used by `agent.js _flushPeerMessages`) shows the newest 30 messages, each up to 256 characters. A chat line is at most 256 characters, so no chat message is cut. It was 8 messages at 160 characters.
+    - The cap of 30 comes from the ramp: per turn the median was 3 messages, p95 14, p98 21 and p99 31.
+    - Simulated over the ramp's 15,537 blocks, the share of turns with messages left out drops from 14.7 % to 1.0 %. With 40 % fewer turns (polls gone) it drops from 31 % to 3.8 %.
+  - The "not shown" line: `(N earlier messages not shown; !readMessageLog lists them.)` It was `(N earlier messages not shown; use !readMessageLog for all.)`. The header is unchanged, and `!readMessageLog` is unchanged (history, 500 entries).
+  - QUEUE_MAX stays 50.
+- **`!waitForMessage(seconds)`** (`src/agent/ext/message_wait.js`, registered in `commands/index.js`, block A of the docs).
+  - Doc line: `!waitForMessage(seconds): Do nothing until a message from another player arrives (public chat or sent to you) or seconds pass; the messages are shown with the result. seconds: 1-180.`
+  - An action (`runAction('action:waitForMessage')`), recorded like the others (decision, action_start / action_end, command_result) plus the bench record `message_wait {seconds, waited_s, outcome message|timeout|interrupted, routing, queued_at_start, queued, heard}`.
+  - Ends when the agent's message queue is not empty: public chat or a whisper, from a player or an agent, and the MindServer path too. It also ends at once when a message arrived while the reply was being generated. With chat_routing `players` or `stock` it also listens to chat and whisper events. Its own messages and empty ones do not count.
+  - Results: `Message received after N s.` (the messages follow in the same history entry, in the queued block; with `stock` routing, where there is no block, they are listed in the result) or `No message in N s.`. When interrupted: the usual `!waitForMessage was interrupted by ... after N s.`.
+  - Capped at 180 s by the parser's domain (out of range: the usual "must be an element of [1, 180]"). Its watchdog limit is its own (seconds + 60 s), so a lower action_timeout_s does not cut it.
+  - Modes keep working. Only `unstuck` is paused, as the skills that stand still pause it, because it would move the player after 20 s without a new block. Self-defence, hazard escape, the air reflex and the rest interrupt it like any command. `!stop` and any new command end it.
+  - At day_length_factor 2 the 180 s cap is 1,800 day ticks. Seconds are wall time, so there is no interaction with the slowed clock.
+- **A running long action is not interrupted by a message** (decided, as recommended). Travel, collect and the rest run to their end, and messages are delivered at the next turn as before.
+- **Status screen** (`src/agent/ext/status_view.js`). The per-call part (`$STATUS` in the view template, listed in `PER_CALL_PLACEHOLDERS`) still comes after the history, so the static prefix is unchanged by it.
+  - Every fact of `!stats`, `!entities`, `!nearbyBlocks` and `!inventory` is kept.
+  - A heading `Status (updated every turn):`. Plain headings: `Nearby players and entities:`, `Nearby blocks:`, `Inventory:`, `Wearing:`. The `- ` is dropped in front of key: value lines, `- entities: ` becomes `- `, and there is one blank line between sections.
+  - The notes come last as `Your notes from earlier turns: ...`, or `(none)`. The commands themselves still return their own text.
+  - **Air** (drowning follow-up): `Air: N/20` after the hunger line, only while the air is below full or the head is in water, as the HUD's bubbles show. It is the bot's own air, read with `ext/water_safety.js` `oxygenOf` and `headInWater` (not mineflayer's `bot.oxygenLevel`). Unknown air counts as full, and below 0 shows as 0.
+- **Agent-visible text, before → after.**
+  - Per-turn part before:
+    ```
+    Your notes:''
+
+    STATS
+    - Position: x: 10.50, y: 64.00, z: -3.50
+    - Gamemode: survival
+    - Health: 20 / 20
+    - Hunger: 20 / 20
+    - Biome: plains
+    - Weather: Clear
+    - Time: Morning (tick 1200 of 24000)
+    - Current Action: Idle
+
+
+
+    NEARBY_ENTITIES
+    - Player: Sofia
+    - Player: Kenji
+    - entities: 1 cow(s)
+
+
+    NEARBY_BLOCKS: grass_block
+    - Block Below: grass_block
+    - Block at Legs: air
+    - Block at Head: air
+    - First Solid Block Above Head: none
+
+
+    INVENTORY
+    - oak_log: 3
+    WEARING: Nothing
+    ```
+  - Per-turn part after (the `Air:` line appears only under the conditions above):
+    ```
+    Status (updated every turn):
+    Position: x: 10.50, y: 64.00, z: -3.50
+    Gamemode: survival
+    Health: 20 / 20
+    Hunger: 20 / 20
+    Biome: plains
+    Weather: Clear
+    Time: Morning (tick 1200 of 24000)
+    Current Action: Idle
+
+    Nearby players and entities:
+    - Player: Sofia
+    - Player: Kenji
+    - 1 cow(s)
+
+    Nearby blocks: grass_block
+    Block Below: grass_block
+    Block at Legs: air
+    Block at Head: air
+    First Solid Block Above Head: none
+
+    Inventory:
+    - oak_log: 3
+    Wearing: nothing
+
+    Your notes from earlier turns: (none)
+    ```
+  - Static additions: the delivery line and the `!waitForMessage` doc line (both above).
+  - `research/agent_view_rendered/` was re-rendered.
+- **Tokens** (chars per token from the ramp's own calls: 2.27 for the per-call part, 2.39 overall).
+  - Static prefix: +350 chars ≈ +145 tokens, cached (one cache write, then a cache read on every call ≈ 15 input-token equivalents per call).
+  - Status: +23 chars in the render (≈ +10 tokens per call, uncached). With notes it is about +18 chars more, offset by the shorter headings and blank lines, so about 0 to +15 tokens. The air line, when shown, adds ≈ 5 tokens.
+  - Queued block: mean +351 chars per turn on the ramp's messages (621 → 972), ≈ +100–150 tokens written into the history per turn (then cache reads).
+  - One avoided poll saves a whole call. The ramp's mean conversation call was 6,944 cache-read + 999 cache-write + 722 input + 382 output tokens.
+- **Checks.** Full suite `node --test tests/*.test.js` 902/902 (new: tests/ext_message_wait.test.js 13, ext_message_wait_flag_off.test.js 3; updated: ext_chat_routing, ext_agent_view); flag-off 18/18 identical; kit `selftest.py` ALL OK, `test_campaign.py` ALL OK; mock-API world, new `validate_campaign_mock.sh` scenario `wait` (fake API `--script wait`, checks in `mock/check_wait_mock.py`): 16/16 ok. The waiter's !waitForMessage(120) ended after 7.2 s on the whisper, the whisper was in the next request's block, the sender's !waitForMessage(60) ended after 4.0 s on the public reply, !waitForMessage(3) timed out after 3.01 s, and all 69 conversation requests carried the delivery line and the status screen.

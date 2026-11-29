@@ -19,7 +19,15 @@ module holds the rules:
   after the .gz was read back and matched byte for byte. Default: no compression (INTERFACES.md change 4).
 
 Stop by in-game days: `stop.game_days` (instead of decisions_per_agent) runs each cell for that many in-game days
-(run_world.py --stop-game-days; max_wall = stop.max_wall_min, else max_wall_factor (1.5) x days x 20 min).
+(run_world.py --stop-game-days; max_wall = stop.max_wall_min, else max_wall_factor (1.5) x days x 20 min x the day
+length factor).
+
+Day length (2026-11-29): `world_setup.day_length_factor` f (1..100; absent or 1 = vanilla) makes the recorder plugin
+run a slower day clock: one in-game day takes f x 20 min at the normal 20 ticks per second (Paper's tick rate is not
+changed; recorder/INTERFACES.md section 2). Everything here that turns in-game days into wall time uses
+min_per_game_day(f) = 20 x f: world_hours, max_wall_s_for (max_wall_factor stays a factor of the slowed day), the
+cost projection per world (days x 20/60 h x f), the capacity ramp's cost, and the measured USD per world-hour (each
+finished world's hours from its own ledger day_length_factor, 1 for older records).
 
 Cycle mode (STUDY_DESIGN.md sections 2, 7, 8; a campaign with "lengths_cycle"): one condition, worlds from the pool in
 order, the n-th finished world runs lengths_cycle[n mod len] in-game days, until the budget (until_budget) or
@@ -27,7 +35,7 @@ max_worlds finished worlds. The plan is not fixed in advance: cycle_state() deri
 pool world from the ledger. A world that does not end ok is "excluded" (its folder stays in worlds/, marked by an
 EXCLUDED file and run_meta.json excluded/exclude_reason; never run again) and the campaign halts; on resume its length
 slot goes to the next unused pool world (a fresh seed), so the cycle stays in order. Before each world its cost is
-projected at the high estimate (project_world_usd: hours = days x 20/60; the prior hours x k x
+projected at the high estimate (project_world_usd: hours = days x 20/60 x day_length_factor; the prior hours x k x
 decisions_per_agent_hour_prior x usd_per_decision_prior until a world has finished, then the measured USD per
 world-hour of the finished worlds x measured_margin) and the world starts only if the spend so far (excluded worlds
 included) plus that projection fits max_usd_total; otherwise the campaign ends normally ("budget"). Inside a world
@@ -64,7 +72,9 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 PLAYER_RE = re.compile(r"^[A-Za-z0-9_]{3,16}$")
 AGENT_RE = re.compile(r"^agent_\d{2}$")
 COUNT_RULES = ("non_empty", "all", "command")
-SETUP_KEYS = {"difficulty", "time_of_day", "border", "gamerules", "spawn"}
+SETUP_KEYS = {"difficulty", "time_of_day", "border", "gamerules", "spawn", "day_length_factor"}
+# world_setup.day_length_factor: the recorder plugin's limits (DayClock.MIN_FACTOR / MAX_FACTOR)
+DAY_FACTOR_RANGE = (1.0, 100.0)
 SPAWN_KEYS = {"layout", "radius", "angle0_deg", "respawn", "method"}
 RECORDER_KEYS = {"observers", "observers_file", "spy_whispers", "allowed_commands", "sampling", "record", "map"}
 FORCED_SETTINGS = {"chat_ingame": False}
@@ -171,6 +181,41 @@ def _check_setup(where: str, ws, errors: list) -> None:
     b = ws.get("border")
     if b is not None and not isinstance(b, dict):
         errors.append(f"{where}.border: must be an object")
+    if "day_length_factor" in ws:
+        f = ws["day_length_factor"]
+        lo, hi = DAY_FACTOR_RANGE
+        if not _num(f) or not lo <= f <= hi:
+            errors.append(f"{where}.day_length_factor: a number {lo:g}..{hi:g} (1 = the vanilla day clock)")
+
+
+def _check_day_clock(where: str, setup: dict, errors: list) -> None:
+    """A merged world setup: a day_length_factor other than 1 turns the advance_time game rule off itself, so the
+    setup may not set that rule too (the plugin refuses it with SETUP_ERROR day_length_conflict)."""
+    if not isinstance(setup, dict) or day_length_factor(setup) == 1.0:
+        return
+    rules = setup.get("gamerules") if isinstance(setup.get("gamerules"), dict) else {}
+    if any(str(k).lower().removeprefix("minecraft:") == "advance_time" for k in rules):
+        errors.append(f"{where}: gamerules.advance_time cannot be set with day_length_factor "
+                      f"{setup.get('day_length_factor')} (the recorder runs the day clock)")
+
+
+def day_length_factor(setup: dict | None) -> float:
+    """world_setup.day_length_factor as a float (1.0 when absent or invalid: the validator reports invalid ones)."""
+    f = (setup or {}).get("day_length_factor", 1) if isinstance(setup, dict) else 1
+    lo, hi = DAY_FACTOR_RANGE
+    return float(f) if _num(f) and lo <= f <= hi else 1.0
+
+
+def min_per_game_day(factor: float = 1.0) -> float:
+    """Real minutes per in-game day at 20 ticks per second: 20 x the day length factor."""
+    return MIN_PER_GAME_DAY * float(factor)
+
+
+def campaign_day_factor(n: dict, cond: dict | None = None) -> float:
+    """The day length factor of a condition's cells (default: the first condition, the only one in cycle mode)."""
+    if cond is None:
+        cond = (n.get("conditions") or [{}])[0]
+    return day_length_factor(cell_setup(n, cond))
 
 
 def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[str] | None,
@@ -287,6 +332,8 @@ def validate(c: dict, *, settings_keys: set, api_models: set, pool_worlds: list[
             errors.append(f"conditions[{i}] ({cd['name']}): unknown key(s) {bad}")
         _check_settings(f"conditions[{i}] ({cd['name']}).settings", cd.get("settings", {}), settings_keys, errors)
         _check_setup(f"conditions[{i}] ({cd['name']}).world_setup", cd.get("world_setup", {}), errors)
+        if isinstance(cd.get("world_setup", {}), dict) and isinstance(n.get("world_setup"), dict):
+            _check_day_clock(f"conditions[{i}] ({cd['name']}).world_setup (merged)", cell_setup(n, cd), errors)
     if len(set(names)) != len(names):
         errors.append(f"conditions: duplicate names {names}")
     o = n["order"]
@@ -512,10 +559,11 @@ def plan_cells(n: dict) -> list[dict]:
                     "condition": c["name"], "k": n["k"], "count": st["count"], "settings": cell_settings(n, c),
                     "world_setup": cell_setup(n, c)}
             if gd:
-                cell.update({"n": None, "game_days": float(gd),
+                f = day_length_factor(cell["world_setup"])
+                cell.update({"n": None, "game_days": float(gd), "day_length_factor": f,
                              "max_wall_s": float(st["max_wall_min"]) * 60 if st.get("max_wall_min")
-                             else max_wall_s_for(gd, st.get("max_wall_factor", 1.5)),
-                             "est_decisions": n["k"] * world_hours(gd) * float(
+                             else max_wall_s_for(gd, st.get("max_wall_factor", 1.5), f),
+                             "est_decisions": n["k"] * world_hours(gd, f) * float(
                                  n["budget"].get("decisions_per_agent_hour_prior",
                                                  CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"]))})
             else:
@@ -524,13 +572,15 @@ def plan_cells(n: dict) -> list[dict]:
     return cells
 
 
-def world_hours(days: float) -> float:
-    """Real hours of `days` in-game days at 20 ticks per second (a day is 20 minutes)."""
-    return float(days) * MIN_PER_GAME_DAY / 60.0
+def world_hours(days: float, day_factor: float = 1.0) -> float:
+    """Real hours of `days` in-game days at 20 ticks per second (a day is 20 minutes x the day length factor)."""
+    return float(days) * min_per_game_day(day_factor) / 60.0
 
 
-def max_wall_s_for(days: float, factor: float = 1.5) -> float:
-    return float(factor) * float(days) * MIN_PER_GAME_DAY * 60.0
+def max_wall_s_for(days: float, factor: float = 1.5, day_factor: float = 1.0) -> float:
+    """The safety stop of a game-day world: max_wall_factor x days x 20 min x the day length factor (the factor is
+    of the slowed day)."""
+    return float(factor) * float(days) * min_per_game_day(day_factor) * 60.0
 
 
 def blocks(cells: list[dict]) -> list[list[dict]]:
@@ -723,19 +773,23 @@ def cycle_state(n: dict, records: list[dict], pool_worlds: list[str] | None = No
 def cycle_cell(n: dict, world: str, slot: int, days: float, est_usd: float | None = None) -> dict:
     cond = n["conditions"][0]
     st = n["stop"]
+    f = campaign_day_factor(n, cond)
     return {"cell": cell_name(world, cond["name"]), "kind": "cell", "block": slot + 1, "slot": slot, "pos": 0,
             "world": world, "condition": cond["name"], "k": n["k"], "n": None, "game_days": float(days),
-            "count": st.get("count", "non_empty"), "max_wall_s": max_wall_s_for(days, st.get("max_wall_factor", 1.5)),
+            "day_length_factor": f, "count": st.get("count", "non_empty"),
+            "max_wall_s": max_wall_s_for(days, st.get("max_wall_factor", 1.5), f),
             "settings": cell_settings(n, cond), "world_setup": cell_setup(n, cond), "est_usd": est_usd}
 
 
 def measured_world_hour_usd(records: list[dict], kind: str = "cell") -> tuple[float | None, str]:
-    """USD per world-hour (one in-game day = 20 min) over the finished worlds of a cycle campaign (kind "cell") or of a
-    capacity ramp (kind "capacity"), or None."""
+    """USD per world-hour over the finished worlds of a cycle campaign (kind "cell") or of a capacity ramp (kind
+    "capacity"), or None. A world's hours: its length_days x 20 min x its day_length_factor (ledger end record; 1 when
+    absent, as in every record before 2026-11-29)."""
     ends = [r for r in records if r.get("event") == "end" and r.get("kind") == kind and r.get("cell")]
     done = [r for r in ends if r.get("status") == "done" and _num(r.get("usd"))
             and _num(r.get("length_days")) and r["length_days"] > 0]
-    hours = sum(world_hours(r["length_days"]) for r in done)
+    hours = sum(world_hours(r["length_days"], day_length_factor({"day_length_factor": r.get("day_length_factor", 1)}))
+                for r in done)
     usd = sum(float(r["usd"]) for r in done)
     if hours > 0 and usd > 0:
         return usd / hours, f"{len(done)} finished world(s), ${usd:.4f} over {hours:.3f} world-hours"
@@ -743,11 +797,11 @@ def measured_world_hour_usd(records: list[dict], kind: str = "cell") -> tuple[fl
 
 
 def project_world_usd(n: dict, days: float, records: list[dict]) -> tuple[float, str]:
-    """The high estimate for a world of `days` in-game days: hours = days x 20/60; prior hours x k x
+    """The high estimate for a world of `days` in-game days: hours = days x 20/60 x day_length_factor; prior hours x k x
     decisions_per_agent_hour_prior x usd_per_decision_prior until a world has finished, then the measured USD per
     world-hour of the finished worlds x measured_margin."""
     b = n["budget"]
-    h = world_hours(days)
+    h = world_hours(days, campaign_day_factor(n))
     m, why = measured_world_hour_usd(records)
     if m is not None:
         mm = float(b.get("measured_margin", 1.25))
@@ -946,12 +1000,12 @@ def capacity_rules(over: dict | None = None) -> tuple[dict, list[str]]:
 
 
 def capacity_world_usd(n: dict, days: float) -> float:
-    """The high estimate for one ramp world, at the campaign's priors: days x 20/60 h x k x decisions per agent-hour
-    x USD per decision."""
+    """The high estimate for one ramp world, at the campaign's priors: days x 20/60 h x day_length_factor x k x
+    decisions per agent-hour x USD per decision."""
     b = n.get("budget") or {}
     dph = float(b.get("decisions_per_agent_hour_prior", CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"]))
     upd = float(b.get("usd_per_decision_prior", CYCLE_BUDGET_DEFAULTS["usd_per_decision_prior"]))
-    return world_hours(days) * int(n["k"]) * dph * upd
+    return world_hours(days, campaign_day_factor(n)) * int(n["k"]) * dph * upd
 
 
 def capacity_cost(n: dict, ramp_max: int, days: float) -> dict:
@@ -961,21 +1015,26 @@ def capacity_cost(n: dict, ramp_max: int, days: float) -> dict:
     dph = float(b.get("decisions_per_agent_hour_prior", CYCLE_BUDGET_DEFAULTS["decisions_per_agent_hour_prior"]))
     upd = float(b.get("usd_per_decision_prior", CYCLE_BUDGET_DEFAULTS["usd_per_decision_prior"]))
     per = capacity_world_usd(n, days)
+    f = campaign_day_factor(n)
     steps = [{"w": w, "worlds": w, "est_usd": w * per, "cum_usd": per * w * (w + 1) / 2} for w in range(1, ramp_max + 1)]
     worlds = ramp_max * (ramp_max + 1) // 2
-    return {"per_world_usd": per, "hours_per_world": world_hours(days), "worlds": worlds, "total_usd": worlds * per,
+    fx = "" if f == 1.0 else f" x {f:g}"
+    return {"per_world_usd": per, "hours_per_world": world_hours(days, f), "worlds": worlds, "total_usd": worlds * per,
             "steps": steps, "k": int(n["k"]), "days": float(days), "dpah_prior": dph, "usd_per_decision_prior": upd,
-            "formula": (f"total = W_max(W_max+1)/2 worlds x days x 20/60 h x K x decisions/agent-hour x $/decision = "
-                        f"{worlds} x {float(days):g} x 20/60 x {int(n['k'])} x {dph:g} x ${upd:g} = ${worlds * per:.2f}")}
+            "day_length_factor": f,
+            "formula": (f"total = W_max(W_max+1)/2 worlds x days x 20/60 h{' x day_length_factor' if fx else ''} x K x "
+                        f"decisions/agent-hour x $/decision = "
+                        f"{worlds} x {float(days):g} x 20/60{fx} x {int(n['k'])} x {dph:g} x ${upd:g} = ${worlds * per:.2f}")}
 
 
 def capacity_cell(n: dict, world: str, w: int, idx: int, days: float, est_usd: float | None = None) -> dict:
     """One ramp world: step w, its idx-th world (0-based; runner slot idx + 1). Named <world>__capW<w>."""
     cond = (n.get("conditions") or [{"name": "base"}])[0]
     st = n.get("stop") or {}
+    f = campaign_day_factor(n, cond)
     return {"cell": f"{world}__capW{w}", "kind": "capacity", "block": w, "slot": idx, "pos": idx, "world": world,
-            "condition": f"capW{w}", "k": n["k"], "n": None, "game_days": float(days),
-            "count": st.get("count", "non_empty"), "max_wall_s": max_wall_s_for(days, st.get("max_wall_factor", 1.5)),
+            "condition": f"capW{w}", "k": n["k"], "n": None, "game_days": float(days), "day_length_factor": f,
+            "count": st.get("count", "non_empty"), "max_wall_s": max_wall_s_for(days, st.get("max_wall_factor", 1.5), f),
             "settings": cell_settings(n, cond), "world_setup": cell_setup(n, cond), "est_usd": est_usd}
 
 

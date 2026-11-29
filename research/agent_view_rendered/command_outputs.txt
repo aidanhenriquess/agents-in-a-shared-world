@@ -20,7 +20,7 @@ NEARBY_ENTITIES
 
 ===== !modes =====
 Modes:
-- auto_escape_hazards(ON): With the head in water, hold jump. With sand or gravel above the head, move 2 blocks away. In fire or lava, place a water bucket from the inventory, else go to water within 20 blocks, else move 5 blocks away. After damage that leaves health below 5, move 20 blocks away. Interrupts any command.
+- auto_escape_hazards(ON): With the head in water, hold jump. With the air at 12 of 20 or less and the head in water, swim to the nearest place with air (up, or sideways under ice or a ledge; dig the block above the head if that is quick) and stay there until the air is full. With sand or gravel above the head, move 2 blocks away. In fire or lava, place a water bucket from the inventory, else go to water within 20 blocks, else move 5 blocks away. After damage that leaves health below 5, move 20 blocks away. Interrupts any command.
 - unstuck(ON): When a running command reaches no new block and digs nothing for 20 s, move 3 blocks away (at most 15 s). Interrupts any command.
 - auto_move_from_monsters(OFF): Move away from hostile monsters within 16 blocks (to 24 blocks); hit one that comes within 3 blocks. Interrupts any command.
 - auto_hit_monsters(ON): Hit the nearest hostile monster within 8 blocks with the best weapon in the inventory, until none is within 8 blocks. Interrupts any command.

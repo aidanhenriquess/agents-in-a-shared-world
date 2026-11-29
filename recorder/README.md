@@ -2,6 +2,7 @@
 
 McRec records what happens in a Minecraft world during a multi-agent run. It writes `events.jsonl`, `map_tiles.jsonl` and `recorder_status.json` as described in `INTERFACES.md`, sections 1 to 5. It also:
 - applies the per-run world setup (difficulty, time, border, gamerules, spawn layout) once, before anyone can join;
+- optionally runs a slower day/night clock (`setup.day_length_factor`, 2026-11-29) without touching the server's tick rate;
 - hides live observers from the agents;
 - in `tools` mode, offers the world-pool commands `pregen` and `screen` (section 7).
 
@@ -32,6 +33,12 @@ Setup details:
 - **Gamerules** use the 1.21.11 snake_case registry names, resolved through `Registry.GAME_RULE` (for example `advance_time`, `spawn_mobs`, `keep_inventory`, `spectators_generate_chunks`). An unknown name or a wrongly typed value causes `SETUP_ERROR`. `mcrec gamerules` prints every valid name.
   - When `observers.names` is non-empty, `spectators_generate_chunks=false` is forced.
   - `setup_applied.gamerules` reads back all rules from the overworld.
+- **Day length** (`day_length_factor` f, 2026-11-29; absent or 1 = the vanilla clock, nothing changes: same `setup_applied`, same `setup_sha`). With f in [1, 100] (thousandths kept), McRec sets `advance_time` false in every world and its `DayClock` task (once per server tick, in the scheduler heartbeat before the worlds tick) adds one day-time tick per f world ticks (`World#getGameTime` deltas, exact remainder in 1/1000 tick), through `World#setFullTime`. Only the day clock slows; the tick rate stays 20 TPS (`/tick rate` is not used: mineflayer does not follow it, and it would slow mobs, physics, crops, hunger and movement checks too). A day takes f × 20 min. `setup_applied` gets `day_length_factor` and `day_clock:"plugin"` (and reads back `advance_time:false`).
+  - Setting `gamerules.advance_time` together with f ≠ 1 is `SETUP_ERROR day_length_conflict`; a factor outside [1, 100] or not a number is `bad_day_length_factor`.
+  - **Sleeping:** with `advance_time` false vanilla still wakes the sleepers but no longer skips the night (`ServerLevel#tick` sets the day time only when `advance_time` is on). `DayClock` makes the skip itself, with vanilla's rule (`players_sleeping_percentage`: non-spectators count, sleep-ignored players count as asleep, at least one player asleep ≥ 100 ticks) and vanilla's target (the next multiple of 24000), in the same tick and just before vanilla's own check, which then wakes everyone and clears rain as usual.
+  - Clients: `setFullTime` sends each player in the world a time packet with `tickDayTime` false, about every f ticks, so the sun follows the slowed clock exactly (vanilla sends one per second with `tickDayTime` true and the client extrapolates).
+  - Side effects that stay on server ticks (so per in-game day they happen f times as often): hunger and saturation, crop and tree growth (random ticks), furnaces, weather changes, wandering-trader and patrol timers, item despawn, the insomnia statistic (phantoms need `time_since_rest` ≥ 72000 server ticks, which is 1.5 slowed days at f = 2 instead of 3 days; they still spawn only at night by the clock), and regional difficulty's inhabited time. Things that follow the clock: night and mob spawning in darkness, undead burning, bed use, villager schedules, moon phase, `world_state` `time_of_day`/`full_time`/`day`. A night lasts f times as long in real time, so it sees about f times as many spawn attempts.
+  - `mcrec status` adds `day_clock {day_length_factor, advanced_ticks, night_skips, last_skip_from, last_skip_to}`.
 - **Ring layout:** agent *i* of *K* (in `players.agents` order) goes to `world_spawn + radius·(cos, sin)(angle0 + 360·i/K)`. The slot is the highest safe block: a solid, non-dangerous block with two passable, non-liquid blocks above it, searched outwards up to 8 blocks. The agent faces the world spawn.
   - Slots are applied in `AsyncPlayerSpawnLocationEvent` on first login (method `spawn_event`). With method `tp`, McRec teleports on the first join instead.
   - Respawns go to the slot when `respawn: "layout"`, unless the player has a bed or anchor spawn.
@@ -43,11 +50,11 @@ Every line McRec prints starts with `[McRec] `:
 | Line | When |
 |---|---|
 | `READY run=<id> seed=<long> setup_sha=<hex12>` | Setup is applied and console `mcrec` commands work. After `ServerLoadEvent`, McRec dispatches `mcrec __ping` as the console once per tick and prints READY when the ping arrives, normally the first tick after `Done`. Not printed if setup failed. `setup_sha` is the first 12 hex characters of sha256 over the `setup_applied` body. |
-| `SETUP_ERROR {"run_id":..,"errors":[{"error":"unknown_gamerule","detail":"foo"},...]}` | Setup is fatal. Error codes: `seed_mismatch`, `unknown_gamerule`, `bad_gamerule_value`, `bad_difficulty`, `bad_border_size`, `bad_spawn_layout`, `config`, `bad_mode`. |
+| `SETUP_ERROR {"run_id":..,"errors":[{"error":"unknown_gamerule","detail":"foo"},...]}` | Setup is fatal. Error codes: `seed_mismatch`, `unknown_gamerule`, `bad_gamerule_value`, `bad_difficulty`, `bad_border_size`, `bad_spawn_layout`, `bad_day_length_factor`, `day_length_conflict`, `config`, `bad_mode`. |
 | `WRITE_ERROR <msg>` | The writer thread failed. Printed once; `recorder_status.write_failed` becomes true. |
 | `PREGEN_DONE {"radius","chunks","ms","generated","total","seed","force_loaded","plugin_tickets","loaded"}` | `mcrec pregen <r>` finished. |
 | `SCREEN {"radius","seed","spawn","spawn_biome","ocean_at_spawn","land_frac_r<r>","trees_r<r>","y_range_r<r>","lava_r32","samples","ms","force_loaded",...}` | Reply to `mcrec screen <r>`. |
-| `STATUS {"written","dropped","queue","players",...}` | Reply to `mcrec status` and `mcrec flush`. `flush` waits up to 3 s for the writer to drain and flush. |
+| `STATUS {"written","dropped","queue","players",...}` | Reply to `mcrec status` and `mcrec flush`. `flush` waits up to 3 s for the writer to drain and flush. With a day length factor ≠ 1 it adds `day_clock`. |
 | `MARK <label>` | Confirms `mcrec mark <label> [json]`. |
 
 The `mcrec` command is console-only: any player sender is refused. Its permission `mcrec.console` defaults to `op`. Bukkit evaluates `default: false` as false even for the console, which would make every console `mcrec` command fail with "Unknown or incomplete command".
@@ -125,7 +132,7 @@ Paper is started the way `common/paper.py` does it: Java 21, `-Xms/-Xmx` from `b
 
 | Command | What it checks |
 |---|---|
-| `build.sh --test` | `SelfTest.java`: JSON encoder/parser, item-string grammar, container-diff math, gift logic, tile encoding, whisper parsing, fire/TNT bookkeeping (block keys, LRU, flood guard and its summary, day number), sink seq/drop accounting |
+| `build.sh --test` | `SelfTest.java`: JSON encoder/parser, item-string grammar, container-diff math, gift logic, tile encoding, whisper parsing, fire/TNT bookkeeping (block keys, LRU, flood guard and its summary, day number), sink seq/drop accounting, the day clock (`DayClock`: ticks per factor incl. 1.5/2.5/3 and lag gaps, vanilla's sleepers-needed rule, the next morning, factor validation) |
 | `test/run_live.sh scripted` | `scripted.mjs` (two plain mineflayer bots: place 3, break 2, craft planks, chest put 5 / take 2, toss 3 cobblestone to the other bot, chat, whisper, hit each other, smelt, breed two cows with wheat, leash and unleash one, place an oak plank and set fire to it with flint and steel until it burns, place TNT and light it, `/kill`, respawn) writes `expected.jsonl`. Then `check_completeness.py` checks: 1:1 matches with no duplicate events, chest `diff={dirt:3}`, `pickup.gift` (and `from_other`) with the right thrower, the ignite and the plank's single `block_burn` traced to the player, `explode.prime_seq` = the `tnt_prime` seq, `breed`/`leash`/`unleash` with the bot's entity ids, `world_state` day fields, `pos` at 4 Hz ±10 %, final inventory = the bot's, gap-free `seq`, `dropped=0` |
 | `test/run_live.sh observer` | `observer.mjs`: join orders probe → observer → probe and observer → probe → probe. The observer must never appear in `player_info`/`player_remove`/`spawn_entity` packets, `bot.players`, `bot.entities`, `playerJoined` or chat. Observer chat and `/tell` must not reach probes, `[spy]` copies must reach the observer, the observer must be a spectator with no `pos` samples, and parking it 300 blocks away must create no new chunks (region headers compared around `save-all flush`) |
 | `test/run_live.sh tickcost` | 4 random-walking bots for 150 s; reports main-thread ms/tick per listener family and TPS from the recorder's own `stats` |
@@ -133,6 +140,14 @@ Paper is started the way `common/paper.py` does it: Java 21, `-Xms/-Xmx` from `b
 | `test/run_live.sh tools` | Fresh world with a fixed seed: `mcrec pregen 64`, `mcrec screen 64`. Checks that no chunks are force-loaded (McRec counters and vanilla `forceload query`) and that the seed matches |
 
 `test/check_format.py <run>/recorder` also checks the output against the fixture's keys and shapes; the scripted scenario runs it. Each run leaves `*_result.json` and `server_console.log` in its run folder.
+
+Day clock results (2026-11-29, jar `3884d9cb…`, `day_length_factor`; scratch Paper on port 25681, clean_world, peaceful):
+- SelfTest: 147/147 (33 new `DayClock` checks).
+- Factor 1 and the key absent: `setup_applied` body (1926 bytes) and `setup_sha` 81d853d05663 identical to the old jar `e05c0b08…`; day time 1.000 tick per game tick (20.0 per s).
+- Factor 2: 601 day ticks for 1203 game ticks in 60.1 s (0.4996 per game tick, 9.99 per s, TPS 20.0), i.e. 40.0 min per in-game day; `advance_time` read back false; `world_state` full_time/day follow the slowed clock.
+- A mineflayer client at factor 2: 224 time packets in 20 s (11/s, vanilla jar 1/s), `tickDayTime` false, monotonic, 0.5 day ticks per age tick, its day time equal to the server's at the end (vanilla jar: true, extrapolated, 18 ticks behind).
+- Sleeping at factor 2: 1 of 2 asleep at `players_sleeping_percentage` 100 did not skip (13093 after 8 s); at 50 it skipped at once to day 1 / 21 and woke the sleeper; both asleep at 100 skipped after 5.0 s (100 ticks) to day 1 / 2.
+- Factor 0.5: `SETUP_ERROR bad_day_length_factor`; factor 2 with `gamerules.advance_time`: `SETUP_ERROR day_length_conflict`. `check_format.py` OK on the factor-2 output.
 
 Last results (2026-11-27, jar `e05c0b08…`, with fire/TNT/animal records):
 - SelfTest: 114/114.

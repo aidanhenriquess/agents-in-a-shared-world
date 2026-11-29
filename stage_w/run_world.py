@@ -9,7 +9,15 @@ Stop by in-game days (--stop-game-days N, fractional allowed): a console clock (
 Paper `time query day` / `daytime` / `gametime` every --day-poll-s (10) seconds, one query after the other's reply.
 Absolute day time = day x 24000 + daytime, read right before Mindcraft starts (day_time_at_start); the run stops,
 status "ok" and stop.reason "game_days_reached", once it has advanced N x 24000 ticks (sleeping through a night counts
-as the time it skips). Safety: --max-wall-s defaults to 1.5 x N x 20 min (decisions rule: 9000 s).
+as the time it skips). Safety: --max-wall-s defaults to 1.5 x N x 20 min x the day length factor (decisions rule:
+9000 s).
+
+Day length (2026-11-29): --setup day_length_factor f (1..100; absent or 1 = vanilla) makes the recorder run a slower
+day clock (advance_time off, one day-time tick every f server ticks; recorder/INTERFACES.md section 2), so an in-game
+day takes f x 20 min at 20 TPS. The stop rule above reads the day time, so it counts slowed days unchanged; the
+freeze and TPS detectors read the game time (server ticks), which the factor does not touch. Recorded in
+run_meta.stop.day_length_factor, run_meta.world_setup (requested and applied) and conditions.world.day_length_factor
+(only when f != 1, so condition_id stays as before for vanilla-clock runs).
 run_meta.stop = {rule: "game_days", n, day_time_at_start, day_time_at_stop, game_time_at_start, game_time_at_stop,
 wall_s, ...}.
 
@@ -96,7 +104,8 @@ write_json = relpaths.relativizing(write_json)
 
 RECORDS_CONDITIONS = True  # the overnight kit checks this before adding its own run_meta fields
 STALL_S = 600   # an agent with no counted decision for this long (while the run goes on) is flagged in run_meta
-MIN_PER_GAME_DAY = 20   # 24000 ticks at 20 ticks per second
+MIN_PER_GAME_DAY = 20   # 24000 ticks at 20 ticks per second (x world_setup.day_length_factor)
+DAY_FACTOR_RANGE = (1.0, 100.0)   # the recorder's limits (DayClock)
 DEFAULT_AGENT_REGEX = "^agent_\\d{2}$"
 DEFAULT_RECORDER_JAR = ROOT / "recorder" / "build" / "McRec.jar"
 FLASHBACK_PLUGIN_DIR = "FlashbackServer"   # plugins/<this>/ (Zeffut/FlashbackServer: replays/, clips/, config.yml)
@@ -342,7 +351,7 @@ def main() -> int:
                     "the decisions rule")
     ap.add_argument("--day-poll-s", type=float, default=10, help="console clock interval (s, at most 30)")
     ap.add_argument("--max-wall-s", type=float, default=None, help="stop after this many seconds of agent time "
-                    "(default: 1.5 x N x 20 min with --stop-game-days, else 9000)")
+                    "(default: 1.5 x N x 20 min x the setup's day_length_factor with --stop-game-days, else 9000)")
     ap.add_argument("--halt", default=None, help="detector thresholds, JSON inline or file (common/halt_watch.py "
                     "DEFAULTS: freeze_s, tps_min, tps_low_s, llm_fail_s, llm_fail_min_calls, wall_jump_s, "
                     "power_every_s, disk_every_s, min_free_gb, quit_grace_s, agent_exit_exempt)")
@@ -384,9 +393,14 @@ def main() -> int:
     cell = a.cell or f"{world_id}__{label}"
     game_days = a.stop_game_days
     n_stop = a.stop_decisions if a.stop_decisions is not None else int(cfg["targets"]["decisions_per_agent_per_world"])
-    if a.max_wall_s is None:
-        a.max_wall_s = 1.5 * game_days * MIN_PER_GAME_DAY * 60 if game_days else 9000.0
     setup = deep_merge(DEFAULT_SETUP, load_json_arg(a.setup) or {})
+    day_factor = setup.get("day_length_factor", 1)
+    day_factor_ok = isinstance(day_factor, (int, float)) and not isinstance(day_factor, bool) \
+        and DAY_FACTOR_RANGE[0] <= day_factor <= DAY_FACTOR_RANGE[1]
+    day_factor = float(day_factor) if day_factor_ok else 1.0
+    min_per_day = MIN_PER_GAME_DAY * day_factor
+    if a.max_wall_s is None:
+        a.max_wall_s = 1.5 * game_days * min_per_day * 60 if game_days else 9000.0
     rec_over = load_json_arg(a.recorder_config) or {}
     observers = [x.strip() for x in a.observers.split(",") if x.strip()]
     all_observers = list(dict.fromkeys([*observers, *((rec_over.get("observers") or {}).get("names") or [])]))
@@ -433,7 +447,8 @@ def main() -> int:
     plan = {"run": cell, "model": a.model, "identifier": mcfg["identifier"], "k": a.k, "world": str(world_src),
             "world_id": world_id, "pool_id": wmeta.get("pool_id"), "label": label,
             "stop_decisions": None if game_days else n_stop, "stop_game_days": game_days,
-            "count": a.count, "max_wall_s": a.max_wall_s, "recorder": use_rec, "flashback": bool(fb_jar),
+            "count": a.count, "max_wall_s": a.max_wall_s, "day_length_factor": day_factor,
+            "recorder": use_rec, "flashback": bool(fb_jar),
             "profiles": profiles, "agents": agent_names, "halt_on_error": a.halt_on_error}
 
     # ---------------- preflight ----------------
@@ -465,6 +480,11 @@ def main() -> int:
             problems.append("--day-poll-s must be in (0, 30]")
     elif n_stop < 1:
         problems.append("--stop-decisions must be >= 1")
+    if not day_factor_ok:
+        problems.append(f"setup day_length_factor {setup.get('day_length_factor')!r}: a number "
+                        f"{DAY_FACTOR_RANGE[0]:g}..{DAY_FACTOR_RANGE[1]:g}")
+    elif day_factor != 1.0 and not use_rec:
+        problems.append("setup day_length_factor != 1 needs the recorder (it runs the slower day clock)")
     problems += name_problems
     if not 1 <= a.k <= int(mc.get("max_agents", 10)):
         problems.append(f"--k must be 1..{mc.get('max_agents', 10)}")
@@ -588,7 +608,7 @@ def main() -> int:
                      "config_path": str(rcfg_path.relative_to(run_dir)) if use_rec else None,
                   "config_path_base": "run folder", "output_dir_base": "Paper working directory", "counters": None},
         "stop": ({"rule": "game_days", "n": game_days, "count": a.count, "max_wall_s": a.max_wall_s,
-                  "day_poll_s": a.day_poll_s, "reason": None, "day_time_at_start": None, "day_time_at_stop": None,
+                  "day_length_factor": day_factor, "min_per_game_day": min_per_day, "day_poll_s": a.day_poll_s, "reason": None, "day_time_at_start": None, "day_time_at_stop": None,
                   "game_time_at_start": None, "game_time_at_stop": None, "wall_s": None, "decisions_at_stop": None}
                  if game_days else
                  {"rule": "decisions_per_agent", "count": a.count, "n": n_stop, "max_wall_s": a.max_wall_s,
@@ -605,7 +625,7 @@ def main() -> int:
     try:  # every condition of the run (recording must never stop a run)
         meta.update(conditions.collect_conditions(
             cfg, a.model, mc_dir, settings, profiles, label=a.condition or label, bench_root=ROOT,
-            tick_rate=20, env=record_env, lms_ps_json=lms_ps_json, lms_run=lms_run))
+            tick_rate=20, env=record_env, lms_ps_json=lms_ps_json, lms_run=lms_run, day_length_factor=day_factor))
         meta["profiles_used"] = conditions.keep_profile_copies(profiles, run_dir / "profiles_used")
     except Exception as e:  # noqa: BLE001
         meta["conditions_error"] = f"{type(e).__name__}: {e}"
@@ -733,7 +753,8 @@ def main() -> int:
         probe.start()
         meta.update({"t_mindcraft_start": t0, "t_measure_start": t0})
         write_json(run_dir / "run_meta.json", meta)
-        goal = (f"{game_days:g} in-game day(s) ({game_days * MIN_PER_GAME_DAY:g} min at 20 TPS) from day time "
+        goal = (f"{game_days:g} in-game day(s) ({game_days * min_per_day:g} min at 20 TPS"
+                + ("" if day_factor == 1.0 else f", day_length_factor {day_factor:g}") + ") from day time "
                 f"{clock0['abs']}" if game_days else f"each has {n_stop} decisions ({a.count})")
         print(f"mindcraft started with {a.k} agents; stop when {goal} or after {a.max_wall_s:g} s (by ~"
               f"{time.strftime('%H:%M', time.localtime(t0 + a.max_wall_s))}); errors "

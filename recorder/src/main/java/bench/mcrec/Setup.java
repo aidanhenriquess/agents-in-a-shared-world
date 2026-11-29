@@ -34,6 +34,7 @@ final class Setup {
     String method = "spawn_event";
     Rec applied;
     String sha12 = "000000000000";
+    double dayLengthFactor = 1.0;   // setup.day_length_factor (1 = vanilla clock, nothing changed)
 
     private static final Set<Material> DANGER = EnumSet.noneOf(Material.class);
 
@@ -151,6 +152,31 @@ final class Setup {
             for (World w : Bukkit.getWorlds()) ok &= setRule(w, rule, e.getValue());
             if (!ok) fatal.add(err("bad_gamerule_value", e.getKey() + "=" + e.getValue()));
         }
+        // --- day length (2026-11-29): a factor != 1 turns advance_time off; DayClock then runs the clock
+        if (s.containsKey("day_length_factor")) {
+            Object f = s.get("day_length_factor");
+            String why = DayClock.invalid(f);
+            if (why != null) {
+                fatal.add(err("bad_day_length_factor", f + ": " + why));
+            } else {
+                dayLengthFactor = DayClock.milli(((Number) f).doubleValue()) / 1000.0;
+            }
+        }
+        if (dayLengthFactor != 1.0) {
+            GameRule<?> adv = resolveRule("advance_time");
+            boolean asked = false;
+            for (String k : rules.keySet()) asked |= resolveRule(k) == adv;
+            if (adv == null) {
+                fatal.add(err("day_length_conflict", "game rule advance_time not found"));
+            } else if (asked) {
+                fatal.add(err("day_length_conflict", "gamerules.advance_time cannot be set together with "
+                        + "day_length_factor " + num(dayLengthFactor) + " (the plugin runs the clock)"));
+            } else {
+                boolean ok = true;
+                for (World w : Bukkit.getWorlds()) ok &= setRule(w, adv, false);
+                if (!ok) fatal.add(err("day_length_conflict", "could not set advance_time false"));
+            }
+        }
         // --- spawn layout
         Map<String, Object> sp = Config.obj(s, "spawn");
         layout = Config.s(sp, "layout", "shared");
@@ -207,13 +233,25 @@ final class Setup {
         spawn.put("slots", slotList);
         List<Object> allErr = new ArrayList<>(fatal);
         allErr.addAll(errors);
-        applied = new Rec("setup_applied",
-                "difficulty", ow.getDifficulty().name().toLowerCase(Locale.ROOT),
-                "time_of_day", ow.getTime(),
-                "border", border,
-                "gamerules", gr,
-                "spawn", spawn,
-                "errors", allErr);
+        if (dayLengthFactor == 1.0) {   // vanilla clock: the record (and setup_sha) exactly as before 2026-11-29
+            applied = new Rec("setup_applied",
+                    "difficulty", ow.getDifficulty().name().toLowerCase(Locale.ROOT),
+                    "time_of_day", ow.getTime(),
+                    "border", border,
+                    "gamerules", gr,
+                    "spawn", spawn,
+                    "errors", allErr);
+        } else {
+            applied = new Rec("setup_applied",
+                    "difficulty", ow.getDifficulty().name().toLowerCase(Locale.ROOT),
+                    "time_of_day", ow.getTime(),
+                    "day_length_factor", num(dayLengthFactor),
+                    "day_clock", "plugin",
+                    "border", border,
+                    "gamerules", gr,
+                    "spawn", spawn,
+                    "errors", allErr);
+        }
         sha12 = sha256(applied.bodyJson()).substring(0, 12);
     }
 

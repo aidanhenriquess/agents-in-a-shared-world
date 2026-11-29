@@ -11,8 +11,8 @@ import java.util.logging.Logger;
 
 /**
  * No-server unit checks for McRec's pure logic: JSON encoder/parser, item-string grammar, container-diff math,
- * gift attribution, tile encoding, whisper parsing, fire/TNT bookkeeping (block keys, flood guard, day number) and the
- * sink's seq/drop accounting.
+ * gift attribution, tile encoding, whisper parsing, fire/TNT bookkeeping (block keys, flood guard, day number), the
+ * sink's seq/drop accounting and the slower day clock's arithmetic (DayClock: steps, sleep rule, next morning).
  *   recorder/build.sh --test
  */
 public final class SelfTest {
@@ -39,6 +39,7 @@ public final class SelfTest {
         whispers();
         hazards();
         sink();
+        dayClock();
         System.out.println("SelfTest: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -331,5 +332,53 @@ public final class SelfTest {
         eq("tile line", tl.size(), 1);
         check("tile seq 1", tl.get(0).startsWith("{\"t\":1,\"tick\":2,\"seq\":1,\"type\":\"tile\""), tl.get(0));
         eq("lastSeq resume", Sink.lastSeq(new File(dir, "events.jsonl")), 26L);
+    }
+
+    /** Sum of the day-time ticks DayClock adds over `n` single world ticks. */
+    static long dayTicks(double factor, int n) {
+        long m = DayClock.milli(factor), rem = 0, sum = 0;
+        for (int i = 0; i < n; i++) {
+            long[] r = DayClock.step(rem, 1, m);
+            sum += r[0];
+            rem = r[1];
+        }
+        return sum;
+    }
+
+    static void dayClock() {
+        eq("milli 2", DayClock.milli(2), 2000L);
+        eq("milli 1.5", DayClock.milli(1.5), 1500L);
+        eq("factor 2: 48000 world ticks -> one day", dayTicks(2, 48000), 24000L);
+        eq("factor 2: every 2nd tick", dayTicks(2, 3), 1L);
+        eq("factor 1.5: 3 ticks -> 2", dayTicks(1.5, 3), 2L);
+        eq("factor 3: 72000 -> one day", dayTicks(3, 72000), 24000L);
+        eq("factor 2.5: exact over 60000", dayTicks(2.5, 60000), 24000L);
+        eq("factor 1: 1:1", dayTicks(1, 1234), 1234L);
+        long[] big = DayClock.step(0, 40, 2000);   // a 40-tick gap (lag, one scheduler pass late) is caught up
+        eq("gap caught up", big[0], 20L);
+        eq("gap remainder", big[1], 0L);
+        eq("no progress", DayClock.step(500, 0, 2000)[0], 0L);
+        eq("time going back ignored", DayClock.step(500, -5, 2000)[0], 0L);
+        eq("needed 1 of 1 at 100", DayClock.sleepersNeeded(1, 100), 1);
+        eq("needed 10 at 100", DayClock.sleepersNeeded(10, 100), 10);
+        eq("needed 10 at 50", DayClock.sleepersNeeded(10, 50), 5);
+        eq("needed 3 at 50 (ceil)", DayClock.sleepersNeeded(3, 50), 2);
+        eq("needed 0 players -> 1", DayClock.sleepersNeeded(0, 100), 1);
+        eq("needed 10 at 0 -> 1", DayClock.sleepersNeeded(10, 0), 1);
+        check("1 of 2 asleep at 100: no skip", !DayClock.enoughSleeping(2, 1, 1, true, 100), "");
+        check("2 of 2 deep at 100: skip", DayClock.enoughSleeping(2, 2, 2, true, 100), "");
+        check("2 in bed, 1 deep: not yet", !DayClock.enoughSleeping(2, 2, 1, true, 100), "");
+        check("1 of 2 at 50: skip", DayClock.enoughSleeping(2, 1, 1, true, 50), "");
+        check("only sleep-ignored players: no skip", !DayClock.enoughSleeping(2, 2, 2, false, 100), "");
+        check("pct > 100 never", !DayClock.enoughSleeping(2, 2, 2, true, 101), "");
+        eq("next morning from night", DayClock.nextMorning(13000), 24000L);
+        eq("next morning day 5", DayClock.nextMorning(5 * 24000L + 18000), 6 * 24000L);
+        eq("next morning at 0", DayClock.nextMorning(24000), 48000L);
+        check("factor 2 valid", DayClock.invalid(2L) == null, "");
+        check("factor 1.5 valid", DayClock.invalid(1.5) == null, "");
+        check("factor 0.5 invalid", DayClock.invalid(0.5) != null, "");
+        check("factor 1000 invalid", DayClock.invalid(1000L) != null, "");
+        check("factor string invalid", DayClock.invalid("2") != null, "");
+        check("factor NaN invalid", DayClock.invalid(Double.NaN) != null, "");
     }
 }

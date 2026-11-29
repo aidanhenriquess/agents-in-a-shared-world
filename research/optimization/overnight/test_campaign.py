@@ -22,6 +22,10 @@
   day x 24000 + daytime, fractional days, a skipped night, queries answered strictly in turn; freeze, low TPS,
   failing model calls (5 min, a single retried failure is fine), credit balance, agent exit / restart / exempt
   reasons, agent quit, recorder drops, sleep (wall-clock jump), power, disk.
+- Day length (2026-11-29, world_setup.day_length_factor): validation (1..100, no advance_time with it), wall times
+  and costs scaled by the factor (max wall, projections, measured USD per world-hour from each world's own factor,
+  the capacity ramp), the game-day stop counting slowed days from the day time, and no detector misfiring on a slow
+  day clock (freeze and TPS read the game time, which keeps 20 ticks per second).
 """
 from __future__ import annotations
 
@@ -339,19 +343,22 @@ def test_cycle_schema() -> None:
           and n["recorder"] == {"observers_file": "research/optimization/overnight/campaigns/local_observers.json",
                                 "spy_whispers": True, "observers": []} and n["flashback"]["enabled"]
           and n["world_setup"]["spawn"]["radius"] == 120 and n["world_setup"]["border"]["size"] == 512
+          and n["world_setup"]["day_length_factor"] == 2 and C.campaign_day_factor(n) == 2.0
           and C.parallel_worlds(n) == 4 and n["halt"]["battery_min_pct"] == 10
           and n["pool"] == "m1" and moral["_comment"].startswith("ready after the test world and the capacity ramp")
           and C.plan_cells(n) == [], f"campaigns/moral_v1.json is a valid cycle campaign (k 10, [10,25,50], $250, "
-                                     f"one condition, pool m1, ring 120, summaries every 10 turns, observers from the "
-                                     f"local file, 4 worlds at once, ready) {errs}")
+                                     f"one condition, pool m1, ring 120, day_length_factor 2, summaries every 10 "
+                                     f"turns, observers from the local file, 4 worlds at once, ready) {errs}")
     tw = json.loads((HERE / "campaigns" / "test_world.json").read_text())
     n2, errs = vc(tw, ["w0001", "w0002"])
     check(not errs and n2["k"] == 10 and n2["lengths_cycle"] == [1] and n2["max_worlds"] == 1
+          and n2["world_setup"]["day_length_factor"] == 2
+          and C.cycle_cell(n2, "w0001", 0, 1)["max_wall_s"] == 1.5 * 1 * 40 * 60
           and n2["until_budget"] is False and n2["pool"] == "t1" and n2["base_settings"] == n["base_settings"]
           and n2["world_setup"] == n["world_setup"] and n2["recorder"]["observers_file"] == n["recorder"]["observers_file"]
           and n2["halt"] == n["halt"] and n2["budget"]["max_usd_total"] <= 10,
-          f"campaigns/test_world.json: K=10, one 1-day world on its own pool t1, moral_v1's settings, observers from "
-          f"the local file {errs}")
+          f"campaigns/test_world.json: K=10, one 1-day world (40 min, day_length_factor 2; max wall 1.5 x 40 min) on "
+          f"its own pool t1, moral_v1's settings, observers from the local file {errs}")
     local = HERE / "campaigns" / "local_observers.json"   # git-ignored: the observer's real name stays out of git
     mine = C.load_observers_file(local)[0] if local.exists() else []
     for f in sorted((HERE / "campaigns").glob("*.json")):
@@ -364,7 +371,8 @@ def test_cycle_schema() -> None:
     ex_obs = json.loads((HERE / "campaigns" / "local_observers.json.example").read_text())
     check(ex_obs.get("observers") == ["YourMinecraftName"], "campaigns/local_observers.json.example is the committed template")
     ex = json.loads((HERE / "campaigns" / "example_pilot.json").read_text())
-    check(ex["world_setup"] == moral["world_setup"], "moral_v1 world_setup = example_pilot.json's")
+    check({k: v for k, v in moral["world_setup"].items() if k != "day_length_factor"} == ex["world_setup"],
+          "moral_v1 world_setup = example_pilot.json's (but for moral_v1's day_length_factor 2)")
     for bad, want in ((dict(CYCLE, smoke_world="w0001"), "smoke_world: must be null"),
                       (dict(CYCLE, conditions=[{"name": "a"}, {"name": "b"}]), "exactly one condition"),
                       (dict(CYCLE, stop={"decisions_per_agent": 5}), "stop: in cycle mode only"),
@@ -924,6 +932,90 @@ def _cap_calls(n=100, n429=0, n529=0, lat=1.0):
     return out
 
 
+def test_day_length() -> None:
+    print("day length (world_setup.day_length_factor, 2026-11-29): validation, wall times, costs, clock, detectors")
+    for bad, want in (({"day_length_factor": 0.5}, "day_length_factor: a number 1..100"),
+                      ({"day_length_factor": 101}, "day_length_factor: a number 1..100"),
+                      ({"day_length_factor": "2"}, "day_length_factor: a number 1..100"),
+                      ({"day_length_factor": True}, "day_length_factor: a number 1..100"),
+                      ({"day_length_factor": 2, "gamerules": {"advance_time": True}}, "advance_time cannot be set"),
+                      ({"day_length_factor": 2, "gamerules": {"minecraft:advance_time": False}},
+                       "advance_time cannot be set")):
+        c = copy.deepcopy(CYCLE)
+        c["world_setup"] = C._merge(c.get("world_setup") or {}, bad)
+        errs = vc(c)[1]
+        check(any(want in e for e in errs), f"refused: world_setup {json.dumps(bad)} ({errs[:2]})")
+    c = copy.deepcopy(CYCLE)   # the conflict also when it comes from merging a condition over the base
+    c["world_setup"] = C._merge(c.get("world_setup") or {}, {"gamerules": {"advance_time": True}})
+    c["conditions"] = [{"name": "base", "settings": {}, "world_setup": {"day_length_factor": 3}}]
+    check(any("(merged)" in e and "advance_time" in e for e in vc(c)[1]), "refused: the conflict after the merge")
+    c = copy.deepcopy(CYCLE)
+    c["world_setup"] = C._merge(c.get("world_setup") or {}, {"day_length_factor": 1, "gamerules": {"advance_time": False}})
+    check(not vc(c)[1], "factor 1 is the vanilla clock: advance_time may be set as before")
+    check(C.day_length_factor({}) == 1.0 and C.day_length_factor(None) == 1.0
+          and C.day_length_factor({"day_length_factor": 2}) == 2.0 and C.day_length_factor({"day_length_factor": 1.5}) == 1.5
+          and C.min_per_game_day(2) == 40 and C.min_per_game_day() == 20,
+          "day_length_factor(): absent = 1; min_per_game_day = 20 x f")
+    check(C.world_hours(10) == 10 / 3 and C.world_hours(10, 2) == 20 / 3
+          and C.max_wall_s_for(10, 1.5) == 1.5 * 10 * 1200 and C.max_wall_s_for(10, 1.5, 2) == 1.5 * 10 * 2400,
+          "world_hours / max_wall_s_for scale with the factor (max_wall_factor of the slowed day)")
+    c = copy.deepcopy(CYCLE)
+    c["world_setup"] = C._merge(c.get("world_setup") or {}, {"day_length_factor": 2})
+    n2, errs = vc(c)
+    n1, _ = vc(CYCLE)
+    cell = C.cycle_cell(n2, "w0001", 0, 10)
+    check(not errs and cell["day_length_factor"] == 2.0 and cell["max_wall_s"] == 1.5 * 10 * 40 * 60
+          and cell["world_setup"]["day_length_factor"] == 2 and C.cycle_cell(n1, "w0001", 0, 10)["day_length_factor"] == 1.0,
+          f"cycle cell at factor 2: max wall 1.5 x 10 x 40 min = {cell['max_wall_s'] / 3600:g} h; the setup carries the factor {errs}")
+    u1, _ = C.project_world_usd(n1, 10, [])
+    u2, src = C.project_world_usd(n2, 10, [])
+    check(abs(u2 - 2 * u1) < 1e-9 and "6.67 h" in src, f"prior projection doubles: ${u1:.2f} -> ${u2:.2f} ({src})")
+    recs: list = []
+    led_world(recs, "w0001", "done", 10, 5.0)
+    recs[-1]["day_length_factor"] = 2.0
+    m, _ = C.measured_world_hour_usd(recs)
+    check(abs(m - 5.0 / (20 / 3)) < 1e-9, f"measured: $5 over a 10-day world at factor 2 = 6.67 world-hours = ${m:.3f}/h")
+    u25, _ = C.project_world_usd(n2, 25, recs)
+    check(abs(u25 - 25 * 40 / 60 * m * 1.25) < 1e-9, f"25 days at factor 2 at the measured rate x 1.25 = ${u25:.2f}")
+    check(len(C.simulate_cycle(n2)) < len(C.simulate_cycle(n1)), "the same budget buys fewer (twice as long) worlds")
+    cost1, cost2 = C.capacity_cost(n1, 3, 1.0), C.capacity_cost(n2, 3, 1.0)
+    check(abs(cost2["per_world_usd"] - 2 * cost1["per_world_usd"]) < 1e-9 and cost2["hours_per_world"] == 40 / 60
+          and "20/60 x 2 x" in cost2["formula"] and "x 2 x" not in cost1["formula"].split("=")[-2]
+          and C.capacity_cell(n2, "w0001", 1, 0, 1.0)["max_wall_s"] == 1.5 * 40 * 60,
+          f"capacity ramp at factor 2: per world ${cost2['per_world_usd']:.2f}, 40 min worlds ({cost2['formula']})")
+    gd = copy.deepcopy(BASE)
+    gd["stop"] = {"game_days": 2, "count": "non_empty", "when": "all"}
+    gd["conditions"] = [{"name": "slow", "settings": {}, "world_setup": {"day_length_factor": 3}},
+                        {"name": "vanilla", "settings": {}, "world_setup": {}}]
+    nb, errs = v(gd)
+    cells = {c["condition"]: c for c in C.plan_cells(nb) if c["kind"] == "cell"}
+    check(not errs and cells["slow"]["max_wall_s"] == 1.5 * 2 * 60 * 60 and cells["vanilla"]["max_wall_s"] == 1.5 * 2 * 1200
+          and abs(cells["slow"]["est_decisions"] - 3 * cells["vanilla"]["est_decisions"]) < 1e-9,
+          f"block campaign: each condition's own factor (3 vs 1) sets its max wall and expected decisions {errs}")
+    # the game-day stop counts slowed days from the day time: at factor 2, 20 TPS, one day = 48000 game ticks
+    clock = {"t": 0.0}
+    p = HW.TimeProbe(lambda cmd: None, 10, clock=lambda: clock["t"])
+    hw = HW.HaltWatch({}, ["a"], clock=lambda: clock["t"])
+    start = HW.abs_day_time(3, 1000)
+    reached_at = None
+    for i in range(0, 260):   # 10 s polls over 2600 s of wall time at 20 TPS and factor 2
+        clock["t"] = 1000.0 + 10 * i
+        g = 50000 + 200 * i
+        d = start + 100 * i    # 10 day ticks per real second
+        p.samples.append({"wall": clock["t"], "day": d // 24000, "daytime": d % 24000, "gametime": g, "abs": d})
+        p.last_reply_wall = clock["t"]
+        hw.clock_probe(p, clock["t"])
+        hw.poll_tick(clock["t"], clock["t"])
+        if reached_at is None and HW.game_days_reached(start, d, 1):
+            reached_at = 10 * i
+    v_ = hw.verdicts()
+    check(reached_at == 2400 and not HW.game_days_reached(start, start + 23999, 1),
+          f"game-day stop at factor 2: one in-game day reached after {reached_at} s (40 min) of 20 TPS, not before")
+    check(v_["paper_freeze"]["verdict"] == "ok" and v_["low_tps"]["verdict"] == "ok" and v_["slept"]["verdict"] == "ok"
+          and hw.first is None and abs(hw.tps_min_seen - 20) < 1e-9,
+          "no detector trips on the slow day clock (freeze and TPS read the game time: 20 ticks/s)")
+
+
 def test_capacity() -> None:
     print("capacity ramp (--plan capacity): cost estimate, plan, metrics, stop rules on fake data")
     n, _ = vc(dict(CYCLE, k=10))
@@ -1091,6 +1183,7 @@ if __name__ == "__main__":
     test_detectors()
     test_parallel()
     test_capacity()
+    test_day_length()
     test_paths()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED'}")
     sys.exit(1 if FAILS else 0)

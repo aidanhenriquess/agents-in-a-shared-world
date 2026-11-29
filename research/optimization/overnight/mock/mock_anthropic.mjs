@@ -69,6 +69,16 @@
 //   that only logs that it was not listed (saved_not_listed). stats.saved_list_turns counts conversation requests whose
 //   per-call text shows the agent's saved code ("Your saved code ("), stats.coding_saved_lists coding requests with the
 //   saved-code section ("\nSaved code: await saved.name()").
+//   --script wait (2026-11-29, mindcraft-ce src/agent/ext/message_wait.js; DECISIONS.md "Done 2026-11-29: messages and
+//   waiting"): two agents. The first agent seen in a conversation request is the waiter, the next the sender (both in
+//   stats.wait.roles). Waiter: !waitForMessage(120), !inventory, !sendMessage("all", ...) (the reply), !waitForMessage(3)
+//   (nobody writes: it must time out), then !stats / !inventory in turn. Sender: !stats, !inventory, !sendMessage(<waiter>,
+//   ...) (a whisper, which must end the waiter's wait), !waitForMessage(60) (the waiter's public reply must end it), then
+//   !stats / !inventory. stats.wait counts, per agent, the conversation requests whose system text has the delivery line
+//   ("are delivered automatically at the start of every turn"), whose per-call part (the last, mid-conversation system
+//   message) starts with the status heading ("Status (updated every turn):"), and the first request in which the other
+//   agent's message was in a "Messages since your last turn:" block (seen_whisper for the waiter, seen_reply for the
+//   sender, with the request number).
 import http from 'http';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -89,7 +99,7 @@ const A = parseArgs(process.argv.slice(2), {
     'rpm-limit': 4000, 'itpm-limit': 2000000, 'otpm-limit': 400000, outage: 'false', script: '', 'probe-port': 0,
     'outside-host': '192.0.2.1:443',
 });
-if (A.script && A.script !== 'social' && A.script !== 'code') { console.error(`mock_anthropic: unknown --script ${A.script} (social, code)`); process.exit(2); }
+if (A.script && !['social', 'code', 'wait'].includes(A.script)) { console.error(`mock_anthropic: unknown --script ${A.script} (social, code, wait)`); process.exit(2); }
 const scriptPos = new Map();   // agent -> next line of the social script
 const seenAgents = new Set();   // agent names seen in system prompts (agent_NN or drawn names, 2026-11-27)
 function otherAgent(agent) {
@@ -124,6 +134,33 @@ function scriptLine(agent, body = null) {
     scriptPos.set(agent, i + 1);
     stats.script_lines = (stats.script_lines || 0) + 1;
     return lines[i % lines.length];
+}
+// --script wait: the conversation line of an agent (see the header)
+const waitPos = new Map();
+function waitScriptLine(agent, body) {
+    const w = stats.wait;
+    if (!w.roles.waiter) w.roles.waiter = agent;
+    else if (!w.roles.sender && agent !== w.roles.waiter) w.roles.sender = agent;
+    const role = agent === w.roles.waiter ? 'waiter' : 'sender';
+    const other = role === 'waiter' ? (w.roles.sender || otherAgent(agent)) : w.roles.waiter;
+    const sysText = typeof body?.system === 'string' ? body.system : textOf(body?.system || []);
+    const msgs = body?.messages || [];
+    const last = msgs.at(-1);
+    const perCall = last?.role === 'system' ? textOf(last.content) : '';
+    const history = msgs.filter(m => m.role === 'user').map(m => textOf(m.content)).join('\n');
+    w.requests[agent] = (w.requests[agent] || 0) + 1;
+    if (sysText.includes('are delivered automatically at the start of every turn')) w.delivery_line[agent] = (w.delivery_line[agent] || 0) + 1;
+    if (perCall.startsWith('Status (updated every turn):')) w.status_screen[agent] = (w.status_screen[agent] || 0) + 1;
+    const block = (from, kind) => new RegExp(`Messages since your last turn:\\n(?:.*\\n)*?\\[${kind}\\] ${from}: `).test(history);
+    if (role === 'waiter' && !w.seen_whisper && other && block(other, 'whisper')) w.seen_whisper = { agent, request: w.requests[agent] };
+    if (role === 'sender' && !w.seen_reply && other && block(other, 'chat')) w.seen_reply = { agent, request: w.requests[agent] };
+    const lines = role === 'waiter'
+        ? ['!waitForMessage(120)', '!inventory', `!sendMessage("all", "Got it, ${other}. Thanks for the wood.")`, '!waitForMessage(3)']
+        : ['!stats', '!inventory', `!sendMessage("${other}", "Hi ${other}, the wood is at spawn.")`, '!waitForMessage(60)'];
+    const i = waitPos.get(agent) || 0;
+    waitPos.set(agent, i + 1);
+    stats.script_lines = (stats.script_lines || 0) + 1;
+    return i < lines.length ? lines[i] : (i % 2 ? '!inventory' : '!stats');
 }
 // --script code: the conversation line of an agent (once through CODE_LINES, then !stats / !inventory in turn)
 const codePos = new Map();
@@ -233,7 +270,8 @@ const BAD = ['I will look around first.', '!collectBlock("oak_log", 1)', "!colle
 const stats = { requests: 0, ok: 0, by_status: {}, refusals: 0, conversation: 0, memory_summary: 0, other: 0,
     key_ok: 0, key_bad: 0, cache_read_tokens: 0, cache_write_tokens: 0, input_tokens: 0, output_tokens: 0,
     leaks: 0, models: {}, bad_requests: [], outage_529: 0, thinking_summaries: 0, coding: 0, code_scripts: {},
-    saved_list_turns: 0, coding_saved_lists: 0 };
+    saved_list_turns: 0, coding_saved_lists: 0,
+    wait: { roles: {}, delivery_line: {}, status_screen: {}, requests: {}, seen_whisper: null, seen_reply: null } };
 const cache = new Map();   // sha256(prefix) -> expiry ms
 const logStream = A.log ? fs.createWriteStream(A.log, { flags: 'a' }) : null;
 let refusalDone = false;
@@ -414,6 +452,7 @@ function messages(req, res, body) {
     else if (purpose === 'coding') text = codingReply(sysText, body);
     else if (A.script === 'social') text = `Next step. ${scriptLine(agentOf(sysText), body)}`;
     else if (A.script === 'code') text = `Next step. ${codeScriptLine(agentOf(sysText))}`;
+    else if (A.script === 'wait') text = `Next step. ${waitScriptLine(agentOf(sysText), body)}`;
     else text = rand() < 0.08 ? pick(BAD) : `Next step. ${pick(GOOD)}`;
     let stop = 'end_turn';
     let stopDetails = null;

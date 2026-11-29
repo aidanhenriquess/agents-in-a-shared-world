@@ -191,6 +191,14 @@
 
 These formats are shared by four builders: the recorder plugin, the Mindcraft agent logging, the world pool/runner/kit, and the viewer. Change them only by editing this file and telling the other owners. Sample files following these formats are in `fixtures/sample_run/`, made by `fixtures/make_sample_run.py`. `BENCH` means `mc-capacity-bench/`.
 
+> **Change 2026-11-29 (day length builder: a slower day/night clock, `setup.day_length_factor`; DECISIONS.md "Done 2026-11-29: day length factor"). Additive only: no field was renamed or removed. With the key absent or 1 nothing changes: `setup_applied` and `setup_sha` are byte-identical to the old jar's (checked live), and no new record or field is written.**
+> 1. **Config** §2 `setup.day_length_factor` f (number, 1..100, thousandths kept): the plugin sets the game rule `advance_time` false in every world and advances each world's day time itself, one tick per f world ticks (`World#getGameTime` deltas; a paused or frozen server pauses it). The server tick rate stays 20 TPS. One in-game day = f × 20 min. Errors (`SETUP_ERROR`): `bad_day_length_factor`; `day_length_conflict` when `gamerules.advance_time` is set too.
+> 2. **Sleeping** keeps skipping the night: vanilla does not when `advance_time` is false, so the plugin applies vanilla's rule (`players_sleeping_percentage`) and target (the next multiple of 24000) itself, in the same tick, before vanilla's check wakes the sleepers.
+> 3. **`setup_applied`** (§4) adds `day_length_factor` (number) and `day_clock: "plugin"` after `time_of_day`; `gamerules.advance_time` reads back false. `world_state` is unchanged: `full_time`, `time_of_day` and `day` follow the slowed clock, `game_time` stays server ticks (so `game_time` / `full_time` advance at about f : 1). `STATUS` adds `day_clock {day_length_factor, advanced_ticks, night_skips, last_skip_from, last_skip_to}`.
+> 4. **Runner / run_meta** (§8): `plan.day_length_factor`; `stop.day_length_factor`, `stop.min_per_game_day`; the default `max_wall_s` is 1.5 × N × 20 min × f; `conditions.world.day_length_factor` only when f ≠ 1 (so the condition_id of vanilla-clock runs is unchanged). The game-day stop is unchanged (day time advanced N × 24000), so it counts slowed days.
+> 5. **Campaign / ledger** (§8): `world_setup.day_length_factor` (validated 1..100, not with `gamerules.advance_time`); cells and ledger `start`/`end` records of game-day worlds carry `day_length_factor`; max wall, cost projections and the measured USD per world-hour use f (records without it count as 1).
+> 6. **Jar:** `recorder/build/McRec.jar` sha256 `3884d9cb9165f2c23b688c54b892eee7b8e4614b168d0900a4a636a60f374389` (was `e05c0b08…`).
+
 ## 1. Run folder layout (one world × one condition = one "cell")
 
 ```
@@ -229,6 +237,7 @@ Without that system property the plugin reads `plugins/McRec/config.yml`, which 
   "map": {"enabled": true, "radius_blocks": 320, "max_snapshots_per_tick": 4, "min_tick_remaining_ms": 10,
           "refresh_dirty_s": 60},
   "setup": {"difficulty": "easy", "time_of_day": 0,
+            "day_length_factor": 2,                              // 2026-11-29; optional: 1..100, absent or 1 = vanilla clock
             "border": {"size": 512, "center": "spawn"},          // center: "spawn" or [x, z]; size null = no border
             "gamerules": {"spectators_generate_chunks": false},  // names as in 1.21.11 (snake_case); resolved via the API
             "spawn": {"layout": "ring", "radius": 30, "angle0_deg": 0, "respawn": "layout", "method": "spawn_event"}}
@@ -245,6 +254,7 @@ Without that system property the plugin reads `plugins/McRec/config.yml`, which 
   - `"spawn_event"`: `AsyncPlayerSpawnLocationEvent`, so the agent appears at its slot on first login.
   - `"tp"` is a fallback.
 - The plugin forces `spectators_generate_chunks=false` whenever `observers.names` is non-empty.
+- `day_length_factor` (2026-11-29): one in-game day takes f × 20 min at the normal 20 TPS. The plugin sets `advance_time` false and advances the day time itself, one tick per f server ticks, and skips the night when enough players sleep (vanilla's rule). Absent or 1: nothing changes. Not allowed together with `gamerules.advance_time` (`SETUP_ERROR day_length_conflict`). See the 2026-11-29 change note above and `recorder/README.md` (setup details) for the vanilla side effects.
 
 ## 3. Console protocol
 The plugin prints lines that start with `[McRec] `:
@@ -283,7 +293,7 @@ Value formats:
 | type | fields (besides t/tick/seq/type) |
 |---|---|
 | `stream_start` | `schema:"mcrec/1"`, `plugin_version`, `run_id`, `seed`, `expect_seed`, `paper_version`, `config_sha256` |
-| `setup_applied` | `difficulty`, `time_of_day`, `border:{size,center:[x,z]}`, `gamerules:{name:value}` (read back), `spawn:{layout,radius,world_spawn:[x,y,z],slots:[{player,pos}]}`, `errors:[]` |
+| `setup_applied` | `difficulty`, `time_of_day`, `border:{size,center:[x,z]}`, `gamerules:{name:value}` (read back), `spawn:{layout,radius,world_spawn:[x,y,z],slots:[{player,pos}]}`, `errors:[]`; with a day length factor ≠ 1 also `day_length_factor`, `day_clock:"plugin"` (after `time_of_day`) |
 | `join` | `player`, `observer`, `gamemode`, `dim`, `pos`, `new_player` |
 | `quit` | `player`, `observer`, `reason` |
 | `respawn` | `player`, `dim`, `pos`, `cause` |

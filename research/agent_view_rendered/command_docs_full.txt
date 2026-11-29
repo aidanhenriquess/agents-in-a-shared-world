@@ -279,10 +279,10 @@ x: (number) The x coordinate.
 y: (number) The y coordinate.
 z: (number) The z coordinate.
 radius: (number) 0-64. (default 0)
-!searchDocs: Full docs of the commands (and skill functions, when coding is on) that best match query.
+!searchDocs: Full docs of the commands that best match query.
 Params:
 query: (string) Words or a command name.
-count: (number) Maximum commands (and skills) returned, 1-20. (default 5)
+count: (number) Maximum commands returned, 1-20. (default 5)
 !getEventLog: Recorded events, newest first, one line each: block changes, entities appearing/leaving/hurt/dead (with damage source), item pickups, container lids opening/closing (with players near), your own windows, inventory changes (a burst of slot changes is one line with the net change per item), death and respawn, chat, joins and leaves. Block and entity events are recorded within 48 blocks of you.
 Params:
 kinds: (string) Comma-separated groups (blocks, entities, damage, items, containers, players, chat, self) or kind names (blockUpdate, entitySpawn, entityGone, entityHurt, entityDead, playerCollect, chestLidMove, playerJoined, playerLeft, inventory, windowOpen, windowClose, death, respawn, chat, whisper); "*" = all; prefix ! to exclude. (default "*")
@@ -290,4 +290,7 @@ seconds: (number) How far back; 0 = all recorded. (default 300)
 radius: (number) Only events within this distance of center; 0 = any distance. (default 0)
 count: (number) Maximum lines. (default 15)
 center: (string) "self", "x,y,z", a player name, an entity id or a saved place name. (default "self")
+!waitForMessage: Do nothing until a message from another player arrives (public chat or sent to you) or seconds pass; the messages are shown with the result.
+Params:
+seconds: (number) 1-180.
 *

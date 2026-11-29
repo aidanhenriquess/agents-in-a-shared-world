@@ -166,9 +166,25 @@ tests) runs each cell for that many in-game days: `run_world.py --stop-game-days
 (`common/halt_watch.py`) asks Paper `time query day`, `daytime` and `gametime` every 10 s, one query after the other's
 reply, so a reply is never credited to the wrong query. The run stops (status `ok`, `stop.reason: game_days_reached`)
 once the absolute day time (day × 24000 + daytime) has advanced N × 24000 ticks since the moment the agents started; a
-night skipped by sleeping counts as the time it skips. Safety: max wall = `stop.max_wall_factor` (1.5) × N × 20 min.
-`run_meta.stop` records `day_time_at_start/_at_stop`, `game_time_at_start/_at_stop`, `days_elapsed` and `wall_s`.
+night skipped by sleeping counts as the time it skips. Safety: max wall = `stop.max_wall_factor` (1.5) × N × 20 min
+× the day length factor. `run_meta.stop` records `day_time_at_start/_at_stop`, `game_time_at_start/_at_stop`,
+`days_elapsed`, `wall_s`, `day_length_factor` and `min_per_game_day`.
 Inside a game-day world no budget projection stops it; only spend already over `max_usd_total` does.
+
+**Day length (2026-11-29).** `"world_setup": {"day_length_factor": 2}` gives the agents more turns per in-game day:
+the recorder plugin turns `advance_time` off and advances the day time itself, one tick per 2 server ticks, so a day
+takes 40 min instead of 20 at the normal 20 TPS (about 400 instead of 200 decisions per agent at ~6 s a decision).
+The tick rate is not changed (`/tick rate` would slow mobs and physics too, and mineflayer does not follow it);
+sleeping still skips the night (the plugin does it, with vanilla's `players_sleeping_percentage` rule). Details and
+the vanilla side effects: `recorder/README.md` (setup details). Absent or 1 = the vanilla clock. The kit scales every
+day-to-wall-time conversion by the factor (`campaign.min_per_game_day`): max wall (`max_wall_factor` is of the slowed
+day), the cost per world (days × 20/60 h × factor), dry-run text, the budget guard's projections, the capacity
+ramp's cost, and the measured USD per world-hour (each finished world's hours from the `day_length_factor` in its
+ledger records; 1 for older records). The game-day stop reads the day time, so it counts slowed days as is; the
+freeze and TPS detectors read the game time and `slept` the wall clock, so none of them depends on the day length.
+`moral_v1.json` and `test_world.json` use factor 2. Recorded in `setup_applied`, `run_meta.world_setup`,
+`run_meta.stop`, `run_meta.conditions.world.day_length_factor` (only when ≠ 1, so vanilla-clock condition_ids are
+unchanged) and the ledger. Validation: 1..100, and not together with `gamerules.advance_time`.
 
 **Cycle mode: the study campaign (`campaigns/moral_v1.json`).** A campaign with `"lengths_cycle": [10, 25, 50]` and `"until_budget": true` runs `research/STUDY_DESIGN.md` (sections 2, 4,
 7, 8). `moral_v1.json` is still a draft: the code-writing settings come from the code-writing builder, and
@@ -183,9 +199,9 @@ world (`"lengths_cycle": [1], "until_budget": false, "max_worlds": 1`) on its ow
   [0.25], "until_budget": false, "max_worlds": 1`). When the pool runs out the campaign pauses (exit 4); make more
   worlds (`setup/make_world_pool.py --pool-id m1 --n <more>`) and resume.
 - **Budget (STUDY_DESIGN section 8).** Before each world its cost is projected at the high estimate: hours = days ×
-  20/60, then hours × k × `decisions_per_agent_hour_prior` (430) × `usd_per_decision_prior` ($0.00056) until a world
+  20/60 × the day length factor, then hours × k × `decisions_per_agent_hour_prior` (430) × `usd_per_decision_prior` ($0.00056) until a world
   has finished, and afterwards the measured USD per world-hour of the finished worlds × `measured_margin` (1.25). A
-  world-hour is 3 in-game days of a finished world, so slower ticks or skipped nights are in the measurement. The world
+  world-hour is 3 / factor in-game days of a finished world, so slower ticks or skipped nights are in the measurement. The world
   starts only if spend so far (excluded worlds included) plus the projection fits `max_usd_total` (250); otherwise
   the campaign ends normally, reason `budget` (a `campaign_end` record in the ledger, exit 0). At the prior, $250 buys
   11 worlds (`--dry-run` shows the arithmetic). Nothing else can stop a funded world midway: the in-world guard acts
@@ -283,7 +299,8 @@ a campaign file (for example `campaigns/test_world.json`; its pool must have at 
   swap (start, max, growth), memory pressure samples per level, TPS and decisions per agent-hour per world (mean, min),
   model calls, 429/529 share, p50/p95 latency, cost, agent restarts and the stop rules that held. The machine samples
   are in `capacity/W<W>_machine.csv`.
-- **Cost estimate** (printed by `--dry-run` and again before anything starts): per world = days × 20/60 h × K ×
+- **Cost estimate** (printed by `--dry-run` and again before anything starts): per world = days × 20/60 h × the day
+  length factor (2 in `test_world.json`, so 40-min worlds) × K ×
   `decisions_per_agent_hour_prior` (430) × `usd_per_decision_prior` ($0.00056); step W costs W × that; the whole
   ramp W = 1..W_max is W_max(W_max+1)/2 worlds. K = 10, 1 day, W_max = 5: 15 worlds × $0.80 = **$12.04** at the high
   estimate (about $6 at the 224-263 decisions per agent-hour measured on 2026-11-27).

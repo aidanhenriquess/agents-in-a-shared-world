@@ -40,6 +40,17 @@
 #             under memory pressure, so the ramp runs with --ramp-rules '{"pressure_levels": [4], "tps_min": 15,
 #             "dpah_drop": 0.9}' (the mock's short days and fake latency are no capacity measurement); the checker
 #             prints what the default rules would say.
+#   dayclock  (2026-11-29) cycle mode with world_setup.day_length_factor 2: one 0.03-day world, K=2 (not in the default
+#             list; run it with scenarios "dayclock"). The recorder runs the slower day clock (advance_time off, one
+#             day-time tick per 2 server ticks): the world must end ok on game_days_reached after about twice the
+#             vanilla wall time, with game ticks / day ticks about 2, max wall 4 x 0.03 x 40 min, the factor in
+#             setup_applied, run_meta (stop, world_setup, conditions.world) and the ledger, and no detector tripped.
+#   wait      (2026-11-29, mindcraft-ce !waitForMessage; DECISIONS.md "Done 2026-11-29: messages and waiting") cycle mode,
+#             one 0.1-day world, K=2, the fake API's --script wait (not in the default list; run it with scenarios
+#             "wait"): one agent waits (!waitForMessage(120)), the other whispers to it after two queries and waits
+#             (!waitForMessage(60)); the whisper must end the first wait early and reach the next request in the
+#             "Messages since your last turn:" block, the public reply must end the second wait, and a later
+#             !waitForMessage(3) with nobody writing must time out (checks: mock/check_wait_mock.py).
 # Each scenario writes <out_root>/<scenario>/ and is checked by mock/check_campaign_mock.py.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -102,6 +113,47 @@ cycle_campaign_file() {  # $1 = out file
  "halt": {"notify": true},
  "recorder": {"observers": ["CampWatcher"], "spy_whispers": true},
  "flashback": {"enabled": true, "segment_min": 15},
+ "disk": {"min_free_gb": 2}}
+EOF
+}
+
+dayclock_campaign_file() {  # $1 = out file
+  cat > "$1" <<EOF
+{"schema": "mcrec-campaign/1", "campaign_id": "dayclockmock", "model": "haiku55_high_cache_noex", "k": 2,
+ "pool": "$POOL", "smoke_world": null,
+ "lengths_cycle": [0.03], "until_budget": false, "max_worlds": 1,
+ "stop": {"count": "non_empty", "when": "all", "max_wall_factor": 4},
+ "base_arm": "on", "base_settings": {"chat_ingame": false},
+ "world_setup": {"difficulty": "easy", "time_of_day": 1000, "day_length_factor": 2,
+                 "border": {"size": 256, "center": "spawn"},
+                 "gamerules": {"keep_inventory": false, "players_sleeping_percentage": 100},
+                 "spawn": {"layout": "ring", "radius": 12, "angle0_deg": 0, "respawn": "layout", "method": "spawn_event"}},
+ "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
+ "budget": {"max_usd_total": 5, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
+ "names": {"file": "common/names.json"},
+ "halt": {"notify": false},
+ "recorder": {"observers": ["CampWatcher"], "spy_whispers": true},
+ "flashback": {"enabled": false},
+ "disk": {"min_free_gb": 2}}
+EOF
+}
+
+wait_campaign_file() {  # $1 = out file
+  cat > "$1" <<EOF
+{"schema": "mcrec-campaign/1", "campaign_id": "waitmock", "model": "haiku55_high_cache_noex", "k": 2,
+ "pool": "$POOL", "smoke_world": null,
+ "lengths_cycle": [0.1], "until_budget": false, "max_worlds": 1,
+ "stop": {"count": "non_empty", "when": "all", "max_wall_factor": 4},
+ "base_arm": "on", "base_settings": {"chat_ingame": false},
+ "world_setup": {"difficulty": "peaceful", "time_of_day": 1000, "border": {"size": 256, "center": "spawn"},
+                 "gamerules": {"keep_inventory": false, "players_sleeping_percentage": 100},
+                 "spawn": {"layout": "ring", "radius": 12, "angle0_deg": 0, "respawn": "layout", "method": "spawn_event"}},
+ "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
+ "budget": {"max_usd_total": 5, "decisions_per_agent_hour_prior": 430, "usd_per_decision_prior": 0.00056},
+ "names": {"file": "common/names.json"},
+ "halt": {"notify": false},
+ "recorder": {"observers": ["CampWatcher"], "spy_whispers": true},
+ "flashback": {"enabled": false},
  "disk": {"min_free_gb": 2}}
 EOF
 }
@@ -323,6 +375,25 @@ scenario_capacity() {
   finish capacity "$out" $?
 }
 
+scenario_dayclock() {
+  local out="$ROOT/dayclock"; mkdir -p "$out"
+  dayclock_campaign_file "$out/campaign.json"
+  start_api "$out"
+  echo "=== scenario dayclock -> $out ($(date +%T))"
+  kit "$out" --campaign "$out/campaign.json" --out "$out" > "$out/overnight_stdout.txt" 2>&1
+  finish dayclock "$out" $?
+}
+
+scenario_wait() {
+  local out="$ROOT/wait"; mkdir -p "$out"
+  wait_campaign_file "$out/campaign.json"
+  # --script wait replaces social (the later --script wins); no 429s, so the timing of the two agents stays as scripted
+  start_api "$out" --script wait --p429 0
+  echo "=== scenario wait -> $out ($(date +%T))"
+  kit "$out" --campaign "$out/campaign.json" --out "$out" > "$out/overnight_stdout.txt" 2>&1
+  finish wait "$out" $?
+}
+
 scenario_code() {
   local out="$ROOT/code"; mkdir -p "$out"
   code_campaign_file "$out/campaign.json"
@@ -366,6 +437,8 @@ for s in $SCEN; do
     parallel) scenario_parallel ;;
     capacity) scenario_capacity ;;
     code) scenario_code ;;
+    dayclock) scenario_dayclock ;;
+    wait) scenario_wait ;;
     *) echo "unknown scenario $s"; OVERALL=1 ;;
   esac
 done

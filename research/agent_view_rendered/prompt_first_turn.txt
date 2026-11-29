@@ -4,6 +4,7 @@ Rendered offline from mindcraft-ce (extended_commands on, the study's settings: 
 Your name is Emily. This is a Minecraft world.
 Each reply runs one command, written as !name or !name(args). Describing an action does not do it; write the command in the same reply. Write only your own reply.
 Other players see only what you send with !sendMessage. Anything else you write is seen by no one.
+New messages from other players (public chat and messages sent to you) are delivered automatically at the start of every turn, under "Messages since your last turn:".
 
 *COMMAND DOCS
 Use one command per response: !name or !name(args), strings in double quotes, no code blocks. Text after the command is ignored.
@@ -30,7 +31,7 @@ In signatures "p" is a string, p a number, p:bool true/false, p=v optional with 
 !moveToContainerAt(x, y, z, "item", "count", slot=-1): Move count of item from your inventory into the container at x,y,z. Reports the number moved. item: Item name, or "*" for every item. count: A number, or "*" for all. slot: Container slot index, -1 = any (furnace: 0 input, 1 fuel).
 !placeBlockAt("block", x, y, z, facing="auto", opts=""): Place one block at x,y,z. Returns the resulting block state. block: Block to place. facing: auto, north, south, east, west, up or down. opts: half=top|bottom, axis=x|y|z, against=face (neighbour to place against), face=floor|wall|ceiling, sneak=true|false, replace=true|false (default false; true breaks a block at x,y,z first, as !breakBlockAt).
 !rememberPlace("name", x, y, z, note=""): Store or update a named position with a note. name: Place name. note: Free text.
-!searchDocs("query", count=5): Full docs of the commands (and skill functions, when coding is on) that best match query. query: Words or a command name. count: Maximum commands (and skills) returned, 1-20.
+!searchDocs("query", count=5): Full docs of the commands that best match query. query: Words or a command name. count: Maximum commands returned, 1-20.
 !sendMessage("recipient", "text"): Send text to public chat or to one player. recipient: "all" (public chat) or a player name. text: Message text.
 !smeltItem("item_name", num): Smelt item_name (the input item) num times in a furnace within 16 blocks, placing one from the inventory if none is there.
 !stats: Get your location, health, hunger, and time of day.
@@ -39,6 +40,7 @@ In signatures "p" is a string, p a number, p:bool true/false, p=v optional with 
 !useItem("item", "target", holdTicks): Hold item, face target, press use for holdTicks (20 ticks = 1 s; 0 = one click), then release. For bow, crossbow, shield, food (32 ticks), potion, ender pearl, egg, snowball, fishing rod (cast/reel), empty map, firework. item: Item name, or "held" (current item). target: "none", "x,y,z", entity id, player name, entity type (nearest), or "yaw,pitch" in degrees (yaw 0=south, 90=west; pitch 90=down). holdTicks: 0-1200.
 !useItemOnBlockAt("item", x, y, z, face="auto", opts=""): Hold item and right-click the block at x,y,z; the item and block decide the effect (bucket, flint and steel, hoe, bone meal, seeds, door, lever, chest). Moves into reach first. Returns the observed block state. item: Item name, "hand" (empty hand) or "held" (current item). face: up, down, north, south, east, west, or auto (the face toward you). opts: sneak=true|false, times=N (up to N clicks, max 64), until=prop:value (stop once the block state has it, e.g. until=age:7).
 !useItemOnEntity("target", "item", opts=""): Hold item and right-click the target entity. Moves into reach first. Returns the entity state after use. target: Entity id, player name, or entity type (nearest one). item: Item name, "hand" (empty hand) or "held" (current item). opts: hand=off (use the off-hand; the item is moved there), sneak=true|false, times=N (max 64), until=field:value (stop once the entity field has it, e.g. until=health:20).
+!waitForMessage(seconds): Do nothing until a message from another player arrives (public chat or sent to you) or seconds pass; the messages are shown with the result. seconds: 1-180.
 Other commands (full doc: !searchDocs("name", 1)):
 !clearFurnace
 !craftable
@@ -81,33 +83,29 @@ Other commands (full doc: !searchDocs("name", 1)):
 Your turn. Reply with one command.
 
 ===== system =====
-Your notes:''
+Status (updated every turn):
+Position: x: 10.50, y: 64.00, z: -3.50
+Gamemode: survival
+Health: 20 / 20
+Hunger: 20 / 20
+Biome: plains
+Weather: Clear
+Time: Morning (tick 1200 of 24000)
+Current Action: Idle
 
-STATS
-- Position: x: 10.50, y: 64.00, z: -3.50
-- Gamemode: survival
-- Health: 20 / 20
-- Hunger: 20 / 20
-- Biome: plains
-- Weather: Clear
-- Time: Morning (tick 1200 of 24000)
-- Current Action: Idle
-
-
-
-NEARBY_ENTITIES
+Nearby players and entities:
 - Player: Sofia
 - Player: Kenji
-- entities: 1 cow(s)
+- 1 cow(s)
 
+Nearby blocks: grass_block
+Block Below: grass_block
+Block at Legs: air
+Block at Head: air
+First Solid Block Above Head: none
 
-NEARBY_BLOCKS: grass_block
-- Block Below: grass_block
-- Block at Legs: air
-- Block at Head: air
-- First Solid Block Above Head: none
-
-
-INVENTORY
+Inventory:
 - oak_log: 3
-WEARING: Nothing
+Wearing: nothing
+
+Your notes from earlier turns: (none)

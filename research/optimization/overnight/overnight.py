@@ -2015,6 +2015,7 @@ class Kit:
         b = n.get("budget") or {}
         cap = float(b.get("max_usd_total") or 0)
         recs = campaign.ledger_read(self.out / "campaign_ledger.jsonl") if self.out.exists() else []
+        dlf = campaign.campaign_day_factor(n) if not errs else 1.0
         lines = [f"campaign '{n.get('campaign_id')}' ({n.get('_file')}){' (MOCK)' if self.mock else ''} -> {self.out}",
                  f"  CYCLE MODE: model {n.get('model')}, K={n.get('k')}, condition "
                  f"{[c.get('name') for c in n.get('conditions') or []]}; world lengths {n.get('lengths_cycle')} in-game "
@@ -2026,7 +2027,12 @@ class Kit:
                  f"${b.get('usd_per_decision_prior')}/decision, then the measured USD per world-hour x "
                  f"{b.get('measured_margin')}",
                  f"  stop: day time advanced N x 24000 ticks since the agents started; max wall "
-                 f"{(n.get('stop') or {}).get('max_wall_factor')} x N x 20 min",
+                 f"{(n.get('stop') or {}).get('max_wall_factor')} x N x {campaign.min_per_game_day(dlf):g} min",
+                 (f"  day clock: vanilla (one in-game day = 20 min at 20 TPS)" if dlf == 1.0 else
+                  f"  day clock: day_length_factor {dlf:g}: one in-game day = {campaign.min_per_game_day(dlf):g} min at 20 TPS "
+                  f"(the recorder advances the day time one tick per {dlf:g} server ticks; Paper's tick rate, mobs and "
+                  f"physics stay normal; about {campaign.min_per_game_day(dlf) * 60 / 6:.0f} decisions per agent per "
+                  f"in-game day at ~6 s a decision)"),
                  f"  worlds at once: {campaign.parallel_worlds(n)}"
                  + ("" if campaign.parallel_worlds(n) == 1 else
                     " (each in its own runner slot: Paper copy, tree copy, Minecraft and MindServer port; one "
@@ -2043,10 +2049,12 @@ class Kit:
         if not errs:
             for d in sorted(set(n["lengths_cycle"]), key=float):
                 u, src = campaign.project_world_usd(n, d, [])
-                lines.append(f"  a {d:g}-day world: {campaign.world_hours(d):.2f} h, ~${u:.2f} at the prior ({src})")
+                lines.append(f"  a {d:g}-day world: {campaign.world_hours(d, dlf):.2f} h (max wall "
+                             f"{dur(campaign.max_wall_s_for(d, (n.get('stop') or {}).get('max_wall_factor', 1.5), dlf))}), "
+                             f"~${u:.2f} at the prior ({src})")
             sim = campaign.simulate_cycle(n)
             if sim:
-                hours = sum(campaign.world_hours(d) for d, _ in sim)
+                hours = sum(campaign.world_hours(d, dlf) for d, _ in sim)
                 by = {}
                 for d, _ in sim:
                     by[d] = by.get(d, 0) + 1
@@ -2071,7 +2079,9 @@ class Kit:
         cap = float(n.get("budget", {}).get("max_usd_total") or 0)
         lines = [f"campaign '{n.get('campaign_id')}' ({n.get('_file')}){' (MOCK)' if self.mock else ''} -> {self.out}",
                  f"  model {n.get('model')}, K={n.get('k')}, "
-                 + (f"stop after {n['stop']['game_days']:g} in-game days " if (n.get('stop') or {}).get('game_days') else
+                 + (f"stop after {n['stop']['game_days']:g} in-game days (day_length_factor "
+                    f"{campaign.campaign_day_factor(n) if not errs else '?'}: {campaign.min_per_game_day(campaign.campaign_day_factor(n)) if not errs else '?'} min per day) "
+                    if (n.get('stop') or {}).get('game_days') else
                     f"stop at {n.get('stop', {}).get('decisions_per_agent')} decisions per agent "
                     f"({n.get('stop', {}).get('count')}, all agents) ")
                  + f"or the max wall time; pool {n.get('pool')} ({n.get('_pool_dir')}), worlds {n.get('_worlds')}",
@@ -2583,12 +2593,14 @@ class Kit:
         if fb_jar:
             cmd += ["--flashback-jar", fb_jar, "--flashback-segment-min", str(n["flashback"].get("segment_min", 15))]
         if cyc:
-            extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "est_usd": cell.get("est_usd")}
+            extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "est_usd": cell.get("est_usd"),
+                     "day_length_factor": cell.get("day_length_factor", 1.0)}
         elif cap_mode:
             extra = {"w": cell.get("block"), "slot": cell.get("slot"), "length_days": cell.get("game_days"),
-                     "est_usd": cell.get("est_usd")}
+                     "est_usd": cell.get("est_usd"), "day_length_factor": cell.get("day_length_factor", 1.0)}
         else:
-            extra = {"game_days": cell.get("game_days")} if cell.get("game_days") else {}
+            extra = ({"game_days": cell.get("game_days"), "day_length_factor": cell.get("day_length_factor", 1.0)}
+                     if cell.get("game_days") else {})
         extra.update({"runner_slot": slot["slot"], "mc_port": slot["mc_port"], "mindserver_port": slot["mindserver_port"]})
         if par:
             extra.update({"parallel_worlds": par.get("worlds"), "running_at_start": par.get("running_at_start")})
@@ -2675,7 +2687,7 @@ class Kit:
             agents = [x.get("name") for x in ((meta or {}).get("agents") or [])]
             extra = {"slot": cell.get("slot"), "length_days": cell.get("game_days"), "agents": agents,
                      "days_elapsed": ((meta or {}).get("stop") or {}).get("days_elapsed"),
-                     "runner_slot": slot["slot"]}
+                     "day_length_factor": cell.get("day_length_factor", 1.0), "runner_slot": slot["slot"]}
             if status != "done":
                 status = "excluded"
                 if halted_by:   # interrupted, not an error of its own (STOPPED_BY_HALT_POLICY)
@@ -2703,6 +2715,7 @@ class Kit:
             agents = [x.get("name") for x in ((meta or {}).get("agents") or [])]
             extra = {"w": cell.get("block"), "slot": cell.get("slot"), "length_days": cell.get("game_days"),
                      "agents": agents, "days_elapsed": ((meta or {}).get("stop") or {}).get("days_elapsed"),
+                     "day_length_factor": cell.get("day_length_factor", 1.0),
                      "trips": campaign.tripped(meta), "runner_slot": slot["slot"]}
         if run_dir.exists():
             (run_dir / "kit_step.json").write_text(json.dumps(relpaths.relativize(step), indent=1, default=str))
@@ -2956,7 +2969,7 @@ class Kit:
             cell["_slot"] = slot
             cell["_parallel"] = {"worlds": W, "running_at_start": len(running)}
             where = f" in runner slot {slot['slot']} (Minecraft 127.0.0.1:{slot['mc_port']})" if W > 1 else ""
-            self.log(f"### START {cell['cell']} (slot {cs['slot'] + 1}: {days:g} in-game days, ~{dur(campaign.world_hours(days) * 3600)}; "
+            self.log(f"### START {cell['cell']} (slot {cs['slot'] + 1}: {days:g} in-game days, ~{dur(campaign.world_hours(days, campaign.campaign_day_factor(n)) * 3600)}; "
                      f"{len(cs['done'])} finished, {len(cs['excluded'])} excluded, {len(running)} running so far){where} "
                      f"{time.strftime('%F %T')}")
             th = threading.Thread(target=worker, args=(slot, cell), daemon=True, name=f"world-{cell['cell']}")
@@ -3314,18 +3327,21 @@ class Kit:
         if n.get("k"):
             cost = campaign.capacity_cost(n, ramp_max, days)
             ws = (n.get("_worlds") or [])[:ramp_max]
+            dlf = cost["day_length_factor"]
             lines += [f"  model {n.get('model')}, K={n.get('k')}, {days:g} in-game day(s) per world "
-                      f"(~{dur(campaign.world_hours(days) * 3600)} at 20 TPS); steps W = 1..{ramp_max}; step W runs "
+                      f"(~{dur(campaign.world_hours(days, dlf) * 3600)} at 20 TPS"
+                      + ("" if dlf == 1.0 else f", day_length_factor {dlf:g}: {campaign.min_per_game_day(dlf):g} min per in-game day")
+                      + f"); steps W = 1..{ramp_max}; step W runs "
                       f"pool worlds {ws[:1]}..{ws[-1:] if ws else []} (the first W) at once",
                       f"  settings: arm on + {json.dumps(campaign.cell_settings(n, (n.get('conditions') or [{}])[0])) if not errs else '?'}",
                       "  COST ESTIMATE (dry run; high estimate at the campaign's priors):",
-                      f"    per world: {days:g} d x 20/60 h x {cost['k']} agents x {cost['dpah_prior']:g} decisions/agent-hour x "
+                      f"    per world: {days:g} d x 20/60 h{'' if dlf == 1.0 else f' x {dlf:g}'} x {cost['k']} agents x {cost['dpah_prior']:g} decisions/agent-hour x "
                       f"${cost['usd_per_decision_prior']:g}/decision = ${cost['per_world_usd']:.2f}",
                       "    " + "; ".join(f"W={x['w']}: ${x['est_usd']:.2f} (cumulative ${x['cum_usd']:.2f})" for x in cost["steps"]),
                       f"    {cost['formula']}",
                       f"    (the 20-min tests of 2026-11-27 measured 224-263 decisions per agent-hour at about $0.0005 "
-                      f"per decision: about ${campaign.world_hours(days) * cost['k'] * 245 * 0.00049:.2f} per world, "
-                      f"${campaign.world_hours(days) * cost['k'] * 245 * 0.00049 * cost['worlds']:.2f} for the whole ramp)",
+                      f"per decision: about ${campaign.world_hours(days, dlf) * cost['k'] * 245 * 0.00049:.2f} per world, "
+                      f"${campaign.world_hours(days, dlf) * cost['k'] * 245 * 0.00049 * cost['worlds']:.2f} for the whole ramp)",
                       f"  budget: --max-usd ${self.max_usd:.2f}; a step starts only if spend so far + W x the per-world "
                       "estimate fits (the measured cost per world-hour x 1.25 once a world has finished)",
                       "  stop the ramp at the first step where: "
@@ -3448,7 +3464,8 @@ class Kit:
                     break
                 recs = campaign.ledger_read(ledger)
                 m, why = campaign.measured_world_hour_usd(recs, kind="capacity")
-                per = (m * campaign.world_hours(days) * float(n["budget"].get("measured_margin", 1.25)) if m is not None
+                per = (m * campaign.world_hours(days, campaign.campaign_day_factor(n))
+                       * float(n["budget"].get("measured_margin", 1.25)) if m is not None
                        else campaign.capacity_world_usd(n, days))
                 spent = self.campaign_spend()
                 need = w * per
@@ -3674,7 +3691,7 @@ def main() -> int:
     ap.add_argument("--ramp-max", type=int, default=campaign.CAPACITY_DEFAULTS["ramp_max"], help="capacity: the "
                     "largest number of worlds at once (step W runs the first W pool worlds)")
     ap.add_argument("--ramp-days", type=float, default=campaign.CAPACITY_DEFAULTS["days"], help="capacity: in-game "
-                    "days per world (1 = 20 min at 20 TPS)")
+                    "days per world (1 = 20 min at 20 TPS x the campaign's world_setup.day_length_factor)")
     ap.add_argument("--ramp-rules", default=None, help="capacity: JSON overriding stop rules "
                     "(campaign.CAPACITY_RULES; recorded in the ledger and the summary)")
     ap.add_argument("--ks", default="3,10", help="agent counts for the live trials")
