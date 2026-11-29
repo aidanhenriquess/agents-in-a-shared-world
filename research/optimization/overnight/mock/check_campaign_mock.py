@@ -42,7 +42,12 @@ agent restart, no detector tripped); each agent's "loop forever" code was stoppe
 (attempt 1: guard reason loop, the error text) and the retry ran; its connects to an outside host and to the fake API's
 own port were refused (EPERM) and logged as sandbox_denied; the sandbox records say no 443, no DNS, the relay port
 allowed; the live relay refused the script's two probes (401 relay_refused); run_meta.code_safety counts them; the kit
-logged the sandbox walls (a notification, not an error).
+logged the sandbox walls (a notification, not an error). Saved code (2026-11-28, Q78), per agent: the world started with
+none (saved_code_loaded); !saveCode kept the "collect 2 logs" code with its code_id (code_saved with the full source);
+!runSavedCode ran it without a coding request (a code record with saved_name, no prompt); new !writeCode code called it
+(saved_calls depth 1) after the coding prompt listed it; that code was saved with its task as the description and run
+by command (saved code calling saved code, depth 2), then deleted (code_deleted); the conversation prompts showed the
+list; bots/<name>/memory.json at the end holds collectLogs only.
 """
 from __future__ import annotations
 
@@ -608,11 +613,79 @@ def code_checks(out: Path, camp: dict, stats: dict, rc: int) -> None:
     check("sandbox wall hit(s) by agent code" in log and "not an error, the world goes on" in log
           and "sandbox notification shown" in log,
           "the kit logged the sandbox walls and showed a notification (not an error)")
+    for nm in names:
+        saved_code_checks(d, nm, recs[nm])
     cscr = stats.get("code_scripts") or {}
     check(cscr.get("loop_forever", 0) >= 2 and cscr.get("loop_fixed", 0) >= 2 and cscr.get("connect", 0) >= 4,
           f"fake API: the code script ran for both agents {cscr}")
+    # every coding request for "collect 2 logs" is an attempt of a !writeCode record: !runSavedCode asked for none
+    n_collect = sum(len(r.get("attempts") or []) for nm in names for r in recs[nm]
+                    if r.get("event") == "code" and r.get("task") == "collect 2 logs" and r.get("saved_name") is None)
+    check(cscr.get("collect_logs") == n_collect >= 2 and cscr.get("saved_compose", 0) >= 2 and not cscr.get("saved_not_listed")
+          and stats.get("coding_saved_lists", 0) >= 2 and stats.get("saved_list_turns", 0) >= 4,
+          f"fake API: coding requests only for !writeCode (collect_logs {cscr.get('collect_logs')} = {n_collect} attempts, none for "
+          f"!runSavedCode); the coding prompt listed the saved code ({stats.get('coding_saved_lists')} requests, "
+          f"saved_compose {cscr.get('saved_compose')}); conversation prompts showed the list "
+          f"({stats.get('saved_list_turns')} requests)")
     check(stats.get("key_bad", 1) == 0 and stats.get("key_ok", 0) > 0, f"fake API: only the fake key ({stats.get('key_ok')} requests)")
     relay_checks(out, stats, "code", expect_refused=2)
+
+
+def saved_code_checks(d: Path, nm: str, recs: list) -> None:
+    """Q78 saved code in the code scenario, for one agent (see the module doc)."""
+    code = [r for r in recs if r.get("event") == "code"]
+    by = lambda pred: next((r for r in code if pred(r)), {})  # noqa: E731
+    w = by(lambda r: r.get("task") == "collect 2 logs" and r.get("saved_name") is None)
+    comp_task = "call saved code collectLogs and count the oak logs"
+    comp = by(lambda r: r.get("task") == comp_task and r.get("saved_name") is None)
+    run1 = by(lambda r: r.get("saved_name") == "collectLogs")
+    run2 = by(lambda r: r.get("saved_name") == "collectAndCount")
+    saved = [r for r in recs if r.get("event") == "code_saved"]
+    deleted = [r for r in recs if r.get("event") == "code_deleted"]
+    loaded = [r for r in recs if r.get("event") == "saved_code_loaded"]
+    w_code = next((a.get("code") for a in w.get("attempts") or [] if a.get("ok")), None)
+    check(len(loaded) == 1 and loaded[0].get("n_saved") == 0 and loaded[0].get("load_mem") is False,
+          f"{nm}: the world started with no saved code ({[(r.get('n_saved'), r.get('load_mem')) for r in loaded]})")
+    s1 = saved[0] if saved else {}
+    check(w.get("ok") and w.get("code_id") and [r.get("name") for r in saved] == ["collectLogs", "collectAndCount"]
+          and s1.get("source_code_id") == w.get("code_id") and s1.get("code") == w_code and s1.get("code_chars") == len(w_code or "")
+          and s1.get("description") == "collect 2 oak logs and log the count" and s1.get("description_from_task") is False
+          and s1.get("replaced") is False,
+          f"{nm}: !saveCode kept the 'collect 2 logs' code (code_id {w.get('code_id')}) with its full source "
+          f"({[(r.get('name'), r.get('source_code_id'), r.get('code_chars')) for r in saved]})")
+    a1 = (run1.get("attempts") or [{}])[0]
+    check(run1.get("ok") and run1.get("saved_code_id") == w.get("code_id") and run1.get("prompt_sha256") is None
+          and run1.get("n_attempts") == 1 and a1.get("llm_s") is None and a1.get("code") == w_code
+          and "oak_log:" in str(a1.get("output")) and str(run1.get("result", "")).startswith("Code that ran:"),
+          f"{nm}: !runSavedCode ran it without a coding request (code record saved_name collectLogs, "
+          f"output {str(a1.get('output'))[-60:]!r})")
+    ca = next((a for a in comp.get("attempts") or [] if a.get("ok")), {})
+    calls = [(c.get("name"), c.get("depth"), c.get("ok")) for c in ca.get("saved_calls") or []]
+    check(comp.get("ok") and calls == [("collectLogs", 1, True)] and "saved collectLogs: oak_log" in str(ca.get("output")),
+          f"{nm}: new !writeCode code called the saved code ({calls}, output {str(ca.get('output'))[-70:]!r})")
+    s2 = saved[1] if len(saved) > 1 else {}
+    a2 = (run2.get("attempts") or [{}])[0]
+    calls2 = [(c.get("name"), c.get("depth"), c.get("ok")) for c in a2.get("saved_calls") or []]
+    check(s2.get("source_code_id") == comp.get("code_id") and s2.get("description") == comp_task
+          and s2.get("description_from_task") is True and run2.get("ok") and calls2 == [("collectLogs", 2, True)]
+          and "saved collectLogs: oak_log" in str(a2.get("output")),
+          f"{nm}: the composed code was saved (description = its task) and run by command: saved code calling saved "
+          f"code {calls2}")
+    check(len(deleted) == 1 and deleted[0].get("name") == "collectAndCount" and deleted[0].get("source_code_id") == comp.get("code_id")
+          and deleted[0].get("n_saved") == 1,
+          f"{nm}: !deleteSavedCode removed it (code_deleted {[(r.get('name'), r.get('n_saved')) for r in deleted]})")
+    mem = d / "bots" / nm / "memory.json"
+    try:
+        sc = (json.loads(mem.read_text()).get("saved_code") or {})
+    except (OSError, ValueError):
+        sc = {}
+    check([p.get("name") for p in sc.get("programs") or []] == ["collectLogs"]
+          and (sc.get("programs") or [{}])[0].get("code") == w_code,
+          f"{nm}: bots/{nm}/memory.json keeps the saved code ({[p.get('name') for p in sc.get('programs') or []]})")
+    dec = [r for r in recs if r.get("event") == "decision"
+           and r.get("command") in ("!saveCode", "!runSavedCode", "!deleteSavedCode")]
+    check(len(dec) >= 5 and not any(r.get("parse_error") for r in dec),
+          f"{nm}: the saved-code commands parsed ({len(dec)} decisions)")
 
 
 def home_audit(out: Path, label: str) -> None:

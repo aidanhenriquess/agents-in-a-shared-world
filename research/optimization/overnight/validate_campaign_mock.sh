@@ -25,9 +25,11 @@
 #             process of the slot-1 world is killed: that world is excluded (agent_exit), the other is stopped at once
 #             and excluded as stopped_by_halt, the campaign halts (exit 5). The resume runs the two freed cycle slots
 #             on the next two pool worlds at once and ends with max_worlds (exit 0). Records without the home folder.
-#   code      (2026-11-28 night, QUESTIONS.md Q76) cycle mode, one 0.15-day world, K=2, code writing on with the OS
-#             sandbox (allow_insecure_coding, os_sandbox), the fake API's --script code: each agent writes a loop that
-#             never waits (the loop guard must stop it after about 2 s; the retry runs), collects logs, tries ~/.env,
+#   code      (2026-11-28 night, QUESTIONS.md Q76) cycle mode, one 0.25-day world (0.15 before saved code), K=2, code
+#             writing on with the OS sandbox (allow_insecure_coding, os_sandbox), the fake API's --script code: each agent
+#             writes a loop that never waits (the loop guard must stop it after about 2 s; the retry runs), collects logs,
+#             saves that code, runs it again without a coding request, calls it from new code, saves that, runs it
+#             (saved code calling saved code) and deletes it (2026-11-28, Q78 saved code), tries ~/.env,
 #             connects to an outside host (192.0.2.1:443) and to the fake API's own port (bypassing the relay): both
 #             refused by the sandbox (EPERM), logged as sandbox_denied, notified, and the world still ends ok. While it
 #             runs, this script sends the live relay a request without a token and one with a made-up token (both must
@@ -129,7 +131,7 @@ code_campaign_file() {  # $1 = out file
   cat > "$1" <<EOF
 {"schema": "mcrec-campaign/1", "campaign_id": "codemock", "model": "haiku55_high_cache_noex", "k": 2,
  "pool": "$POOL", "smoke_world": null,
- "lengths_cycle": [0.15], "until_budget": false, "max_worlds": 1,
+ "lengths_cycle": [0.25], "until_budget": false, "max_worlds": 1,
  "stop": {"count": "non_empty", "when": "all", "max_wall_factor": 4},
  "base_arm": "on", "base_settings": {"chat_ingame": false, "allow_insecure_coding": true, "code_attempts": 2,
                                      "code_timeout_mins": 2, "coding_examples": "none", "os_sandbox": true},

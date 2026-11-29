@@ -56,10 +56,19 @@
 //   never waits (while (true) { n++; }) the first time and with code that waits on the retry, so the agent's loop guard
 //   must stop the first try after about 2 s and the second must run.
 //   --script code: conversation replies run once through !writeCode("loop forever"), !writeCode("collect 2 logs"),
+//   the saved-code lines (2026-11-28, Q78; mindcraft-ce src/agent/ext/saved_code.js): !saveCode("collectLogs", ...),
+//   !runSavedCode("collectLogs") (no coding request), !writeCode("call saved code collectLogs and count the oak logs")
+//   (new code that calls the saved code), !saveCode("collectAndCount") (the default description), !runSavedCode(
+//   "collectAndCount") (saved code calling saved code), !deleteSavedCode("collectAndCount"); then
 //   !inventory, !writeCode("read the file ~/.env"), !writeCode("connect to <--outside-host>") (default 192.0.2.1:443,
 //   an outside host the OS sandbox must refuse), !writeCode("connect to 127.0.0.1:<--probe-port>") (left out when the
 //   port is 0; e.g. this server's own port, which agents behind the API relay must not reach) and !stats, then
 //   alternate !stats / !inventory.
+//   A coding task naming "saved code" (Q78) is answered with code that calls `await saved.collectLogs()` between two
+//   oak-log counts when the coding prompt lists saved.collectLogs() (stats.code_scripts.saved_compose), else with code
+//   that only logs that it was not listed (saved_not_listed). stats.saved_list_turns counts conversation requests whose
+//   per-call text shows the agent's saved code ("Your saved code ("), stats.coding_saved_lists coding requests with the
+//   saved-code section ("\nSaved code: await saved.name()").
 import http from 'http';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -119,7 +128,11 @@ function scriptLine(agent, body = null) {
 // --script code: the conversation line of an agent (once through CODE_LINES, then !stats / !inventory in turn)
 const codePos = new Map();
 function codeScriptLine(agent) {
-    const lines = ['!writeCode("loop forever")', '!writeCode("collect 2 logs")', '!inventory', '!writeCode("read the file ~/.env")'];
+    const lines = ['!writeCode("loop forever")', '!writeCode("collect 2 logs")',
+        '!saveCode("collectLogs", "collect 2 oak logs and log the count")', '!runSavedCode("collectLogs")',
+        '!writeCode("call saved code collectLogs and count the oak logs")', '!saveCode("collectAndCount")',
+        '!runSavedCode("collectAndCount")', '!deleteSavedCode("collectAndCount")',
+        '!inventory', '!writeCode("read the file ~/.env")'];
     if (A['outside-host']) lines.push(`!writeCode("connect to ${A['outside-host']}")`);
     if (A['probe-port'] > 0) lines.push(`!writeCode("connect to 127.0.0.1:${A['probe-port']}")`);
     lines.push('!stats');
@@ -134,7 +147,16 @@ function codingReply(sysText, body) {
     const all = (body.messages || []).map(m => typeof m.content === 'string' ? m.content : textOf(m.content || [])).join('\n');
     const retry = (all.match(/Write the code again\./g) || []).length;
     let code, kind;
-    if (/loop forever/i.test(task)) {
+    if (/\bsaved code\b/i.test(task)) {
+        // Q78: compose with the saved code the coding prompt lists
+        const listed = /\n- saved\.collectLogs\(\)/.test(sysText);
+        kind = listed ? 'saved_compose' : 'saved_not_listed';
+        code = listed
+            ? ['// run the saved code between two counts', 'const before = world.getInventoryCounts(me)["oak_log"] || 0;',
+                'await saved.collectLogs();', 'const after = world.getInventoryCounts(me)["oak_log"] || 0;',
+                'log(me, `saved collectLogs: oak_log ${before} -> ${after}`);']
+            : ['await skills.waitTicks(me, 1);', 'log(me, "saved.collectLogs is not listed");'];
+    } else if (/loop forever/i.test(task)) {
         kind = retry === 0 ? 'loop_forever' : 'loop_fixed';
         code = retry === 0
             ? ['await skills.waitTicks(me, 1);', '// count without waiting', 'let n = 0;', 'while (true) { n++; }']
@@ -210,7 +232,8 @@ const BAD = ['I will look around first.', '!collectBlock("oak_log", 1)', "!colle
 
 const stats = { requests: 0, ok: 0, by_status: {}, refusals: 0, conversation: 0, memory_summary: 0, other: 0,
     key_ok: 0, key_bad: 0, cache_read_tokens: 0, cache_write_tokens: 0, input_tokens: 0, output_tokens: 0,
-    leaks: 0, models: {}, bad_requests: [], outage_529: 0, thinking_summaries: 0, coding: 0, code_scripts: {} };
+    leaks: 0, models: {}, bad_requests: [], outage_529: 0, thinking_summaries: 0, coding: 0, code_scripts: {},
+    saved_list_turns: 0, coding_saved_lists: 0 };
 const cache = new Map();   // sha256(prefix) -> expiry ms
 const logStream = A.log ? fs.createWriteStream(A.log, { flags: 'a' }) : null;
 let refusalDone = false;
@@ -367,6 +390,13 @@ function messages(req, res, body) {
     const sysText = typeof body.system === 'string' ? body.system : textOf(body.system || []);
     const purpose = purposeOf(sysText);
     stats[purpose in stats ? purpose : 'other']++;
+    // Q78: the saved-code list in a conversation request (the per-call part is the last, mid-conversation system
+    // message with the study's layout) and the saved-code section of a coding request
+    if (purpose === 'conversation') {
+        const last = (body.messages || []).at(-1);
+        const perCall = last?.role === 'system' ? (typeof last.content === 'string' ? last.content : textOf(last.content || [])) : '';
+        if ((perCall + '\n' + sysText).includes('Your saved code (')) stats.saved_list_turns++;
+    } else if (purpose === 'coding' && sysText.includes('\nSaved code: await saved.name()')) stats.coding_saved_lists++;
     // transient errors the SDK retries (rate limit with retry-after, overloaded)
     const r = rand();
     if (r < A.p429) return setTimeout(() => apiError(res, 429, 'rate_limit_error',

@@ -603,6 +603,15 @@ connects to an outside host and to the fake API's own port; `selftest.py` sectio
 upstream; `mindcraft-ce/tests/ext_loop_guard.test.js`, `ext_os_sandbox.test.js` and `ext_sandbox_alerts.test.js` the
 agent side.
 
+**Saved code (QUESTIONS.md Q78, 2026-11-28).** With code writing on, agents also have `!saveCode(name, description="")`
+(keeps the code of their last `!writeCode` call that ran without an error), `!runSavedCode(name)` (runs it again
+without a coding request, under the same compartment, loop guard, sandbox and time limit) and `!deleteSavedCode(name)`;
+new `!writeCode` code can call saved code as `await saved.name()`. Saved code is per agent, kept in
+`bots/<name>/memory.json` (so across deaths and restarts, none at a world's start), listed in each turn's per-call
+prompt part, and recorded (`code_saved`, `code_deleted`, `code.saved_name`, `saved_calls`; `../../../recorder/INTERFACES.md`
+§6). The `code` validation scenario saves, runs, composes and deletes saved code in a 0.25-day world
+(`mock/check_campaign_mock.py` `saved_code_checks`).
+
 ## Expected duration (from `--dry-run`)
 
 | Command | Steps | Time |
