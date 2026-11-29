@@ -1,0 +1,50 @@
+{
+ "what": "mindcraft_patch/experiment.patch rebuilds the experiment's Mindcraft-CE tree: upstream base_commit + bench_hooks_patch + this patch == mindcraft_head_tree (git tree hash). Made by tools/make_mindcraft_patch.py; checked by setup/install_mindcraft.sh.",
+ "base_repo": "https://github.com/mindcraft-ce/mindcraft-ce.git",
+ "base_branch": "develop",
+ "base_commit": "0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da",
+ "bench_hooks_patch": "mindcraft_patch/bench_hooks.patch",
+ "bench_hooks_sha256": "5dbecf5d3001f072548800fa871619c4867d0da238d549d96791ca57922260e8",
+ "base_plus_bench_hooks_tree": "3246d86040a1dd4e002e69f8e56aa592327078e2",
+ "mindcraft_branch": "experiment-haiku",
+ "mindcraft_head_commit": "1d353c7878c0f7fd972eb89126ca7c2016ee3e97",
+ "mindcraft_head_tree": "ff2e74bc45904b08b92fe629a9559b437e20efbf",
+ "mindcraft_head_subject": "tests: use a neutral observer name",
+ "patch": "mindcraft_patch/experiment.patch",
+ "patch_sha256": "054285b6ad857dfdf83d1869136f0aa8527769264042e1a1b1f2c55c95e58d71",
+ "patch_bytes": 2366688,
+ "patch_files": 144,
+ "patch_new_files": 114,
+ "patch_deleted_files": 0,
+ "patch_binary_files": 0,
+ "patch_mode_changes": 0,
+ "diff_command": "git diff --binary --full-index --no-renames --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --diff-algorithm=myers --ignore-submodules=none <base_plus_bench_hooks_tree> <mindcraft_head_tree>",
+ "verified": {
+  "rebuilt_tree": "ff2e74bc45904b08b92fe629a9559b437e20efbf",
+  "identical_to_head_tree": true,
+  "installer_reverse_check": true
+ },
+ "worktree_sha256_16": "f2e2e323441759d8",
+ "worktree_n_files": 167,
+ "privacy_check": {
+  "ran": true,
+  "passed": true,
+  "blocking": 0,
+  "informational": 16,
+  "by_check": {
+   "fake_key": 16
+  },
+  "values_loaded": {
+   "env_file_found": true,
+   "real_key_loaded": true,
+   "env_values": 1,
+   "keys_json_values": 0,
+   "anthropic_ids": 2,
+   "owner_emails": 1,
+   "name_values": 6
+  },
+  "blocking_findings": []
+ },
+ "git_version": "git version 2.49.0",
+ "created": "2026-11-29T11:23:03-08:00"
+}

@@ -20,6 +20,8 @@ What is recorded (draft: research/optimization/question_evidence/experiment-desi
 - code: git HEAD, dirty flag, diff hash, dependency versions, node version, and a content hash of the working tree
   (src, settings.js, profiles, main.js, package files, patches) at start (and at end, via code_at_end), plus a hash
   of the bench's own files. code_id: sha256 of the tree hash, the dependency versions and the bench patch (12 hex).
+  The sha256 of each mindcraft.extra_patches file (experiment.patch) is recorded as extra_patches_sha256_16, outside
+  code_id (the tree hash already covers what they change), so code_id stays comparable with runs from before it.
 - profiles_used: sha256 of each profile file (the runner also keeps copies in <run>/profiles_used/).
 - embedding_cache_at_start / _at_end: sha256 and entry count of each file of Mindcraft's shared embedding cache.
 - lmstudio_load: the load flags (the kit's exact `lms load` / REST body, or the PRE_RUN_CHECKLIST command for a
@@ -299,7 +301,7 @@ def dep_versions(repo: Path) -> dict:
 
 
 def code_state(repo: Path, bench_root: Path | None = None, model_key: str | None = None,
-               bench_patch: Path | None = None) -> dict:
+               bench_patch: Path | None = None, extra_patches: list | None = None) -> dict:
     code = {"git": _safe(git_state, repo), "worktree": _safe(tree_hash, repo, CODE_PATHS, CODE_PARTS),
             "deps": _safe(dep_versions, repo), "node": _safe(lambda: _run(["node", "-v"]).strip())}
     if bench_root:
@@ -308,6 +310,10 @@ def code_state(repo: Path, bench_root: Path | None = None, model_key: str | None
             code["bench_profiles"] = _safe(tree_hash, bench_root, [str(Path("profiles") / model_key)])
     if bench_patch and Path(bench_patch).exists():
         code["bench_patch_sha256_16"] = file_sha(bench_patch)[:16]
+    if extra_patches:   # mindcraft.extra_patches (experiment.patch): recorded, not part of code_id (the worktree hash
+        #                 already covers the content they produce)
+        code["extra_patches_sha256_16"] = _safe(lambda: {Path(p).name: file_sha(p)[:16] if Path(p).exists() else None
+                                                         for p in extra_patches})
     return code
 
 
@@ -705,7 +711,8 @@ def collect_conditions(cfg: dict, model_key: str, repo: Path, settings_json: dic
                   "tick_rate": tick_rate if tick_rate is not None else cfg.get("stage_b", {}).get("tick_rate")},
     }
     code = code_state(repo, bench_root, model_key,
-                      (bench_root / mc["patch"]) if bench_root and mc.get("patch") else None)
+                      (bench_root / mc["patch"]) if bench_root and mc.get("patch") else None,
+                      [bench_root / p for p in (mc.get("extra_patches") or [])] if bench_root else None)
     kit = (cfg.get("_kit") or {})
     if kit.get("kit"):   # the kit folder: absolute, or relative to BENCH (relpaths)
         kd = Path(kit["kit"])

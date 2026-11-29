@@ -31,6 +31,14 @@ made: `research/function_catalog/DECISIONS.md`. Build state and open items: `res
   agent-hour).
 - **Code:** the Mindcraft-CE changes are committed on the local-only branch `experiment-haiku` in `mindcraft-ce/`
   (not on GitHub). This repo is pushed to a private GitHub repo on branch `experiment-haiku`.
+- **Rebuilding Mindcraft-CE (setup):** `setup/install_mindcraft.sh` clones upstream Mindcraft-CE at `0cbe67b`
+  (`bench.config.json` `mindcraft.commit`) and applies two patches: `mindcraft_patch/bench_hooks.patch` (the
+  original logging hooks, `mindcraft.patch`) and `mindcraft_patch/experiment.patch` (every other change,
+  `mindcraft.extra_patches`). It then checks that the result's git tree hash equals the tree of the
+  `experiment-haiku` commit recorded in `mindcraft_patch/experiment.patch.json`, and prints the content hash that runs
+  record (`code.worktree.sha256_16`). After committing new Mindcraft changes on `experiment-haiku`, regenerate the
+  patch with `python3 -I tools/make_mindcraft_patch.py` (committed HEAD only; it verifies the rebuild and runs the
+  privacy check before writing), then commit both files here.
 
 ## Folder map
 
@@ -59,9 +67,11 @@ stage_b/run_stage_b.py       fixed-time live runner, used by the kit's --plan ap
                              run_meta condition record)
 profiles/qwen36/             agent profiles; the kit builds the Haiku profiles from these (model block replaced)
 mindcraft-ce/                Mindcraft-CE at 0cbe67b plus this project's changes (local branch experiment-haiku)
-mindcraft_patch/             bench_hooks.patch: the original JSONL logging hooks
+mindcraft_patch/             bench_hooks.patch: the original JSONL logging hooks; experiment.patch (+ .json): every
+                             other change, from experiment-haiku (tools/make_mindcraft_patch.py)
 server/                      live/ (Paper working dir), clean_world/ (legacy seed 8675309), world_pool/
 tools/scrub_paths.py         dry-run path scrubber for a public release
+tools/make_mindcraft_patch.py  regenerates mindcraft_patch/experiment.patch from mindcraft-ce's experiment-haiku HEAD
 stage_a/, analysis/, results/, run_phase5.sh, profiles/andy42/   legacy local-model benchmark (History)
 ```
 

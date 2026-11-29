@@ -7,6 +7,8 @@
     "commit": "0cbe67b90f4ba0a0cdab371efd15a12e2e2c03da",
     "dir": "mindcraft-ce",
     "patch": "mindcraft_patch/bench_hooks.patch",
+    "extra_patches": ["mindcraft_patch/experiment.patch"],
+    "_patches_note": "setup/install_mindcraft.sh applies patch, then extra_patches, to commit. experiment.patch holds every other change used in the study (the local branch experiment-haiku of mindcraft-ce/); regenerate it with python3 -I tools/make_mindcraft_patch.py after committing there. experiment.patch.json records the Mindcraft commit and git tree it rebuilds, and the installer checks the tree against it. patch stays bench_hooks.patch so bench_patch_sha256_16 and code_id stay comparable with every earlier run; run_meta records extra_patches_sha256_16 next to it (not part of code_id: code.worktree.sha256_16 already covers the content).",
     "node_min": "22.13.0",
     "mindserver_port": 8080,
     "settings_overrides": {
