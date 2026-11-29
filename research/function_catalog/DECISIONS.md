@@ -423,3 +423,39 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
   - The test `!travelTo`/`!collectBlocks` mostly ended in noPath, so the underwater-travel scenario was not reproduced exactly (James's goToPlayer route was not replayed with a second player).
   - Digging needs a tool that digs ice in 6 s or less under water (stone pickaxe yes; wooden pickaxe or hand no). Without one, and with no air within 16 blocks, the bot holds jump and the agent decides.
   - The agent's state does not show the air supply.
+
+## Done 2026-11-29: drowning follow-up (capacity ramp, extended_commands only)
+
+- **What happened.** After the air reflex, the capacity ramp (10 worlds × 10 agents, `overnight/runs/capacity2`) still had 3 DROWNING deaths. The reflex started every time and failed. The 3 "interrupted" outcomes were these deaths. The 1 "no_air_found" was Rahul's first run.
+  - **Zofia** (w0001__capW2, -38.3,61.4,-112.5): idle in her own ice hole, chatting. The river refroze around her head (SUFFOCATION at tick 17952). The reflex swam a 7-cell path but stayed pinned at x -38.3, with her body edge on the next column's ice face. It re-searched the same path 4 times and never dug, although she had iron and stone pickaxes. At the first drowning hit it ended "surfaced" at 0/20. A second run died ("interrupted").
+  - **Thandiwe** (w0001__capW2, -36.7,60.2,-116.3): she dove by her own command (`!travelTo(-38,50,-116,"dig=true")` toward iron ore below the river, then `!hitEntity drowned`), then sat idle under the ice. The reflex aimed for her 1×1 shaft through Noor's cobblestone platform and stayed pinned 6 s at (-36.7,58.6,-116.3), flush with two platform faces. Two runs ended "surfaced" at 0/20, then she died. Her commands during the reflex waited for it.
+  - **Rahul** (w0002__capW3, -112.5,33.2,-63.7): `!collectBlocks iron_ore` broke into a flooded cave (stone ceiling at y 35). He stood in the 1×1 shaft he had dug while `!smeltItem` ran, and its cleanup (furnace break and pickup) moved him off it. The reflex found the shaft (3 cells) and counted "arrived" 0.45 off its centre, where the body still met the ceiling. Waiting with jump only, the client's water current carried him back against the wall. The target was then skipped and there was no path ("no_air_found" after 8 s). He then tried `!goToSurface` (no path), and the retry died ("interrupted").
+  - **Not agent choice.** None of the three chose to stay under water at low air. Their thinking left the reflex running ("Stopping the escape routine doesn't seem like a good idea"). Zofia noted "air isn't shown in the stats". Thandiwe's dive and Rahul's mining into the cave were their own commands; the drownings were reflex failures and are fixed as mechanics.
+- **Causes (bot mechanics).**
+  1. **False "surfaced".** While drowning, the server sets the air from -20 to 0 with each 2 HP hit. The reflex read that step as rising air, held jump 5 s and ended "surfaced" at 0/20 (all 5 of Zofia's and Thandiwe's ended runs).
+  2. **Pinned against block faces.** The swim steered diagonally to the next cell centre, ended with its 0.6-wide body exactly on a block face, and stayed there. Live probes on Paper: with the body touching a side face, the server sends the bot back every tick for any move that has a part along the face; only a move straight away is accepted. The cause inside Paper was not found; there is no "moved wrongly" log.
+  3. **Loose arrival and no steering while waiting.** "Arrived" accepted 0.45 off the centre, but under a 1×1 opening the body must be within 0.2. The wait held jump only, and prismarine-physics' current (a flow toward a solid neighbour with water below it, which vanilla does not have) pushed the bot off the opening.
+  4. **Stalls.** A stalled path was searched and swum again unchanged. It never dug, even with the ice in the bot's own head block.
+- **Fix (`src/agent/ext/water_safety.js` only; extended_commands only, gate unchanged; `modes.js` untouched).**
+  - **Air in ticks.** `airTicksOf`/`airRose` don't count a step to exactly 0 from below 0 as rising. During the refill, air falling below its starting value sends the bot back to the search instead of ending "surfaced".
+  - **`swimStep` steering.** Before crossing into a cell, the offset across the move must be at most 0.12. Before rising or sinking through an opening, the bot must be within 0.1 of its centre. Corrections move on one axis only (straight away from a touched face). On level steps the feet are held within 0.1 of the floor, so the body fits under the next ceiling, and the bot doesn't push forward while too high.
+  - **Arrival.** "Arrived" needs 0.3. Waiting at the air, after a dig, and during the refill all steer to the cell centre while holding jump.
+  - **Digging and stalls.** A block in the head (refrozen ice) is dug first when that takes 6 s or less. A stall digs up when quick; a cell stalled at twice is not swum through again.
+  - **Records.** A death during the reflex ends as `died` ("Air low (0/20): died before reaching air."). The end record has a new `stalls` count.
+- **Live repro** (scratch Paper on port 25581; pool worlds t1/w0001 and w0002 with the players' recorded block edits up to the reflex start replayed, the river surface frozen, randomTickSpeed 0; the real ActionManager and bench modes, no LLM; `scratchpad/drown2/scripts/live_drown2.mjs`). Before = HEAD af218bd; after = the working tree.
+
+  | scenario | before | after |
+  |---|---|---|
+  | Rahul: flooded cave, 1×1 shaft 1.5 blocks away | 2/2 died (2× false "surfaced" at 0/20, pinned at -112.52,33.2,-63.7 as in the run) | 0/3 died, 0 HP, at the air in 6.5 s |
+  | Thandiwe: under the ice by the platform and shaft | 1/1 died (2× false "surfaced", never moved from the face) | 0/3 died, 0 HP, swam 6 cells in 8.3 s |
+  | Zofia: the hole refreezes on her head while she floats | 1/1 pinned at x -38.3 as in the run, false "surfaced" after 15 s, lost 18 HP (a second run dug out) | 0/2 died, 0-1 HP, dug the ice in her head in 5.4 s (a third trial's freeze did not fire) |
+  | Zofia: the hole refreezes, the bot under it | 1/1 swam out | 0/3 died, 0 HP (10 cells under Noor's platform, 12 s) |
+  | previous fix's 7 scenarios (Etienne, Noor, salmon, 2× refreeze, deep travel, river to land) | - | 0/7 died, 0 HP |
+
+  The intermediate versions (15 trials, no deaths) took up to 25 s and lost up to 23 HP. That led to centring after a dig and to the one-axis corrections.
+- **Checks:** `node --test tests/*.test.js` 901/901. That is 879 + 7 new in `tests/ext_water_safety.test.js` (airRose, swimStep, sealed pocket with resets, ice in the head, 1×1 opening with a current, stall skip, died) + 15 from another builder's parallel uncommitted work in the same tree. On HEAD, 4 of the 5 new behaviour tests fail every run (ice in the head, 1×1 opening, stall skip, died). The sealed-pocket one fails there only when a reset falls between two of the old code's samples; `airRose` covers the reset directly. `flag_off_all.sh` 18/18 identical.
+- **Open:**
+  - The Paper behaviour behind cause 2 (moves along a touched face refused) can also stall the pathfinder elsewhere; it was not traced inside Paper.
+  - The prismarine-physics current is client-only and differs from vanilla. It was not patched, because the dependency patch files belong to the packaging builder.
+  - The agent's state still does not show the air supply.
+  - `!smeltItem`'s cleanup moves the bot even under water.
