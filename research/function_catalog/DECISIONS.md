@@ -360,3 +360,66 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
   - The per-turn list at the cap costs about 600-910 uncached tokens per turn (estimated from characters; no tokenizer or API call). A lower cap (e.g. 10 names) halves it.
   - As for all agent code, SES is not a security boundary; the OS sandbox is.
   - Not yet seen with Haiku: whether and how it uses the commands.
+
+## Done 2026-11-29: stuck travel (test_world1 w0001, extended_commands only)
+- **What happened:** Dmitri's `!travelTo(103, 64, 65, 3, "timeout=600")` stood in block (-88, 59, 66) for 537 s (until a mode interrupted it). The recorder shows the pathfinder placing a block at (-87, 60, 66), one step up and ahead of him, and breaking it again: 366 times, about every 1.35 s.
+- **Terrain:** Dmitri had dug down a staircase before the travel ((-87, 60..62) and (-88, 59..61) cleared, then a 2-high tunnel west at y 58-59). The route back east steps up into (-87, 60) and then builds a 3-block pillar in that open column to the surface at y 63.
+- **Cause 1, pathfinder (the loop):** while a long route is still being searched, mineflayer-pathfinder takes the newest partial path every tick and trims the nodes it thinks the bot has passed (`pathFromPlayer`).
+  - At the top of the jump into (-87, 60), the bot was still in the column before. It was nearer to the pillar node (raw corner coordinates) than to the step node (cell centre), so the step was dropped.
+  - The pillar placement then ran at once, filling the cell the bot was about to step into. The block update forced a replan, which dug it out again, and so on.
+  - A replan made in the air also started from the cell above the bot (the floored position at the top of a jump).
+- **Cause 2, no detection:** `!travelTo`'s stall watchdog took every dig and placement (and each jump to y+1.2) as progress. The unstuck mode's progress tracker counted each new dig of the same block as progress. So nothing ended it before its own 600 s timeout.
+- **As built** (`src/agent/library/ext/G1-movement.js` and `src/agent/progress.js`, both used only with `extended_commands`):
+  - Path guards, during `travelTo` only (`withPathGuards`). While the bot is in the air, a copy of the last node without digging or placing goes before the first placing node of each partial path, so the trim stops there. A plan made from the bot's own position in the air starts from the cell it lands in (at most 2 down; not in water or lava, or on ladders or vines).
+  - No-net-progress watchdog for `travelTo`: ends the goto when the bot has not moved 2 blocks sideways or up/down for 12 s. The first dig of a block taking 1 s or more stops the clock while it runs; digging or placing the same block again does not.
+  - Churn retry: if the same block was placed and broken twice or more, the goto is retried once with placing at that block excluded.
+  - The result is the existing neutral form, e.g. `travelTo: partial. Stopped at -87.3, 59.4, 66.5, 190.4 blocks from target (was 195.8). stuck at -87.3, 59.4, 66.5 after 12 s with no net movement of 2 blocks; placed a block at -87, 60, 66 9 times and broke it 9 times`. The statuses, options and command text are unchanged.
+  - Unstuck tracker: with `extended_commands`, a dig of a block already dug in the last 2 minutes keeps its dig-time grace but is not new progress. With the flag off, or in the old-setup-plus-fixes arm (`unstuck_progress` without `extended_commands`), nothing changes.
+- **Live repro** (Paper 1.21.11 scratch copy of pool t1/w0001 on port 25871, `.paper_lock` held). The 44 recorded edits near the spot before the travel were replayed. Dmitri's inventory was given, the real run's settings used, and the real ActionManager, unstuck mode and `executeCommand` ran.
+  - Before (HEAD): 110 place/break cycles at (-87, 60, 66) in 150 s, no net movement for 148 s, no unstuck line, still looping at the harness cap.
+  - After: reached 103, 64, 65 in 52.6 s and 45.4 s (left the spot within about 4 s, 1 placement there).
+  - Watchdog + churn retry only (guards off): reached the target in 62.1 s.
+  - Watchdog only (guards and retry off): ended after 14.7 s with the text above.
+  - Controls, before → after: long open-ground travel 45.2 → 37.5 s; straight-up pillar of 9 blocks 4.5 → 4.5 s; sealed 17-block stone tunnel with a wooden pickaxe 38.2 → 38.7 s. All succeeded.
+- **Checks:**
+  - Mindcraft 878 of 878 tests pass (846 + 17 new in `tests/ext_stuck_travel.test.js` + 15 from the parallel water-safety work).
+  - Flag-off identity 18/18.
+- **Not covered:**
+  - The path guards are not applied to `moveToGoal` (the reach-and-act actions, bounded at 18 s) or `goToEntity`.
+  - A legitimate travel that is slower than 2 blocks per 12 s and is not digging new long blocks would be cut short (e.g. waiting in a 1x1 hole for water to drain).
+  - Only this terrain was reproduced; other churn shapes rely on the watchdog and the churn retry.
+
+## Done 2026-11-29: drowning (test_world1 w0001, extended_commands only)
+
+- **What happened.** 4 of the 11 deaths were DROWNING, all in the frozen river south of the crafting table (ice at y 62 over water at y 55-61; agents broke many ice blocks while pathing, and broken ice turns back into ice within seconds to minutes in this biome).
+  - Noor (87,61,31): `!hitEntity salmon`. The pathfinder broke the ice at 87,62,31 and left her on the clay bed under it, in a 1-block water gap below the ice edge. With the goal set, nothing pressed jump; her air ran out after 15 s. Then `unstuck` stopped the command and she bobbed in the hole and refilled. While she was idle the hole refroze, or the client's block was stale: at y 61.00 the old rule did not hold jump. During `!goToPlayer` she drowned. self_preservation ran only 0.7 s before death, and through its low-health branch.
+  - Yasmin (123,60,12): `!hitEntity salmon`. She was pinned under the ice at y 60.2 (feet = ice 62 - 1.8) for 15 s and died just after the command stopped at its own health threshold.
+  - James (131,60,17): `!goToPlayer Etienne` from a hole. The pathfinder walked him 25 blocks under the ice and he lost 20 HP over 10 s. No mode ran.
+  - Etienne (138,60,-20): `!hitEntity salmon` timed out under the ice, and he then sat idle for 15 s at y 60.2 holding jump against the ice. His `!goToSurface` came too late.
+- **Cause (bot mechanics, not agent choice).** The old self_preservation rule only holds jump when the head block is named `water` and no pathfinder goal is set. It never reads the air supply, and its low-health branch never runs with the head in water.
+  - The pathfinder treats water cells as walkable (liquidCost 1) and holds jump in water itself, which under ice only presses the bot against the ice.
+  - Mineflayer 4.39's `bot.oxygenLevel` takes the `air_supply` of any entity's metadata (no "is this the bot" check). In the repro it read 20 or 400 while the bot drowned, so it cannot be used as is.
+- **Fix (mindcraft-ce `experiment-haiku`, not committed; extended_commands only).** An air reflex inside self_preservation, shown to the agent as auto_escape_hazards:
+  - **Trigger:** the bot's own air supply (tracked from its own metadata) is 12/20 or less with the head in water, or the air is still falling.
+  - **Reach:** it runs during any command, while a skill has paused the mode (stay, attackNearest on fish), and during the mode's own runs. It does not run when the agent turned the mode off with `!setMode`.
+  - **Action:** stop what runs, then breadth-first search (16 blocks sideways, through water and non-solid blocks, never lava) for the nearest cell with air at the head. Swim there: up, or sideways under the ice or a ledge. If that cell is more than 12 cells away, or there is none, first dig the block over the head when that takes 6 s or less (best tool, at most 3 blocks). Then hold jump until the air is full.
+  - **Limits:** 25 s per reflex. After a run that found no air, the agent gets its turn first (4 s).
+  - **Unchanged:** the agent can still swim and dive, and the reflex acts only on low air. No pathfinder setting was changed.
+- **Records:** bench `air_reflex` (`phase` start: oxygen, head block, interrupted command, whether the pathfinder had a goal and whether the mode was paused; `phase` end: outcome, path length, target, block dug, ms). The mode's `mode_start`/`mode_end` carry mode `auto_escape_hazards`, and `mode_end.output` holds the line `Air low (12/20): swam 9 blocks to 145, 62, -19; air now 20/20.`. The interrupted agent gets the usual "... was interrupted by ..." turn with the behaviour log lines `auto_escape_hazards: low air` and `auto_escape_hazards: air low (...)...`. The mode's view description says the new rule.
+- **Files:** `src/agent/ext/water_safety.js` (new), `src/agent/modes.js` (self_preservation `urgent` hook, a one-line check in the mode loop, air tracking in initModes), `src/agent/ext/agent_view.js` (the self_preservation description), `tests/ext_water_safety.test.js` (16 tests).
+- **Live repro** (scratch Paper on port 25603, pool world t1/w0001, the real spots, the real ActionManager, modes and commands, no LLM). Before = HEAD 00cb8ed; after = the working tree. Deaths:
+
+  | scenario | before | after |
+  |---|---|---|
+  | idle under unbroken ice, hole 6 blocks away (Etienne) | 2/2 died | 0/5 (swam 9 cells to the hole) |
+  | 1-block gap under the ice edge (Noor) | 2/2 died | 0/5 (dug the ice) |
+  | `!hitEntity salmon` under the ice | 2/2 died | 0/5 (command interrupted, swam 1-4 cells) |
+  | waiting in a hole that refreezes (set back to ice after 4 s), other hole 14 blocks away or none | 2/2 died | 0/4 (dug up) |
+  | `!travelTo` from under the ice (to an underwater spot or to land) / `!collectBlocks` clay | 3/8 died (each idle in its hole after the command ended in noPath, then pinned below it: the hole refroze) | 0/15; one trial lost 3 HP on a 22-cell swim after its hole refroze, which led to the dig-first rule |
+
+- **Checks:** `node --test tests/*.test.js` 879/879 (846 + 16 new + the stuck-travel builder's tests). `flag_off_all.sh` 18/18 identical.
+- **Not covered / open:**
+  - The pathfinder still plans paths under ice; the reflex rescues the bot, but a long underwater `!travelTo` gets interrupted and the agent may retry it. Raising the cost of submerged cells in `G1-movement.js` `createMovements` would avoid such paths, but that is travel code (other builder) and was not changed.
+  - The test `!travelTo`/`!collectBlocks` mostly ended in noPath, so the underwater-travel scenario was not reproduced exactly (James's goToPlayer route was not replayed with a second player).
+  - Digging needs a tool that digs ice in 6 s or less under water (stone pickaxe yes; wooden pickaxe or hand no). Without one, and with no air within 16 blocks, the bot holds jump and the agent decides.
+  - The agent's state does not show the air supply.
