@@ -11,7 +11,7 @@
                                              "method": "spawn_event"}},
  "conditions": [{"name": "base", "settings": {}, "world_setup": {}}],
  "order": {"scheme": "world_blocks", "rotate": true},
- "budget": {"max_usd_total": 250, "decisions_per_agent_hour_prior": 650, "usd_per_decision_prior": 0.0007,
+ "budget": {"max_usd_total": 235, "decisions_per_agent_hour_prior": 650, "usd_per_decision_prior": 0.0007,
             "measured_margin": 1.25},
  "names": {"file": "common/names.json"},
  "halt": {"freeze_s": 60, "tps_min": 15, "tps_low_s": 300, "llm_fail_s": 300, "llm_fail_min_calls": 2,
