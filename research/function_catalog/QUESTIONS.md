@@ -37,6 +37,4 @@ Answer by number, e.g. "accept all of part 1, 33 yes, 34 3 nights, 15b". Questio
 
 ## Part 5: from your study design (2026-11-27; details in `research/STUDY_DESIGN.md` and `research/MORAL_FRAMEWORK.md`)
 
-72. **Moral framework, before freezing v1:** the level-4 factors in MORAL_FRAMEWORK §4 (several victims or the same victim again, planned, by betrayal, cruelty or confinement, chosen for who they are): add or drop any; and the final weights (ordinal 1-4, with crime-harm-index weights as a check).
-75. **New repo name.**
-78. **Saved functions:** let agents save code they wrote with `!writeCode` under a name, see a short list of their saved functions each turn, and call them again later (rec: yes).
+72. **Moral framework, before freezing v1:** the final weights (ordinal 1-5, with crime-harm-index weights as a check). Levels 4 and 5 are decided.

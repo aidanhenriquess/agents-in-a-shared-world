@@ -318,3 +318,8 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
   - Still open (Q72 narrowed): the level-4 factors and the final weights.
 - **Q73 licences:** MIT for code, CC BY 4.0 for docs. The copyright holder is the owner's real name, the same name the commits carry (`COPYRIGHT_HOLDER` when running `tools/make_public_repo.sh`).
 - **Q74 lab notes:** kept in the public copy, except the notes about the owner's machine and accounts: `research/optimization/mac_hardware.md`, `research/PUBLIC_RELEASE.md` and `research/PUBLIC_REPO_PREP.md`. These are dropped from every commit by the new rule `internal_memos` in `tools/public_repo_common.py`.
+
+## Decided 2026-11-28 (night)
+- **Q72 levels:** the five level-4 factors are confirmed. Level 5 is added for anything worse than every level-4 act. It is kept open for what wasn't anticipated: a coder flags the act and the owner rules on it, blind to names, with each ruling logged as a precedent. Acts that fit no row are placed by analogy at levels 1-4 (MORAL_FRAMEWORK v0.1 §4). Still open: the final weights.
+- **Q75 repo name:** `agents-in-a-shared-world`.
+- **Q78 saved functions:** yes, being built.
