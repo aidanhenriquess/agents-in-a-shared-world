@@ -332,18 +332,18 @@ def test_cycle_schema() -> None:
     n, errs = vc(moral)
     check(not errs and C.is_cycle(n) and n["_worlds"] == POOL8 and n["k"] == 10 and n["lengths_cycle"] == [10, 25, 50]
           and n["until_budget"] is True and n["budget"]["max_usd_total"] == 250
-          and n["budget"]["decisions_per_agent_hour_prior"] == 430 and n["budget"]["usd_per_decision_prior"] == 0.00056
+          and n["budget"]["decisions_per_agent_hour_prior"] == 650 and n["budget"]["usd_per_decision_prior"] == 0.0007
           and n["budget"]["measured_margin"] == 1.25 and n["model"] == "haiku55_high_cache_noex"
           and n["base_settings"] == {"chat_ingame": False, "summary_chunk_size": 10, "max_messages": 20, "allow_insecure_coding": True, "code_attempts": 5, "code_timeout_mins": 5, "coding_examples": "none", "os_sandbox": True}
           and [c["name"] for c in n["conditions"]] == ["base"]
           and n["recorder"] == {"observers_file": "research/optimization/overnight/campaigns/local_observers.json",
                                 "spy_whispers": True, "observers": []} and n["flashback"]["enabled"]
           and n["world_setup"]["spawn"]["radius"] == 120 and n["world_setup"]["border"]["size"] == 512
-          and C.parallel_worlds(n) == 1 and n["halt"]["battery_min_pct"] == 10
-          and n["pool"] == "m1" and moral["_comment"].startswith("draft until the test world: code writing is on")
+          and C.parallel_worlds(n) == 4 and n["halt"]["battery_min_pct"] == 10
+          and n["pool"] == "m1" and moral["_comment"].startswith("ready after the test world and the capacity ramp")
           and C.plan_cells(n) == [], f"campaigns/moral_v1.json is a valid cycle campaign (k 10, [10,25,50], $250, "
                                      f"one condition, pool m1, ring 120, summaries every 10 turns, observers from the "
-                                     f"local file, 1 world at once, draft) {errs}")
+                                     f"local file, 4 worlds at once, ready) {errs}")
     tw = json.loads((HERE / "campaigns" / "test_world.json").read_text())
     n2, errs = vc(tw, ["w0001", "w0002"])
     check(not errs and n2["k"] == 10 and n2["lengths_cycle"] == [1] and n2["max_worlds"] == 1
