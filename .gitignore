@@ -50,3 +50,23 @@ recorder/third_party/flashback/src/.git/
 # the hidden observer's Minecraft name (2026-11-28: no personal handle in a committed file); the template
 # local_observers.json.example next to it is committed
 research/optimization/overnight/campaigns/local_observers.json
+
+# --- public repo (added by tools/make_public_repo.sh): raw logs and run data stay out of git ---
+# They go to the separate data release. Ignoring never untracks a file that is already committed.
+results/raw/
+research/optimization/overnight/runs/**
+!research/optimization/overnight/runs/**/
+!research/optimization/overnight/runs/*/comparison.md
+!research/optimization/overnight/runs/*/comparison.csv
+research/optimization/overnight/validation/**/runs/
+research/optimization/overnight/validation/**/stageB/
+*console.log
+*.jsonl
+*.jsonl.gz
+!recorder/fixtures/**/*.jsonl
+*.tgz
+*.tar.gz
+*.before_*
+**/world_final/
+**/server_work/
+**/flashback/replays/

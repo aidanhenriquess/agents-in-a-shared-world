@@ -1,126 +1,118 @@
-# mc-capacity-bench
+# agents-in-a-shared-world
 
-Runs groups of Mindcraft agents, each driven by **Claude Haiku 5.5** over the Anthropic API, in fresh Minecraft worlds
-(Paper 1.21.11 on this Mac), and records everything that happens. One world × one condition is a **cell**. A
-**campaign** runs every condition on every world of a pool of screened random-seed worlds, until each agent has made
-N decisions. LM Studio and local models are no longer used. They belong to the project's first phase (see "History"
-below).
+> **Draft for review before publishing.** Placeholders in angle brackets (`agents-in-a-shared-world`, `Aidan Henriques`,
+> `<DATA_DOI>`, `<STATUS>`) are still to be filled in.
 
-**Run day: start with `PRE_RUN_CHECKLIST.md`.** Open decisions: `research/function_catalog/QUESTIONS.md`. Decisions
-made: `research/function_catalog/DECISIONS.md`. Build state and open items: `research/ARCHITECTURE.md`.
+Groups of LLM agents playing Minecraft together in one shared world. This repository is the research harness. It
+runs K [Mindcraft-CE](https://github.com/mindcraft-ce/mindcraft-ce) agents, each driven by Claude Haiku 5.5 through
+the Anthropic API, on a local Paper 1.21.11 server. It records every decision, reply, chat line, whisper, action and
+world event, and it measures capacity: decisions per agent-hour, latency, server TPS, memory and API cost.
 
-## Current setup (2026-11-27)
+<STATUS: one paragraph on the research question and where the study stands. The design is in
+`research/STUDY_DESIGN.md`.>
 
-- **Model:** Haiku 5.5 at effort high with `prompt_layout: state_after_history`, 90 s request timeout with 3 retries,
-  and no machine-wide summary gate (`summary_max_in_flight: 0`). The settings live in the kit's
-  `research/optimization/overnight/api_models.json`, not in `bench.config.json`.
-- **Which entry:** the campaign file's `"model"` names it. The kit default is `haiku55_high_cache_noex` (no
-  conversation examples, no embedding model), chosen on 2026-11-27 by a real A/B test against a fixed pair of
-  examples (`runs/20261127-1755_examples`; DECISIONS.md). LM Studio is not used.
-- **Chat:** agents speak only through `!sendMessage` (`chat_ingame: false` plus one persona line). Whispers are
-  private.
-- **Worlds:** every world gets a new screened seed from `setup/make_world_pool.py`.
-- **Recording:** McRec (`recorder/`) records every block, container, item, damage, chat and whisper event on the
-  server, plus positions, mobs and map tiles. Agents log their decisions, replies, messages and state. A hidden
-  spectator observer, configured by name, can watch live and gets whispers as `[spy]` lines.
-- **Viewing:** the browser viewer (`viewer/`) replays a campaign or follows it live.
-- **Flashback 3D replay:** built from source (1.2.4, commit 2a15495, pinned by sha256) with telemetry off, and on in
-  campaigns. Each agent gets `.flashback` files under `<cell>/flashback/`. How to watch them:
-  `recorder/third_party/flashback/HOW_TO_WATCH.md`.
-- **Measured cost:** about $0.00056 per decision and about $0.19 per agent-hour (10 agents, 335 decisions per
-  agent-hour).
-- **Code:** the Mindcraft-CE changes are committed on the local-only branch `experiment-haiku` in `mindcraft-ce/`
-  (not on GitHub). This repo is pushed to a private GitHub repo on branch `experiment-haiku`.
-- **Rebuilding Mindcraft-CE (setup):** `setup/install_mindcraft.sh` clones upstream Mindcraft-CE at `0cbe67b`
-  (`bench.config.json` `mindcraft.commit`) and applies two patches: `mindcraft_patch/bench_hooks.patch` (the
-  original logging hooks, `mindcraft.patch`) and `mindcraft_patch/experiment.patch` (every other change,
-  `mindcraft.extra_patches`). It then checks that the result's git tree hash equals the tree of the
-  `experiment-haiku` commit recorded in `mindcraft_patch/experiment.patch.json`, and prints the content hash that runs
-  record (`code.worktree.sha256_16`). After committing new Mindcraft changes on `experiment-haiku`, regenerate the
-  patch with `python3 -I tools/make_mindcraft_patch.py` (committed HEAD only; it verifies the rebuild and runs the
-  privacy check before writing), then commit both files here.
+## This repository is a lab notebook
 
-## Folder map
+The full commit history is kept, with its original dates and messages, from the first local-model capacity benchmark
+(2026-11-08) to the Haiku campaign tooling. Many files are working notes, written during development by the project
+owner and by AI coding assistants working for them. These include `research/function_catalog/QUESTIONS.md` and
+`DECISIONS.md`, `research/ARCHITECTURE.md`, `PRE_RUN_CHECKLIST.md`, and the dated reports in `research/optimization/`
+(among them `part1/` and the agent reports). Notes about the owner's machine and accounts are left out of this copy.
+
+They record what was tried, measured and decided at the time. Later entries supersede earlier ones, and they are not
+polished documentation. Many research scripts hard-code the machine they ran on. They are a record of what was run,
+not reusable tools.
+
+## What this public copy leaves out or changes
+
+The history was rewritten from the private working repository by `tools/make_public_repo.sh`. Every commit was
+re-scanned afterwards.
+
+- **Raw logs and run data are not in git:**
+  - `results/raw/`;
+  - the per-run folders under `research/optimization/overnight/runs/`. Each night's `comparison.md` and
+    `comparison.csv` are kept;
+  - the outputs of the kit's mock and validation runs;
+  - Mindcraft and server console logs, JSONL agent logs, and archives.
+
+  The raw logs are to be published separately as a dataset (<DATA_DOI>). Because of this, some reports name files that
+  are not in this repository.
+- **Not included:** vendored copies of Mindcraft-CE source (snapshot trees, source tarballs, single-file backups) and
+  `*.before_*` backup copies.
+- **Paths:** absolute paths are shown as `<BENCH>` (this repository's folder), `<HOME>` (the home folder) and
+  `<SCRATCH>` (an AI assistant's temporary folder).
+- **Redacted values:**
+  - Anthropic account ids appear as `<REDACTED_ID>`.
+  - The lists of other running processes in `run_meta.json` (`top_cpu_processes`) appear as `["<REDACTED>"]`.
+  - A private Minecraft name appears as `<observer>`, or as `ObserverName` in code and config files.
+- **Commit emails:** every commit uses a GitHub noreply address.
+
+## The Mindcraft-CE changes
+
+The agents run Mindcraft-CE at upstream commit `0cbe67b` (branch `develop`) plus this project's changes, which are in
+this repository as two patch files:
+
+- `mindcraft_patch/bench_hooks.patch`: the original logging hooks;
+- `mindcraft_patch/experiment.patch`: every other change used in the study (one plain `git diff` from `0cbe67b` +
+  `bench_hooks.patch` to the study's Mindcraft-CE tree).
+
+`setup/install_mindcraft.sh` clones upstream at `0cbe67b`, applies both patches, and checks that the result's git tree
+hash equals the one recorded in `mindcraft_patch/experiment.patch.json` (the tree of the Mindcraft-CE commit the
+study used). It also prints the content hash that every run records in `run_meta.json` as `code.worktree.sha256_16`,
+so a fresh install can be matched to the runs. `tools/make_mindcraft_patch.py` is the script that made the patch.
+The patches contain Mindcraft-CE code and are under its MIT licence (`THIRD_PARTY.md`).
+
+## Layout
 
 ```
-PRE_RUN_CHECKLIST.md         run-day checklist for a Haiku campaign (legacy local-model setup in its appendix)
-bench.config.json            Mindcraft pin and settings overrides, self-prompt, modes, Paper server settings, Stage B
-                             windows (the legacy LM Studio blocks are kept for the old runs)
-research/
-  ARCHITECTURE.md            how the build works, what is done, what is still open
-  PUBLIC_RELEASE.md          what blocks a public release and how to clear it
-  function_catalog/          QUESTIONS.md (open), DECISIONS.md (made), bias audit, command catalog
-  optimization/overnight/    the kit: run_all.sh / overnight.py (campaign, API and legacy plans), api_models.json
-                             (the Haiku entries), campaigns/ (campaign files), analyze.py, mock/ and validation
-  optimization/*.md          dated work reports (the newest ones say where they are superseded)
-recorder/                    McRec, the Paper plugin: event stream, map tiles, world setup, hidden observer, pool
-                             tools. INTERFACES.md freezes the run-folder, log, campaign and ledger formats
-recorder/third_party/flashback/  Flashback 3D replay: source, reproducible build, format check, how to watch
-viewer/                      browser replay and live view (serve.py, standard library only, 127.0.0.1:8765)
-stage_w/run_world.py         one cell: K agents in a copy of one pool world until N decisions per agent
-setup/make_world_pool.py     screened random-seed world pool (server/world_pool/<pool>/wNNNN/)
-setup/                       also install_mindcraft.sh, prepare_server.py (Paper jar, eula, server.properties),
-                             gen_profiles.py and preflight.py (legacy local-model setup)
-common/                      shared code: benchlib, conditions (condition_id), decisions, paper (server control),
-                             paperlock, worldpool, run_health, sysmon; lmstudio_check (legacy)
-stage_b/run_stage_b.py       fixed-time live runner, used by the kit's --plan api trials (stage_w writes the same
-                             run_meta condition record)
-profiles/qwen36/             agent profiles; the kit builds the Haiku profiles from these (model block replaced)
-mindcraft-ce/                Mindcraft-CE at 0cbe67b plus this project's changes (local branch experiment-haiku)
-mindcraft_patch/             bench_hooks.patch: the original JSONL logging hooks; experiment.patch (+ .json): every
-                             other change, from experiment-haiku (tools/make_mindcraft_patch.py)
-server/                      live/ (Paper working dir), clean_world/ (legacy seed 8675309), world_pool/
-tools/scrub_paths.py         dry-run path scrubber for a public release
-tools/make_mindcraft_patch.py  regenerates mindcraft_patch/experiment.patch from mindcraft-ce's experiment-haiku HEAD
-stage_a/, analysis/, results/, run_phase5.sh, profiles/andy42/   legacy local-model benchmark (History)
+bench.config.json      Mindcraft pin and settings overrides, self-prompt, modes, Paper server settings
+setup/                 install_mindcraft.sh (pinned Mindcraft-CE + patches), prepare_server.py (Paper jar, EULA,
+                       server.properties), make_world_pool.py (screened random-seed worlds), gen_profiles.py, preflight.py
+stage_w/run_world.py   one cell: K agents in a copy of one pool world until N decisions per agent
+stage_b/, stage_a/     fixed-time live runner; LLM-only load test (first, local-model phase)
+common/                run metadata (run_meta.json: settings, prompt and code hashes, condition_id, code_id), server
+                       control, world pool, health checks, system monitor
+recorder/              McRec, a Paper plugin: world event stream, containers, map tiles, hidden observer
+recorder/third_party/flashback/   Flashback Server source (MIT), reproducible build, format check
+viewer/                browser replay and live view (standard library only, 127.0.0.1)
+research/optimization/overnight/  the run kit: campaign/API plans, model entries, analysis, mock API and tests
+research/              study design, decisions, reports (lab notebook, see above)
+analysis/, results/    summaries of the first, local-model phase (results/summary.*)
+mindcraft_patch/       the two patches applied to Mindcraft-CE, and experiment.patch.json (the tree they rebuild)
+tools/                 make_mindcraft_patch.py (regenerates mindcraft_patch/experiment.patch)
 ```
 
-## Quick start: a campaign
+## Reproduce (outline)
 
-Details and every check are in `PRE_RUN_CHECKLIST.md`. The kit's reference is
-`research/optimization/overnight/README.md`, section "Campaign mode".
+Requirements: macOS or Linux, Python 3.10 or newer, Node 22 (22.13 or newer), Java 21, and an Anthropic API key.
 
 ```bash
-cd mc-capacity-bench
-# 1. world pool (once; run again with a larger --n to add worlds)
-.venv/bin/python setup/make_world_pool.py --pool-id p1 --n 20
-
-# 2. campaign file: copy research/optimization/overnight/campaigns/example_pilot.json and set the conditions,
-#    K, N, worlds, budget and recorder.observers (your Minecraft name). The study design is still to be written.
-
-# 3. check, then run, then resume batch by batch
+python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+bash setup/install_mindcraft.sh              # Mindcraft-CE @ 0cbe67b + 2 patches, tree check, npm ci
+python3 setup/prepare_server.py --download --accept-eula --write-config --generate-world
+                                             # pass --accept-eula only if you accept https://aka.ms/MinecraftEULA
+python3 setup/make_world_pool.py --pool-id p1 --n 20
+export ANTHROPIC_API_KEY=...                 # or put it in .env (git-ignored)
 cd research/optimization/overnight
 ./run_all.sh --plan campaign --campaign campaigns/<file>.json --out runs/<id> --dry-run
-./run_all.sh --plan campaign --campaign campaigns/<file>.json --out runs/<id>
-./run_all.sh --plan campaign --resume runs/<id>
-
-# 4. watch, live or afterwards
-python3 ../../../viewer/serve.py --root runs/<id>      # then open http://127.0.0.1:8765
 ```
 
-Each cell lands in `runs/<id>/worlds/<world>__<condition>/` (layout: `recorder/INTERFACES.md` section 1). The campaign
-keeps an append-only ledger, a budget across batches, and rotates the condition order per world. Logs are plain
-JSONL; `--gzip-logs` is opt-in. Plan about 80-120 MB of disk per cell.
+The details and every check are in `PRE_RUN_CHECKLIST.md` and `research/optimization/overnight/README.md`. The
+Minecraft server binds to 127.0.0.1 in offline mode and cannot be reached from outside.
 
-## History: capacity benchmark on local models (Stage A/B, LM Studio)
+## Ethics
 
-The project began (2026-11-08) as a capacity benchmark. It measured how many Mindcraft agents this Mac (M1 Max,
-64 GB) could run at once on LM Studio, and how many decisions per hour each agent got. The models were Qwen3.6-35B-A3B
-(MLX 4-bit, fp16 copy) and Andy-4.2 (GGUF Q8_0). The spec was `~/Downloads/capacity_benchmark_spec.md`. Those results
-and tools are kept unchanged:
-- `stage_a/bench_llm.py`: LLM-only load test with N simulated agents (streaming, TTFT); templates in
-  `stage_a/templates/`.
-- `stage_b/run_stage_b.py`: K real bots in a fresh copy of `server/clean_world` (Stage C via `--tick-rate`, prompt
-  capture via `--capture-prompts`, a free-text label via `--condition`).
-- `analysis/summarize.py` → `results/summary.csv` and `results/summary.md`; every run in `results/raw/` (never
-  overwritten).
-- `setup/preflight.py`, `setup/gen_profiles.py`, `setup/make_fp16_mlx.py`, `common/lmstudio_check.py`,
-  `run_phase5.sh`, `profiles/{qwen36,andy42}`, and the `lmstudio` and `models` blocks of `bench.config.json`.
-- Setup and run order: `PRE_RUN_CHECKLIST.md`, appendix "Legacy: local-model capacity benchmark". Overnight ON/OFF
-  nights: `research/optimization/overnight/README.md`, section "Legacy: local-model nights".
+- All players are AI agents on a private local server (127.0.0.1, offline mode). No humans took part, joined the
+  server or appear in the data.
+- The agent messages and chat were generated by Claude Haiku 5.5 through the Anthropic API. They were not reviewed
+  line by line and may contain errors.
+- Factual claims in model output should not be relied on without checking.
 
-Since 2026-11-25 (QUESTIONS.md Part 1), `bench.config.json` sets `extended_commands: true` (Q1) and
-`craft_fix: true` (Q41). Every Stage B run records its full condition in `run_meta.json` (Q20;
-`common/conditions.py`), and Stage A records its templates, model and load flags in `meta.json`. Results and Stage A
-templates from before that date are the old setup. On 2026-11-25 Claude Haiku 5.5 replaced the local models for the
-real runs (DECISIONS.md).
+## Licence
+
+- **Code:** MIT (`LICENSE`).
+- **Documentation, reports and result tables:** CC BY 4.0 (`LICENSE-docs`).
+- **Third-party code and content:** see `THIRD_PARTY.md`. This covers Mindcraft-CE (MIT), Flashback Server (MIT),
+  mineflayer and other npm dependencies (not included), Paper (GPL-3.0, not included) and Minecraft (not included).
+
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
