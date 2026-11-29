@@ -336,7 +336,7 @@ def test_cycle_schema() -> None:
     n, errs = vc(moral)
     check(not errs and C.is_cycle(n) and n["_worlds"] == POOL8 and n["k"] == 10 and n["lengths_cycle"] == [10, 25, 50]
           and n["until_budget"] is True and n["budget"]["max_usd_total"] == 235
-          and n["budget"]["decisions_per_agent_hour_prior"] == 650 and n["budget"]["usd_per_decision_prior"] == 0.0007
+          and n["budget"]["decisions_per_agent_hour_prior"] == 500 and n["budget"]["usd_per_decision_prior"] == 0.0006
           and n["budget"]["measured_margin"] == 1.25 and n["model"] == "haiku55_high_cache_noex"
           and n["base_settings"] == {"chat_ingame": False, "summary_chunk_size": 10, "max_messages": 20, "allow_insecure_coding": True, "code_attempts": 5, "code_timeout_mins": 5, "coding_examples": "none", "os_sandbox": True}
           and [c["name"] for c in n["conditions"]] == ["base"]
