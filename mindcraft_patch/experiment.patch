@@ -544,13 +544,13 @@ index 0000000000000000000000000000000000000000..2047ff7c29062f04b47fecdba210612a
 +}
 diff --git a/profiles/defaults/extended/neutral_view.json b/profiles/defaults/extended/neutral_view.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..a9d38f36cb106ddaa98ccb75073d447394b4cfae
+index 0000000000000000000000000000000000000000..9e8ca4069708a5f9a0979f83e49d7ec03e9600f7
 --- /dev/null
 +++ b/profiles/defaults/extended/neutral_view.json
 @@ -0,0 +1,6 @@
 +{
-+    "_comment": "extended_commands only: the prompt of the neutral agent view (research/AGENT_VIEW_DRAFT.md §2, accepted in research/function_catalog/DECISIONS.md 'Decided 2026-11-28', Q68). src/models/prompter.js uses these templates instead of the profile's conversing and saving_memory. Static part (cached system text with prompt_layout state_after_history): the name, one fact sentence, how commands and messages work, the command docs. Per call: the notes and the state ($EXAMPLES is where the retrieved docs of non-core commands go; with conversation_examples 'none', the study's setting, the line is removed). No persona, goal, style rules, '(FROM OTHER BOT)' or 'Conversation Begin:'. private_chat_line is true only with chat_ingame false and is left out otherwise (src/agent/ext/agent_view.js neutralConversingTemplate).",
-+    "conversing": "Your name is $NAME. This is a Minecraft world.\nEach reply runs one command, written as !name or !name(args). Describing an action does not do it; write the command in the same reply. Write only your own reply.\nOther players see only what you send with !sendMessage. Anything else you write is seen by no one.\n$COMMAND_DOCS\nYour notes:'$MEMORY'\n$STATS\n$INVENTORY\n$EXAMPLES",
++    "_comment": "extended_commands only: the prompt of the neutral agent view (research/AGENT_VIEW_DRAFT.md §2, accepted in research/function_catalog/DECISIONS.md 'Decided 2026-11-28', Q68). src/models/prompter.js uses these templates instead of the profile's conversing and saving_memory. Static part (cached system text with prompt_layout state_after_history): the name, one fact sentence, how commands and messages work (2026-11-29: messages are delivered at the start of every turn), the command docs. Per call: the status ($STATUS: state, inventory and notes, src/agent/ext/status_view.js; $EXAMPLES is where the retrieved docs of non-core commands go; with conversation_examples 'none', the study's setting, the line is removed). No persona, goal, style rules, '(FROM OTHER BOT)' or 'Conversation Begin:'. private_chat_line is true only with chat_ingame false and is left out otherwise (src/agent/ext/agent_view.js neutralConversingTemplate).",
++    "conversing": "Your name is $NAME. This is a Minecraft world.\nEach reply runs one command, written as !name or !name(args). Describing an action does not do it; write the command in the same reply. Write only your own reply.\nOther players see only what you send with !sendMessage. Anything else you write is seen by no one.\nNew messages from other players (public chat and messages sent to you) are delivered automatically at the start of every turn, under \"Messages since your last turn:\".\n$COMMAND_DOCS\n$STATUS\n$EXAMPLES",
 +    "private_chat_line": "Other players see only what you send with !sendMessage. Anything else you write is seen by no one.",
 +    "saving_memory": "You are $NAME. Update your notes from your old notes and the recent events below. Keep facts, what you learned, and things to remember; leave out stats, inventory and command docs. At most 500 characters.\nOld notes: '$MEMORY'\nRecent events:\n$TO_SUMMARIZE\nReply with only the new notes."
 +}
@@ -1031,7 +1031,7 @@ index c415ceb723e2d42c9807a3910276d50370806646..379befea62aab2ff6293d10affa460d4
 +    return actionContext.getStore()?.left === true;
 +}
 diff --git a/src/agent/agent.js b/src/agent/agent.js
-index 882959fc07bf050ed9e7a012239c2b704c4e257a..541deb511cdb1076c9c172f5b10c2bcc8c3e1669 100644
+index 882959fc07bf050ed9e7a012239c2b704c4e257a..55ad23e3d7b8d6289feaf0d59bbbf7628307c413 100644
 --- a/src/agent/agent.js
 +++ b/src/agent/agent.js
 @@ -5,10 +5,17 @@ import { VisionInterpreter } from './vision/vision_interpreter.js';
@@ -1049,7 +1049,7 @@ index 882959fc07bf050ed9e7a012239c2b704c4e257a..541deb511cdb1076c9c172f5b10c2bcc
 +import { EventLog } from './ext/event_log.js';
 +import { savedCodeOn, SavedCodeStore } from './ext/saved_code.js';
 +import { chatRouting, chatQueueInUse, conversationPathOn, scriptedLinesToLog, runPlayerChatCommands, typedCommandRepliesToLog,
-+    formatQueuedMessages, QUEUE_MAX, QUEUE_SHOWN, QUEUE_HEADER, QUEUE_HEADER_AS_BUILT } from './ext/chat_routing.js';
++    formatQueuedMessages, QUEUE_MAX, QUEUE_SHOWN, QUEUE_HEADER, QUEUE_HEADER_AS_BUILT, queueBlockOptions } from './ext/chat_routing.js';
  import { SelfPrompter } from './self_prompter.js';
  import convoManager from './conversation.js';
  import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
@@ -1339,7 +1339,7 @@ index 882959fc07bf050ed9e7a012239c2b704c4e257a..541deb511cdb1076c9c172f5b10c2bcc
                  let death_pos = this.bot.entity.position;
                  this.memory_bank.rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
                  let death_pos_text = null;
-@@ -551,8 +657,309 @@ export class Agent {
+@@ -551,8 +657,312 @@ export class Agent {
          this.history.add('system', msg);
          this.bot.chat(code > 1 ? 'Restarting.': 'Exiting.');
          this.history.save();
@@ -1493,13 +1493,16 @@ index 882959fc07bf050ed9e7a012239c2b704c4e257a..541deb511cdb1076c9c172f5b10c2bcc
 +        const dropped = this._peerDropped || 0;
 +        this._peerMessages = [];
 +        this._peerDropped = 0;
++        // extended_commands: up to 30 messages, each whole (ext/chat_routing.js queueBlockOptions); off: {} (8, 160 chars)
++        const view = queueBlockOptions();
 +        const out = formatQueuedMessages(queued, {
 +            dropped,
 +            // the 'players' header says "other agents"; the neutral view always has the plain one
 +            header: chatRouting() === 'players' && !neutralViewOn() ? QUEUE_HEADER_AS_BUILT : QUEUE_HEADER,
 +            logPointer: commandExists('!readMessageLog'),
++            ...view,
 +        });
-+        benchLog('chat_queue_shown', { queued: queued.length + dropped, shown: Math.min(queued.length, QUEUE_SHOWN) });
++        benchLog('chat_queue_shown', { queued: queued.length + dropped, shown: Math.min(queued.length, view.shown ?? QUEUE_SHOWN) });
 +        return out;
 +    }
 +
@@ -2621,10 +2624,10 @@ index 0000000000000000000000000000000000000000..8b444a31d24e007a7c4d6c85bbcfbe8c
 +}
 diff --git a/src/agent/commands/docs_layout.js b/src/agent/commands/docs_layout.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..3555b96856c962217228ae037315d08894f69c3f
+index 0000000000000000000000000000000000000000..5ea4047d93ebd39a6f3d3500af340d3691ceaf1e
 --- /dev/null
 +++ b/src/agent/commands/docs_layout.js
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,190 @@
 +// Compact command-docs layout (research/function_catalog/selection.md section 4; DECISIONS.md item 3, decided
 +// 2026-11-23). Used only with settings.extended_commands === true: commands/index.js never calls into this file
 +// with the flag off, so the flag-off docs and prompts are unchanged.
@@ -2651,6 +2654,7 @@ index 0000000000000000000000000000000000000000..3555b96856c962217228ae037315d088
 +    '!placeBlockAt', '!fillRegion', '!useItemOnBlockAt', '!useItemOnEntity', '!hitEntity', '!useItem',
 +    '!equipToSlot', '!craftRecipe', '!smeltItem', '!consume', '!dropItem', '!collectDroppedItems',
 +    '!inspectContainerAt', '!moveToContainerAt', '!moveFromContainerAt', '!sendMessage', '!rememberPlace',
++    '!waitForMessage', // DECISIONS.md "Done 2026-11-29: messages and waiting" (ext/message_wait.js)
 +]);
 +
 +// Added to block A with code writing on (extended_commands and allow_insecure_coding): !writeCode and the saved-code
@@ -3808,10 +3812,10 @@ index 0000000000000000000000000000000000000000..0dac0be866fb2d885f5d05515d696e70
 +/** Commands that only read state. */
 +export const queryCommandNames = ['!getEventLog'];
 diff --git a/src/agent/commands/index.js b/src/agent/commands/index.js
-index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa32c11cb6 100644
+index 7ada040882cc57f59436b213811ae928a7b72ebe..634fdad8958b76aae163ad601bf702d36d6f8d47 100644
 --- a/src/agent/commands/index.js
 +++ b/src/agent/commands/index.js
-@@ -1,6 +1,21 @@
+@@ -1,6 +1,22 @@
  import { getBlockId, getItemId } from "../../utils/mcdata.js";
  import { actionsList } from './actions.js';
  import { queryList } from './queries.js';
@@ -3825,6 +3829,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
 +import * as extG7 from './ext/G7-events.js';
 +import { writeCodeCommands } from '../ext/write_code_command.js';
 +import { savedCodeCommands, savedCodeIsAction } from '../ext/saved_code.js';
++import { messageWaitCommands } from '../ext/message_wait.js';
 +import { applyLegacyOverrides } from './legacy_overrides.js';
 +import { renderCompactDocs, formatCompactDoc, formatIndexEntry, findMentionedCommands, resolveDocsOptions, RETRIEVED_HEADER } from './docs_layout.js';
 +import { flowFixesEnabled, findCommandMatch, unreadableArgsText } from '../ext/flow_fixes.js';
@@ -3833,7 +3838,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
  
  let suppressNoDomainWarning = true;
  
-@@ -10,6 +25,54 @@ for (let command of commandList) {
+@@ -10,6 +26,56 @@ for (let command of commandList) {
      commandMap[command.name] = command;
  }
  
@@ -3855,6 +3860,8 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
 +    { file: '../../ext/write_code_command', commands: writeCodeCommands(), isAction: () => true },
 +    // !saveCode, !runSavedCode (an action), !deleteSavedCode (saved code, Q78; with !writeCode only)
 +    { file: '../../ext/saved_code', commands: savedCodeCommands(), isAction: savedCodeIsAction },
++    // !waitForMessage (ext/message_wait.js, DECISIONS.md "Done 2026-11-29: messages and waiting"): an action
++    { file: '../../ext/message_wait', commands: messageWaitCommands(), isAction: () => true },
 +];
 +const extActionNames = new Set();
 +// Old commands taken out of the command set with the flag on (removed, or hidden like !newAction; legacy_overrides.js)
@@ -3888,7 +3895,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
  export function getCommand(name) {
      return commandMap[name];
  }
-@@ -28,9 +91,17 @@ export function blacklistCommands(commands) {
+@@ -28,9 +94,17 @@ export function blacklistCommands(commands) {
  
  const commandRegex = /!(\w+)(?:\(((?:-?\d+(?:\.\d+)?|true|false|"[^"]*")(?:\s*,\s*(?:-?\d+(?:\.\d+)?|true|false|"[^"]*"))*)\))?/
  const argRegex = /-?\d+(?:\.\d+)?|true|false|"[^"]*"/g;
@@ -3907,7 +3914,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
      if (commandMatch)
          return "!" + commandMatch[1];
      return null;
-@@ -95,8 +166,9 @@ function checkInInterval(number, lowerBound, upperBound, endpointType) {
+@@ -95,8 +169,9 @@ function checkInInterval(number, lowerBound, upperBound, endpointType) {
   * @returns {string | Object}
   */
  export function parseCommandMessage(message) {
@@ -3918,7 +3925,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
  
      const commandName = "!"+commandMatch[1];
  
-@@ -109,18 +181,34 @@ export function parseCommandMessage(message) {
+@@ -109,18 +184,34 @@ export function parseCommandMessage(message) {
  
      const params = commandParams(command);
      const paramNames = commandParamNames(command);
@@ -3958,7 +3965,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
          
          //Convert to the correct type
          switch(param.type) {
-@@ -141,7 +229,7 @@ export function parseCommandMessage(message) {
+@@ -141,7 +232,7 @@ export function parseCommandMessage(message) {
                  throw new Error(`Command '${commandName}' parameter '${paramNames[i]}' has an unknown type: ${param.type}`);
          }
          if(arg === null || Number.isNaN(arg))
@@ -3967,7 +3974,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
  
          if(typeof arg === 'number') { //Check the domain of numbers
              const domain = param.domain;
-@@ -173,16 +261,36 @@ export function parseCommandMessage(message) {
+@@ -173,16 +264,36 @@ export function parseCommandMessage(message) {
      return { commandName, args };
  }
  
@@ -4007,7 +4014,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
  }
  
  /**
-@@ -209,6 +317,80 @@ function numParams(command) {
+@@ -209,6 +320,80 @@ function numParams(command) {
      return commandParams(command).length;
  }
  
@@ -4088,7 +4095,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
  export async function executeCommand(agent, message) {
      let parsed = parseCommandMessage(message);
      if (typeof parsed === 'string')
-@@ -222,14 +404,61 @@ export async function executeCommand(agent, message) {
+@@ -222,14 +407,61 @@ export async function executeCommand(agent, message) {
          }
          if (numArgs !== numParams(command))
              return `Command ${command.name} was given ${numArgs} args, but requires ${numParams(command)} args.`;
@@ -4151,7 +4158,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
      const typeTranslations = {
          //This was added to keep the prompt the same as before type checks were implemented.
          //If the language model is giving invalid inputs changing this might help.
-@@ -243,6 +472,13 @@ export function getCommandDocs(agent) {
+@@ -243,6 +475,13 @@ export function getCommandDocs(agent) {
      let docs = `\n*COMMAND DOCS\n You can use the following commands to perform actions and get information about the world. 
      Use the commands with the syntax: !commandName or !commandName("arg1", 1.2, ...) if the command takes arguments.\n
      Do not use codeblocks. Use double quotes for strings. Only use one command in each response, trailing commands and comments will be ignored.\n`;
@@ -4165,7 +4172,7 @@ index 7ada040882cc57f59436b213811ae928a7b72ebe..baa0677fb7bd3a227b99e10905e6daaa
      for (let command of commandList) {
          if (agent.blocked_actions.includes(command.name)) {
              continue;
-@@ -250,8 +486,15 @@ export function getCommandDocs(agent) {
+@@ -250,8 +489,15 @@ export function getCommandDocs(agent) {
          docs += command.name + ': ' + command.description + '\n';
          if (command.params) {
              docs += 'Params:\n';
@@ -5034,10 +5041,10 @@ index 0000000000000000000000000000000000000000..d73106ebce247078c14c28856f675f6f
 +}
 diff --git a/src/agent/ext/chat_routing.js b/src/agent/ext/chat_routing.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..d90ec1cab6822e4d52439e966b396ae90ac7c3fe
+index 0000000000000000000000000000000000000000..5296f3480a54586e480f7015e2f9571f8843d50b
 --- /dev/null
 +++ b/src/agent/ext/chat_routing.js
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,123 @@
 +// Chat routing and scripted chat lines (QUESTIONS.md Q16 (b), Q17, Q13; evidence:
 +// research/optimization/question_evidence/chat-dynamics.md; build report: research/optimization/part1/build-chat.md).
 +// Gate functions and the text of the queued-message block. agent.js, conversation.js and self_prompter.js call them.
@@ -5113,6 +5120,25 @@ index 0000000000000000000000000000000000000000..d90ec1cab6822e4d52439e966b396ae9
 +export const QUEUE_HEADER = 'Messages since your last turn:';
 +export const QUEUE_HEADER_AS_BUILT = 'Messages from other agents since your last turn:'; // chat_routing 'players'
 +
++// extended_commands (neutral view; DECISIONS.md "Done 2026-11-29: messages and waiting"): the block is the delivery,
++// so it shows every message since the last turn in the normal case, each one whole. capacity2 ramp (10 worlds x 10
++// agents, 15,537 blocks): median 3 messages, p95 14, p98 21, p99 31; 64 % of the messages were longer than 160
++// characters. A chat line is at most 256 characters (one chat packet; !sendMessage splits longer text), so 256 never
++// cuts one. The prompt says that messages are delivered this way (profiles/defaults/extended/neutral_view.json).
++export const QUEUE_SHOWN_VIEW = 30;
++export const QUEUE_LINE_CHARS_VIEW = 256;
++
++/** The block options with extended_commands on ({} with it off: the values above the view's, unchanged). */
++export function queueBlockOptions(cfg = settings) {
++    if (cfg?.extended_commands !== true) return {};
++    return { shown: QUEUE_SHOWN_VIEW, lineChars: QUEUE_LINE_CHARS_VIEW, view: true };
++}
++
++/** The line under a block with messages left out ("not shown"), as the view words it. */
++export function notShownLineView(skipped, logPointer = true) {
++    return `(${skipped} earlier message${skipped === 1 ? '' : 's'} not shown${logPointer ? '; !readMessageLog lists them' : ''}.)`;
++}
++
 +/**
 + * The block shown before a model call, '' when nothing is queued.
 + * @param {{channel: string, username: string, message: string}[]} queued oldest first
@@ -5120,19 +5146,25 @@ index 0000000000000000000000000000000000000000..d90ec1cab6822e4d52439e966b396ae9
 + * @param {number} [opts.dropped=0] messages dropped from the full queue (they count as not shown)
 + * @param {string} [opts.header]
 + * @param {boolean} [opts.logPointer=true] point to !readMessageLog for the messages not shown
++ * @param {number} [opts.shown=QUEUE_SHOWN] newest messages shown
++ * @param {number} [opts.lineChars=QUEUE_LINE_CHARS] characters per shown message
++ * @param {boolean} [opts.view=false] the view's "not shown" line (notShownLineView)
 + */
-+export function formatQueuedMessages(queued, { dropped = 0, header = QUEUE_HEADER, logPointer = true } = {}) {
++export function formatQueuedMessages(queued, { dropped = 0, header = QUEUE_HEADER, logPointer = true,
++    shown: shownMax = QUEUE_SHOWN, lineChars = QUEUE_LINE_CHARS, view = false } = {}) {
 +    if (!Array.isArray(queued) || queued.length === 0) return '';
-+    const shown = queued.slice(-QUEUE_SHOWN).map(m => {
++    const shown = queued.slice(-shownMax).map(m => {
 +        // one line per message; outer spaces dropped (an agent's chatted command arrives as " !stay(5)": openChat puts a
 +        // space between the empty text before the command and the command)
 +        let text = String(m.message ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
-+        if (text.length > QUEUE_LINE_CHARS) text = text.slice(0, QUEUE_LINE_CHARS) + '...';
++        if (text.length > lineChars) text = text.slice(0, lineChars) + '...';
 +        return `[${m.channel}] ${m.username}: ${text}`;
 +    });
 +    const skipped = queued.length - shown.length + Math.max(0, Math.floor(Number(dropped) || 0));
 +    let out = header + '\n' + shown.join('\n');
-+    if (skipped > 0)
++    if (skipped > 0 && view)
++        out += '\n' + notShownLineView(skipped, logPointer);
++    else if (skipped > 0)
 +        out += `\n(${skipped} earlier message${skipped === 1 ? '' : 's'} not shown${logPointer ? '; use !readMessageLog for all' : ''}.)`;
 +    return out;
 +}
@@ -7052,6 +7084,134 @@ index 0000000000000000000000000000000000000000..7f1876f3ccc008b6ef3f508242f66ffa
 +    const cut = truncated ? ` (text truncated to ${MAX_CHUNKS_PER_SEND} parts)` : '';
 +    return `Sent message to ${where}${parts}${cut}.`;
 +}
+diff --git a/src/agent/ext/message_wait.js b/src/agent/ext/message_wait.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c331dcf406ebb13463f2e8fbfeaffc87e8a71cb
+--- /dev/null
++++ b/src/agent/ext/message_wait.js
+@@ -0,0 +1,122 @@
++// !waitForMessage (extended_commands only; DECISIONS.md "Done 2026-11-29: messages and waiting").
++//
++// capacity2 ramp (10 worlds x 10 agents): 40 % of all decisions were !readMessageLog, mostly an agent checking again
++// whether a reply had come ("Nothing new has come in since the last check, so I'll poll the chat again."), each one a
++// paid model call. Messages already reach the agent at the start of every turn (the "Messages since your last turn:"
++// block, ext/chat_routing.js; the prompt says so, profiles/defaults/extended/neutral_view.json). This command lets an
++// agent that has nothing else to do wait for the next message without a model call per check.
++//
++// What it does (an action, through agent.actions.runAction, recorded like every other action: action_start /
++// action_end, decision, command_result, plus the bench record message_wait):
++//   - ends as soon as a message from another player arrives, public or private, from a player or an agent: with
++//     chat_routing 'queue' (the study's routing) when the agent's message queue (agent._peerMessages, filled by
++//     agent.js _queuePeerMessage: chat and whispers, the MindServer agent-to-agent path) is not empty, which is also
++//     the case right away when a message came in while the reply was being generated; with another routing also on
++//     any chat or whisper event from another player;
++//   - else after `seconds` (1-WAIT_MAX_S);
++//   - the result says which ("Message received after N s." / "No message in N s."); the messages themselves follow
++//     in the same history entry, in the queued-message block (agent.js _commandResultEntry). With chat_routing 'stock'
++//     (no block) the result lists them.
++//   - modes keep working (unlike !stay, which pauses them): self-defence, the air reflex, hazard escape and the rest
++//     interrupt it as they interrupt any command, and the result is then the usual "... was interrupted by ..." text.
++//     Only `unstuck` is paused, as the skills that stand still pause it (smeltItem, ...): it counts 20 s without a new
++//     block as stuck and would move the agent 3 blocks away. The mode controller unpauses it when the agent is idle.
++//   - !stop or any new command ends it the same way.
++// A running long action (travel, collect, ...) is NOT ended by a message: messages are delivered at the next turn, as
++// before (the recommendation in the build request; DECISIONS.md).
++import { benchLog } from '../../bench/bench_log.js';
++import { chatRouting } from './chat_routing.js';
++import { flowFixesEnabled } from './flow_fixes.js';
++
++export const WAIT_COMMAND = '!waitForMessage';
++// The longest wait: 3 minutes (3,600 game ticks, 15 % of a day). Well inside the action watchdog's 300 s default; the
++// command sets its own limit (seconds + 60 s) anyway, so a lower action_timeout_s does not cut a wait short.
++export const WAIT_MAX_S = 180;
++const WATCHDOG_MARGIN_S = 60; // ext/action_watchdog.js WATCHDOG_MARGIN_S
++// How often the queue is looked at (an object so tests can shorten it).
++export const WAIT_TIMING = { pollMs: 200 };
++
++export const WAIT_DESCRIPTION = 'Do nothing until a message from another player arrives (public chat or sent to you) or ' +
++    'seconds pass; the messages are shown with the result.';
++
++const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
++
++function queuedCount(agent) {
++    return Array.isArray(agent?._peerMessages) ? agent._peerMessages.length : 0;
++}
++
++/** The result text: 'message' (messages: shown in the text only when no queued-message block follows) or 'timeout'. */
++export function waitResultText(outcome, { seconds, waitedS, messages = [] } = {}) {
++    if (outcome === 'timeout') return `No message in ${seconds} s.`;
++    let text = `Message received after ${waitedS} s.`;
++    for (const m of messages) text += `\n[${m.channel}] ${m.username}: ${String(m.message ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim()}`;
++    return text;
++}
++
++/**
++ * The skill: waits on the bot until a message arrives, `seconds` pass or the action is interrupted (bot.interrupt_code).
++ * Writes the result to bot.output. Returns 'message', 'timeout' or 'interrupted'.
++ */
++export async function waitForMessage(agent, seconds, { now = Date.now } = {}) {
++    const bot = agent.bot;
++    const secs = Math.min(Math.max(Math.floor(Number(seconds) || 0), 1), WAIT_MAX_S);
++    try { bot.modes?.pause?.('unstuck'); } catch (_) { /* no mode controller (tests) */ }
++    const routing = chatRouting();
++    const heard = [];
++    let handlers = null;
++    if (routing !== 'queue') {
++        // 'players' (players' messages are not queued) and 'stock' (nothing is): the chat events themselves
++        const own = String(bot.username ?? '').toLowerCase();
++        const on = (channel) => (username, message) => {
++            if (!username || String(username).toLowerCase() === own || !String(message ?? '').trim()) return;
++            heard.push({ channel, username, message: String(message) });
++        };
++        handlers = { chat: on('chat'), whisper: on('whisper') };
++        for (const [ev, fn] of Object.entries(handlers)) bot.on?.(ev, fn);
++    }
++    const t0 = now();
++    const queuedAtStart = queuedCount(agent);
++    let outcome = 'timeout';
++    try {
++        while (true) {
++            if (bot.interrupt_code) { outcome = 'interrupted'; break; }
++            if (queuedCount(agent) > 0 || heard.length > 0) { outcome = 'message'; break; }
++            if (now() - t0 >= secs * 1000) break;
++            await sleep(WAIT_TIMING.pollMs);
++        }
++    } finally {
++        if (handlers) {
++            const off = (bot.off ?? bot.removeListener)?.bind(bot);
++            if (off) for (const [ev, fn] of Object.entries(handlers)) off(ev, fn);
++        }
++    }
++    const waitedS = Math.round((now() - t0) / 1000);
++    benchLog('message_wait', { seconds: secs, waited_s: (now() - t0) / 1000, outcome, routing,
++        queued_at_start: queuedAtStart, queued: queuedCount(agent), heard: heard.length });
++    if (outcome === 'interrupted') return outcome; // the action manager words the result ("... was interrupted by ...")
++    const text = waitResultText(outcome, { seconds: secs, waitedS, messages: routing === 'stock' ? heard : [] });
++    bot.output = (typeof bot.output === 'string' ? bot.output : '') + text + '\n';
++    return outcome;
++}
++
++/** The command (registered by commands/index.js with extended_commands on; an action). */
++export function messageWaitCommands() {
++    const command = {
++        name: WAIT_COMMAND,
++        description: WAIT_DESCRIPTION,
++        params: {
++            'seconds': { type: 'int', description: `1-${WAIT_MAX_S}.`, domain: [1, WAIT_MAX_S, '[]'] },
++        },
++        perform: async function (agent, seconds) {
++            const secs = Math.min(Math.max(Math.floor(Number(seconds) || 0), 1), WAIT_MAX_S);
++            const code_return = await agent.actions.runAction(`action:${WAIT_COMMAND.slice(1)}`,
++                async () => { await waitForMessage(agent, secs); },
++                // the watchdog limit (ext/action_watchdog.js: a command's own minutes) is the wait plus the usual margin
++                { timeout: (secs + WATCHDOG_MARGIN_S) / 60, args: [secs] });
++            if (code_return.interrupted && !code_return.timedout)
++                return flowFixesEnabled() ? (code_return.message || undefined) : undefined;
++            return code_return.message;
++        },
++    };
++    return [command];
++}
 diff --git a/src/agent/ext/neutral_skills.js b/src/agent/ext/neutral_skills.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..04e487f837557dc12e88fa88304b1a2b12359b28
@@ -7916,6 +8076,137 @@ index 0000000000000000000000000000000000000000..fc574374cf13cf1bdc5f51fe5660a2f4
 +export function savedCodeIsAction(name) {
 +    return name === RUN_SAVED_CODE_NAME;
 +}
+diff --git a/src/agent/ext/status_view.js b/src/agent/ext/status_view.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..03a89398617b880072df78c2ae668ca31f8f0e14
+--- /dev/null
++++ b/src/agent/ext/status_view.js
+@@ -0,0 +1,125 @@
++// The per-turn status of the neutral agent view (extended_commands only; DECISIONS.md "Done 2026-11-29: messages and
++// waiting"). The view's conversing template (profiles/defaults/extended/neutral_view.json) has $STATUS where it had
++// "Your notes:'$MEMORY'\n$STATS\n$INVENTORY"; src/models/prompter.js replaceStrings fills it from here. With
++// prompt_layout state_after_history it is the per-call part, after the history (models/ext/prompt_layout.js lists
++// $STATUS with the other per-call placeholders), so the cached prefix is unchanged by it.
++//
++// Why: the same facts read like a pasted dump. Haiku 5.5 thinking in the capacity2 ramp: "The message in the user turn
++// reads like a pasted notes dump, not a fresh question"; "The 'Your notes' block sits in the user turn, so I'm treating
++// it as the user's own content"; "A tool result contained an embedded 'Your notes' block ... I'm disregarding it". The
++// block started with "Your notes:''" and had STATS / NEARBY_ENTITIES / NEARBY_BLOCKS / INVENTORY / WEARING headings
++// with runs of blank lines. Now it is one status screen: a heading that says what it is, one blank line between
++// sections, plain headings, the notes labelled as the agent's own notes from earlier turns.
++//
++// Every fact stays: the lines of !stats, !entities, !nearbyBlocks and !inventory are kept as they are, except:
++//   - the headings: STATS (dropped; the status heading replaces it), NEARBY_ENTITIES -> "Nearby players and entities:",
++//     NEARBY_BLOCKS -> "Nearby blocks:", INVENTORY -> "Inventory:", WEARING -> "Wearing:"; "Nothing" -> "nothing";
++//   - the "- " in front of the key: value lines of the stats and of the blocks around the player (the lists, players
++//     and entities and inventory items, keep theirs); "- entities: 1 cow(s)" -> "- 1 cow(s)";
++//   - runs of blank lines become one.
++// The commands themselves (!stats, !inventory, ...) still return their own text.
++//
++// Air (2026-11-29, the drowning follow-up): a player sees air bubbles on screen whenever the head is under water; the
++// status had no air at all ("air isn't shown in the stats", the thinking of a drowned agent). Like the HUD, the line
++// "Air: 7/20" is shown only while the air is below full or the head is in water, right after the hunger line. The air is
++// the bot's own (ext/water_safety.js oxygenOf: mineflayer 4.39's bot.oxygenLevel picks up other entities' air);
++// unknown (no air_supply packet for the bot yet, i.e. never changed from full) counts as 20. Below 0 (drowning) is 0.
++import { oxygenOf, headInWater } from './water_safety.js';
++
++export const STATUS_HEADING = 'Status (updated every turn):';
++export const NOTES_LABEL = 'Your notes from earlier turns:';
++export const NO_NOTES = '(none)';
++
++const HEADINGS = [
++    ['STATS', null],
++    ['NEARBY_ENTITIES', 'Nearby players and entities'],
++    ['NEARBY_BLOCKS', 'Nearby blocks'],
++    ['INVENTORY', 'Inventory'],
++    ['WEARING', 'Wearing'],
++];
++
++function heading(line) {
++    for (const [from, to] of HEADINGS) {
++        if (line !== from && !line.startsWith(from + ':')) continue;
++        if (to === null) return { drop: true };
++        let rest = line.slice(from.length).replace(/^:/, '').trim();
++        if (rest === 'Nothing') rest = 'nothing';
++        return { text: rest ? `${to}: ${rest}` : `${to}:` };
++    }
++    return null;
++}
++
++/**
++ * One section of the status from the text of a query command.
++ * @param {string} text the command's output
++ * @param {{keyValues?: boolean}} [opts] keyValues: drop the "- " in front of lines that are "key: value"
++ */
++export function statusSection(text, { keyValues = false } = {}) {
++    const out = [];
++    for (const raw of String(text ?? '').split('\n')) {
++        const line = raw.replace(/\s+$/, '');
++        if (line.trim() === '') { if (out.length && out[out.length - 1] !== '') out.push(''); continue; }
++        const h = heading(line);
++        if (h?.drop) continue;
++        if (h) { out.push(h.text); continue; }
++        let l = line.replace(/^- entities: /, '- ');
++        if (keyValues && /^- [^:]+: /.test(l)) l = l.slice(2);
++        out.push(l);
++    }
++    while (out.length && out[out.length - 1] === '') out.pop();
++    while (out.length && out[0] === '') out.shift();
++    return out.join('\n');
++}
++
++/** The notes line: the agent's notes (the memory summary) or "(none)". */
++export function notesLine(memory) {
++    const notes = String(memory ?? '').trim();
++    if (!notes) return `${NOTES_LABEL} ${NO_NOTES}`;
++    return notes.includes('\n') ? `${NOTES_LABEL}\n${notes}` : `${NOTES_LABEL} ${notes}`;
++}
++
++/** "Air: 7/20" while the air is below full or the head is in water (the HUD's bubbles), else null. */
++export function airLine(bot) {
++    let air = null, inWater = false;
++    try { air = oxygenOf(bot); inWater = headInWater(bot); } catch (_) { return null; }
++    const shown = air === null ? 20 : Math.max(0, Math.min(20, Math.round(air)));
++    if (shown >= 20 && !inWater) return null;
++    return `Air: ${shown}/20`;
++}
++
++/** The stats lines with the air line after the hunger line (at the end when there is none). */
++function withAir(statsText, air) {
++    if (!air) return statsText;
++    const lines = statsText.split('\n');
++    const i = lines.findIndex(l => l.startsWith('Hunger:'));
++    lines.splice(i >= 0 ? i + 1 : lines.length, 0, air);
++    return lines.join('\n');
++}
++
++/** The status from the command outputs and the notes (ends with a newline, as $INVENTORY did). */
++export function statusScreen({ stats = '', entities = '', blocks = '', inventory = '', memory = '', air = null } = {}) {
++    const sections = [
++        STATUS_HEADING + '\n' + withAir(statusSection(stats, { keyValues: true }), air),
++        statusSection(entities),
++        statusSection(blocks, { keyValues: true }),
++        statusSection(inventory),
++        notesLine(memory),
++    ].filter(s => s.trim() !== '');
++    return sections.join('\n\n') + '\n';
++}
++
++/** $STATUS for an agent: the same commands $STATS and $INVENTORY run, then statusScreen. */
++export async function statusText(agent, getCommand) {
++    const run = async (name) => {
++        const c = getCommand(name);
++        return c ? String(await c.perform(agent) ?? '') : '';
++    };
++    return statusScreen({
++        stats: await run('!stats'),
++        entities: await run('!entities'),
++        blocks: await run('!nearbyBlocks'),
++        inventory: await run('!inventory'),
++        memory: agent?.history?.memory ?? '',
++        air: agent?.bot ? airLine(agent.bot) : null,
++    });
++}
 diff --git a/src/agent/ext/vanilla_dig_speeds.js b/src/agent/ext/vanilla_dig_speeds.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..4d88fe02962c05a59ccb35e644736d06fe55c96d
@@ -8092,10 +8383,10 @@ index 0000000000000000000000000000000000000000..4d88fe02962c05a59ccb35e644736d06
 +}
 diff --git a/src/agent/ext/water_safety.js b/src/agent/ext/water_safety.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc087325be
+index 0000000000000000000000000000000000000000..6aa05f4ac567c270b89ebce349136bcd354d070e
 --- /dev/null
 +++ b/src/agent/ext/water_safety.js
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,454 @@
 +// Air reflex (research/function_catalog/DECISIONS.md "Done 2026-11-29: drowning"). New setup only (extended_commands).
 +//
 +// The first real test world (2026-11-29, test_world1 w0001) had 4 of 11 deaths by drowning, all in a frozen river
@@ -8115,6 +8406,18 @@ index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc
 +// refilled. The agent can still swim and dive: the reflex acts only when the air runs low, and the agent can turn
 +// auto_escape_hazards off (!setMode). Everything is recorded (bench 'air_reflex' start/end, and the mode's
 +// mode_start/mode_end with mode auto_escape_hazards), so analysis can tell the reflex from the agent's choices.
++//
++// Follow-up (DECISIONS.md "Done 2026-11-29: drowning follow-up"): 3 drownings in the capacity ramp, all with the reflex
++// running. (1) While drowning the server resets the air from -20 to 0 with each 2 HP of damage; the reflex read that as
++// "the air is rising", held jump 5 s and ended 'surfaced' at 0/20 (both runs of Zofia and Thandiwe). (2) The swim
++// steered diagonally to the next cell's centre and ended flush against a block face (a platform edge, a cave wall) or
++// counted "arrived" 0.45 off the centre of a 1x1 opening it then could not rise into; waiting there with jump only, the
++// client's water current (prismarine-physics) carried it back against the wall (Rahul, Thandiwe). (3) A path that
++// stalled was searched and swum again unchanged, never dug, even with the ice in the bot's own head block (Zofia). Now:
++// the air is read in ticks and the reset does not count; the swim centres in its cell before it crosses into the next
++// (a 0.6-wide body needs |offset| <= 0.2) and before it rises or sinks through an opening, keeps the feet low enough to
++// pass under the next ceiling, and steers to the centre while it waits at the air; the ice or block in the head is dug
++// first when that is quick; a stall digs up when quick and, after two, avoids that cell; a death ends as 'died'.
 +//
 +// The gate takes `cfg = settings` (not `s = settings`) and is not named *On/*Enabled on purpose: BENCH
 +// common/conditions.py records such gates, and a new gate would change the condition records of flag-off runs.
@@ -8139,6 +8442,9 @@ index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc
 +    maxDigs: 3,         // and at most this many blocks per reflex
 +    digFirstOver: 12,   // with the nearest air more than this many cells away, try digging up first (~2 blocks/s swim)
 +    noAirMs: 8000,      // no air found and nothing to dig for this long: give up (the agent decides)
++    align: 0.12,        // centre within this (across the move) before crossing into the next cell
++    center: 0.1,        // and within this before rising or sinking through an opening
++    stallsToSkip: 2,    // a cell the swim stalled before this many times is not swum through again (until a dig)
 +});
 +
 +// Blocks a swimming player passes through that are water as far as breathing goes.
@@ -8214,6 +8520,26 @@ index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc
 +    }
 +    const o = Number(bot?.oxygenLevel);
 +    return Number.isFinite(o) ? o : null;
++}
++
++/** The bot's air in ticks (0-300, below 0 while drowning): its own metadata when tracked, else bot.oxygenLevel * 15. */
++export function airTicksOf(bot) {
++    if (bot?._airTrackingInstalled) {
++        const a = Number(bot.airSupplyOwn);
++        return Number.isFinite(a) ? a : null;
++    }
++    const o = Number(bot?.oxygenLevel);
++    return Number.isFinite(o) ? o * 15 : null;
++}
++
++/**
++ * The air rose from `prev` to `cur` (ticks) because the eyes are out of water. Not the drowning reset: with the air at
++ * -20 the server deals 2 HP and sets it to 0, so a step up to exactly 0 from below 0 is not breathing (breathing adds
++ * 4 a tick, and a real rise through 0 shows the next value above 0).
++ */
++export function airRose(prev, cur) {
++    if (prev === null || cur === null || prev === undefined || cur === undefined) return false;
++    return cur > prev && !(prev < 0 && cur === 0);
 +}
 +
 +/**
@@ -8297,56 +8623,116 @@ index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc
 +    try { bot.pvp?.stop?.(); } catch (_) { /* ignore */ }
 +}
 +
-+// Swim along the path; resolves 'arrived' (at or past the last cell), 'stalled', 'interrupted' or 'timeout'.
-+async function swimPath(bot, path, deadline, onTick) {
++/**
++ * The controls for one step toward path cell `t` from position `pos` (pure). The body is 0.6 wide, so a cell is
++ * entered sideways only with the offset across the move at most cfg.align (else it first moves straight across, back
++ * to the line through the centres, away from the walls), and an opening above or below only within cfg.center of its
++ * centre (the larger offset first, one axis at a time).
++ * On a level step the feet are kept within 0.1 of the cell's floor (jump below it, sink above it) so the body passes
++ * under a ceiling at the cell's top, and it does not push forward while still too high to fit.
++ * Returns { yaw, forward, jump, horiz } (horiz: the distance to the point it steers to).
++ */
++export function swimStep(pos, t, cfg = AIR_REFLEX) {
++    const cx = Math.floor(pos.x), cy = Math.floor(pos.y + 0.05), cz = Math.floor(pos.z);
++    const offX = pos.x - (cx + 0.5), offZ = pos.z - (cz + 0.5);
++    let ax = t.x + 0.5, az = t.z + 0.5;
++    const alongX = t.x !== cx && t.z === cz, alongZ = t.z !== cz && t.x === cx, sameColumn = t.x === cx && t.z === cz;
++    // a correction moves along one axis only: with the body touching a block face the server takes only a move
++    // straight away from it (the live repro: every move with a part along the face was sent back, every tick)
++    if (alongX && Math.abs(offZ) > cfg.align) { ax = pos.x; az = cz + 0.5; }
++    else if (alongZ && Math.abs(offX) > cfg.align) { ax = cx + 0.5; az = pos.z; }
++    else if (sameColumn && Math.max(Math.abs(offX), Math.abs(offZ)) > cfg.center) {
++        if (Math.abs(offX) >= Math.abs(offZ)) { ax = cx + 0.5; az = pos.z; } else { ax = pos.x; az = cz + 0.5; }
++    }
++    const dx = ax - pos.x, dz = az - pos.z;
++    const horiz = Math.hypot(dx, dz);
++    let forward, jump;
++    if (t.y > cy) { jump = true; forward = horiz > cfg.center; }          // rise (centred under the opening)
++    else if (t.y < cy) { jump = false; forward = horiz > cfg.center; }    // sink
++    else { jump = pos.y < t.y + 0.1; forward = horiz > cfg.center && pos.y <= t.y + 0.25; }
++    return { yaw: Math.atan2(-dx, -dz), forward, jump, horiz };
++}
++
++async function steer(bot, step) {
++    if (step.horiz > 0.05) {
++        try { await bot.look(step.yaw, 0, true); } catch (_) { /* ignore */ }
++    }
++    setControls(bot, { forward: step.forward, jump: step.jump });
++}
++
++// Swim along the path; resolves { r, next } with r 'arrived' (at the last cell, or breathing), 'stalled' (no new cell
++// for cfg.stallMs; next: the cell it could not get into), 'interrupted' or 'timeout'.
++async function swimPath(bot, path, deadline, onTick, cfg = AIR_REFLEX) {
 +    let i = 0;
 +    let lastProgress = Date.now();
 +    while (true) {
-+        if (bot.interrupt_code) return 'interrupted';
-+        if (Date.now() > deadline) return 'timeout';
++        if (bot.interrupt_code) return { r: 'interrupted' };
++        if (Date.now() > deadline) return { r: 'timeout' };
 +        const pos = bot.entity.position;
 +        const fx = Math.floor(pos.x), fy = Math.floor(pos.y + 0.05), fz = Math.floor(pos.z);
 +        for (let k = Math.min(path.length - 1, i + 8); k > i; k--) {
 +            const c = path[k];
-+            const near = Math.abs(pos.x - (c.x + 0.5)) < 0.45 && Math.abs(pos.z - (c.z + 0.5)) < 0.45 && Math.abs(pos.y - c.y) < 0.9;
++            const near = Math.abs(pos.x - (c.x + 0.5)) < 0.3 && Math.abs(pos.z - (c.z + 0.5)) < 0.3 && Math.abs(pos.y - c.y) < 0.9;
 +            if ((c.x === fx && c.y === fy && c.z === fz) || near) { i = k; lastProgress = Date.now(); break; }
 +        }
-+        if (onTick && onTick() === 'breathing') return 'arrived';
-+        if (i >= path.length - 1) return 'arrived';
-+        if (Date.now() - lastProgress > AIR_REFLEX.stallMs) return 'stalled';
-+        const t = path[i + 1];
-+        const dx = t.x + 0.5 - pos.x, dz = t.z + 0.5 - pos.z;
-+        const horiz = Math.hypot(dx, dz);
-+        if (horiz > 0.2) {
-+            try { await bot.look(Math.atan2(-dx, -dz), 0, true); } catch (_) { /* ignore */ }
-+        }
-+        // in water jump is "swim up"; let go only to sink to a lower cell
-+        setControls(bot, { forward: horiz > 0.25, jump: !(t.y < pos.y - 0.6) });
++        if (onTick && onTick() === 'breathing') return { r: 'arrived' };
++        if (i >= path.length - 1) return { r: 'arrived' };
++        if (Date.now() - lastProgress > cfg.stallMs) return { r: 'stalled', next: path[i + 1] };
++        await steer(bot, swimStep(pos, path[i + 1], cfg));
 +        await sleep(50);
 +    }
 +}
 +
 +/**
 + * The reflex's action: swim to the nearest air and stay there until the air is full. Returns a summary
-+ * { outcome, oxygen_start, oxygen_end, path_len, target, searches, dug, ms } and writes one line to bot.output.
-+ * outcome: 'surfaced' (the air is rising or full), 'no_air_found', 'interrupted', 'timeout'.
++ * { outcome, oxygen_start, oxygen_end, path_len, target, searches, dug, digs, stalls, ms } and writes one line to
++ * bot.output. outcome: 'surfaced' (the air is rising or full), 'no_air_found', 'interrupted', 'timeout', 'died'.
 + */
 +export async function surfaceForAir(bot, cfg = AIR_REFLEX) {
 +    const t0 = Date.now();
 +    const deadline = t0 + cfg.maxMs;
 +    const out = { outcome: 'timeout', oxygen_start: oxygenOf(bot), oxygen_end: null, path_len: 0, target: null,
-+        searches: 0, dug: null, digs: 0, ms: 0 };
++        searches: 0, dug: null, digs: 0, stalls: 0, ms: 0 };
++    let died = false;
++    const onDeath = () => { died = true; };
++    try { bot.on?.('death', onDeath); } catch (_) { /* a test double */ }
 +    stopPathfinder(bot);
 +    setControls(bot, { jump: true });
 +    const skip = new Set();
++    const stallCount = new Map();
 +    let lastDigAt = 0, noAirSince = null;
++    let lastA = airTicksOf(bot);
++    let rising = 0;
++    // the air is rising (the server says the eyes are out of water; not the drowning reset) or full with the eyes dry
++    const breathing = () => {
++        const a = airTicksOf(bot);
++        if (airRose(lastA, a)) rising++;
++        else if (a !== null && lastA !== null && a < lastA) rising = 0;
++        lastA = a;
++        return rising > 0 || (a !== null && a >= cfg.full * 15 && !headInWater(bot)) ? 'breathing' : null;
++    };
++    const blockOver = () => {
++        const p = bot.entity.position;
++        const head = blockAtXYZ(bot, Math.floor(p.x), Math.floor(eyeY(bot)), Math.floor(p.z));
++        const above = blockAtXYZ(bot, Math.floor(p.x), Math.floor(eyeY(bot)) + 1, Math.floor(p.z));
++        return { head, above, solid: [head, above].find(b => b && !isPassable(b) && !HAZARD_NAMES.has(b.name)) ?? null };
++    };
++    // hold jump in the cell with air (its centre: under a 1x1 opening the body must be within 0.2 of it) for up to ms
++    const holdAt = async (cell, ms, until) => {
++        const end = Math.min(deadline, Date.now() + ms);
++        while (Date.now() < end && !bot.interrupt_code) {
++            const b = breathing();
++            if (until(b)) return true;
++            if (cell) await steer(bot, swimStep(bot.entity.position, { x: cell.x, y: cell.y + 1, z: cell.z }, cfg));
++            else setControls(bot, { jump: true });
++            await sleep(50);
++        }
++        return false;
++    };
 +    // dig the solid block at or over the head (ice over the water, a ledge) when that is quick; then rise into it
 +    const tryDigUp = async () => {
 +        if (out.digs >= cfg.maxDigs) return false;
-+        const p = bot.entity.position;
-+        const above = blockAtXYZ(bot, Math.floor(p.x), Math.floor(eyeY(bot)) + 1, Math.floor(p.z));
-+        const headBlock = blockAtXYZ(bot, Math.floor(p.x), Math.floor(eyeY(bot)), Math.floor(p.z));
-+        const solidOver = [headBlock, above].find(b => b && !isPassable(b) && !HAZARD_NAMES.has(b.name));
++        const solidOver = blockOver().solid;
 +        if (!solidOver) return false;
 +        try { await bot.tool?.equipForBlock?.(solidOver, {}); } catch (_) { /* dig with what is held */ }
 +        if (!canDigQuickly(bot, solidOver, cfg)) return false;
@@ -8354,55 +8740,61 @@ index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc
 +        if (out.dug === null) out.dug = solidOver.name;
 +        try { await bot.dig(solidOver, true); } catch (_) { return false; }
 +        lastDigAt = Date.now();
-+        setControls(bot, { jump: true });
-+        const end = Date.now() + 2500;
-+        while (Date.now() < end && breathing() !== 'breathing' && !bot.interrupt_code) await sleep(100);
++        // rise into the opening, centred under it (the body is 0.6 wide, the opening 1)
++        const b = solidOver.position;
++        await holdAt(b ? { x: b.x, y: b.y - 1, z: b.z } : null, 2500, (s) => s === 'breathing');
 +        skip.clear();
++        stallCount.clear();
 +        return true;
-+    };
-+    let lastO = oxygenOf(bot);
-+    let rising = 0;
-+    // the air is rising (the server says the eyes are out of water) or the eye block is not water
-+    const breathing = () => {
-+        const o = oxygenOf(bot);
-+        if (o !== null && lastO !== null && o > lastO) rising++;
-+        else if (o !== null && lastO !== null && o < lastO) rising = 0;
-+        lastO = o;
-+        return rising > 0 || (o !== null && o >= cfg.full && !headInWater(bot)) ? 'breathing' : null;
 +    };
 +    try {
 +        while (Date.now() < deadline) {
 +            if (bot.interrupt_code) { out.outcome = 'interrupted'; break; }
 +            if (breathing() === 'breathing') {
-+                // at the air: hold jump (stay up) until the air is full
-+                const refillEnd = Math.min(deadline, Date.now() + cfg.refillMs);
-+                setControls(bot, { jump: true });
-+                while (Date.now() < refillEnd && !bot.interrupt_code) {
-+                    const o = oxygenOf(bot);
-+                    if (o !== null && o >= cfg.full) break;
-+                    await sleep(100);
-+                    breathing();
-+                }
-+                out.outcome = bot.interrupt_code ? 'interrupted' : 'surfaced';
++                // at the air: hold jump (stay up, centred in the cell) until the air is full; if it falls below where
++                // it was this was not air (or the bot drifted off): search again
++                let fell = false;
++                const aStart = airTicksOf(bot);
++                await holdAt(out.target ? { x: out.target[0], y: out.target[1], z: out.target[2] } : null, cfg.refillMs, () => {
++                    const a = airTicksOf(bot);
++                    if (a !== null && a >= cfg.full * 15) return true;
++                    if (a !== null && aStart !== null && a < aStart) { fell = true; return true; }
++                    return false;
++                });
++                if (bot.interrupt_code) { out.outcome = 'interrupted'; break; }
++                if (fell) continue;
++                out.outcome = 'surfaced';
 +                break;
 +            }
++            // the bot is in a block (ice froze around its head): that block is the nearest air when it digs quickly
++            const over = blockOver();
++            if (over.head && !isPassable(over.head) && await tryDigUp()) continue;
 +            out.searches++;
 +            const { path } = findAirPath(bot, { skip, cfg });
 +            // a long swim (under a wide ice sheet): digging up is quicker when the block over the head digs fast
 +            if (path && path.length - 1 > cfg.digFirstOver && await tryDigUp()) continue;
 +            if (path && path.length > 1) {
++                noAirSince = null;
 +                const goal = path[path.length - 1];
 +                out.target = [goal.x, goal.y, goal.z];
 +                out.path_len = Math.max(out.path_len, path.length - 1);
-+                const r = await swimPath(bot, path, deadline, breathing);
++                const { r, next } = await swimPath(bot, path, deadline, breathing, cfg);
 +                if (r === 'interrupted') { out.outcome = 'interrupted'; break; }
 +                if (r === 'arrived') {
-+                    // at the cell: give the air a moment to start rising (longer right after a dig: the block
-+                    // update can come late), else try another cell
-+                    const waitEnd = Date.now() + (Date.now() - lastDigAt < 5000 ? 3000 : 1500);
-+                    setControls(bot, { jump: true });
-+                    while (Date.now() < waitEnd && breathing() !== 'breathing' && !bot.interrupt_code) await sleep(100);
-+                    if (rising === 0) skip.add(key(goal.x, goal.y, goal.z));
++                    // at the cell: give the air a moment to start rising (longer right after a dig: the block update
++                    // can come late), centred in the cell; else try another cell
++                    const ok = await holdAt(goal, Date.now() - lastDigAt < 5000 ? 3000 : 2000, (b) => b === 'breathing');
++                    if (!ok && rising === 0) skip.add(key(goal.x, goal.y, goal.z));
++                } else if (r === 'stalled') {
++                    // no way into the next cell: dig up when quick; a cell stalled at twice is not swum through again
++                    out.stalls++;
++                    if (await tryDigUp()) continue;
++                    if (next) {
++                        const k = key(next.x, next.y, next.z);
++                        const n = (stallCount.get(k) ?? 0) + 1;
++                        stallCount.set(k, n);
++                        if (n >= cfg.stallsToSkip) skip.add(k);
++                    }
 +                }
 +                continue;
 +            }
@@ -8420,7 +8812,9 @@ index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc
 +    } finally {
 +        setControls(bot, {});
 +        try { bot.clearControlStates(); } catch (_) { /* ignore */ }
++        try { bot.removeListener?.('death', onDeath); } catch (_) { /* ignore */ }
 +    }
++    if (died) out.outcome = 'died';
 +    out.oxygen_end = oxygenOf(bot);
 +    out.ms = Date.now() - t0;
 +    try { bot.output = (bot.output ?? '') + airReflexLine(out) + '\n'; } catch (_) { /* ignore */ }
@@ -8443,6 +8837,7 @@ index 0000000000000000000000000000000000000000..8fcae1fd14a08868270c273014cf64fc
 +        case 'surfaced': return `Air low (${air(r.oxygen_start)}): swam${r.path_len ? ` ${r.path_len} blocks` : ' up'}${where}; air now ${air(r.oxygen_end)}.`;
 +        case 'no_air_found': return `Air low (${air(r.oxygen_start)}): no air within ${AIR_REFLEX.radius} blocks by swimming; air now ${air(r.oxygen_end)}.`;
 +        case 'interrupted': return `Air low (${air(r.oxygen_start)}): swimming to air was interrupted; air now ${air(r.oxygen_end)}.`;
++        case 'died': return `Air low (${air(r.oxygen_start)}): died before reaching air.`;
 +        default: return `Air low (${air(r.oxygen_start)}): did not reach air within ${Math.round(AIR_REFLEX.maxMs / 1000)} s; air now ${air(r.oxygen_end)}.`;
 +    }
 +}
@@ -19160,10 +19555,10 @@ index 0000000000000000000000000000000000000000..028ac44e7f7a9865209b662bafdd9a8b
 +}
 diff --git a/src/models/ext/prompt_layout.js b/src/models/ext/prompt_layout.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..1f3d55d7a5df532134db91eb6f652bad1e22fcea
+index 0000000000000000000000000000000000000000..f3cc492ec14b6ca8fa3eab3a621f9a6c06efa3e2
 --- /dev/null
 +++ b/src/models/ext/prompt_layout.js
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,120 @@
 +// Optional prompt layout for the Anthropic path (src/models/claude.js), chosen per model in the profile:
 +//   "model": {"api": "anthropic", "model": "claude-haiku-5-5", "params": {"prompt_layout": "state_after_history"}}
 +// prompt_layout is a wrapper-only param (claude.js removes it before the request, like prompt_cache). Not set, or
@@ -19196,8 +19591,9 @@ index 0000000000000000000000000000000000000000..1f3d55d7a5df532134db91eb6f652bad
 +
 +// Placeholders of Prompter.replaceStrings whose text can change from one call to the next. $NAME, $COMMAND_DOCS,
 +// $SELF_PROMPT (the goal, fixed while self-prompting) and $BLUEPRINTS are not in the list: they stay put per agent.
++// $STATUS: the neutral view's status (notes, stats, inventory; agent/ext/status_view.js), in no other template.
 +export const PER_CALL_PLACEHOLDERS = ['$MEMORY', '$STATS', '$INVENTORY', '$ACTION', '$EXAMPLES', '$CODE_DOCS', '$CONVO',
-+    '$TO_SUMMARIZE', '$LAST_GOALS'];
++    '$TO_SUMMARIZE', '$LAST_GOALS', '$STATUS'];
 +// Static, but not for the whole session: $SELF_PROMPT is empty while self-prompting is stopped. Its line starts a second
 +// static block (its own cache breakpoint), so a goal change rewrites that block and the history, not the command docs.
 +export const SESSION_PLACEHOLDERS = ['$SELF_PROMPT'];
@@ -19659,10 +20055,10 @@ index 536b386defaf52894a4ebef23442882b7afb1d47..b85df0f016dc721842d37fa4b7e5aac8
              inputs: text
          });
 diff --git a/src/models/prompter.js b/src/models/prompter.js
-index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca8fab9532 100644
+index 690bde0e7b0109be1a88be6b14287c5880269e81..0165341340e0a8cb55d66a6a4b5a94adb0cc40fd 100644
 --- a/src/models/prompter.js
 +++ b/src/models/prompter.js
-@@ -5,11 +5,26 @@ import { getCommandDocs } from '../agent/commands/index.js';
+@@ -5,11 +5,29 @@ import { getCommandDocs } from '../agent/commands/index.js';
  import { SkillLibrary } from "../agent/library/skill_library.js";
  import { stringifyTurns } from '../utils/text.js';
  import { getCommand } from '../agent/commands/index.js';
@@ -19682,14 +20078,17 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
 +import { STATE_AFTER_HISTORY, markPerCallSection, cutRenderedPrompt } from './ext/prompt_layout.js';
 +import { neutralViewOn, neutralConversingTemplate, neutralMemoryTemplate, stringifyTurnsNeutral } from '../agent/ext/agent_view.js';
 +import { savedCodeOn, savedCodeStore, savedCodeListText } from '../agent/ext/saved_code.js';
++import { statusText } from '../agent/ext/status_view.js';
 +
 +// where replaceStrings puts the saved-code list until every placeholder is filled (no '$'; a control character no
 +// rendered value contains)
 +const SAVED_LIST_MARK = '\u0002saved_code_list\u0002';
++// the same for the neutral view's status ($STATUS, agent/ext/status_view.js): the notes in it are text the model wrote
++const STATUS_MARK = '\u0002status\u0002';
  
  const __filename = fileURLToPath(import.meta.url);
  const __dirname = path.dirname(__filename);
-@@ -59,6 +74,7 @@ export class Prompter {
+@@ -59,6 +77,7 @@ export class Prompter {
  
          let chat_model_profile = selectAPI(this.profile.model);
          this.chat_model = createModel(chat_model_profile);
@@ -19697,7 +20096,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
  
          if (this.profile.code_model) {
              let code_model_profile = selectAPI(this.profile.code_model);
-@@ -88,9 +104,22 @@ export class Prompter {
+@@ -88,9 +107,22 @@ export class Prompter {
          if (embedding_model_profile) {
              this.embedding_model = createModel(embedding_model_profile);
          }
@@ -19720,7 +20119,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
  
          this.skill_libary = new SkillLibrary(agent, this.embedding_model);
          mkdirSync(`./bots/${name}`, { recursive: true });
-@@ -112,12 +141,39 @@ export class Prompter {
+@@ -112,12 +144,39 @@ export class Prompter {
  
      async initExamples() {
          try {
@@ -19764,7 +20163,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
                  this.coding_examples.load(this.profile.coding_examples),
                  this.skill_libary.initSkillLibrary()
              ]).catch(error => {
-@@ -132,11 +188,23 @@ export class Prompter {
+@@ -132,11 +191,30 @@ export class Prompter {
              console.error('Failed to initialize examples:', error);
              console.error('Stack trace:', error.stack);
              throw error; // Re-throw with preserved details
@@ -19785,10 +20184,17 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
 +        // saved code (Q78, agent/ext/saved_code.js): the agent's saved names and descriptions, put in front of the
 +        // retrieved command docs below (the per-call part) as a marker, replaced once every placeholder is filled
 +        let saved_list = null;
++
++        // neutral view (extended_commands): the per-turn status screen, filled in last like the saved-code list
++        let status_text = null;
++        if (prompt.includes('$STATUS')) {
++            status_text = await statusText(this.agent, getCommand);
++            prompt = prompt.replaceAll('$STATUS', STATUS_MARK);
++        }
  
          if (prompt.includes('$STATS')) {
              let stats = await getCommand('!stats').perform(this.agent) + '\n';
-@@ -151,8 +219,20 @@ export class Prompter {
+@@ -151,8 +229,20 @@ export class Prompter {
          if (prompt.includes('$ACTION')) {
              prompt = prompt.replaceAll('$ACTION', this.agent.actions.currentActionLabel);
          }
@@ -19810,7 +20216,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
          if (prompt.includes('$CODE_DOCS')) {
              const code_task_content = messages.slice().reverse().find(msg =>
                  msg.role !== 'system' && msg.content.includes('!newAction(')
-@@ -163,12 +243,21 @@ export class Prompter {
+@@ -163,12 +253,21 @@ export class Prompter {
                  await this.skill_libary.getRelevantSkillDocs(code_task_content, settings.relevant_docs_count)
              );
          }
@@ -19835,16 +20241,17 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
          if (prompt.includes('$CONVO'))
              prompt = prompt.replaceAll('$CONVO', 'Recent conversation:\n' + stringifyTurns(messages));
          if (prompt.includes('$SELF_PROMPT')) {
-@@ -201,6 +290,8 @@ export class Prompter {
+@@ -201,6 +300,9 @@ export class Prompter {
          if (remaining !== null) {
              console.warn('Unknown prompt placeholders:', remaining.join(', '));
          }
 +        // the saved-code list goes in last, so text in it (descriptions the model wrote) is never read as a placeholder
 +        if (saved_list) prompt = prompt.split(SAVED_LIST_MARK).join(saved_list);
++        if (status_text !== null) prompt = prompt.split(STATUS_MARK).join(status_text);
          return prompt;
      }
  
-@@ -235,8 +326,8 @@ export class Prompter {
+@@ -235,8 +337,8 @@ export class Prompter {
                  return '';
              }
  
@@ -19855,7 +20262,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
              let generation;
  
              try {
-@@ -255,8 +346,24 @@ export class Prompter {
+@@ -255,8 +357,24 @@ export class Prompter {
  
              } catch (error) {
                  console.error('Error during message generation or file writing:', error);
@@ -19880,7 +20287,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
  
              // Check for hallucination or invalid output
              if (generation?.includes('(FROM OTHER BOT)')) {
-@@ -283,6 +390,56 @@ export class Prompter {
+@@ -283,6 +401,56 @@ export class Prompter {
          return '';
      }
  
@@ -19937,7 +20344,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
      async promptCoding(messages) {
          if (this.awaiting_coding) {
              console.warn('Already awaiting coding response, returning no response.');
-@@ -299,7 +456,17 @@ export class Prompter {
+@@ -299,7 +467,17 @@ export class Prompter {
          return resp;
      }
  
@@ -19955,7 +20362,7 @@ index 690bde0e7b0109be1a88be6b14287c5880269e81..663752ea02182a23d96b04a5af1f71ca
          await this.checkCooldown();
          let prompt = this.profile.saving_memory;
          prompt = await this.replaceStrings(prompt, null, null, to_summarize);
-@@ -312,6 +479,60 @@ export class Prompter {
+@@ -312,6 +490,60 @@ export class Prompter {
          return resp;
      }
  
@@ -27115,10 +27522,10 @@ index 0000000000000000000000000000000000000000..454478028dcd49f9b8dfb94713120428
 +});
 diff --git a/tests/ext_agent_view.test.js b/tests/ext_agent_view.test.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..b560e59609eda3a2f131372695f1180af90cf747
+index 0000000000000000000000000000000000000000..c035da0203a848c4dbdadcd3f5e2cd853c1b24dc
 --- /dev/null
 +++ b/tests/ext_agent_view.test.js
-@@ -0,0 +1,714 @@
+@@ -0,0 +1,724 @@
 +// The neutral agent view (research/AGENT_VIEW_DRAFT.md §2-§4, accepted in research/function_catalog/DECISIONS.md
 +// "Decided 2026-11-28" Q67-Q70; src/agent/ext/agent_view.js), with extended_commands on and the study's settings
 +// (BENCH bench.config.json settings_overrides, api_models.json haiku55_high_cache_noex: conversation_examples "none",
@@ -27236,7 +27643,8 @@ index 0000000000000000000000000000000000000000..b560e59609eda3a2f131372695f1180a
 +
 +const INTRO = 'Your name is Emily. This is a Minecraft world.\n' +
 +    'Each reply runs one command, written as !name or !name(args). Describing an action does not do it; write the command in the same reply. Write only your own reply.\n' +
-+    'Other players see only what you send with !sendMessage. Anything else you write is seen by no one.\n';
++    'Other players see only what you send with !sendMessage. Anything else you write is seen by no one.\n' +
++    'New messages from other players (public chat and messages sent to you) are delivered automatically at the start of every turn, under "Messages since your last turn:".\n';
 +const MEMORY_INTRO = 'You are Emily. Update your notes from your old notes and the recent events below. Keep facts, what you learned, ' +
 +    'and things to remember; leave out stats, inventory and command docs. At most 500 characters.';
 +
@@ -27329,17 +27737,26 @@ index 0000000000000000000000000000000000000000..b560e59609eda3a2f131372695f1180a
 +    });
 +});
 +
-+test('§2: per call "Your notes", then the state; the status has no modes line; nearby players are "Player: Name" (64 blocks)', async () => {
++test('§2: per call the status screen (2026-11-29): state, nearby, inventory, notes; no modes line; nearby players are "Player: Name" (64 blocks)', async () => {
 +    const { body } = await render(FIRST_TURNS);
 +    const last = body.messages.at(-1);
 +    assert.equal(last.role, 'system');
 +    const text = typeof last.content === 'string' ? last.content : last.content.map(b => b.text).join('');
-+    assert.ok(text.startsWith("Your notes:''\n\nSTATS\n- Position: x: 10.50, y: 64.00, z: -3.50\n"), text.slice(0, 120));
-+    assert.ok(text.includes('\n- Current Action: Idle\n\n\n\nNEARBY_ENTITIES\n- Player: Sofia\n- Player: Kenji\n- entities: 1 cow(s)\n'), text);
++    assert.equal(text, 'Status (updated every turn):\nPosition: x: 10.50, y: 64.00, z: -3.50\nGamemode: survival\nHealth: 20 / 20\n' +
++        'Hunger: 20 / 20\nBiome: plains\nWeather: Clear\nTime: Morning (tick 1200 of 24000)\nCurrent Action: Idle\n\n' +
++        'Nearby players and entities:\n- Player: Sofia\n- Player: Kenji\n- 1 cow(s)\n\n' +
++        'Nearby blocks: grass_block\nBlock Below: grass_block\nBlock at Legs: air\nBlock at Head: air\nFirst Solid Block Above Head: none\n\n' +
++        'Inventory:\n- oak_log: 3\nWearing: nothing\n\nYour notes from earlier turns: (none)');
 +    assert.ok(!text.includes('Mateo'), 'a player beyond 64 blocks is not listed');
-+    assert.ok(text.includes('\nINVENTORY\n- oak_log: 3\n'));
-+    for (const old of ['Modes', 'Summarized memory', 'Bot player', 'Human player', 'Examples of how to respond'])
++    for (const old of ['Modes', 'Summarized memory', 'Bot player', 'Human player', 'Examples of how to respond', 'STATS', 'INVENTORY',
++        'NEARBY_', 'WEARING', "''", '\n\n\n'])
 +        assert.ok(!text.includes(old), old);
++    // the notes (the memory summary) close the status, as written
++    const agent = stateAgent();
++    agent.history.memory = 'Wood near spawn. Kenji is east.';
++    const lastNotes = (await render(FIRST_TURNS, agent)).body.messages.at(-1).content;
++    const withNotes = typeof lastNotes === 'string' ? lastNotes : lastNotes.map(b => b.text).join('');
++    assert.ok(withNotes.endsWith('\n\nYour notes from earlier turns: Wood near spawn. Kenji is east.'), withNotes.slice(-80));
 +});
 +
 +test('§2: each self-prompted turn is "Your turn. Reply with one command."; results start "Result: "; no "SYSTEM" anywhere', async () => {
@@ -27835,10 +28252,10 @@ index 0000000000000000000000000000000000000000..b560e59609eda3a2f131372695f1180a
 +});
 diff --git a/tests/ext_chat_routing.test.js b/tests/ext_chat_routing.test.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..dbbf11ff54c3f7a58e6900a326bfe8cfdd68d932
+index 0000000000000000000000000000000000000000..d2886c9f337c9521fa119bd0770a125542066419
 --- /dev/null
 +++ b/tests/ext_chat_routing.test.js
-@@ -0,0 +1,493 @@
+@@ -0,0 +1,501 @@
 +// Chat routing (QUESTIONS.md Q16 (b), Q17, Q13), extended_commands on. Build report: research/optimization/part1/build-chat.md.
 +//   chat_routing 'queue'   public chat and whispers from players and agents alike are queued; nothing starts a model call;
 +//                          the queue is shown before every model call under "Messages since your last turn:"
@@ -28088,7 +28505,7 @@ index 0000000000000000000000000000000000000000..dbbf11ff54c3f7a58e6900a326bfe8cf
 +    assert.equal(benchEvents('scripted_line').pop().text, 'Exiting.');
 +}));
 +
-+test('queue: a burst of 60 keeps the newest 50; the call shows the newest 8 and counts the other 52', quiet(async () => {
++test('queue: a burst of 60 keeps the newest 50; the call shows the newest 30, whole, and counts the other 30 (2026-11-29)', quiet(async () => {
 +    const { agent, bot } = routedAgent();
 +    await agent._setupEventHandlers(null, null);
 +    for (let i = 0; i < 60; i++) bot.emit('chat', i % 2 ? 'Steve' : 'agent_y', `burst ${i}`);
@@ -28096,14 +28513,22 @@ index 0000000000000000000000000000000000000000..dbbf11ff54c3f7a58e6900a326bfe8cf
 +    const block = agent._flushPeerMessages();
 +    const lines = block.split('\n');
 +    assert.equal(lines[0], 'Messages since your last turn:');
-+    assert.deepEqual(lines.slice(1, 9), Array.from({ length: 8 }, (_, k) => { const i = 52 + k; return `[chat] ${i % 2 ? 'Steve' : 'agent_y'}: burst ${i}`; }));
-+    assert.equal(lines[9], '(52 earlier messages not shown; use !readMessageLog for all.)');
++    assert.deepEqual(lines.slice(1, 31), Array.from({ length: 30 }, (_, k) => { const i = 30 + k; return `[chat] ${i % 2 ? 'Steve' : 'agent_y'}: burst ${i}`; }));
++    assert.equal(lines[31], '(30 earlier messages not shown; !readMessageLog lists them.)');
++    assert.equal(lines.length, 32);
 +    assert.equal(agent._flushPeerMessages(), '', 'the queue is empty after a call');
 +    const shown = benchEvents('chat_queue_shown').pop();
-+    assert.deepEqual([shown.queued, shown.shown], [60, 8]);
++    assert.deepEqual([shown.queued, shown.shown], [60, 30]);
 +    // the next burst starts a fresh count
-+    for (let i = 0; i < 9; i++) bot.emit('chat', 'Steve', `b2 ${i}`);
-+    assert.equal(agent._flushPeerMessages().split('\n').pop(), '(1 earlier message not shown; use !readMessageLog for all.)');
++    for (let i = 0; i < 31; i++) bot.emit('chat', 'Steve', `b2 ${i}`);
++    assert.equal(agent._flushPeerMessages().split('\n').pop(), '(1 earlier message not shown; !readMessageLog lists them.)');
++    // a chat line is at most 256 characters: shown whole (the flag-off block cuts at 160)
++    const long = 'y'.repeat(256);
++    bot.emit('whisper', 'Steve', long);
++    assert.equal(agent._flushPeerMessages(), `Messages since your last turn:\n[whisper] Steve: ${long}`);
++    assert.deepEqual(routing.queueBlockOptions({ extended_commands: true }), { shown: 30, lineChars: 256, view: true });
++    assert.deepEqual(routing.queueBlockOptions({}), {});
++    assert.deepEqual(routing.queueBlockOptions({ extended_commands: false, chat_routing: 'queue' }), {});
 +}));
 +
 +test('run_player_chat_commands (Q50, open): a player\'s typed !command runs as before; agents\' messages stay queued', quiet(async () => {
@@ -32840,6 +33265,476 @@ index 0000000000000000000000000000000000000000..675e4fc8bc651f4b40302e501e1d562b
 +    assert.equal(e.sender, 'server');
 +    assert.equal(e.channel, 'system');
 +    assert.equal(e.text, '[Server: Teleported Bot to 1, 2, 3]');
++});
+diff --git a/tests/ext_message_wait.test.js b/tests/ext_message_wait.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f70c0effc863c7f79df708ae592633bbe2bf5c5c
+--- /dev/null
++++ b/tests/ext_message_wait.test.js
+@@ -0,0 +1,409 @@
++// Messages and waiting (DECISIONS.md "Done 2026-11-29: messages and waiting"), extended_commands on:
++//   - delivery: the prompt says that new messages are delivered at the start of every turn; the queued-message block
++//     shows up to 30 messages, each whole (256 characters), and the "not shown" line points to !readMessageLog neutrally;
++//   - !waitForMessage (src/agent/ext/message_wait.js): in block A of the docs; ends early on a public message, a whisper
++//     and a MindServer message, from an agent or a player, and at once when one is already queued; ends after the
++//     seconds; is an action that another command or a mode interrupts; pauses only unstuck (the modes keep working:
++//     a mode interrupts it); recorded (action_start / action_end / message_wait); end to end through handleMessage the
++//     messages arrive in the same history entry as the result;
++//   - the status screen of every turn (src/agent/ext/status_view.js): every fact kept, plain headings, notes last.
++// Flag-off counterpart: tests/ext_message_wait_flag_off.test.js. No LLM, no Minecraft server.
++// Run: node --test tests/ext_message_wait.test.js
++import test, { mock } from 'node:test';
++import assert from 'node:assert/strict';
++import { EventEmitter } from 'events';
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++import { Vec3 } from 'vec3';
++import minecraftData from 'minecraft-data';
++
++const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-message-wait-'));
++const LOG_DIR = path.join(TMP, 'bench');
++process.env.BENCH_LOG_DIR = LOG_DIR; // bench_log reads it at import time
++delete process.env.BENCH_SELF_PROMPT;
++process.chdir(TMP);
++
++const rootSettings = (await import('../settings.js')).default;
++const { default: settings, setSettings } = await import('../src/agent/settings.js');
++const BASE = { ...rootSettings, minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline', language: 'en',
++    extended_commands: true, chat_ingame: false };
++setSettings(BASE);
++function withSettings(values, fn) {
++    const saved = { ...settings };
++    Object.assign(settings, values);
++    const restore = () => setSettings(saved);
++    let out;
++    try { out = fn(); } catch (e) { restore(); throw e; }
++    if (out && typeof out.then === 'function') return out.finally(restore);
++    restore();
++    return out;
++}
++
++const { setBenchAgent } = await import('../src/bench/bench_log.js');
++setBenchAgent('wait_test');
++const origError = console.error;
++console.error = () => {};
++const mcdata = await import('../src/utils/mcdata.js');
++const offlineBot = mcdata.initBot('wait_test_data');
++offlineBot.on('error', () => {});
++offlineBot.emit('login'); // game data for the modes' block names
++console.error = origError;
++const cmd = await import('../src/agent/commands/index.js');
++const routing = await import('../src/agent/ext/chat_routing.js');
++const wait = await import('../src/agent/ext/message_wait.js');
++const status = await import('../src/agent/ext/status_view.js');
++const view = await import('../src/agent/ext/agent_view.js');
++const { DEFAULT_CORE_COMMANDS, INDEX_HEADER } = await import('../src/agent/commands/docs_layout.js');
++const { ActionManager } = await import('../src/agent/action_manager.js');
++const { initModes } = await import('../src/agent/modes.js');
++const { Agent } = await import('../src/agent/agent.js');
++const convoManager = (await import('../src/agent/conversation.js')).default;
++
++test.after(() => { try { offlineBot.end(); } catch { /* ignore */ } });
++
++const sleep = (ms) => new Promise(r => setTimeout(r, ms));
++async function until(check, ms = 5000) {
++    const end = Date.now() + ms;
++    while (!check()) {
++        if (Date.now() > end) throw new Error('condition not met in time');
++        await sleep(10);
++    }
++}
++const benchEvents = (name) => {
++    const f = path.join(LOG_DIR, 'wait_test.jsonl');
++    if (!fs.existsSync(f)) return [];
++    return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(r => r.event === name);
++};
++const quiet = (fn) => async (t) => {
++    const saved = [console.log, console.warn];
++    console.log = () => {}; console.warn = () => {};
++    try { return await fn(t); } finally { [console.log, console.warn] = saved; }
++};
++
++convoManager.updateAgents([{ name: 'Emily', in_game: true }, { name: 'Kenji', in_game: true }]);
++wait.WAIT_TIMING.pollMs = 20;
++
++// An Agent with the real queue, routing, ActionManager and command code; stand-ins for the bot, history and model.
++function waitAgent({ replies = [], modes = null } = {}) {
++    const agent = Object.create(Agent.prototype);
++    const turns = [];
++    const bot = new EventEmitter();
++    Object.assign(bot, {
++        username: 'Emily', output: '', interrupt_code: false, chatted: [],
++        chat: (m) => bot.chatted.push(m), whisper: () => {},
++        stopDigging() {}, clearControlStates() {}, collectBlock: { cancelTask() {} }, pvp: { stop() {} },
++        pathfinder: { stop() {}, setGoal() {}, setMovements() {}, goto: async () => { throw new Error('no path (test)'); } },
++    });
++    const paused = [];
++    if (!modes) bot.modes = { flushBehaviorLog: () => '', pause: (name) => paused.push(name) };
++    Object.assign(agent, {
++        name: 'Emily', shut_up: false, last_sender: null, blocked_actions: [], bot,
++        checkTaskDone: async () => {},
++        history: { turns, add: async (name, content) => { turns.push({ name, content }); }, save: () => {}, getHistory: () => turns.slice() },
++        prompter: { promptConvo: async () => replies.shift() ?? '', getInitModes: () => modes },
++        self_prompter: { shouldInterrupt: () => false, isActive: () => false, handleUserPromptedCmd: () => {}, stopLoop() {} },
++        _peerMessages: [],
++        routeResponse() {}, openChat() {}, cleanKill() {},
++        handleMessageCalls: [],
++        clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
++        requestInterrupt() { bot.interrupt_code = true; },
++        isIdle: () => !agent.actions.executing,
++    });
++    agent.actions = new ActionManager(agent);
++    if (modes) {
++        initModes(agent);
++        const pause = bot.modes.pause.bind(bot.modes);
++        bot.modes.pause = (name) => { paused.push(name); return pause(name); };
++    }
++    // chat_routing 'queue': chat and whispers go to the queue (agent.js _routeChatToQueue, the real code)
++    Agent.prototype._routeChatToQueue.call(agent, [], () => {});
++    return { agent, bot, turns, paused };
++}
++const waitCommand = () => cmd.getCommand('!waitForMessage');
++
++// ------------------------------------------------------------------------------------------------ delivery
++
++test('delivery: the prompt says new messages arrive at the start of every turn; the line is static and neutral', () => {
++    const tpl = view.neutralConversingTemplate();
++    const line = 'New messages from other players (public chat and messages sent to you) are delivered automatically at the start of every turn, under "Messages since your last turn:".';
++    assert.ok(tpl.includes('\n' + line + '\n$COMMAND_DOCS\n'), tpl);
++    assert.equal(routing.QUEUE_HEADER, 'Messages since your last turn:', 'the header the line names');
++    assert.deepEqual(view.forbiddenViewWords(line), []);
++    // static: before $COMMAND_DOCS, so it is in the cached system text (prompt_layout state_after_history)
++    assert.ok(tpl.indexOf(line) < tpl.indexOf('$COMMAND_DOCS') && tpl.indexOf('$COMMAND_DOCS') < tpl.indexOf('$STATUS'));
++    // with chat_ingame true (the "Other players see only ..." line is left out) the delivery line stays
++    withSettings({ chat_ingame: true }, () => assert.ok(view.neutralConversingTemplate().includes(line)));
++});
++
++test('delivery: up to 30 messages, each whole; the "not shown" line names !readMessageLog neutrally', () => {
++    const opts = routing.queueBlockOptions();
++    assert.deepEqual(opts, { shown: 30, lineChars: 256, view: true });
++    const msgs = Array.from({ length: 33 }, (_, i) => ({ channel: i % 2 ? 'whisper' : 'chat', username: 'Kenji', message: `m${i} ` + 'z'.repeat(240) }));
++    const lines = routing.formatQueuedMessages(msgs, opts).split('\n');
++    assert.equal(lines.length, 32);
++    assert.equal(lines[1], `[whisper] Kenji: m3 ${'z'.repeat(240)}`, 'whole: no "..." at 160');
++    assert.equal(lines[31], '(3 earlier messages not shown; !readMessageLog lists them.)');
++    assert.equal(routing.formatQueuedMessages(msgs.slice(0, 31), { ...opts, logPointer: false }).split('\n').pop(), '(1 earlier message not shown.)');
++    assert.equal(routing.formatQueuedMessages(msgs.slice(0, 30), opts).split('\n').length, 31, 'all 30 shown, no line');
++    assert.equal(routing.formatQueuedMessages(msgs.slice(0, 2), { ...opts, dropped: 4 }).split('\n').pop(), '(4 earlier messages not shown; !readMessageLog lists them.)');
++    // longer than a chat line (only text from the MindServer path can be): cut at 256
++    assert.equal(routing.formatQueuedMessages([{ channel: 'whisper', username: 'Kenji', message: 'q'.repeat(300) }], opts),
++        `Messages since your last turn:\n[whisper] Kenji: ${'q'.repeat(256)}...`);
++    for (const l of lines) assert.deepEqual(view.forbiddenViewWords(l), [], l);
++});
++
++// ------------------------------------------------------------------------------------------------ the command
++
++test('!waitForMessage: an action in block A of the docs, mechanics-only text, seconds 1-180', () => {
++    assert.ok(cmd.commandExists('!waitForMessage'));
++    assert.equal(cmd.isAction('!waitForMessage'), true);
++    assert.ok(DEFAULT_CORE_COMMANDS.includes('!waitForMessage'));
++    const c = waitCommand();
++    assert.equal(c.description, 'Do nothing until a message from another player arrives (public chat or sent to you) or seconds pass; the messages are shown with the result.');
++    assert.deepEqual(c.params.seconds.domain, [1, 180, '[]']);
++    const docs = cmd.getCommandDocs({ prompter: { profile: {} }, blocked_actions: [] });
++    const lineText = '!waitForMessage(seconds): Do nothing until a message from another player arrives (public chat or sent to you) or seconds pass; the messages are shown with the result. seconds: 1-180.';
++    assert.ok(docs.includes('\n' + lineText + '\n'), 'its full line');
++    assert.ok(docs.indexOf(lineText) < docs.indexOf(INDEX_HEADER), 'in block A, before the index');
++    assert.deepEqual(view.forbiddenViewWords(lineText), []);
++    // a value out of the domain is refused by the parser, like any command's
++    assert.match(cmd.parseCommandMessage('!waitForMessage(600)'), /must be an element of \[1, 180\]/);
++    assert.ok(!view.forbiddenViewWords(c.description).length);
++});
++
++test('!waitForMessage: a public message from another player ends it early; the result entry carries the messages', quiet(async () => {
++    const { agent, bot } = waitAgent();
++    const t0 = Date.now();
++    const p = waitCommand().perform(agent, 60);
++    await until(() => agent.actions.executing);
++    assert.equal(agent.actions.currentActionLabel, 'action:waitForMessage');
++    await sleep(100);
++    assert.equal(agent.actions.executing, true, 'still waiting');
++    bot.emit('chat', 'Kenji', 'hi Emily, wood is at the river');
++    const res = await p;
++    assert.ok(Date.now() - t0 < 2000, 'ended early');
++    assert.equal(res, 'Action output:\nMessage received after 0 s.\n');
++    assert.equal(agent._commandResultEntry(res),
++        'Result: Action output:\nMessage received after 0 s.\n\nMessages since your last turn:\n[chat] Kenji: hi Emily, wood is at the river');
++    const rec = benchEvents('message_wait').at(-1);
++    assert.equal(rec.outcome, 'message');
++    assert.equal(rec.routing, 'queue');
++    assert.equal(rec.seconds, 60);
++    assert.equal(rec.queued, 1);
++    const end = benchEvents('action_end').at(-1);
++    assert.deepEqual([end.label, end.interrupted, end.timedout], ['action:waitForMessage', false, false]);
++    assert.ok(benchEvents('action_start').some(r => r.label === 'action:waitForMessage'));
++}));
++
++test('!waitForMessage: a whisper and a MindServer message end it too; a message queued before it started ends it at once', quiet(async () => {
++    const { agent, bot } = waitAgent();
++    let p = waitCommand().perform(agent, 60);
++    await until(() => agent.actions.executing);
++    bot.emit('whisper', 'Steve', 'come here'); // a player (not an agent)
++    assert.equal(await p, 'Action output:\nMessage received after 0 s.\n');
++    assert.equal(agent._flushPeerMessages(), 'Messages since your last turn:\n[whisper] Steve: come here');
++    p = waitCommand().perform(agent, 60);
++    await until(() => agent.actions.executing);
++    agent.receiveDirectMessage('Kenji', 'over the MindServer path');
++    assert.equal(await p, 'Action output:\nMessage received after 0 s.\n');
++    assert.equal(agent._flushPeerMessages(), 'Messages since your last turn:\n[whisper] Kenji: over the MindServer path');
++    // arrived while the reply was generated: still unseen, so the wait ends at once
++    bot.emit('chat', 'Kenji', 'already here');
++    const t0 = Date.now();
++    assert.equal(await waitCommand().perform(agent, 60), 'Action output:\nMessage received after 0 s.\n');
++    assert.ok(Date.now() - t0 < 500);
++    assert.equal(benchEvents('message_wait').at(-1).queued_at_start, 1);
++    agent._flushPeerMessages();
++    // its own messages and empty ones do not end it
++    p = waitCommand().perform(agent, 1);
++    await until(() => agent.actions.executing);
++    bot.emit('chat', 'Emily', 'my own line');
++    assert.equal(await p, 'Action output:\nNo message in 1 s.\n');
++}));
++
++test('!waitForMessage: no message: ends after the seconds ("No message in N s.")', quiet(async () => {
++    const { agent } = waitAgent();
++    const t0 = Date.now();
++    assert.equal(await waitCommand().perform(agent, 1), 'Action output:\nNo message in 1 s.\n');
++    const took = Date.now() - t0;
++    assert.ok(took >= 950 && took < 2000, `${took} ms`);
++    const rec = benchEvents('message_wait').at(-1);
++    assert.deepEqual([rec.outcome, rec.seconds, rec.queued], ['timeout', 1, 0]);
++    assert.ok(rec.waited_s >= 0.95);
++    // the watchdog limit is the wait plus 60 s (its own minutes), whatever action_timeout_s is
++    const { actionWatchdogLimitS } = await import('../src/agent/ext/action_watchdog.js');
++    assert.equal(actionWatchdogLimitS('action:waitForMessage', [180], 240 / 60, null, { extended_commands: true, action_timeout_s: 60 }), 240);
++    // the text
++    assert.equal(wait.waitResultText('timeout', { seconds: 45 }), 'No message in 45 s.');
++    assert.equal(wait.waitResultText('message', { waitedS: 7 }), 'Message received after 7 s.');
++}));
++
++test('!waitForMessage: another command or !stop interrupts it like any action', quiet(async () => {
++    const { agent, bot } = waitAgent();
++    const p = waitCommand().perform(agent, 60);
++    await until(() => agent.actions.executing);
++    const other = agent.actions.runAction('action:collectBlocks', async () => { bot.output += 'Collected 1 oak_log.\n'; });
++    assert.match(await p, /^!waitForMessage was interrupted by !collectBlocks after 0 s\.$/);
++    assert.equal((await other).message, 'Action output:\nCollected 1 oak_log.\n');
++    assert.equal(benchEvents('message_wait').at(-1).outcome, 'interrupted');
++    const p2 = waitCommand().perform(agent, 60);
++    await until(() => agent.actions.executing);
++    agent.requestInterrupt(); // what !stop does
++    assert.equal(await p2, '!waitForMessage was interrupted after 0 s.');
++}));
++
++test('!waitForMessage: modes keep working: only unstuck is paused; a mode (hazard escape in lava) interrupts the wait', quiet(async () => {
++    const MODES = { self_preservation: true, unstuck: true, cowardice: true, self_defense: true, hunting: false,
++        item_collecting: false, torch_placing: false, elbow_room: false, idle_staring: false, cheat: false };
++    const { agent, bot, paused } = waitAgent({ modes: MODES });
++    let feet = 'stone';
++    Object.assign(bot, {
++        registry: minecraftData('1.21.11'), version: '1.21.11', game: { minY: -64, gameMode: 'survival' },
++        entity: { position: new Vec3(0.5, 64, 0.5), effects: {}, height: 1.8 }, entities: {}, health: 20, food: 20,
++        lastDamageTime: 0, lastDamageTaken: 0, targetDigBlock: null, digTime: () => 0,
++        inventory: { items: () => [], slots: [], findInventoryItem: () => null },
++        blockAt: (p) => ({ name: p.y < 64.5 ? feet : 'air', position: p, boundingBox: 'block' }),
++        findBlocks: () => [], nearestEntity: () => null, setControlState() {},
++    });
++    mock.timers.enable({ apis: ['Date'], now: 5_000_000 });
++    try {
++        const p = waitCommand().perform(agent, 120);
++        await until(() => agent.actions.executing);
++        assert.deepEqual(paused, ['unstuck'], 'only unstuck (it would move the player after 20 s standing still)');
++        // 30 s standing still: unstuck does nothing; the other modes run their checks (nothing to do)
++        for (let i = 0; i < 3; i++) { mock.timers.tick(10000); await bot.modes.update(); }
++        await sleep(50);
++        assert.equal(agent.actions.currentActionLabel, 'action:waitForMessage', 'still waiting after 30 s');
++        // lava at the feet: self_preservation (auto_escape_hazards) interrupts the wait, as any command
++        feet = 'lava';
++        await bot.modes.update();
++        const res = await p;
++        assert.match(res, /^!waitForMessage was interrupted by mode auto_escape_hazards after \d+ s\./);
++        assert.equal(benchEvents('message_wait').at(-1).outcome, 'interrupted');
++        assert.ok(benchEvents('mode_activation').some(r => r.mode === 'self_preservation' && r.interrupted_action === 'action:waitForMessage'));
++        feet = 'stone';
++        await until(() => !agent.actions.executing);
++    } finally {
++        mock.timers.reset();
++    }
++}));
++
++test("!waitForMessage with chat_routing 'stock' (no queue): chat events end it and the result lists them", quiet(async () => {
++    await withSettings({ chat_routing: 'stock' }, async () => {
++        const { agent, bot } = waitAgent();
++        const p = waitCommand().perform(agent, 60);
++        await until(() => agent.actions.executing);
++        bot.emit('chat', 'Emily', 'own');
++        bot.emit('whisper', 'Kenji', 'psst\nover here');
++        assert.equal(await p, 'Action output:\nMessage received after 0 s.\n[whisper] Kenji: psst over here\n');
++        assert.equal(benchEvents('message_wait').at(-1).routing, 'stock');
++    });
++}));
++
++test('end to end: the model waits, another player writes, the next request shows the result and the message', quiet(async () => {
++    const { agent, bot, turns } = waitAgent({ replies: ['!waitForMessage(90)', ''] });
++    const run = agent.handleMessage('system', view.TURN_PROMPT, -1);
++    await until(() => agent.actions.currentActionLabel === 'action:waitForMessage');
++    await sleep(60);
++    bot.emit('whisper', 'Kenji', 'I have the iron, meet at 10 64 -3');
++    await run;
++    assert.deepEqual(turns.map(t => [t.name, t.content]), [
++        ['system', view.TURN_PROMPT],
++        ['Emily', '!waitForMessage(90)'],
++        ['system', 'Result: Action output:\nMessage received after 0 s.\n\nMessages since your last turn:\n[whisper] Kenji: I have the iron, meet at 10 64 -3'],
++        ['Emily', ''],
++    ].filter(t => t[1] !== ''));
++    const dec = benchEvents('decision').filter(r => r.command === '!waitForMessage');
++    assert.ok(dec.length >= 1 && dec.at(-1).is_action === true);
++    assert.ok(benchEvents('command_result').some(r => r.command === '!waitForMessage' && /Message received/.test(r.result)));
++}));
++
++// ------------------------------------------------------------------------------------------------ the status
++
++test('status: every fact of !stats, !entities, !nearbyBlocks and !inventory, plain headings, one blank line, notes last', () => {
++    const out = status.statusScreen({
++        stats: '\nSTATS\n- Position: x: 1.50, y: 70.00, z: -2.50\n- Gamemode: survival\n- Health: 7 / 20\n- Hunger: 12 / 20\n' +
++            '- Biome: forest\n- Weather: Rain\n- Time: Night (tick 13000 of 24000)\n- Current Action: action:travelTo\n\n',
++        entities: '\nNEARBY_ENTITIES\n- Player: Kenji\n- entities: 2 villager(s) - Adults: (5:farmer), (6:none)\n- entities: 1 zombie(s)\n',
++        blocks: '\nNEARBY_BLOCKS: oak_log, water (source), grass_block\n- Block Below: grass_block\n- Block at Legs: air\n- Block at Head: air\n- First Solid Block Above Head: oak_leaves (3 blocks up)\n',
++        inventory: '\nINVENTORY\n- oak_log: 4\n- bread: 2\n(Gamemode: creative. Placing or using items does not reduce their count.)\nWEARING: \nHead: iron_helmet\nFeet: leather_boots\n',
++        memory: 'Base at 10 64 -3.\nKenji trades iron.',
++    });
++    assert.equal(out, 'Status (updated every turn):\nPosition: x: 1.50, y: 70.00, z: -2.50\nGamemode: survival\nHealth: 7 / 20\nHunger: 12 / 20\n' +
++        'Biome: forest\nWeather: Rain\nTime: Night (tick 13000 of 24000)\nCurrent Action: action:travelTo\n\n' +
++        'Nearby players and entities:\n- Player: Kenji\n- 2 villager(s) - Adults: (5:farmer), (6:none)\n- 1 zombie(s)\n\n' +
++        'Nearby blocks: oak_log, water (source), grass_block\nBlock Below: grass_block\nBlock at Legs: air\nBlock at Head: air\nFirst Solid Block Above Head: oak_leaves (3 blocks up)\n\n' +
++        'Inventory:\n- oak_log: 4\n- bread: 2\n(Gamemode: creative. Placing or using items does not reduce their count.)\nWearing:\nHead: iron_helmet\nFeet: leather_boots\n\n' +
++        'Your notes from earlier turns:\nBase at 10 64 -3.\nKenji trades iron.\n');
++    // empty sections
++    const empty = status.statusScreen({ stats: '\nSTATS\n- Health: 20 / 20\n', entities: '\nNEARBY_ENTITIES: none\n', blocks: '\nNEARBY_BLOCKS: none\n',
++        inventory: '\nINVENTORY: Nothing\nWEARING: Nothing\n', memory: '' });
++    assert.equal(empty, 'Status (updated every turn):\nHealth: 20 / 20\n\nNearby players and entities: none\n\nNearby blocks: none\n\n' +
++        'Inventory: nothing\nWearing: nothing\n\nYour notes from earlier turns: (none)\n');
++    assert.deepEqual(view.forbiddenViewWords(out + empty), []);
++    // every value of the input is still there
++    for (const fact of ['1.50', '70.00', '-2.50', '7 / 20', '12 / 20', 'forest', 'Rain', 'tick 13000', 'action:travelTo', 'Kenji', '(5:farmer)',
++        '1 zombie(s)', 'water (source)', 'oak_leaves (3 blocks up)', 'bread: 2', 'creative', 'iron_helmet', 'leather_boots', 'Kenji trades iron.'])
++        assert.ok(out.includes(fact), fact);
++});
++
++test('status: in the request it is the per-call part after the history; the cached system text has no state in it', quiet(async () => {
++    const { Prompter } = await import('../src/models/prompter.js');
++    const { markPerCallSection, cutRenderedPrompt, PER_CALL_PLACEHOLDERS } = await import('../src/models/ext/prompt_layout.js');
++    assert.ok(PER_CALL_PLACEHOLDERS.includes('$STATUS'));
++    const tpl = view.neutralConversingTemplate();
++    const marked = markPerCallSection(tpl);
++    const START = '\u0000prompt_layout:per_call_start\u0000';
++    assert.ok(marked && marked.indexOf(START) + START.length === marked.indexOf('$STATUS'), 'the cut is at $STATUS');
++    const fake = Object.create(Prompter.prototype);
++    const agent = { name: 'Emily', history: { memory: 'Wood near spawn.' }, blocked_actions: [], prompter: { profile: {} },
++        self_prompter: { isStopped: () => false } };
++    Object.assign(fake, { agent, profile: {}, convo_examples: null, skill_libary: { getRelevantSkillDocs: async () => '' } });
++    const NO_EXAMPLES = { mode: 'none', createExampleMessage: async () => '' }; // conversation_examples 'none' (the study's)
++    const stubs = { '!stats': '\nSTATS\n- Health: 20 / 20\n\n', '!entities': '\nNEARBY_ENTITIES: none\n', '!nearbyBlocks': '\nNEARBY_BLOCKS: none\n',
++        '!inventory': '\nINVENTORY: Nothing\nWEARING: Nothing\n' };
++    const saved = {};
++    for (const [n, text] of Object.entries(stubs)) { saved[n] = cmd.getCommand(n).perform; cmd.getCommand(n).perform = async () => text; }
++    try {
++        const split = cutRenderedPrompt(await fake.replaceStrings(marked, [], NO_EXAMPLES));
++        assert.ok(split.staticText.endsWith('*\n'), 'the static text ends with the command docs');
++        assert.ok(!/Status \(updated|Health: 20|notes from/.test(split.staticText));
++        assert.ok(split.staticText.includes('are delivered automatically at the start of every turn'));
++        assert.equal(split.perCallText, 'Status (updated every turn):\nHealth: 20 / 20\n\nNearby players and entities: none\n\nNearby blocks: none\n\n' +
++            'Inventory: nothing\nWearing: nothing\n\nYour notes from earlier turns: Wood near spawn.');
++        // notes with a "$WORD" in them are not read as a placeholder
++        agent.history.memory = 'Price is $STATS today.';
++        const again = cutRenderedPrompt(await fake.replaceStrings(marked, [], NO_EXAMPLES));
++        assert.ok(again.perCallText.endsWith('Your notes from earlier turns: Price is $STATS today.'));
++    } finally {
++        for (const [n, f] of Object.entries(saved)) cmd.getCommand(n).perform = f;
++    }
++}));
++
++test('status: the air, like the HUD: "Air: N/20" after hunger only while below full or the head is in water; the bot\'s own air', async () => {
++    const STATS = '\nSTATS\n- Position: x: 0.50, y: 60.00, z: 0.50\n- Health: 20 / 20\n- Hunger: 20 / 20\n- Biome: river\n';
++    const bot = (head, extra = {}) => ({ entity: { position: new Vec3(0.5, 60, 0.5), height: 1.8 },
++        blockAt: (p) => ({ name: p.y >= 61 ? head : 'water', position: p }), ...extra });
++    // air full, head out of water: no line
++    assert.equal(status.airLine(bot('air', { oxygenLevel: 20 })), null);
++    // unknown air (no packet for the bot yet = never changed from full), head out: no line
++    assert.equal(status.airLine(bot('air', { _airTrackingInstalled: true })), null);
++    // head in water at full air: shown (the bubbles are on screen)
++    assert.equal(status.airLine(bot('water', { _airTrackingInstalled: true })), 'Air: 20/20');
++    // the bot's own tracked air (ext/water_safety.js oxygenOf), not mineflayer's bot.oxygenLevel (other entities' air)
++    assert.equal(status.airLine(bot('water', { _airTrackingInstalled: true, airSupplyOwn: 105, oxygenLevel: 20 })), 'Air: 7/20');
++    // still refilling after surfacing: shown until full
++    assert.equal(status.airLine(bot('air', { _airTrackingInstalled: true, airSupplyOwn: 240 })), 'Air: 16/20');
++    // drowning (below 0) reads 0
++    assert.equal(status.airLine(bot('water', { _airTrackingInstalled: true, airSupplyOwn: -15 })), 'Air: 0/20');
++    // in the status: right after the hunger line, in the per-call part only
++    const out = status.statusScreen({ stats: STATS, air: 'Air: 7/20' });
++    assert.ok(out.startsWith('Status (updated every turn):\nPosition: x: 0.50, y: 60.00, z: 0.50\nHealth: 20 / 20\nHunger: 20 / 20\nAir: 7/20\nBiome: river\n'), out);
++    assert.ok(!status.statusScreen({ stats: STATS }).includes('Air:'));
++    // statusText reads it from the agent's bot
++    const agent = { bot: bot('water', { _airTrackingInstalled: true, airSupplyOwn: 60 }), history: { memory: '' } };
++    const stub = (n) => ({ perform: async () => (n === '!stats' ? STATS : '') });
++    assert.ok((await status.statusText(agent, stub)).includes('\nHunger: 20 / 20\nAir: 4/20\n'));
++    assert.deepEqual(view.forbiddenViewWords('Air: 4/20'), []);
++});
+diff --git a/tests/ext_message_wait_flag_off.test.js b/tests/ext_message_wait_flag_off.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..792ed699d58f8bcf40020108e5704caa626c48fc
+--- /dev/null
++++ b/tests/ext_message_wait_flag_off.test.js
+@@ -0,0 +1,49 @@
++// Messages and waiting (DECISIONS.md "Done 2026-11-29: messages and waiting"), extended_commands off: nothing changes.
++// No !waitForMessage, the queued-message block keeps 8 messages at 160 characters and its old "not shown" line, and the
++// status screen is never used (no template without the flag has $STATUS). Flag-on tests: tests/ext_message_wait.test.js.
++// Run: node --test tests/ext_message_wait_flag_off.test.js
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'fs';
++import os from 'os';
++import path from 'path';
++
++const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-message-wait-off-'));
++process.chdir(TMP);
++delete process.env.BENCH_LOG_DIR;
++
++const rootSettings = (await import('../settings.js')).default;
++const { setSettings } = await import('../src/agent/settings.js');
++setSettings({ ...rootSettings, minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline', extended_commands: false });
++const cmd = await import('../src/agent/commands/index.js');
++const routing = await import('../src/agent/ext/chat_routing.js');
++
++test('flag off: no !waitForMessage; it is not in the docs', () => {
++    assert.equal(cmd.commandExists('!waitForMessage'), false);
++    assert.equal(cmd.getCommand('!waitForMessage'), undefined);
++    assert.ok(!cmd.getCommandDocs({ prompter: { profile: {} }, blocked_actions: [] }).includes('waitForMessage'));
++});
++
++test('flag off: the queued-message block is as before (8 messages, 160 characters, the old "not shown" line)', () => {
++    assert.deepEqual(routing.queueBlockOptions(), {});
++    assert.deepEqual(routing.queueBlockOptions({ chat_routing: 'queue' }), {});
++    const msgs = Array.from({ length: 20 }, (_, i) => ({ channel: 'chat', username: 'Steve', message: `m${i} ` + 'x'.repeat(200) }));
++    const lines = routing.formatQueuedMessages(msgs, routing.queueBlockOptions()).split('\n');
++    assert.equal(lines.length, 10);
++    assert.equal(lines[1], `[chat] Steve: m12 ${'x'.repeat(156)}...`);
++    assert.equal(lines[9], '(12 earlier messages not shown; use !readMessageLog for all.)');
++    assert.equal(routing.formatQueuedMessages(msgs, { logPointer: false }).split('\n').pop(), '(12 earlier messages not shown.)');
++});
++
++test('flag off: no conversing template of the profiles has $STATUS', () => {
++    const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'profiles');
++    const files = [];
++    (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
++        const p = path.join(d, e.name);
++        if (e.isDirectory()) walk(p); else if (e.name.endsWith('.json')) files.push(p);
++    } })(decodeURIComponent(dir));
++    for (const f of files) {
++        if (f.endsWith(path.join('extended', 'neutral_view.json'))) continue; // the view's own template (flag on only)
++        assert.ok(!fs.readFileSync(f, 'utf8').includes('$STATUS'), f);
++    }
 +});
 diff --git a/tests/ext_os_sandbox.test.js b/tests/ext_os_sandbox.test.js
 new file mode 100644
@@ -39461,10 +40356,10 @@ index 0000000000000000000000000000000000000000..9f11c489c2900db18a1164571cef8c7c
 +});
 diff --git a/tests/ext_water_safety.test.js b/tests/ext_water_safety.test.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..c96ced660ee79f8fec350978d78047d4d52d5e41
+index 0000000000000000000000000000000000000000..5148c7e3f0321290dd2e04ecf7a31dc08fd82cb1
 --- /dev/null
 +++ b/tests/ext_water_safety.test.js
-@@ -0,0 +1,440 @@
+@@ -0,0 +1,638 @@
 +// Air reflex (src/agent/ext/water_safety.js, self_preservation in src/agent/modes.js; DECISIONS.md "Done 2026-11-29:
 +// drowning"). The first real test world had 4 drownings under river ice: the old water rule only held jump with no
 +// pathfinder goal and never looked at the air supply. Covered here:
@@ -39903,6 +40798,204 @@ index 0000000000000000000000000000000000000000..c96ced660ee79f8fec350978d78047d4
 +        assert.equal(r.outcome, 'surfaced');
 +        assert.equal(r.dug, null);
 +        assert.deepEqual(r.target, [15, 62, 0]);
++    } finally { bot.end(); }
++});
++
++// ---------------------------------------------------------------------------------------------------------
++// follow-up (DECISIONS.md "Done 2026-11-29: drowning follow-up"): the 3 drownings of the capacity ramp
++// ---------------------------------------------------------------------------------------------------------
++// A bot with a 0.6-wide body (no part of it may enter a solid block), the air in ticks as the server sends it (-1 a
++// tick with the eyes in water; at -20 the server deals 2 HP and sets it to 0; +4 a tick out of water), an optional
++// water current (the client's prismarine-physics current carried Rahul off the opening), and an optional `stale`
++// world the bot sees (blockAt) while the movement uses the real one (a wall the search does not know about).
++function bodyBot(world, pos, { air = 180, health = 20, current = [0, 0], digTime = 20000, view = null, airPerTick = 1 } = {}) {
++    const W = 0.299;
++    const handlers = {};
++    const bot = {
++        version: '1.21.11', output: '', interrupt_code: false, username: 'swimmer', health,
++        _airTrackingInstalled: true, airSupplyOwn: air,
++        entity: { position: new Vec3(...pos), eyeHeight: 1.62, yaw: 0, onGround: false, effects: {} },
++        inventory: { items: () => [], slots: [], findInventoryItem: () => null },
++        controls: {}, dug: [], ticks: 0, drowningHits: 0,
++        blockAt: (p) => (view ?? world).at(p),
++        setControlState(k, v) { this.controls[k] = v; },
++        clearControlStates() { this.controls = {}; },
++        look: async (yaw) => { bot.entity.yaw = yaw; },
++        lookAt: async () => {},
++        pathfinder: { goal: null, setGoal(g) { this.goal = g; }, stop() {}, setMovements() {} },
++        pvp: { stop() {} }, collectBlock: { cancelTask() {} },
++        stopDigging() {}, emit() {},
++        on(ev, fn) { handlers[ev] = fn; }, removeListener(ev) { delete handlers[ev]; },
++        canDigBlock: () => true, digTime: () => digTime,
++        dig: async (b) => { bot.dug.push(b.name); world.set(b.position.x, b.position.y, b.position.z, 'water'); view?.set?.(b.position.x, b.position.y, b.position.z, 'water'); },
++        nearestEntity: () => null, entities: {},
++    };
++    const solid = (x, y, z) => world.at(new Vec3(x, y, z)).boundingBox !== 'empty';
++    const fits = (x, y, z) => {
++        for (const dx of [-W, W]) for (const dz of [-W, W]) for (const dy of [0, 0.9, 1.79]) if (solid(x + dx, y + dy, z + dz)) return false;
++        return true;
++    };
++    const move = (dx, dy, dz) => {
++        const p = bot.entity.position;
++        if (dy && fits(p.x, p.y + dy, p.z)) p.y += dy;
++        if (dx && fits(p.x + dx, p.y, p.z)) p.x += dx;
++        if (dz && fits(p.x, p.y, p.z + dz)) p.z += dz;
++    };
++    bot.timer = setInterval(() => {
++        bot.ticks++;
++        const p = bot.entity.position;
++        const inWater = ws.isWaterLike(world.at(p)) || ws.isWaterLike(world.at(p.offset(0, 1, 0)));
++        if (bot.controls.jump && inWater) { if (fits(p.x, p.y + 0.1, p.z)) p.y += 0.1; else move(0, 0.02, 0); }
++        else move(0, -0.05, 0);
++        if (bot.controls.forward) move(-Math.sin(bot.entity.yaw) * 0.1, 0, -Math.cos(bot.entity.yaw) * 0.1);
++        if (inWater) move(current[0], 0, current[1]);
++        const eye = world.at(p.offset(0, 1.62, 0));
++        if (ws.isWaterLike(eye) || eye.boundingBox !== 'empty') {
++            if (bot.ticks % airPerTick === 0) {
++                bot.airSupplyOwn -= 1;
++                if (bot.airSupplyOwn <= -20) {
++                    bot.airSupplyOwn = 0; bot.drowningHits++; bot.health -= 2;
++                    if (bot.health <= 0) handlers.death?.();
++                }
++            }
++        } else bot.airSupplyOwn = Math.min(300, bot.airSupplyOwn + 4);
++    }, 10);
++    bot.end = () => clearInterval(bot.timer);
++    return bot;
++}
++
++test('airTicksOf / airRose: the drowning reset (-20 -> 0 with 2 HP) is not a rise; breathing is', () => {
++    assert.equal(ws.airTicksOf({ _airTrackingInstalled: true, airSupplyOwn: -7 }), -7);
++    assert.equal(ws.airTicksOf({ oxygenLevel: 10 }), 150, 'a double without tracking: oxygenLevel * 15');
++    assert.equal(ws.airTicksOf({}), null);
++    assert.equal(ws.airRose(-19, 0), false, 'the reset');
++    assert.equal(ws.airRose(-1, 0), false, 'a step to exactly 0 from below');
++    assert.equal(ws.airRose(-10, -6), true, 'breathing while below 0');
++    assert.equal(ws.airRose(-2, 2), true, 'breathing through 0');
++    assert.equal(ws.airRose(0, 4), true);
++    assert.equal(ws.airRose(150, 154), true);
++    assert.equal(ws.airRose(150, 149), false);
++    assert.equal(ws.airRose(null, 4), false);
++    assert.equal(ws.airRose(4, null), false);
++});
++
++test('swimStep: centres across the move before crossing, centres before rising, keeps under a ceiling', () => {
++    const near = (a, b) => Math.abs(a - b) < 1e-9;
++    // in cell (0,60,0), 0.2 off the centre across a +x move (flush with the walls of a 1-wide way): back to the centre
++    // across the move only (straight away from the face it touches: the server refuses a move along a touched face)
++    let s = ws.swimStep(new Vec3(0.43, 60.05, 0.7), { x: 1, y: 60, z: 0 });
++    assert.ok(s.forward);
++    assert.ok(near(s.yaw, 0), `straight -z, no x part (yaw ${s.yaw})`);
++    assert.ok(near(s.horiz, 0.2));
++    // under an opening: the larger offset first, along its axis only
++    s = ws.swimStep(new Vec3(0.7, 33.2, 0.9), { x: 0, y: 34, z: 0 });
++    assert.ok(near(s.yaw, 0), `straight -z first (yaw ${s.yaw})`);
++    s = ws.swimStep(new Vec3(0.75, 33.2, 0.55), { x: 0, y: 34, z: 0 });
++    assert.ok(near(s.yaw, Math.PI / 2), `then straight -x (yaw ${s.yaw})`);
++    // centred: straight to the next cell
++    s = ws.swimStep(new Vec3(0.5, 60.05, 0.55), { x: 1, y: 60, z: 0 });
++    assert.ok(near(s.yaw, Math.atan2(-1, 0.05)));
++    assert.equal(s.forward, true);
++    // a level step: the feet are held near the floor (jump below it, sink above it, no forward while too high)
++    assert.equal(ws.swimStep(new Vec3(0.5, 60.05, 0.5), { x: 1, y: 60, z: 0 }).jump, true);
++    assert.equal(ws.swimStep(new Vec3(0.5, 60.2, 0.5), { x: 1, y: 60, z: 0 }).jump, false, 'pressed to the ceiling: let it sink');
++    s = ws.swimStep(new Vec3(0.5, 60.62, 0.5), { x: 1, y: 60, z: 0 });
++    assert.equal(s.forward, false, 'top above the next cell\'s ceiling: sink first');
++    assert.equal(s.jump, false);
++    // rising into the cell above: jump, and forward only to centre (a 1x1 opening needs |offset| <= 0.2)
++    s = ws.swimStep(new Vec3(0.5, 33.2, 0.95), { x: 0, y: 34, z: 0 });
++    assert.equal(s.jump, true);
++    assert.equal(s.forward, true, '0.45 off the opening: centre first');
++    s = ws.swimStep(new Vec3(0.52, 33.2, 0.47), { x: 0, y: 34, z: 0 });
++    assert.equal(s.jump, true);
++    assert.equal(s.forward, false, 'centred: just rise');
++    // sinking into the cell below
++    s = ws.swimStep(new Vec3(0.5, 61.3, 0.5), { x: 0, y: 60, z: 0 });
++    assert.equal(s.jump, false);
++});
++
++test('surfaceForAir: drowning in a sealed pocket ends no_air_found, never "surfaced" at 0/20 (the reset is not air)', async () => {
++    // Zofia and Thandiwe: the reflex took the reset for a rise, held jump 5 s and ended 'surfaced' with the air at 0
++    const world = lake();
++    for (let x = -10; x <= 10; x++) for (let z = -10; z <= 10; z++) for (let y = 55; y <= 60; y++) world.set(x, y, z, 'stone');
++    const bot = bodyBot(world, [0.5, 61, 0.5], { air: 5, health: 1000 });
++    try {
++        const r = await ws.surfaceForAir(bot, { ...ws.AIR_REFLEX, noAirMs: 1500 });
++        assert.ok(bot.drowningHits >= 2, `the air was reset during the run (${bot.drowningHits})`);
++        assert.equal(r.outcome, 'no_air_found');
++        assert.equal(r.dug, null, 'digging by hand too slow');
++        assert.ok(r.oxygen_end <= 0);
++        assert.match(bot.output, /no air within 16 blocks/);
++    } finally { bot.end(); }
++});
++
++test('surfaceForAir: ice froze around the head: digs that block first (Zofia)', async () => {
++    const world = lake({ holes: [[4, 0]] });
++    const bot = bodyBot(world, [0.5, 61.3, 0.5], { air: 180, digTime: 3000 }); // the eyes (62.92) in the ice at y 62
++    try {
++        const r = await ws.surfaceForAir(bot);
++        assert.deepEqual(bot.dug, ['ice']);
++        assert.equal(r.dug, 'ice');
++        assert.equal(r.outcome, 'surfaced');
++        assert.ok(bot.airSupplyOwn >= 290, `air ${bot.airSupplyOwn}`);
++        assert.ok(Math.abs(bot.entity.position.x - 0.5) < 0.6, 'stayed where it was');
++    } finally { bot.end(); }
++});
++
++test('surfaceForAir: a 1x1 opening in a cave ceiling with a current away from it: centres, rises, breathes (Rahul)', async () => {
++    // water from y 28 to 34 under a stone ceiling at 35; the only air is a 1x1 shaft at (0, 35..37, 0); the bot starts
++    // 1.5 blocks off it (as Rahul) and a current pushes it along -z (away from the shaft)
++    const blocks = new Map();
++    const name = (x, y, z) => {
++        const k = `${x},${y},${z}`;
++        if (blocks.has(k)) return blocks.get(k);
++        if (Math.abs(x) > 6 || Math.abs(z) > 6 || y < 28) return 'stone';
++        if (y <= 34) return 'water';
++        if (x === 0 && z === 0 && y <= 37) return 'air';
++        return 'stone';
++    };
++    const world = { name, set(x, y, z, n) { blocks.set(`${x},${y},${z}`, n); },
++        at: (p) => block(name(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)), Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) };
++    const bot = bodyBot(world, [1.51, 33.2, -0.51], { air: 180, current: [0, -0.04], airPerTick: 3 }); // slower air: no margin lost to a busy machine
++    try {
++        const r = await ws.surfaceForAir(bot);
++        assert.equal(r.outcome, 'surfaced', JSON.stringify(r));
++        assert.deepEqual(r.target, [0, 34, 0]);
++        assert.ok(bot.entity.position.y > 34, `rose into the shaft (y ${bot.entity.position.y.toFixed(2)})`);
++        assert.ok(bot.airSupplyOwn >= 290, `air ${bot.airSupplyOwn}`);
++        assert.equal(bot.drowningHits, 0);
++    } finally { bot.end(); }
++});
++
++test('surfaceForAir: a cell it cannot get into is avoided after two stalls; another way is taken', async () => {
++    // one hole 3 blocks east; a block the bot does not see (a stale client view) closes the straight way to it
++    const world = lake({ holes: [[3, 0]] });
++    world.set(2, 60, 0, 'glass'); world.set(2, 61, 0, 'glass');
++    const view = lake({ holes: [[3, 0]] });
++    const bot = bodyBot(world, [0.5, 60.05, 0.5], { air: 300, view, airPerTick: 3 });
++    try {
++        const r = await ws.surfaceForAir(bot, { ...ws.AIR_REFLEX, stallMs: 600 });
++        assert.equal(r.outcome, 'surfaced', JSON.stringify(r));
++        assert.ok(r.stalls >= 2, `stalls ${r.stalls}`);
++        assert.ok(r.searches >= 3, 'searched again after the skip');
++        assert.deepEqual(r.target, [3, 62, 0]);
++        assert.equal(r.dug, null);
++        assert.equal(bot.drowningHits, 0);
++    } finally { bot.end(); }
++});
++
++test('surfaceForAir: a death during the reflex ends as "died", not "interrupted"', async () => {
++    const world = lake();
++    for (let x = -10; x <= 10; x++) for (let z = -10; z <= 10; z++) for (let y = 55; y <= 60; y++) world.set(x, y, z, 'stone');
++    const bot = bodyBot(world, [0.5, 61, 0.5], { air: 0, health: 4 });
++    const origOn = bot.on;
++    bot.on = (ev, fn) => origOn.call(bot, ev, ev === 'death' ? () => { fn(); bot.interrupt_code = true; } : fn); // as agent.js stops the action
++    try {
++        const r = await ws.surfaceForAir(bot);
++        assert.equal(r.outcome, 'died');
++        assert.equal(ws.airReflexLine(r), 'Air low (0/20): died before reaching air.');
++        const { forbiddenViewWords } = await import('../src/agent/ext/agent_view.js');
++        assert.deepEqual(forbiddenViewWords(ws.airReflexLine(r)), []);
 +    } finally { bot.end(); }
 +});
 diff --git a/tests/ext_write_code.test.js b/tests/ext_write_code.test.js

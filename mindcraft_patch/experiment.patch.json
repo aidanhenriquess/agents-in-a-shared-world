@@ -7,25 +7,25 @@
  "bench_hooks_sha256": "5dbecf5d3001f072548800fa871619c4867d0da238d549d96791ca57922260e8",
  "base_plus_bench_hooks_tree": "3246d86040a1dd4e002e69f8e56aa592327078e2",
  "mindcraft_branch": "experiment-haiku",
- "mindcraft_head_commit": "1d353c7878c0f7fd972eb89126ca7c2016ee3e97",
- "mindcraft_head_tree": "ff2e74bc45904b08b92fe629a9559b437e20efbf",
- "mindcraft_head_subject": "tests: use a neutral observer name",
+ "mindcraft_head_commit": "5f4b11c324ce5af6cfcb62a4bd0df4f4173adee3",
+ "mindcraft_head_tree": "766f3f1a640ee97d1170bdf95675e81c0ef247cd",
+ "mindcraft_head_subject": "Messages delivered in full each turn, !waitForMessage, natural status screen, air line",
  "patch": "mindcraft_patch/experiment.patch",
- "patch_sha256": "054285b6ad857dfdf83d1869136f0aa8527769264042e1a1b1f2c55c95e58d71",
- "patch_bytes": 2366688,
- "patch_files": 144,
- "patch_new_files": 114,
+ "patch_sha256": "18b86747f3bb139716d9478bddf173df584ebada9faf99a08dc8cb92ecb3c6ee",
+ "patch_bytes": 2436169,
+ "patch_files": 148,
+ "patch_new_files": 118,
  "patch_deleted_files": 0,
  "patch_binary_files": 0,
  "patch_mode_changes": 0,
  "diff_command": "git diff --binary --full-index --no-renames --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --diff-algorithm=myers --ignore-submodules=none <base_plus_bench_hooks_tree> <mindcraft_head_tree>",
  "verified": {
-  "rebuilt_tree": "ff2e74bc45904b08b92fe629a9559b437e20efbf",
+  "rebuilt_tree": "766f3f1a640ee97d1170bdf95675e81c0ef247cd",
   "identical_to_head_tree": true,
   "installer_reverse_check": true
  },
- "worktree_sha256_16": "f2e2e323441759d8",
- "worktree_n_files": 167,
+ "worktree_sha256_16": "d14b58bfd71569fb",
+ "worktree_n_files": 169,
  "privacy_check": {
   "ran": true,
   "passed": true,
@@ -46,5 +46,5 @@
   "blocking_findings": []
  },
  "git_version": "git version 2.49.0",
- "created": "2026-11-29T11:23:03-08:00"
+ "created": "2026-11-29T13:10:41-08:00"
 }
