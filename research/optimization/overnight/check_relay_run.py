@@ -103,7 +103,17 @@ def check_world(world: Path, api_models: dict) -> dict:
     # answered after the agent's last record: in flight when the world stopped (the agent never got to log it)
     in_flight = [r for r in fwd_unmatched if not r.get("client_gone")
                  and r.get("t_wall", 0) > last_t.get(r.get("agent"), float("inf"))]
-    unexplained = [r for r in fwd_unmatched if not r.get("client_gone") and r not in in_flight]
+    rest = [r for r in fwd_unmatched if not r.get("client_gone") and r not in in_flight]
+    # calls the agent itself aborted (a newer message replaced the turn): its llm_call has aborted=true and no
+    # request_id, while the upstream call still finished and was billed. Matched per agent by count.
+    aborted_left = Counter(c.get("agent") for c in calls if c.get("aborted") and not c.get("request_id"))
+    aborted_matched, unexplained = [], []
+    for r in rest:
+        if aborted_left[r.get("agent")] > 0:
+            aborted_left[r.get("agent")] -= 1
+            aborted_matched.append(r)
+        else:
+            unexplained.append(r)
 
     overhead = [c["latency_s"] - r["latency_s"] for c, r in matched
                 if c.get("attempts", 1) == 1 and isinstance(c.get("latency_s"), (int, float))
@@ -142,6 +152,7 @@ def check_world(world: Path, api_models: dict) -> dict:
         "relay_ok_without_agent_record": len(fwd_unmatched),
         "relay_ok_without_agent_record_client_gone": sum(1 for r in fwd_unmatched if r.get("client_gone")),
         "relay_ok_without_agent_record_in_flight_at_stop": len(in_flight),
+        "relay_ok_without_agent_record_aborted_by_agent": len(aborted_matched),
         "relay_ok_without_agent_record_unexplained": len(unexplained),
         "relay_ok_without_agent_record_no_purpose": sum(1 for r in fwd_unmatched if not r.get("purpose")),
         "usd_matched": {"relay": api_kit.relay_usd([r for _, r in matched], api_models, ttl),
@@ -172,6 +183,7 @@ def check_world(world: Path, api_models: dict) -> dict:
     chk("no forwarded call outside the agents' own calls", "WARN", not unexplained,
         f"{rep['relay_ok_without_agent_record']} without an agent record: "
         f"{rep['relay_ok_without_agent_record_client_gone']} client_gone, {len(in_flight)} in flight at the stop, "
+        f"{len(aborted_matched)} aborted by the agent (billed), "
         f"{len(unexplained)} unexplained ({rep['relay_ok_without_agent_record_no_purpose']} without a purpose)")
     chk("no refusals", "WARN", not rep["refused"], json.dumps(rep["refused"]))
     chk("no calls without claude.js's purpose", "WARN", "(none)" not in rep["purpose"], json.dumps(rep["purpose"]))
