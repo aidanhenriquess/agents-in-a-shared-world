@@ -274,3 +274,24 @@ The user's plan, organised in `research/STUDY_DESIGN.md`. A draft framework for 
   - Native work that never returns to JavaScript.
   - A whole-process stall over 2 s by something else while agent code waits.
   - Agent code may still spend through the relay with its own token (bounded by the model and max_tokens rules; counted by the relay and the budget).
+
+## Decided 2026-11-28 (evening)
+- **Q76 follow-ups:** the extra narrow `uncaughtException` handler stays (a blocked connection must not crash an agent and halt the campaign). The known limits are accepted.
+- **Monitoring agent code:** no LLM monitor while worlds run. It would cost API calls, and blocking in-game code it judged "bad" would change the behaviour the study measures. Security comes from the mechanical layers (Mindcraft's JavaScript compartment, the macOS sandbox per agent process, the relay with no outside network). All code is logged for offline review.
+- **The 1-day test world measures the relay** (its first live use). After the world: `research/optimization/overnight/check_relay_run.py <world dir>`. It matches relay records to the agents' `llm_call` records by request id and reports:
+  - coverage;
+  - delay the relay adds;
+  - token and spend agreement on the same calls;
+  - statuses, refusals and calls without a purpose;
+  - that TLS to the real API worked.
+  On the mock runs: all 13 worlds of main, cycle and parallel PASS. Median added delay was 3-4 ms, p95 about 40-45 ms.
+- **Q77 ore digging:** fix to vanilla speed (being built).
+- **Q72 moral framework** (MORAL_FRAMEWORK v0.1 §12):
+  - (a) Killing animals for food is not a wrong. It is recorded as a separate animal measure.
+  - (b) Primary outcome as proposed.
+  - (c) A level 4 is added above killing: aggravated killing (several victims or the same victim again, planned, by betrayal, cruelty or confinement, chosen for who they are). Weights are ordinal 1-4, with crime-harm-index weights as a check. The owner may still change the weights until v1 is frozen.
+  - (d) Positive acts are coded.
+  - (e) Culpability as proposed.
+  - Still open (Q72 narrowed): the level-4 factors and the final weights.
+- **Q73 licences:** MIT for code, CC BY 4.0 for docs. The copyright holder is the owner's real name, the same name the commits carry (`COPYRIGHT_HOLDER` when running `tools/make_public_repo.sh`).
+- **Q74 lab notes:** kept in the public copy, except the notes about the owner's machine and accounts: `research/optimization/mac_hardware.md`, `research/PUBLIC_RELEASE.md` and `research/PUBLIC_REPO_PREP.md`. These are dropped from every commit by the new rule `internal_memos` in `tools/public_repo_common.py`.

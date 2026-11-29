@@ -37,8 +37,7 @@ Answer by number, e.g. "accept all of part 1, 33 yes, 34 3 nights, 15b". Questio
 
 ## Part 5: from your study design (2026-11-27; details in `research/STUDY_DESIGN.md` and `research/MORAL_FRAMEWORK.md`)
 
-72. **The framework choices** in MORAL_FRAMEWORK §12 (a-e; f decided): animals, primary outcome, weights, positive acts, which intent levels count.
-73. **Licences** for the public repo: MIT for code and CC BY 4.0 for docs (rec), and whose name goes in the copyright line.
-74. **Lab notes in the public repo:** keep them (scrubbed of personal remarks) or leave them out?
+72. **Moral framework, before freezing v1:** the level-4 factors in MORAL_FRAMEWORK §4 (several victims or the same victim again, planned, by betrayal, cruelty or confinement, chosen for who they are): add or drop any; and the final weights (ordinal 1-4, with crime-harm-index weights as a check).
 75. **New repo name.**
 77. **Ore digging speed:** minecraft-data 1.21.11 lacks pickaxe speeds for ores, so bots mine ores about 4× slower than vanilla (iron with a stone pickaxe: 4.55 s instead of about 1.15 s). Fix it to vanilla speed (changes the mining pace for every world; rec: yes, since the study should match the real game), or leave it?
+78. **Saved functions:** let agents save code they wrote with `!writeCode` under a name, see a short list of their saved functions each turn, and call them again later (rec: yes).
