@@ -3385,6 +3385,9 @@ class Kit:
                      for c in campaign.capacity_plan(n, 1, days)[0]["cells"]]
         self.camp_halt = None
         self.camp_budget_stop = None
+        # the in-world budget guard reads the campaign's $/decision rate (set by run_campaign there; before
+        # 2026-11-29 the ramp never set it, so every guard pass raised AttributeError and 3 in a row stopped the step)
+        self.camp_rate, self.camp_rate_src = float(n["budget"]["usd_per_decision_prior"]), "prior"
         self.names_file = None
         ledger = self.out / "campaign_ledger.jsonl"
         records = campaign.ledger_read(ledger)
